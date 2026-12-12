@@ -18,7 +18,6 @@ class RefundProblem implements Exception {
 /// The reasons the refund sheet offers (the same as src/components/RefundSheet.jsx).
 /// Refunds above this need a manager's approval unless a manager refunds (Settings: refundApproveAbove; 0 = never).
 const refundApproveAbove = 100000.0;
-bool isApproverRole(String role) => role == 'admin' || role == 'manager';
 
 const refundReasons = ['Customer returned it', 'Wrong medicine or strength', 'Wrong price or quantity', 'Side effect or reaction', 'Sold twice by mistake', 'Other'];
 

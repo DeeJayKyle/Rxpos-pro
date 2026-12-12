@@ -30,13 +30,16 @@ class ShiftsScreen extends ConsumerWidget {
     final session = ref.watch(sessionControllerProvider).value;
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
     if (rows == null || session == null) return const PageSkeleton();
-    final shifts = rows.map(Shift.fromRecord).where((s) => can.contains('shifts.all') || s.userId == session.userId).toList()
+    // 11 Dec 2026: whoever may edit closed shifts finds everyone's
+    final seeAll = can.contains('shifts.all') || can.contains('shifts.edit');
+    final shifts = rows.map(Shift.fromRecord).where((s) => seeAll || s.userId == session.userId).toList()
       ..sort((a, b) => b.openedAt.compareTo(a.openedAt));
     final open = shifts.where((s) => s.userId == session.userId && s.isOpen).firstOrNull;
     final live = open == null ? null : shiftSummary(open, sales);
     // step 20: blind cash-up (Settings): while a shift is open its money figures are hidden from whoever may not see
     // everyone's shifts, so the cash is counted before anyone sees what the drawer should hold
-    final hideMoney = st.raw['blindCashUp'] == true && !can.contains('shifts.all');
+    // roles review (30 Nov 2026): without "See the cash expected in the drawer" the cash-up is always blind
+    final hideMoney = blindCashUp(st, can) && !can.contains('shifts.all');
     return PageFrame(
       title: 'Shifts & cash-up',
       actions: [
@@ -89,6 +92,11 @@ class ShiftsScreen extends ConsumerWidget {
   }
 }
 
+/// Is the cash-up blind for this person? The pharmacy's setting, or anyone without "See the cash expected in the
+/// drawer" (or "See and close everyone's shifts"), src/pages/Shifts.tsx.
+bool blindCashUp(PharmacySettings st, Set<String> can) =>
+    st.raw['blindCashUp'] == true || !(can.contains('shifts.expected') || can.contains('shifts.all'));
+
 /// Close a shift by counting the drawer (the Shifts page, and "End shift" on signing out); true once it is closed.
 Future<bool> closeShiftFlow(BuildContext context, WidgetRef ref, Shift open, List<Sale> sales, PharmacySettings st) async {
   final v = await editRecord(context, title: 'Count the drawer', save: 'Close shift', fields: [
@@ -98,7 +106,8 @@ Future<bool> closeShiftFlow(BuildContext context, WidgetRef ref, Shift open, Lis
   ]);
   if (v == null) return false;
   final rec = await closeShift(ref.read(recordStoreProvider), open, sales,
-      counts: {for (final e in v.entries) if (e.value is num) e.key: e.value as num}, note: '${v['note'] ?? ''}', blind: st.raw['blindCashUp'] == true);
+      counts: {for (final e in v.entries) if (e.value is num) e.key: e.value as num}, note: '${v['note'] ?? ''}',
+      blind: blindCashUp(st, ref.read(permissionsProvider).value ?? const <String>{}));
   if (context.mounted) say(context, 'Shift closed: counted ${st.money(rec['counted'] as num)}, ${((rec['variance'] as num) >= 0) ? 'over' : 'short'} ${st.money((rec['variance'] as num).abs())}');
   return true;
 }

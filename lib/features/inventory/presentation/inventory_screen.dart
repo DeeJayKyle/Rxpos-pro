@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/rules/permissions.dart';
 import '../../../core/theme/line_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -269,6 +270,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   /// C5: a figure changed in the table, audited like the form
   Future<void> _saveCell(Product p, String k, double v, PharmacySettings s) async {
+    final need = priceChangeNeed(p.toRecord(), {...p.toRecord(), k: v}, ref.read(permissionsProvider).value ?? const <String>{});
+    if (need != null) return say(context, priceNeedWords(need), error: true);
     final who = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
     final branch = (await ref.read(pharmacyProvider.future)).branch;
     await ref.read(recordStoreProvider).update((d) {
@@ -286,6 +289,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final m = RegExp(r'^\s*([+-]?\d+(?:\.\d+)?)\s*(%?)\s*$').firstMatch('${v['how']}');
     if (m == null) return say(context, 'Type an amount or a percent like +10%', error: true);
     final n = double.parse(m[1]!), pct = m[2] == '%';
+    if (!(ref.read(permissionsProvider).value ?? const <String>{}).contains('prices.edit')) return say(context, priceNeedWords('prices.edit'), error: true);
     final who = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
     await ref.read(recordStoreProvider).update((d) {
       for (final p in ps) {

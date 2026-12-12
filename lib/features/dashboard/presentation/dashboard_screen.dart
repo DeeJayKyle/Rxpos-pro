@@ -47,6 +47,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
     final layout = DashLayout.parse(ref.watch(deviceValueProvider('dash')).value);
     void save(String v) => ref.read(deviceValueProvider('dash').notifier).set(v);
+    // 1.32/1.33: the Dashboard needs "See the Dashboard"; its sales and money need "Sales and money on the Dashboard"
+    // as well, so a dispenser sees stock, expiry and reminders only (src/pages/Dashboard.tsx)
+    if (ref.watch(permissionsProvider).hasValue && !can.contains('dashboard')) return _PlainHome(name: session?.userName ?? '', can: can);
+    final money = can.contains('dashboard.sales');
     if (data == null || sales == null || expenses == null) return const PageSkeleton();
     final s = data.settings;
     // the figure cards: the whole amount, or short (UGX 152K) when This device → Amounts says so (1.14.1)
@@ -54,7 +58,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     String cardAmount(num v) => shortAmounts ? s.moneyShort(v) : s.money(v);
     final saleList = sales.map(Sale.fromRecord).toList();
     final f = Figures.of(saleList, expenses, branch: data.branch, purchases: purchases);
-    final period = layout.period;
+    final period = money ? layout.period : 'today';
     final pf = periodFigures(f.byDay, period);
     final c = pf.cur, pv = pf.prev, vs = vsWords[period]!;
     final isToday = period == 'today';
@@ -87,7 +91,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     // as a share of sales
     int? share(double a, double b) => b > 0 ? (a / b * 100).round() : null;
     final vsRing = vs.replaceFirst(RegExp(r'^\s*·?\s*vs '), '');
-    Widget? card(String id) => switch (id) {
+    const moneyCards = {'figures', 'chart', 'top', 'recent', 'busy', 'bento', 'totals'};
+    Widget? card(String id) => !money && moneyCards.contains(id) ? null : switch (id) {
           'figures' => StatGrid(children: [
               StatCard(slot: 0, ring: share(c.total, pv.total), ringTitle: 'of the sales $vsRing', label: isToday ? 'Today\'s sales' : 'Sales', value: cardAmount(c.total), full: s.money(c.total), icon: Icons.payments_outlined, foot: false,
                   onTap: can.contains('sales.view') ? () => context.go('/sales?from=${range.from}&to=${range.to}') : null),
@@ -119,7 +124,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ]);
             }())),
           'health' => HealthCard(health: health, rows: [
-              if (can.contains('reports')) ('Stock value', s.money(value.value), 'at cost, expired not included', '/reports?tab=stock'),
+              if (money && can.contains('reports')) ('Stock value', s.money(value.value), 'at cost, expired not included', '/reports?tab=stock'),
               ('Low stock', '$low', 'at or below the reorder level', '/inventory?filter=low'),
               ('Soon expiring', '$soonN', 'within $warn days', '/inventory?filter=expiring'),
               ('Expired', '$expiredN', expiredN == 0 ? 'nothing expired in stock' : 'in stock: return or write off', '/inventory?filter=expired'),
@@ -182,7 +187,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         RiseIn(index: 0, child: SizedBox(width: double.infinity, child: GreetingCard(pharmacy: s.name, name: session?.userName ?? '', canSell: can.contains('pos.sell')))),
         const SizedBox(height: 12),
         // the period chips across the width (Edit widgets moved to This device, the owner's choice 2026-11-20)
-        SizedBox(
+        if (money) SizedBox(
           width: double.infinity,
           child: SegmentedButton<String>(
             key: const Key('period-chips'),
@@ -194,7 +199,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
         ),
         // what the figures cover, in words
-        Padding(
+        if (money) Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text('$branchName${isToday ? 'today' : periodWords[period]} · sales incl. tax, refunds left out · gross profit = sales less tax and cost of goods',
               key: const Key('dash-scope'), style: Theme.of(context).textTheme.bodySmall),
@@ -287,4 +292,33 @@ int chartDays(String period, [DateTime? now]) {
     'ytd' => n.difference(DateTime(n.year)).inDays + 1 < 7 ? 7 : n.difference(DateTime(n.year)).inDays + 1,
     _ => 7,
   };
+}
+
+/// Home without the Dashboard (no "See the Dashboard"): a greeting and the pages this person opens (src/pages/Dashboard.tsx
+/// PlainHome).
+class _PlainHome extends StatelessWidget {
+  const _PlainHome({required this.name, required this.can});
+  final String name;
+  final Set<String> can;
+
+  @override
+  Widget build(BuildContext context) {
+    final hour = DateTime.now().hour;
+    final greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    final links = [
+      ('/pos', 'Sell', Icons.point_of_sale, ['pos.sell']),
+      ('/sales', can.contains('sales.view') ? 'Sales' : 'My receipts today', Icons.receipt_long_outlined, ['pos.sell', 'sales.view']),
+      ('/inventory', 'Stock', Icons.medication_outlined, ['inventory.view']),
+      ('/customers', 'Customers', Icons.people_outline, ['customers']),
+      ('/prescriptions', 'Prescriptions', Icons.assignment_outlined, ['prescriptions']),
+      ('/shifts', 'My shift', Icons.schedule_outlined, ['shifts']),
+    ].where((l) => l.$4.any(can.contains));
+    return PageFrame(
+      title: '$greet${name.isEmpty ? '' : ', ${name.split(' ').first}'}',
+      scroll: true,
+      child: Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final (to, label, icon, _) in links) OutlinedButton.icon(onPressed: () => context.go(to), icon: Icon(icon, size: 18), label: Text(label)),
+      ]),
+    );
+  }
 }

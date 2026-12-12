@@ -4,20 +4,19 @@
 //                             deliberate differences listed below
 //   react_v170_expected.json  the React app as released in v1.7.0 (before the migration): compared for the report
 //                             only, since React itself changed after it
-// The report of every difference goes to build/parity_report.txt.
+// The report of every difference goes to build/parity_report.txt. Roles moved on in RxPOS 1.32 to 1.41: their cases are
+// in react_143_expected.json (react_143_test.dart) instead.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/core/rules/drug_class.dart';
-import 'package:rxpos/core/entities/people.dart';
 import 'package:rxpos/core/entities/product.dart';
 import 'package:rxpos/core/entities/settings.dart';
 import 'package:rxpos/core/rules/dates.dart';
 import 'package:rxpos/core/rules/fefo.dart';
 import 'package:rxpos/core/rules/money.dart';
 import 'package:rxpos/core/rules/packs.dart';
-import 'package:rxpos/core/rules/permissions.dart';
 import 'package:rxpos/core/rules/search.dart';
 import 'package:rxpos/features/drug_info/domain/drug_label.dart';
 import 'package:rxpos/features/extras/domain/extras.dart';
@@ -83,7 +82,6 @@ Object? flutter(String fn, List args) => switch (fn) {
       'storageAdvice' => [
           for (final (tone, text) in storageAdvice(_m(args[0]), storageLimits(PharmacySettings.fromRecord(_m(args[1]))))) [tone, text],
         ],
-      'permissionsOf' => (permissionsOf([for (final r in args[0] as List) Role.fromRecord(_m(r))], '${args[1]}').toList()..sort()),
       'drugClassOf' => () {
           final r = drugClassOf(Product.fromRecord(_m(args[0])));
           return {'cls': r.cls, 'area': r.area};

@@ -2,6 +2,7 @@
 // editors used from the lists.
 import 'branch_stock.dart' show BranchStockButton;
 import 'name_check.dart' show showNameCheck;
+import '../../../core/rules/permissions.dart';
 import '../../../core/theme/line_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,6 +65,7 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
     if (m == null) return say(context, 'Type +10%, -5% or an amount', error: true);
     final n = double.parse(m[1]!), pct = m[2] == '%';
     if (!pct && !(n > 0)) return say(context, 'A price is above 0', error: true);
+    if (!(ref.read(permissionsProvider).value ?? const <String>{}).contains('prices.edit')) return say(context, priceNeedWords('prices.edit'), error: true);
     final who = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
     await ref.read(recordStoreProvider).update((d) {
       for (final p in ps) {
@@ -323,6 +325,13 @@ Future<void> editMedicine(BuildContext context, WidgetRef ref, Product? p) async
     return;
   }
   try {
+    // roles review (30 Nov 2026): a cost or selling price changes only with its switch
+    if (p != null) {
+      final need = priceChangeNeed(p.toRecord(), {...p.toRecord(), ...v, 'cost': moneyValue('${v['cost'] ?? ''}'),
+        'price': moneyValue('${v['price'] ?? ''}') > 0 ? moneyValue('${v['price']}') : p.price, 'wholesale': moneyValue('${v['wholesale'] ?? ''}') > 0 ? moneyValue('${v['wholesale']}') : p.wholesale},
+        ref.read(permissionsProvider).value ?? const <String>{});
+      if (need != null) throw MedicineProblem(priceNeedWords(need));
+    }
     // F5: an edit says who made it and when
     final saved = await saveMedicine(ref.read(recordStoreProvider), p == null ? v : {...v, ...editStamp(await _user(ref))}, before: p, all: d.products, settings: s, user: await _user(ref), branchId: d.branch);
     if (context.mounted) say(context, p == null ? '${saved['name']} added' : '${saved['name']} saved');
@@ -371,6 +380,11 @@ Future<void> editPacks(BuildContext context, WidgetRef ref, Product p) async {
   if (ok != true) return;
   try {
     final d = await ref.read(pharmacyProvider.future);
+    {
+      final packs = [for (final r in rows) if (r.name.text.trim().isNotEmpty) {'name': r.name.text.trim(), 'price': double.tryParse(r.price.text.trim()) ?? 0}];
+      final need = priceChangeNeed(p.toRecord(), {...p.toRecord(), 'packs': packs}, ref.read(permissionsProvider).value ?? const <String>{});
+      if (need == 'prices.edit' && context.mounted) return say(context, priceNeedWords(need!), error: true);
+    }
     await savePacks(ref.read(recordStoreProvider), p, [for (final r in rows) (name: r.name.text, size: r.size.text, price: r.price.text)], user: await _user(ref), branchId: d.branch);
     if (context.mounted) say(context, '${p.name}: pack sizes saved');
   } on MedicineProblem catch (e) {

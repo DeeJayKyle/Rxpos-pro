@@ -1,0 +1,1134 @@
+{
+ "source": "DeeJayKyle/rxpos src/*.ts",
+ "cases": [
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "manager",
+     "permissions": [
+      "pos.sell",
+      "reports",
+      "stock.adjust"
+     ]
+    }
+   ],
+   "out": [
+    "approve",
+    "costs.edit",
+    "dashboard",
+    "dashboard.sales",
+    "pos.sell",
+    "prices.edit",
+    "reports",
+    "shifts.edit",
+    "shifts.expected",
+    "stock.adjust"
+   ]
+  },
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "pharmacist",
+     "permissions": [
+      "pos.sell",
+      "medicines.manage",
+      "sales.edit",
+      "reports"
+     ]
+    }
+   ],
+   "out": [
+    "dashboard",
+    "dashboard.sales",
+    "medicines.manage",
+    "pos.sell",
+    "prices.edit",
+    "reports",
+    "sales.edit",
+    "shifts.edit"
+   ]
+  },
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "dispenser",
+     "permissions": [
+      "pos.sell",
+      "stock.count"
+     ]
+    }
+   ],
+   "out": [
+    "dashboard",
+    "pos.sell",
+    "stock.count"
+   ]
+  },
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "dispenser",
+     "permissions": [
+      "pos.sell",
+      "stock.count"
+     ],
+     "permsVersion": 2
+    }
+   ],
+   "out": [
+    "dashboard",
+    "pos.sell",
+    "stock.count"
+   ]
+  },
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "dispenser",
+     "permissions": [
+      "pos.sell",
+      "dashboard"
+     ],
+     "permsVersion": 3
+    }
+   ],
+   "out": [
+    "dashboard",
+    "pos.sell"
+   ]
+  },
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "cashier",
+     "permissions": [
+      "pos.sell",
+      "shifts"
+     ]
+    }
+   ],
+   "out": [
+    "pos.sell",
+    "shifts"
+   ]
+  },
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "front-desk",
+     "permissions": [
+      "pos.sell",
+      "medicines.manage",
+      "shifts.all"
+     ]
+    }
+   ],
+   "out": [
+    "costs.edit",
+    "dashboard",
+    "dashboard.sales",
+    "medicines.manage",
+    "pos.sell",
+    "prices.edit",
+    "shifts.all",
+    "shifts.edit",
+    "shifts.expected"
+   ]
+  },
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "night",
+     "permissions": [
+      "pos.sell"
+     ]
+    }
+   ],
+   "out": [
+    "dashboard",
+    "dashboard.sales",
+    "pos.sell",
+    "shifts.expected"
+   ]
+  },
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "night",
+     "permissions": [
+      "pos.sell"
+     ],
+     "permsVersion": 2
+    }
+   ],
+   "out": [
+    "pos.sell"
+   ]
+  },
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "night",
+     "permissions": [
+      "pos.sell",
+      "dashboard"
+     ],
+     "permsVersion": 2
+    }
+   ],
+   "out": [
+    "dashboard",
+    "dashboard.sales",
+    "pos.sell"
+   ]
+  },
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "store",
+     "permissions": [
+      "inventory.view",
+      "shifts.all"
+     ],
+     "permsVersion": 3
+    }
+   ],
+   "out": [
+    "inventory.view",
+    "shifts.all",
+    "shifts.edit"
+   ]
+  },
+  {
+   "fn": "upgradeRole",
+   "args": [
+    {
+     "id": "store",
+     "permissions": [
+      "inventory.view"
+     ],
+     "permsVersion": 4
+    }
+   ],
+   "out": [
+    "inventory.view"
+   ]
+  },
+  {
+   "fn": "permissionsOf",
+   "args": [
+    [],
+    "admin"
+   ],
+   "out": [
+    "approve",
+    "audit",
+    "branches.view",
+    "chat",
+    "costs.edit",
+    "customers",
+    "dashboard",
+    "dashboard.sales",
+    "data.reset",
+    "day.close",
+    "finance",
+    "inventory.edit",
+    "inventory.view",
+    "medicines.manage",
+    "payroll",
+    "pos.discount",
+    "pos.price_edit",
+    "pos.sell",
+    "pos.wholesale",
+    "prescriptions",
+    "prices.edit",
+    "proformas",
+    "purchases.edit",
+    "reminders",
+    "reports",
+    "reports.lines",
+    "sales.edit",
+    "sales.refund",
+    "sales.view",
+    "settings.manage",
+    "shifts",
+    "shifts.all",
+    "shifts.edit",
+    "shifts.expected",
+    "stock.adjust",
+    "stock.count",
+    "stock.receive",
+    "suppliers",
+    "transfers",
+    "users.manage",
+    "vouchers"
+   ]
+  },
+  {
+   "fn": "permissionsOf",
+   "args": [
+    [],
+    "manager"
+   ],
+   "out": [
+    "approve",
+    "audit",
+    "branches.view",
+    "chat",
+    "costs.edit",
+    "customers",
+    "dashboard",
+    "dashboard.sales",
+    "day.close",
+    "finance",
+    "inventory.edit",
+    "inventory.view",
+    "medicines.manage",
+    "payroll",
+    "pos.discount",
+    "pos.price_edit",
+    "pos.sell",
+    "pos.wholesale",
+    "prescriptions",
+    "prices.edit",
+    "proformas",
+    "purchases.edit",
+    "reminders",
+    "reports",
+    "reports.lines",
+    "sales.edit",
+    "sales.refund",
+    "sales.view",
+    "shifts",
+    "shifts.all",
+    "shifts.edit",
+    "shifts.expected",
+    "stock.adjust",
+    "stock.count",
+    "stock.receive",
+    "suppliers",
+    "transfers",
+    "users.manage",
+    "vouchers"
+   ]
+  },
+  {
+   "fn": "permissionsOf",
+   "args": [
+    [],
+    "pharmacist"
+   ],
+   "out": [
+    "chat",
+    "customers",
+    "dashboard",
+    "dashboard.sales",
+    "inventory.view",
+    "medicines.manage",
+    "pos.discount",
+    "pos.sell",
+    "pos.wholesale",
+    "prescriptions",
+    "prices.edit",
+    "proformas",
+    "reminders",
+    "reports",
+    "sales.refund",
+    "sales.view",
+    "shifts",
+    "shifts.edit",
+    "stock.count",
+    "stock.receive",
+    "suppliers",
+    "transfers"
+   ]
+  },
+  {
+   "fn": "permissionsOf",
+   "args": [
+    [],
+    "dispenser"
+   ],
+   "out": [
+    "chat",
+    "customers",
+    "dashboard",
+    "inventory.view",
+    "pos.sell",
+    "prescriptions",
+    "shifts",
+    "stock.count"
+   ]
+  },
+  {
+   "fn": "permissionsOf",
+   "args": [
+    [],
+    "cashier"
+   ],
+   "out": [
+    "chat",
+    "customers",
+    "pos.sell",
+    "reports.lines",
+    "shifts"
+   ]
+  },
+  {
+   "fn": "permissionsOf",
+   "args": [
+    [],
+    "nobody"
+   ],
+   "out": []
+  },
+  {
+   "fn": "permissionsOf",
+   "args": [
+    [
+     {
+      "id": "cashier",
+      "permissions": [
+       "pos.sell",
+       "pos.discount"
+      ],
+      "permsVersion": 4
+     },
+     {
+      "id": "night",
+      "permissions": [
+       "pos.sell",
+       "approve"
+      ]
+     }
+    ],
+    "cashier"
+   ],
+   "out": [
+    "pos.discount",
+    "pos.sell"
+   ]
+  },
+  {
+   "fn": "permissionsOf",
+   "args": [
+    [
+     {
+      "id": "cashier",
+      "permissions": [
+       "pos.sell",
+       "pos.discount"
+      ],
+      "permsVersion": 4
+     },
+     {
+      "id": "night",
+      "permissions": [
+       "pos.sell",
+       "approve"
+      ]
+     }
+    ],
+    "night"
+   ],
+   "out": [
+    "approve",
+    "dashboard",
+    "dashboard.sales",
+    "pos.sell",
+    "shifts.expected"
+   ]
+  },
+  {
+   "fn": "permissionsOf",
+   "args": [
+    [
+     {
+      "id": "cashier",
+      "permissions": [
+       "pos.sell",
+       "pos.discount"
+      ],
+      "permsVersion": 4
+     },
+     {
+      "id": "night",
+      "permissions": [
+       "pos.sell",
+       "approve"
+      ]
+     }
+    ],
+    "pharmacist"
+   ],
+   "out": [
+    "chat",
+    "customers",
+    "dashboard",
+    "dashboard.sales",
+    "inventory.view",
+    "medicines.manage",
+    "pos.discount",
+    "pos.sell",
+    "pos.wholesale",
+    "prescriptions",
+    "prices.edit",
+    "proformas",
+    "reminders",
+    "reports",
+    "sales.refund",
+    "sales.view",
+    "shifts",
+    "shifts.edit",
+    "stock.count",
+    "stock.receive",
+    "suppliers",
+    "transfers"
+   ]
+  },
+  {
+   "fn": "canApprove",
+   "args": [
+    [
+     {
+      "id": "cashier",
+      "permissions": [
+       "pos.sell",
+       "pos.discount"
+      ],
+      "permsVersion": 4
+     },
+     {
+      "id": "night",
+      "permissions": [
+       "pos.sell",
+       "approve"
+      ]
+     }
+    ],
+    "admin"
+   ],
+   "out": true
+  },
+  {
+   "fn": "canApprove",
+   "args": [
+    [
+     {
+      "id": "cashier",
+      "permissions": [
+       "pos.sell",
+       "pos.discount"
+      ],
+      "permsVersion": 4
+     },
+     {
+      "id": "night",
+      "permissions": [
+       "pos.sell",
+       "approve"
+      ]
+     }
+    ],
+    "manager"
+   ],
+   "out": true
+  },
+  {
+   "fn": "canApprove",
+   "args": [
+    [
+     {
+      "id": "cashier",
+      "permissions": [
+       "pos.sell",
+       "pos.discount"
+      ],
+      "permsVersion": 4
+     },
+     {
+      "id": "night",
+      "permissions": [
+       "pos.sell",
+       "approve"
+      ]
+     }
+    ],
+    "pharmacist"
+   ],
+   "out": false
+  },
+  {
+   "fn": "canApprove",
+   "args": [
+    [
+     {
+      "id": "cashier",
+      "permissions": [
+       "pos.sell",
+       "pos.discount"
+      ],
+      "permsVersion": 4
+     },
+     {
+      "id": "night",
+      "permissions": [
+       "pos.sell",
+       "approve"
+      ]
+     }
+    ],
+    "night"
+   ],
+   "out": true
+  },
+  {
+   "fn": "canApprove",
+   "args": [
+    [
+     {
+      "id": "cashier",
+      "permissions": [
+       "pos.sell",
+       "pos.discount"
+      ],
+      "permsVersion": 4
+     },
+     {
+      "id": "night",
+      "permissions": [
+       "pos.sell",
+       "approve"
+      ]
+     }
+    ],
+    "cashier"
+   ],
+   "out": false
+  },
+  {
+   "fn": "allPermissions",
+   "args": [],
+   "out": [
+    "pos.sell",
+    "pos.wholesale",
+    "pos.discount",
+    "pos.price_edit",
+    "sales.view",
+    "sales.refund",
+    "sales.edit",
+    "proformas",
+    "shifts",
+    "shifts.expected",
+    "shifts.all",
+    "shifts.edit",
+    "prescriptions",
+    "customers",
+    "suppliers",
+    "reminders",
+    "vouchers",
+    "chat",
+    "inventory.view",
+    "medicines.manage",
+    "prices.edit",
+    "costs.edit",
+    "stock.receive",
+    "purchases.edit",
+    "inventory.edit",
+    "stock.count",
+    "stock.adjust",
+    "transfers",
+    "dashboard",
+    "dashboard.sales",
+    "approve",
+    "finance",
+    "payroll",
+    "reports",
+    "reports.lines",
+    "branches.view",
+    "audit",
+    "day.close",
+    "users.manage",
+    "settings.manage",
+    "data.reset"
+   ]
+  },
+  {
+   "fn": "defaultRoles",
+   "args": [],
+   "out": [
+    [
+     "admin",
+     "Administrator",
+     [
+      "approve",
+      "audit",
+      "branches.view",
+      "chat",
+      "costs.edit",
+      "customers",
+      "dashboard",
+      "dashboard.sales",
+      "data.reset",
+      "day.close",
+      "finance",
+      "inventory.edit",
+      "inventory.view",
+      "medicines.manage",
+      "payroll",
+      "pos.discount",
+      "pos.price_edit",
+      "pos.sell",
+      "pos.wholesale",
+      "prescriptions",
+      "prices.edit",
+      "proformas",
+      "purchases.edit",
+      "reminders",
+      "reports",
+      "reports.lines",
+      "sales.edit",
+      "sales.refund",
+      "sales.view",
+      "settings.manage",
+      "shifts",
+      "shifts.all",
+      "shifts.edit",
+      "shifts.expected",
+      "stock.adjust",
+      "stock.count",
+      "stock.receive",
+      "suppliers",
+      "transfers",
+      "users.manage",
+      "vouchers"
+     ]
+    ],
+    [
+     "manager",
+     "Manager",
+     [
+      "approve",
+      "audit",
+      "branches.view",
+      "chat",
+      "costs.edit",
+      "customers",
+      "dashboard",
+      "dashboard.sales",
+      "day.close",
+      "finance",
+      "inventory.edit",
+      "inventory.view",
+      "medicines.manage",
+      "payroll",
+      "pos.discount",
+      "pos.price_edit",
+      "pos.sell",
+      "pos.wholesale",
+      "prescriptions",
+      "prices.edit",
+      "proformas",
+      "purchases.edit",
+      "reminders",
+      "reports",
+      "reports.lines",
+      "sales.edit",
+      "sales.refund",
+      "sales.view",
+      "shifts",
+      "shifts.all",
+      "shifts.edit",
+      "shifts.expected",
+      "stock.adjust",
+      "stock.count",
+      "stock.receive",
+      "suppliers",
+      "transfers",
+      "users.manage",
+      "vouchers"
+     ]
+    ],
+    [
+     "pharmacist",
+     "Pharmacist",
+     [
+      "chat",
+      "customers",
+      "dashboard",
+      "dashboard.sales",
+      "inventory.view",
+      "medicines.manage",
+      "pos.discount",
+      "pos.sell",
+      "pos.wholesale",
+      "prescriptions",
+      "prices.edit",
+      "proformas",
+      "reminders",
+      "reports",
+      "sales.refund",
+      "sales.view",
+      "shifts",
+      "shifts.edit",
+      "stock.count",
+      "stock.receive",
+      "suppliers",
+      "transfers"
+     ]
+    ],
+    [
+     "dispenser",
+     "Dispenser",
+     [
+      "chat",
+      "customers",
+      "dashboard",
+      "inventory.view",
+      "pos.sell",
+      "prescriptions",
+      "shifts",
+      "stock.count"
+     ]
+    ],
+    [
+     "cashier",
+     "Cashier",
+     [
+      "chat",
+      "customers",
+      "pos.sell",
+      "reports.lines",
+      "shifts"
+     ]
+    ]
+   ]
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "admin",
+    [
+     "pos.sell"
+    ]
+   ],
+   "out": "/pos"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "admin",
+    [
+     "pos.sell",
+     "dashboard"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "admin",
+    [
+     "pos.sell",
+     "dashboard",
+     "reports"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "admin",
+    [
+     "pos.sell",
+     "dashboard",
+     "approve"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "admin",
+    [
+     "dashboard"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "admin",
+    []
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "manager",
+    [
+     "pos.sell"
+    ]
+   ],
+   "out": "/pos"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "manager",
+    [
+     "pos.sell",
+     "dashboard"
+    ]
+   ],
+   "out": "/pos"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "manager",
+    [
+     "pos.sell",
+     "dashboard",
+     "reports"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "manager",
+    [
+     "pos.sell",
+     "dashboard",
+     "approve"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "manager",
+    [
+     "dashboard"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "manager",
+    []
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "pharmacist",
+    [
+     "pos.sell"
+    ]
+   ],
+   "out": "/pos"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "pharmacist",
+    [
+     "pos.sell",
+     "dashboard"
+    ]
+   ],
+   "out": "/pos"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "pharmacist",
+    [
+     "pos.sell",
+     "dashboard",
+     "reports"
+    ]
+   ],
+   "out": "/pos"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "pharmacist",
+    [
+     "pos.sell",
+     "dashboard",
+     "approve"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "pharmacist",
+    [
+     "dashboard"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "pharmacist",
+    []
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "cashier",
+    [
+     "pos.sell"
+    ]
+   ],
+   "out": "/pos"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "cashier",
+    [
+     "pos.sell",
+     "dashboard"
+    ]
+   ],
+   "out": "/pos"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "cashier",
+    [
+     "pos.sell",
+     "dashboard",
+     "reports"
+    ]
+   ],
+   "out": "/pos"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "cashier",
+    [
+     "pos.sell",
+     "dashboard",
+     "approve"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "cashier",
+    [
+     "dashboard"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "cashier",
+    []
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "front-desk",
+    [
+     "pos.sell"
+    ]
+   ],
+   "out": "/pos"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "front-desk",
+    [
+     "pos.sell",
+     "dashboard"
+    ]
+   ],
+   "out": "/pos"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "front-desk",
+    [
+     "pos.sell",
+     "dashboard",
+     "reports"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "front-desk",
+    [
+     "pos.sell",
+     "dashboard",
+     "approve"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "front-desk",
+    [
+     "dashboard"
+    ]
+   ],
+   "out": "/"
+  },
+  {
+   "fn": "homeFor",
+   "args": [
+    "front-desk",
+    []
+   ],
+   "out": "/"
+  }
+ ]
+}

@@ -9,6 +9,7 @@ import '../presentation/app_shell.dart';
 import '../presentation/nav_history.dart';
 import '../presentation/screens.dart';
 import '../rules/landing.dart';
+import '../rules/permissions.dart';
 
 part 'app_router.g.dart';
 
@@ -26,7 +27,8 @@ abstract final class Routes {
 bool knownPage(String path) => path == Routes.signIn || path == '/display' || screens.any((s) => s.path == path);
 
 /// Before the role's permissions have loaded: the built-in roles that sell (so the first redirect already lands right).
-bool _builtInSells(String role, String p) => p == 'pos.sell' && role != 'admin' && role != 'manager';
+/// Before the pharmacy's roles are read: the built-in role's default switches.
+bool _builtInSells(String role, String p) => permissionsOf(const [], role).contains(p);
 
 /// Notifies the router when the session changes (sign in / sign out).
 class _SessionListenable extends ChangeNotifier {

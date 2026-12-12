@@ -11,6 +11,7 @@ import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/draft.dart';
+import '../../../core/entities/people.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/export.dart';
@@ -18,6 +19,7 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/presentation/sub_views.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/money.dart';
+import '../../../core/rules/permissions.dart';
 import '../../../core/rules/search.dart';
 import '../../../core/rules/stock.dart';
 import '../../../core/presentation/list_controls.dart';
@@ -58,6 +60,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
   @override
   Widget build(BuildContext context) {
     final rows = ref.watch(tableProvider('sales')).value;
+    ref.watch(permissionsProvider);
     ref.watch(tableProvider('dayCloses')); // step 18: Edit goes away when the day is closed
     final st = ref.watch(settingsProvider).value ?? const PharmacySettings();
     final branches = ref.watch(tableProvider('branches')).value ?? const [];
@@ -70,9 +73,15 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     String branchName(String id) => '${branches.where((b) => b['id'] == (id.isEmpty ? mainBranch : id)).firstOrNull?['name'] ?? '—'}';
     final phoneOf = {for (final c in [...?data?.customers]) c.id: c.phone};
 
+    // roles review (30 Nov 2026): without "See all sales" a person sees only their own receipts from today (to reprint
+    // one), with no day total
+    final allSales = _can('sales.view');
+    final today = dayOf(DateTime.now().toIso8601String());
+    final me = session?.userName ?? '';
+    bool mine(Sale s) => (s.cashier == me || '${s.raw['createdBy'] ?? ''}' == me) && dayOf(s.date) == today;
     final inScope = rows.map(Sale.fromRecord).where((s) {
       final d = dayOf(s.date);
-      return (branch == 'all' || (s.branchId.isEmpty ? mainBranch : s.branchId) == branch) &&
+      return (allSales || mine(s)) && (branch == 'all' || (s.branchId.isEmpty ? mainBranch : s.branchId) == branch) &&
           (_from.isEmpty || d.compareTo(_from) >= 0) && (_to.isEmpty || d.compareTo(_to) <= 0);
     }).toList();
     List<String> opts(String Function(Sale) f) => ({for (final s in inScope) f(s)}..remove('')).toList()..sort();
@@ -117,7 +126,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
 
     return PageFrame(
       title: 'Sales History',
-      subtitle: '${valid.length} sales · ${st.money(sum)}',
+      subtitle: allSales ? '${valid.length} sales · ${st.money(sum)}' : 'Your own receipts from today, to reprint one',
       actions: [
         if (branches.length > 1 && !cashier)
           DropdownButton<String>(
@@ -138,7 +147,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
             if (_from.isNotEmpty || _to.isNotEmpty) '${_from.isEmpty ? 'start' : _from} to ${_to.isEmpty ? 'today' : _to}' else 'All dates',
             if (_q.trim().isNotEmpty) 'search "${_q.trim()}"',
             if (_status == 'edited') 'edited sales only',
-            '${valid.length} sales · ${st.money(sum)}',
+            if (allSales) '${valid.length} sales · ${st.money(sum)}',
           ].join(' · '),
           csv: () => [
             for (final s in sales)
@@ -335,7 +344,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                       child: ListTile(
                         dense: true,
                         title: Text('Total (excl. refunds) · ${valid.length} sales', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        trailing: Text(st.money(sum), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        trailing: allSales ? Text(st.money(sum), style: const TextStyle(fontWeight: FontWeight.w800)) : null,
                       ),
                     ),
                   ]),
@@ -426,6 +435,9 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     final c = dialog ?? context;
     final limit = (st.raw['refundApproveAbove'] as num?)?.toDouble() ?? refundApproveAbove;
     RefundApproval? approval;
+    // 1.32: approving follows the "Approve with my PIN" switch, not the role's name
+    final roles = (ref.read(tableProvider('roles')).value ?? const []).map(Role.fromRecord).toList();
+    bool isApproverRole(String role) => canApprove(roles, role);
     if (limit > 0 && !isApproverRole(session?.role ?? '') && refundMoney(s).back > limit) {
       final users = ref.read(tableProvider('users')).value ?? const [];
       approval = RefundApproval(

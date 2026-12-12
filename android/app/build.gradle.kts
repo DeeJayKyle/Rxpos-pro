@@ -6,8 +6,8 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Release signing: android/key.properties (written by CI from the repository's Android signing secrets, the same key
-// as the current RxPOS Android app). Without it, release builds are signed with the debug key (pilot / local only).
+// Release signing: android/key.properties (written by CI from the repository's Android signing secrets: RxPos Pro's
+// own key, made by the owner, who keeps its backup). Without it, release builds are signed with the debug key (pilot / local only).
 val keyProps = Properties().apply {
     val f = rootProject.file("key.properties")
     if (f.exists()) f.inputStream().use { load(it) }

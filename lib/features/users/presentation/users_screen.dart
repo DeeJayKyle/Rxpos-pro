@@ -166,7 +166,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
       subtitle: 'Each person signs in with their own account. Roles decide what they can see and do.',
       actions: [
         if (_tab == 'users') FilledButton.icon(onPressed: () => edit(null), icon: const Icon(Icons.person_add_alt), label: const Text('Add user'))
-        else FilledButton.icon(onPressed: () => editRole(null), icon: const Icon(Icons.add), label: const Text('New role')),
+        else if (me?.role == 'admin') FilledButton.icon(onPressed: () => editRole(null), icon: const Icon(Icons.add), label: const Text('New role')),
       ],
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Align(
@@ -235,9 +235,10 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                               ]),
                               Text('${r.id == 'admin' ? 'Everything, always.' : '${r.permissions.length} permissions${r.raw['maxDiscount'] == null ? '' : ' · discounts up to ${r.raw['maxDiscount']}%'}'} · ${users.where((u) => u['role'] == r.id).length} user(s)', style: th.textTheme.bodySmall),
                               Wrap(spacing: 4, children: [
-                                if (r.id != 'admin') TextButton(onPressed: () => editRole(r), child: const Text('Edit permissions')),
-                                IconButton(tooltip: 'Copy as a new role', icon: const Icon(Icons.copy, size: 18), onPressed: () => editRole(r, copy: true)),
-                                if (!r.builtIn)
+                                // 1.32: only an administrator turns switches on or off
+                                if (r.id != 'admin' && me?.role == 'admin') TextButton(onPressed: () => editRole(r), child: const Text('Edit permissions')),
+                                if (me?.role == 'admin') IconButton(tooltip: 'Copy as a new role', icon: const Icon(Icons.copy, size: 18), onPressed: () => editRole(r, copy: true)),
+                                if (!r.builtIn && me?.role == 'admin')
                                   IconButton(tooltip: 'Delete role', icon: Icon(Icons.delete_outline, color: th.colorScheme.error), onPressed: () async {
                                     if (!await confirmAction(context, 'Delete the ${r.name} role?', 'Nobody has it any more.', 'Delete')) return;
                                     try {
@@ -246,10 +247,10 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                                       if (context.mounted) say(context, e.message, error: true);
                                     }
                                   }),
-                                if (r.builtIn && r.id != 'admin' && roleRows.any((x) => x['id'] == r.id))
+                                if (r.builtIn && r.id != 'admin' && me?.role == 'admin' && roleRows.any((x) => x['id'] == r.id))
                                   TextButton(onPressed: () async {
                                     final d = defaultRoles.firstWhere((x) => x.id == r.id);
-                                    await ref.read(recordStoreProvider).update((x) => x.put('roles', {'id': d.id, 'name': d.name, 'builtIn': true, 'permissions': d.permissions}));
+                                    await ref.read(recordStoreProvider).update((x) => x.put('roles', {'id': d.id, 'name': d.name, 'builtIn': true, 'permissions': d.permissions, 'permsVersion': permsVersion}));
                                   }, child: const Text('Reset to default')),
                               ]),
                             ]),

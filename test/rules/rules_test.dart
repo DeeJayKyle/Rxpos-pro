@@ -89,7 +89,9 @@ void main() {
       expect(c.contains('pos.price_edit'), isFalse);
     });
     test('the pharmacy\'s own role records override and extend the defaults', () {
-      final own = [const Role(id: 'cashier', permissions: ['pos.sell', 'pos.discount']), const Role(id: 'night', name: 'Night shift', permissions: ['pos.sell'])];
+      // saved from the 1.32 role editor (permsVersion 4), so no switch is read in from before (see upgradeRole)
+      final own = [Role.fromRecord({'id': 'cashier', 'permissions': ['pos.sell', 'pos.discount'], 'permsVersion': 4}),
+        Role.fromRecord({'id': 'night', 'name': 'Night shift', 'permissions': ['pos.sell'], 'permsVersion': 4})];
       expect(permissionsOf(own, 'cashier'), {'pos.sell', 'pos.discount'});
       expect(permissionsOf(own, 'night'), {'pos.sell'});
       expect(permissionsOf(own, 'nobody'), isEmpty);

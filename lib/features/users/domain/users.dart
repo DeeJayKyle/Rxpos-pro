@@ -3,6 +3,7 @@
 import '../../../core/data/record_store.dart';
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/passwords.dart';
+import '../../../core/rules/permissions.dart' show permsVersion;
 
 class UserProblem implements Exception {
   UserProblem(this.message);
@@ -42,7 +43,7 @@ Future<Map<String, Object?>> saveRole(RecordStore store, {String? id, required S
   if (id == null && existingIds.contains(rid)) throw UserProblem('A role with that name exists');
   return store.update((d) {
     // step 20: the role's discount ceiling (% of the sale; null = no limit)
-    final r = d.put('roles', {'id': rid, 'name': name.trim(), 'permissions': permissions, 'maxDiscount': maxDiscount?.clamp(0, 100)});
+    final r = d.put('roles', {'id': rid, 'name': name.trim(), 'permissions': permissions, 'permsVersion': permsVersion, 'maxDiscount': maxDiscount?.clamp(0, 100)});
     d.audit(by, id == null ? 'Role created' : 'Role permissions changed', '${r['name']}: ${permissions.length} permissions');
     return r;
   });

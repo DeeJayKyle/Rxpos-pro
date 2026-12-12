@@ -68,6 +68,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: RxPOS's own answers match the saved ones (test/parity/react_143_expected.json)
+        run: |
+          node --experimental-strip-types tool/parity/react_cases_143.mjs rxpos-cloud "$RUNNER_TEMP/react_143.json"
+          if ! diff -q test/parity/react_143_expected.json "$RUNNER_TEMP/react_143.json"; then
+            diff test/parity/react_143_expected.json "$RUNNER_TEMP/react_143.json" | head -50
+            echo "::error::RxPOS at RXPOS_REF answers differently: rerun tool/parity/react_cases_143.mjs and port the change."
+            exit 1
+          fi
       - name: Start the cloud code locally
         working-directory: rxpos-cloud
         run: |
@@ -113,7 +121,12 @@ jobs:
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ]; then
-            echo "$KS_B64" | base64 -d > app/release.jks
+            # the keystore as base64, from PowerShell or certutil (its BEGIN/END lines and line breaks are dropped)
+            printf '%s' "$KS_B64" | grep -v -- '-----' | tr -d '\r\n ' | base64 -d > app/release.jks
+            if ! keytool -list -keystore app/release.jks -storepass "$KS_PASS" -alias "$KS_ALIAS" > /dev/null; then
+              echo "::error::The Android signing secrets don't open the keystore: check ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS."
+              exit 1
+            fi
             printf 'storeFile=release.jks\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=%s\n' "$KS_PASS" "$KS_PASS" "$KS_ALIAS" > key.properties
             echo "SIGNED=release" >> "$GITHUB_ENV"
           else
