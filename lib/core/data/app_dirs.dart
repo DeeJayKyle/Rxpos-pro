@@ -4,20 +4,22 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:rxpos/core/platform.dart';
 
-/// This app's own files folder. On Windows it is pinned to where it has always been (%APPDATA%\RxPOS\RxPOS New):
-/// the folder Windows would pick follows the product name, and the app was renamed from "RxPOS New" to "RxPOS".
+/// This app's own files folder. On Windows it is pinned to %APPDATA%\RxPOS\RxPos Pro, so the folder never moves if
+/// the product name changes again, and RxPos Pro never opens the retired pilot's database (%APPDATA%\RxPOS\RxPOS New)
+/// on a computer that still has the pilot.
 Future<Directory> appSupportDir() async {
   final appData = onWindows ? Platform.environment['APPDATA'] : null;
-  if (appData != null && appData.isNotEmpty) return Directory('$appData\\RxPOS\\RxPOS New').create(recursive: true);
+  if (appData != null && appData.isNotEmpty) return Directory('$appData\\RxPOS\\RxPos Pro').create(recursive: true);
   return getApplicationSupportDirectory();
 }
 
-/// The folder of the device database. On Windows it is the app's own folder, not Documents (where versions up to
-/// 1.0 kept it: visible to everyone, and often copied by OneDrive while open). Elsewhere it stays where it was.
+/// The folder of the device database. On Windows it is the app's own folder, not Documents (visible to everyone, and
+/// often copied by OneDrive while open). RxPos Pro starts there: it does not take over a database the retired pilot
+/// left in Documents (its versions up to 1.0 kept it there), which [settleDatabase] would move. Elsewhere it stays
+/// where it was.
 Future<Directory> databaseDir() async {
-  final docs = await getApplicationDocumentsDirectory();
-  if (!onWindows) return docs;
-  return settleDatabase(from: docs, to: await appSupportDir());
+  if (onWindows) return appSupportDir();
+  return getApplicationDocumentsDirectory();
 }
 
 /// Moves the database [name].sqlite (with its -wal and -shm files) from [from] to [to], before it is opened, and

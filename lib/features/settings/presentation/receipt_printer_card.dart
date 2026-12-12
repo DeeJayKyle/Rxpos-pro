@@ -1,5 +1,6 @@
 // This device → Receipt printer (the React app's src/components/PrinterCard.tsx): how this till reaches its thermal
-// receipt printer (print dialog, Bluetooth, USB or network), the paper width, the cash drawer, and a test print.
+// receipt printer (print dialog, Bluetooth, USB, a Windows printer or network), the paper width, the cash drawer, and
+// a test print.
 // Kept on this device only (lib/core/printer/receipt_printer.dart).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,9 +63,11 @@ class _ReceiptPrinterCardState extends ConsumerState<ReceiptPrinterCard> {
         list.sort((a, b) => (b.likely ? 1 : 0) - (a.likely ? 1 : 0));
         if (mounted) setState(() => _found = list);
         if (list.isEmpty) {
-          throw PrinterException(mode == 'bluetooth'
-              ? 'No paired Bluetooth printers. Switch the printer on, pair it in Android settings, then look again.'
-              : 'No USB printer found: plug it in and switch it on.');
+          throw PrinterException(switch (mode) {
+            'bluetooth' => 'No paired Bluetooth printers. Switch the printer on, pair it in Android settings, then look again.',
+            'windows' => "No printers installed in Windows. Install the receipt printer's driver, then look again.",
+            _ => 'No USB printer found: plug it in and switch it on.',
+          });
         }
       });
 
@@ -105,7 +108,7 @@ class _ReceiptPrinterCardState extends ConsumerState<ReceiptPrinterCard> {
                     _save(p.copyWith(mode: v));
                   },
           ),
-          if (p.mode == 'bluetooth' || p.mode == 'usb') ...[
+          if (p.mode == 'bluetooth' || p.mode == 'usb' || p.mode == 'windows') ...[
             const SizedBox(height: 8),
             Text(p.name.isNotEmpty ? 'Printer: ${p.name}' : p.address.isNotEmpty ? 'Printer: ${p.address}' : 'No printer chosen yet'),
             Align(
@@ -114,7 +117,11 @@ class _ReceiptPrinterCardState extends ConsumerState<ReceiptPrinterCard> {
                 key: const Key('printer-find'),
                 onPressed: _busy ? null : () => _find(p.mode),
                 icon: const Icon(Icons.search),
-                label: Text(p.mode == 'bluetooth' ? 'Choose a paired printer' : 'Find the USB printer'),
+                label: Text(switch (p.mode) {
+                  'bluetooth' => 'Choose a paired printer',
+                  'windows' => 'Choose the receipt printer',
+                  _ => 'Find the USB printer',
+                }),
               ),
             ),
             for (final f in _found ?? const <FoundPrinter>[])
@@ -123,10 +130,14 @@ class _ReceiptPrinterCardState extends ConsumerState<ReceiptPrinterCard> {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(f.likely ? Icons.print : Icons.devices_other),
                 title: Text(f.name),
-                subtitle: Text(f.id),
-                trailing: (p.mode == 'bluetooth' ? p.address : p.usb) == f.id ? const Icon(Icons.check) : null,
+                subtitle: p.mode == 'windows' ? null : Text(f.id),
+                trailing: (switch (p.mode) { 'bluetooth' => p.address, 'windows' => p.name, _ => p.usb }) == f.id ? const Icon(Icons.check) : null,
                 onTap: () {
-                  _save(p.mode == 'bluetooth' ? p.copyWith(address: f.id, name: f.name) : p.copyWith(usb: f.id, name: f.name));
+                  _save(switch (p.mode) {
+                    'bluetooth' => p.copyWith(address: f.id, name: f.name),
+                    'windows' => p.copyWith(name: f.id),
+                    _ => p.copyWith(usb: f.id, name: f.name),
+                  });
                   setState(() => _found = null);
                 },
               ),

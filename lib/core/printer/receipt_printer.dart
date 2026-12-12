@@ -2,9 +2,12 @@
 // and open the cash drawer, or use the print dialog as before. Which printer is a setting of this device only, kept
 // with the device's other values (never synced). Same choices as the React app's src/printer.ts:
 //   Android: a Bluetooth printer paired in Android settings, a USB printer (OTG), or a network printer (IP, port 9100).
-//   Elsewhere for now: the print dialog (Windows direct printing comes with the Windows build).
+//   Windows: a printer installed in Windows (a USB receipt printer with its driver: the bytes go through it raw), or a
+//   network printer (IP, port 9100).
+//   Elsewhere: the print dialog.
 // If a direct print fails, the print dialog opens instead, so a receipt is never lost.
-// The Android side is android/app/src/main/kotlin/io/github/rxpos/rxpos/ReceiptPrinter.kt.
+// The Android side is android/app/src/main/kotlin/io/github/rxpos/rxpos/ReceiptPrinter.kt, the Windows side
+// windows/runner/receipt_printer.cpp.
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -34,7 +37,7 @@ class PrinterSettings {
     this.cut = true,
   });
 
-  /// 'dialog' | 'bluetooth' | 'usb' | 'network'
+  /// 'dialog' | 'bluetooth' | 'usb' | 'network' (Android) | 'windows' | 'network' (Windows)
   final String mode;
   final String host;
   final int port;
@@ -42,7 +45,7 @@ class PrinterSettings {
   final String address;
   /// the USB printer as vendor:product
   final String usb;
-  /// the chosen printer's name, as shown
+  /// the chosen printer's name, as shown (on Windows, also the Windows printer to print to)
   final String name;
   /// 58 or 80 (mm); 0 = the pharmacy's paper width setting, or 80
   final int paper;
@@ -109,6 +112,7 @@ class PrinterSettings {
         'network' => '$host:$port',
         'bluetooth' => name.isNotEmpty ? name : address,
         'usb' => name.isNotEmpty ? name : (usb.isNotEmpty ? usb : 'USB'),
+        'windows' => name,
         _ => '',
       };
 }
@@ -117,9 +121,10 @@ class PrinterSettings {
 List<(String, String)> printerModes() => [
       ('dialog', 'Print dialog'),
       if (onAndroid) ...[('bluetooth', 'Bluetooth printer'), ('usb', 'USB printer'), ('network', 'Network printer (IP address)')],
+      if (onWindows) ...[('windows', 'Receipt printer installed in Windows (USB)'), ('network', 'Network printer (IP address)')],
     ];
 
-/// A printer the device can see: [id] is the Bluetooth address or the USB vendor:product.
+/// A printer the device can see: [id] is the Bluetooth address, the USB vendor:product or the Windows printer's name.
 typedef FoundPrinter = ({String id, String name, bool likely});
 
 /// The direct printing bridge. Tests swap it for a fake.
@@ -127,9 +132,10 @@ class ReceiptPrinter {
   ReceiptPrinter([MethodChannel? channel]) : _ch = channel ?? const MethodChannel('rxpos/printer');
   final MethodChannel _ch;
 
-  /// Printers this device can see for [mode] ('bluetooth' / 'usb').
+  /// Printers this device can see for [mode] ('bluetooth' / 'usb' on Android, 'windows' on Windows).
   Future<List<FoundPrinter>> list(String mode) async {
-    if (!onAndroid || (mode != 'bluetooth' && mode != 'usb')) return const [];
+    final can = onAndroid ? mode == 'bluetooth' || mode == 'usb' : onWindows && mode == 'windows';
+    if (!can) return const [];
     try {
       final r = await _ch.invokeListMethod<Map<Object?, Object?>>('list', {'kind': mode}) ?? const [];
       return [for (final p in r) (id: '${p['id'] ?? ''}', name: '${p['name'] ?? ''}', likely: p['likely'] == true)];
@@ -145,10 +151,12 @@ class ReceiptPrinter {
         throw const PrinterException("Set the printer's IP address in This device → Receipt printer");
       case 'bluetooth' when p.address.isEmpty:
         throw const PrinterException('Choose the Bluetooth printer in This device → Receipt printer');
+      case 'windows' when p.name.isEmpty:
+        throw const PrinterException('Choose the receipt printer in This device → Receipt printer');
       case 'dialog':
         throw const PrinterException('This device prints with the print dialog');
     }
-    if (!onAndroid) throw const PrinterException("This device can't print directly yet: use the print dialog");
+    if (!onAndroid && !onWindows) throw const PrinterException("This device can't print directly yet: use the print dialog");
     try {
       await _ch.invokeMethod<void>('print', {
         'mode': p.mode,
@@ -156,6 +164,7 @@ class ReceiptPrinter {
         'port': p.port,
         'address': p.address,
         'usb': p.usb,
+        'printer': p.name,
         'data': bytes,
       });
     } on PlatformException catch (e) {
