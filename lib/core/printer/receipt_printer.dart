@@ -6,7 +6,6 @@
 // If a direct print fails, the print dialog opens instead, so a receipt is never lost.
 // The Android side is android/app/src/main/kotlin/io/github/rxpos/rxpos/ReceiptPrinter.kt.
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
