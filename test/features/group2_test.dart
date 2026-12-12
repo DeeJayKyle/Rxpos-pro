@@ -41,12 +41,14 @@ void main() {
     ];
     test('expected cash = float + my cash sales − my cash refunds during the shift', () {
       final x = shiftSummary(open, sales, now: '2026-11-05T12:00:00Z');
-      expect((x.count, x.total, x.expectedCash, x.credit, x.refunds), (3, 12000.0, 23000.0, 3000.0, 1));
-      expect(x.byMethod, {'Cash': 5000.0, 'Mobile Money': 3000.0, 'Credit': 1000.0});
+      // RxPOS 1.25 (src/cashmoves.ts): every sale's cash came in, the refunded one too (its refund gives it back), and
+      // what a credit sale took now came in cash
+      expect((x.count, x.total, x.expectedCash, x.credit, x.refunds), (3, 12000.0, 26000.0, 3000.0, 1));
+      expect(x.byMethod, {'Cash': 6000.0, 'Mobile Money': 3000.0});
     });
     test('closing counts the notes and records the difference', () async {
       final rec = await closeShift(store, open, sales.where((x) => x.id != 'd'), counts: {'20000': 1, '1000': 4, 'coins': 500});
-      expect((rec['counted'], rec['variance']), (24500.0, -500.0));
+      expect((rec['counted'], rec['variance']), (24500.0, -1500.0)); // expected 20000 + 5000 cash + 1000 taken on the credit sale
       expect((await store.rows('audit')).single['action'], 'Shift closed');
     });
     test('step 20: a blind count is marked on the shift and in the audit log', () async {

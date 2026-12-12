@@ -283,7 +283,13 @@ List<CartLine> addToCart(
   }
   if (stock <= 0) throw CartProblem('${p.name} is out of stock');
   final unit = priceOf(p, wholesale: wholesale);
-  final k = sellInPacks(settings, wholesale: wholesale) ? mainPack(p) : null;
+  // the unit set for this medicine in Selling units (a strip, a pair…), else retail sells single units and wholesale
+  // whole packs (Settings → Receipts & stock); a medicine not sold loose starts on its smallest pack. Switchable.
+  final k = startPack(p, settings, wholesale: wholesale, stock: stock);
+  // not sold loose: only whole packs, so none to sell when the stock is less than the smallest one
+  if (k == null && !soldLoose(p) && packsOf(p).isNotEmpty) {
+    throw CartProblem('${p.name} is sold only by ${packsOf(p).map((x) => x.name.toLowerCase()).join(' or ')}: not a whole one in stock (${formatQty(stock)} ${(p.unit.isEmpty ? 'unit' : p.unit).toLowerCase()}s)');
+  }
   final first = CartLine(id: p.id, name: p.name, price: unit, cost: p.cost, qty: 1, max: stock, rx: p.rx, controlled: p.controlled);
   if (k != null && k.size <= stock) {
     final pp = packPrice(k, unit, wholesale: wholesale);
@@ -313,6 +319,9 @@ CartLine setCount(CartLine l, double count) {
 /// Sell a line by [pack] (a pack of the medicine) or by single units (null).
 CartLine choosePack(CartLine l, Product p, Pack? pack, {required bool wholesale}) {
   final unit = priceOf(p, wholesale: wholesale);
+  if (pack == null && !soldLoose(p) && packsOf(p).isNotEmpty) {
+    throw CartProblem("${p.name} isn't sold as single ${(p.unit.isEmpty ? 'unit' : p.unit).toLowerCase()}s (Selling units)");
+  }
   if (pack == null) return l.copyWith(clearPack: true, price: unit, qty: l.qty < l.max ? l.qty : l.max);
   if (pack.size > l.max) throw CartProblem('Not a whole ${pack.name.toLowerCase()} in stock (${formatQty(l.max)} left)');
   final pp = packPrice(pack, unit, wholesale: wholesale);

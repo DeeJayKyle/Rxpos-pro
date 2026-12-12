@@ -2,6 +2,7 @@
 // (ABC), Purchase Report, Expenses Report, Profit & margins, Stock Valuation and the Income Statement. A period
 // (from–to, inclusive) and a branch ('all' or one).
 import '../../../core/rules/kits.dart';
+import '../../../core/rules/packs.dart' show unitScaleAt;
 import '../../../core/entities/movement.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/entities/sale.dart';
@@ -45,7 +46,8 @@ class Period {
   double get expenseTotal => expenses.fold(0, (a, e) => a + _n(e['amount']));
   double get discounts => sales.fold(0, (a, s) => a + s.discount);
   double writeOffs(Map<String, Product> byId) =>
-      movements.where((m) => m.type == 'Expired write-off').fold(0, (a, m) => a + -m.qty * (byId[m.productId]?.cost ?? 0));
+      // in today's unit when the medicine has been counted in another unit since (RxPOS 1.22)
+      movements.where((m) => m.type == 'Expired write-off').fold(0, (a, m) => a + -m.qty * unitScaleAt(byId[m.productId], m.date) * (byId[m.productId]?.cost ?? 0));
 
   /// Every day of the period (at most 366) with its sales.
   List<(String, double)> daily() {
@@ -98,7 +100,7 @@ List<ProfitRow> profitRows(List<Sale> sales, Map<String, Product> byId, {bool by
       final key = !byCategory ? (i.id.isEmpty ? i.name : i.id) : isKit ? 'Kits' : ((p?.category ?? '').isNotEmpty ? p!.category : (p?.form ?? '').isNotEmpty ? p!.form : 'Other');
       final r = m.putIfAbsent(key, () => ProfitRow(key, byCategory ? key : i.name));
       final share = s.subtotal > 0 ? i.qty * i.price / s.subtotal : 0;
-      r.qty += i.qty;
+      r.qty += isKit ? i.qty : i.qty * unitScaleAt(p, s.date); // in today's unit (Change unit of issue, RxPOS 1.22)
       r.revenue += i.qty * i.price - s.discount * share;
       r.cost += i.qty * i.cost;
     }
@@ -145,7 +147,7 @@ class AbcRow {
       final p = byId[i.id];
       final key = i.id.isEmpty ? i.name : i.id;
       final r = m.putIfAbsent(key, () => AbcRow(i.id, i.name, p?.form ?? '', p?.cost != null && p!.cost != 0 ? p.cost : i.cost, p == null ? null : stockOf(p.id)));
-      r.qty += i.qty;
+      r.qty += i.qty * unitScaleAt(p, s.date); // in today's unit, valued at today's cost (RxPOS 1.22)
       r.revenue += i.qty * i.price;
       if ((p?.cost ?? 0) != 0) r.cost = p!.cost;
     }

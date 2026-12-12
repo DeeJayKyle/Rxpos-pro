@@ -33,6 +33,12 @@ const syncedTables = [
   // only this app (Payroll & HR, scheduled report emails); the React app skips tables it does not know
   'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
   'notes', // 2026-11-14: Notes & SOP pages (features/notes, src/notes.js)
+  // RxPOS 1.25 to 1.43 (src/store.tsx TABLES): received and kept, so nothing the React tills write is dropped here
+  'cashMoves', // cash paid into or out of the till during a shift (core/rules/cash_moves.dart)
+  'missedSales', // customers turned away because a medicine was out of stock
+  'vouchers', // loyalty vouchers
+  'prefs', // each person's table and tab layouts in the React app
+  'fiscal', // URA EFRIS fiscal receipts, written by the cloud only
 ];
 
 /// Tables that only ever grow: a row is never changed or deleted (the cloud refuses it too).

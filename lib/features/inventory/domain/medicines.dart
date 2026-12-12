@@ -13,6 +13,7 @@ import '../../../core/rules/dates.dart';
 import '../../../core/rules/fefo.dart';
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/money.dart';
+import '../../../core/rules/packs.dart';
 import '../../../core/rules/pricing.dart';
 import '../../../core/rules/stock.dart';
 
@@ -104,22 +105,79 @@ Future<Map<String, Object?>> saveMedicine(RecordStore store, Map<String, Object?
 }
 
 /// A pack row as typed: name, units in it, price (null = unit price × size).
-typedef PackRow = ({String name, String size, String price});
+typedef PackRow = ({String name, String size, String price, String wholesale});
 
-/// Save a medicine's pack sizes (rows with a name and more than one unit; names must differ).
-Future<List<Map<String, Object?>>> savePacks(RecordStore store, Product product, List<PackRow> rows, {required String user, String branchId = mainBranch}) async {
-  final packs = [
-    for (final k in rows)
-      if (k.name.trim().isNotEmpty && _n(k.size) > 1)
-        <String, Object?>{'name': k.name.trim(), 'size': _n(k.size).round(), 'price': k.price.trim().isEmpty || _n(k.price) <= 0 ? null : _n(k.price)},
-  ];
-  if ({for (final k in packs) '${k['name']}'.toLowerCase()}.length != packs.length) throw MedicineProblem('Each pack needs its own name');
+/// Selling units (RxPOS 1.22, src/pages/Inventory.tsx PacksEditor): stock stays in its smallest unit; each selling
+/// unit is a whole number (2 or more) of those with its own retail and wholesale price (blank = unit price × size).
+/// [sellAs] is the unit the till starts a line on ('' = one stock unit, a unit's name, null = the Settings default),
+/// [loose] whether single stock units are sold at all. Saved smallest first, as the till lists them.
+Future<List<Map<String, Object?>>> saveSellingUnits(RecordStore store, Product product, List<PackRow> rows,
+    {String? sellAs, bool loose = true, required String user, String branchId = mainBranch}) async {
   final unit = product.unit.isEmpty ? 'Unit' : product.unit;
+  final named = rows.where((k) => k.name.trim().isNotEmpty).toList();
+  for (final k in named) {
+    final n = double.tryParse(k.size.trim());
+    if (n == null || n < 2 || n != n.roundToDouble()) throw MedicineProblem('${k.name.trim()}: how many ${unit.toLowerCase()}s are in it? A whole number, 2 or more');
+  }
+  num? amt(String v) {
+    final n = double.tryParse(v.trim());
+    if (n == null || n == 0) return null;
+    return n == n.roundToDouble() ? n.toInt() : n;
+  }
+  final packs = [
+    for (final k in named)
+      <String, Object?>{'name': k.name.trim(), 'size': _n(k.size).round(), 'price': amt(k.price), if (amt(k.wholesale) != null) 'wholesale': amt(k.wholesale)},
+  ]..sort((a, b) => (a['size']! as int).compareTo(b['size']! as int));
+  if ({for (final k in packs) '${k['name']}'.toLowerCase()}.length != packs.length) throw MedicineProblem('Each selling unit needs its own name');
+  if (packs.any((k) => '${k['name']}'.toLowerCase() == unit.toLowerCase())) throw MedicineProblem('"$unit" is the stock unit itself; name the pack differently');
+  final start = sellAs != null && sellAs.isNotEmpty && !packs.any((k) => k['name'] == sellAs) ? null : sellAs;
+  if (!loose && packs.isEmpty) throw MedicineProblem('Add the units it is sold in, or tick "Sold loose" so single ${unit.toLowerCase()}s can be sold');
+  if (!loose && start == '') throw MedicineProblem("It isn't sold as single ${unit.toLowerCase()}s, so the till can't start on one");
   await store.update((d) {
-    d.put('products', {...product.toRecord(), 'packs': packs});
-    d.audit(user, 'Pack sizes changed', '${product.name}: ${packs.isEmpty ? 'none' : packs.map((k) => '${k['name']} = ${k['size']} $unit').join(', ')}', branchId);
+    d.put('products', {...product.toRecord(), 'packs': packs, 'sellAs': start, 'loose': loose});
+    final words = [if (loose) '$unit (single)', for (final k in packs) '${k['name']} = ${k['size']} $unit'].join(', ');
+    d.audit(user, 'Selling units changed',
+        '${product.name}: ${words.isEmpty ? 'none' : words}; the till starts on ${start == null ? 'the settings default' : start.isEmpty ? unit : start}${loose ? '' : '; not sold loose'}', branchId);
   });
   return packs;
+}
+
+/// Change the unit of issue (RxPOS 1.22 UnitChange): e.g. Box to Tablet with 1 box = 100 tablets. Every batch with
+/// stock ([lots], all branches) gets a "Unit change" movement, prices and cost are divided, the reorder level and pack
+/// sizes multiplied, the old unit kept as a pack, and the change recorded so earlier sales count in the new unit.
+/// Needs Adjust stock and Medicines; written to the audit log.
+Future<Map<String, Object?>> changeUnitOfIssue(RecordStore store, Product product, {required String to, required num factor,
+    required List<({String? branchId, String? batchId, double qty})> lots, required Set<String> can,
+    required PharmacySettings settings, required String user, String branchId = mainBranch}) async {
+  if (!can.contains('stock.adjust') || !can.contains('medicines.manage')) {
+    throw MedicineProblem('Changing the unit of issue needs the Adjust stock and Medicines permissions');
+  }
+  final from = product.unit.isEmpty ? 'Unit' : product.unit;
+  final held = lots.fold<double>(0, (a, l) => a + l.qty);
+  late Map<String, Object?> after;
+  await store.update((d) async {
+    final batches = await store.batchesOf(product.id);
+    final ({Map<String, Object?> product, List<Map<String, Object?>> moves, List<Map<String, Object?>> batches}) r;
+    try {
+      r = unitChange(product.toRecord(), to: to, factor: factor, lots: lots, batches: batches, at: DateTime.now().toUtc().toIso8601String(), by: user, decimals: settings.decimalPlaces);
+    } on UnitChangeProblem catch (e) {
+      throw MedicineProblem(e.message);
+    }
+    after = r.product;
+    d.put('products', r.product);
+    for (final b in r.batches) {
+      d.put('batches', b);
+    }
+    for (final m in r.moves) {
+      d.move(productId: product.id, qty: _n(m['qty']), type: unitChangeType, ref: 'unit:${product.id}', note: '${m['note'] ?? ''}', user: user,
+          batchId: m['batchId'] as String?, branchId: '${m['branchId'] ?? mainBranch}');
+    }
+    final f = _n(factor);
+    d.audit(user, 'Unit of issue changed',
+        '${product.name}: 1 $from = ${formatQty(f)} ${r.product['unit']}; stock ${formatQty(held)} → ${formatQty(held * f)}; retail ${settings.money(product.price)} → ${settings.money(_n(r.product['price']))}; '
+        'cost ${settings.money(product.cost)} → ${settings.money(_n(r.product['cost']))}; reorder ${formatQty(product.reorder)} → ${formatQty(_n(r.product['reorder']))}', branchId);
+  });
+  return after;
 }
 
 /// Quick Edit: save many medicines' prices, reorder levels, shelf and barcodes at once; price changes are audited.

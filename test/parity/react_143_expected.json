@@ -1129,6 +1129,7025 @@
     []
    ],
    "out": "/"
+  },
+  {
+   "fn": "soldLoose",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ]
+    }
+   ],
+   "out": true
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ]
+    },
+    {},
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ]
+    },
+    {},
+    true
+   ],
+   "out": "Box"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ]
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    false
+   ],
+   "out": "Box"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ]
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    true
+   ],
+   "out": "Box"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ]
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ]
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "unitPresets",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ]
+    }
+   ],
+   "out": [
+    [
+     "Pair",
+     2,
+     ""
+    ],
+    [
+     "Half strip",
+     5,
+     ""
+    ],
+    [
+     "Strip",
+     10,
+     ""
+    ],
+    [
+     "Box",
+     100,
+     ""
+    ]
+   ]
+  },
+  {
+   "fn": "soldLoose",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Strip"
+    }
+   ],
+   "out": true
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Strip"
+    },
+    {},
+    false
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Strip"
+    },
+    {},
+    true
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Strip"
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    false
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Strip"
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    true
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Strip"
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    false
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Strip"
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    true
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "unitPresets",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Strip"
+    }
+   ],
+   "out": [
+    [
+     "Pair",
+     2,
+     ""
+    ],
+    [
+     "Half strip",
+     5,
+     ""
+    ],
+    [
+     "Strip",
+     10,
+     ""
+    ],
+    [
+     "Box",
+     100,
+     ""
+    ]
+   ]
+  },
+  {
+   "fn": "soldLoose",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": ""
+    }
+   ],
+   "out": true
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": ""
+    },
+    {},
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": ""
+    },
+    {},
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": ""
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": ""
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": ""
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": ""
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "unitPresets",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": ""
+    }
+   ],
+   "out": [
+    [
+     "Pair",
+     2,
+     ""
+    ],
+    [
+     "Half strip",
+     5,
+     ""
+    ],
+    [
+     "Strip",
+     10,
+     ""
+    ],
+    [
+     "Box",
+     100,
+     ""
+    ]
+   ]
+  },
+  {
+   "fn": "soldLoose",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 50,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Box"
+    }
+   ],
+   "out": true
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 50,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Box"
+    },
+    {},
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 50,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Box"
+    },
+    {},
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 50,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Box"
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 50,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Box"
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 50,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Box"
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 50,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Box"
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "unitPresets",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 50,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Box"
+    }
+   ],
+   "out": [
+    [
+     "Pair",
+     2,
+     ""
+    ],
+    [
+     "Half strip",
+     5,
+     ""
+    ],
+    [
+     "Strip",
+     10,
+     ""
+    ],
+    [
+     "Box",
+     100,
+     ""
+    ]
+   ]
+  },
+  {
+   "fn": "soldLoose",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    }
+   ],
+   "out": false
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {},
+    false
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {},
+    true
+   ],
+   "out": "Box"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    false
+   ],
+   "out": "Box"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    true
+   ],
+   "out": "Box"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    false
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    true
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "unitPresets",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    }
+   ],
+   "out": [
+    [
+     "Pair",
+     2,
+     ""
+    ],
+    [
+     "Half strip",
+     5,
+     ""
+    ],
+    [
+     "Strip",
+     10,
+     ""
+    ],
+    [
+     "Box",
+     100,
+     ""
+    ]
+   ]
+  },
+  {
+   "fn": "soldLoose",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 5,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    }
+   ],
+   "out": false
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 5,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {},
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 5,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {},
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 5,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 5,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 5,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 5,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "unitPresets",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 5,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false
+    }
+   ],
+   "out": [
+    [
+     "Pair",
+     2,
+     ""
+    ],
+    [
+     "Half strip",
+     5,
+     ""
+    ],
+    [
+     "Strip",
+     10,
+     ""
+    ],
+    [
+     "Box",
+     100,
+     ""
+    ]
+   ]
+  },
+  {
+   "fn": "soldLoose",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 30,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false,
+     "sellAs": "Box"
+    }
+   ],
+   "out": false
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 30,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false,
+     "sellAs": "Box"
+    },
+    {},
+    false
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 30,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false,
+     "sellAs": "Box"
+    },
+    {},
+    true
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 30,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false,
+     "sellAs": "Box"
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    false
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 30,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false,
+     "sellAs": "Box"
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    true
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 30,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false,
+     "sellAs": "Box"
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    false
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 30,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false,
+     "sellAs": "Box"
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    true
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "unitPresets",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 30,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "loose": false,
+     "sellAs": "Box"
+    }
+   ],
+   "out": [
+    [
+     "Pair",
+     2,
+     ""
+    ],
+    [
+     "Half strip",
+     5,
+     ""
+    ],
+    [
+     "Strip",
+     10,
+     ""
+    ],
+    [
+     "Box",
+     100,
+     ""
+    ]
+   ]
+  },
+  {
+   "fn": "soldLoose",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": []
+    }
+   ],
+   "out": true
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": []
+    },
+    {},
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": []
+    },
+    {},
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": []
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": []
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": []
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": []
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "unitPresets",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": []
+    }
+   ],
+   "out": [
+    [
+     "Pair",
+     2,
+     ""
+    ],
+    [
+     "Half strip",
+     null,
+     ""
+    ],
+    [
+     "Strip",
+     10,
+     ""
+    ],
+    [
+     "Box",
+     100,
+     ""
+    ]
+   ]
+  },
+  {
+   "fn": "soldLoose",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 14
+      }
+     ]
+    }
+   ],
+   "out": true
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 14
+      }
+     ]
+    },
+    {},
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 14
+      }
+     ]
+    },
+    {},
+    true
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 14
+      }
+     ]
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    false
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 14
+      }
+     ]
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    true
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 14
+      }
+     ]
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 14
+      }
+     ]
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "unitPresets",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 14
+      }
+     ]
+    }
+   ],
+   "out": [
+    [
+     "Pair",
+     2,
+     ""
+    ],
+    [
+     "Half strip",
+     7,
+     ""
+    ],
+    [
+     "Strip",
+     14,
+     ""
+    ],
+    [
+     "Box",
+     140,
+     ""
+    ]
+   ]
+  },
+  {
+   "fn": "soldLoose",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 7
+      }
+     ]
+    }
+   ],
+   "out": true
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 7
+      }
+     ]
+    },
+    {},
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 7
+      }
+     ]
+    },
+    {},
+    true
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 7
+      }
+     ]
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    false
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 7
+      }
+     ]
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    true
+   ],
+   "out": "Strip"
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 7
+      }
+     ]
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 7
+      }
+     ]
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "unitPresets",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 7
+      }
+     ]
+    }
+   ],
+   "out": [
+    [
+     "Pair",
+     2,
+     ""
+    ],
+    [
+     "Half strip",
+     null,
+     "A strip of 7 has no whole half"
+    ],
+    [
+     "Strip",
+     7,
+     ""
+    ],
+    [
+     "Box",
+     70,
+     ""
+    ]
+   ]
+  },
+  {
+   "fn": "soldLoose",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Gone"
+    }
+   ],
+   "out": true
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Gone"
+    },
+    {},
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Gone"
+    },
+    {},
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Gone"
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Gone"
+    },
+    {
+     "sellUnitRetail": "pack"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Gone"
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    false
+   ],
+   "out": null
+  },
+  {
+   "fn": "startPack",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Gone"
+    },
+    {
+     "sellUnitWholesale": "unit"
+    },
+    true
+   ],
+   "out": null
+  },
+  {
+   "fn": "unitPresets",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "sellAs": "Gone"
+    }
+   ],
+   "out": [
+    [
+     "Pair",
+     2,
+     ""
+    ],
+    [
+     "Half strip",
+     5,
+     ""
+    ],
+    [
+     "Strip",
+     10,
+     ""
+    ],
+    [
+     "Box",
+     100,
+     ""
+    ]
+   ]
+  },
+  {
+   "fn": "unitScaleAt",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    "2026-11-01"
+   ],
+   "out": 20
+  },
+  {
+   "fn": "unitChangedSince",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    "2026-11-01"
+   ],
+   "out": true
+  },
+  {
+   "fn": "unitScaleAt",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    "2026-11-20T10:00:00.000Z"
+   ],
+   "out": 2
+  },
+  {
+   "fn": "unitChangedSince",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    "2026-11-20T10:00:00.000Z"
+   ],
+   "out": true
+  },
+  {
+   "fn": "unitScaleAt",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    "2026-11-22"
+   ],
+   "out": 2
+  },
+  {
+   "fn": "unitChangedSince",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    "2026-11-22"
+   ],
+   "out": true
+  },
+  {
+   "fn": "unitScaleAt",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    "2026-11-26"
+   ],
+   "out": 1
+  },
+  {
+   "fn": "unitChangedSince",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    "2026-11-26"
+   ],
+   "out": false
+  },
+  {
+   "fn": "unitScaleAt",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    ""
+   ],
+   "out": 20
+  },
+  {
+   "fn": "unitChangedSince",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    ""
+   ],
+   "out": true
+  },
+  {
+   "fn": "unitScaleAt",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    null
+   ],
+   "out": 20
+  },
+  {
+   "fn": "unitChangedSince",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-11-20T10:00:00.000Z",
+       "factor": 10
+      },
+      {
+       "at": "2026-11-25T10:00:00.000Z",
+       "factor": 2
+      }
+     ]
+    },
+    null
+   ],
+   "out": true
+  },
+  {
+   "fn": "unitChange",
+   "args": [
+    {
+     "id": "m2",
+     "name": "Panadol",
+     "unit": "Box",
+     "price": 15000,
+     "wholesale": 12000,
+     "cost": 9000,
+     "reorder": 5,
+     "sellAs": "",
+     "packs": [
+      {
+       "name": "Carton",
+       "size": 10,
+       "price": 140000
+      }
+     ]
+    },
+    "Tablet",
+    100,
+    [
+     {
+      "branchId": "main",
+      "batchId": "b1",
+      "qty": 4
+     },
+     {
+      "branchId": "b2",
+      "batchId": null,
+      "qty": 1
+     },
+     {
+      "branchId": "main",
+      "batchId": "b3",
+      "qty": 0
+     }
+    ],
+    [
+     {
+      "id": "b1",
+      "productId": "m2",
+      "cost": 9000
+     },
+     {
+      "id": "b3",
+      "productId": "m2",
+      "cost": 8500
+     },
+     {
+      "id": "x",
+      "productId": "other",
+      "cost": 1
+     }
+    ],
+    0
+   ],
+   "out": {
+    "product": {
+     "id": "m2",
+     "name": "Panadol",
+     "unit": "Tablet",
+     "price": 150,
+     "wholesale": 120,
+     "cost": 90,
+     "reorder": 500,
+     "sellAs": "Box",
+     "packs": [
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 15000,
+       "wholesale": 12000
+      },
+      {
+       "name": "Carton",
+       "size": 1000,
+       "price": 140000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-12-01T09:00:00.000Z",
+       "from": "Box",
+       "to": "Tablet",
+       "factor": 100,
+       "by": "Ann"
+      }
+     ]
+    },
+    "moves": [
+     {
+      "productId": "m2",
+      "batchId": "b1",
+      "branchId": "main",
+      "qty": 396,
+      "type": "Unit change",
+      "note": "1 Box = 100 Tablet"
+     },
+     {
+      "productId": "m2",
+      "batchId": null,
+      "branchId": "b2",
+      "qty": 99,
+      "type": "Unit change",
+      "note": "1 Box = 100 Tablet"
+     }
+    ],
+    "batches": [
+     {
+      "id": "b1",
+      "productId": "m2",
+      "cost": 90
+     },
+     {
+      "id": "b3",
+      "productId": "m2",
+      "cost": 85
+     }
+    ]
+   }
+  },
+  {
+   "fn": "unitChange",
+   "args": [
+    {
+     "id": "m2",
+     "name": "Panadol",
+     "unit": "Box",
+     "price": 15000,
+     "wholesale": 12000,
+     "cost": 9000,
+     "reorder": 5,
+     "sellAs": "",
+     "packs": [
+      {
+       "name": "Carton",
+       "size": 10,
+       "price": 140000
+      }
+     ]
+    },
+    "Strip",
+    10,
+    [
+     {
+      "branchId": "main",
+      "batchId": "b1",
+      "qty": 4
+     },
+     {
+      "branchId": "b2",
+      "batchId": null,
+      "qty": 1
+     },
+     {
+      "branchId": "main",
+      "batchId": "b3",
+      "qty": 0
+     }
+    ],
+    [
+     {
+      "id": "b1",
+      "productId": "m2",
+      "cost": 9000
+     },
+     {
+      "id": "b3",
+      "productId": "m2",
+      "cost": 8500
+     },
+     {
+      "id": "x",
+      "productId": "other",
+      "cost": 1
+     }
+    ],
+    2
+   ],
+   "out": {
+    "product": {
+     "id": "m2",
+     "name": "Panadol",
+     "unit": "Strip",
+     "price": 1500,
+     "wholesale": 1200,
+     "cost": 900,
+     "reorder": 50,
+     "sellAs": "Box",
+     "packs": [
+      {
+       "name": "Box",
+       "size": 10,
+       "price": 15000,
+       "wholesale": 12000
+      },
+      {
+       "name": "Carton",
+       "size": 100,
+       "price": 140000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-12-01T09:00:00.000Z",
+       "from": "Box",
+       "to": "Strip",
+       "factor": 10,
+       "by": "Ann"
+      }
+     ]
+    },
+    "moves": [
+     {
+      "productId": "m2",
+      "batchId": "b1",
+      "branchId": "main",
+      "qty": 36,
+      "type": "Unit change",
+      "note": "1 Box = 10 Strip"
+     },
+     {
+      "productId": "m2",
+      "batchId": null,
+      "branchId": "b2",
+      "qty": 9,
+      "type": "Unit change",
+      "note": "1 Box = 10 Strip"
+     }
+    ],
+    "batches": [
+     {
+      "id": "b1",
+      "productId": "m2",
+      "cost": 900
+     },
+     {
+      "id": "b3",
+      "productId": "m2",
+      "cost": 850
+     }
+    ]
+   }
+  },
+  {
+   "fn": "unitChange",
+   "args": [
+    {
+     "id": "m2",
+     "name": "Panadol",
+     "unit": "Box",
+     "price": 15000,
+     "wholesale": 12000,
+     "cost": 9000,
+     "reorder": 5,
+     "sellAs": "",
+     "packs": [
+      {
+       "name": "Carton",
+       "size": 10,
+       "price": 140000
+      }
+     ]
+    },
+    "Box",
+    10,
+    [
+     {
+      "branchId": "main",
+      "batchId": "b1",
+      "qty": 4
+     },
+     {
+      "branchId": "b2",
+      "batchId": null,
+      "qty": 1
+     },
+     {
+      "branchId": "main",
+      "batchId": "b3",
+      "qty": 0
+     }
+    ],
+    [
+     {
+      "id": "b1",
+      "productId": "m2",
+      "cost": 9000
+     },
+     {
+      "id": "b3",
+      "productId": "m2",
+      "cost": 8500
+     },
+     {
+      "id": "x",
+      "productId": "other",
+      "cost": 1
+     }
+    ],
+    0
+   ],
+   "error": "It is already counted in Boxs"
+  },
+  {
+   "fn": "unitChange",
+   "args": [
+    {
+     "id": "m2",
+     "name": "Panadol",
+     "unit": "Box",
+     "price": 15000,
+     "wholesale": 12000,
+     "cost": 9000,
+     "reorder": 5,
+     "sellAs": "",
+     "packs": [
+      {
+       "name": "Carton",
+       "size": 10,
+       "price": 140000
+      }
+     ]
+    },
+    "Tablet",
+    1,
+    [
+     {
+      "branchId": "main",
+      "batchId": "b1",
+      "qty": 4
+     },
+     {
+      "branchId": "b2",
+      "batchId": null,
+      "qty": 1
+     },
+     {
+      "branchId": "main",
+      "batchId": "b3",
+      "qty": 0
+     }
+    ],
+    [
+     {
+      "id": "b1",
+      "productId": "m2",
+      "cost": 9000
+     },
+     {
+      "id": "b3",
+      "productId": "m2",
+      "cost": 8500
+     },
+     {
+      "id": "x",
+      "productId": "other",
+      "cost": 1
+     }
+    ],
+    0
+   ],
+   "error": "The factor is a whole number, 2 or more (1 old unit = how many new ones)"
+  },
+  {
+   "fn": "unitChange",
+   "args": [
+    {
+     "id": "m2",
+     "name": "Panadol",
+     "unit": "Box",
+     "price": 15000,
+     "wholesale": 12000,
+     "cost": 9000,
+     "reorder": 5,
+     "sellAs": "",
+     "packs": [
+      {
+       "name": "Carton",
+       "size": 10,
+       "price": 140000
+      }
+     ]
+    },
+    "",
+    10,
+    [
+     {
+      "branchId": "main",
+      "batchId": "b1",
+      "qty": 4
+     },
+     {
+      "branchId": "b2",
+      "batchId": null,
+      "qty": 1
+     },
+     {
+      "branchId": "main",
+      "batchId": "b3",
+      "qty": 0
+     }
+    ],
+    [
+     {
+      "id": "b1",
+      "productId": "m2",
+      "cost": 9000
+     },
+     {
+      "id": "b3",
+      "productId": "m2",
+      "cost": 8500
+     },
+     {
+      "id": "x",
+      "productId": "other",
+      "cost": 1
+     }
+    ],
+    0
+   ],
+   "error": "Name the new unit"
+  },
+  {
+   "fn": "unitChange",
+   "args": [
+    {
+     "id": "m2",
+     "name": "Panadol",
+     "unit": "Box",
+     "price": 15000,
+     "wholesale": 12000,
+     "cost": 9000,
+     "reorder": 5,
+     "sellAs": "",
+     "packs": [
+      {
+       "name": "Carton",
+       "size": 10,
+       "price": 140000
+      }
+     ]
+    },
+    "Tablet",
+    2.5,
+    [
+     {
+      "branchId": "main",
+      "batchId": "b1",
+      "qty": 4
+     },
+     {
+      "branchId": "b2",
+      "batchId": null,
+      "qty": 1
+     },
+     {
+      "branchId": "main",
+      "batchId": "b3",
+      "qty": 0
+     }
+    ],
+    [
+     {
+      "id": "b1",
+      "productId": "m2",
+      "cost": 9000
+     },
+     {
+      "id": "b3",
+      "productId": "m2",
+      "cost": 8500
+     },
+     {
+      "id": "x",
+      "productId": "other",
+      "cost": 1
+     }
+    ],
+    0
+   ],
+   "error": "The factor is a whole number, 2 or more (1 old unit = how many new ones)"
+  },
+  {
+   "fn": "unitChange",
+   "args": [
+    {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Tablet",
+     "price": 500,
+     "wholesale": 400,
+     "cost": 250,
+     "reorder": 30,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Strip",
+       "size": 10,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 100,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ]
+    },
+    "Half tablet",
+    2,
+    [],
+    [],
+    0
+   ],
+   "out": {
+    "product": {
+     "id": "m1",
+     "name": "Amoxil 500",
+     "unit": "Half tablet",
+     "price": 250,
+     "wholesale": 200,
+     "cost": 125,
+     "reorder": 60,
+     "stock": 200,
+     "packs": [
+      {
+       "name": "Tablet",
+       "size": 2,
+       "price": 500,
+       "wholesale": 400
+      },
+      {
+       "name": "Strip",
+       "size": 20,
+       "price": 4500
+      },
+      {
+       "name": "Box",
+       "size": 200,
+       "price": 40000,
+       "wholesale": 35000
+      }
+     ],
+     "unitChanges": [
+      {
+       "at": "2026-12-01T09:00:00.000Z",
+       "from": "Tablet",
+       "to": "Half tablet",
+       "factor": 2,
+       "by": ""
+      }
+     ]
+    },
+    "moves": [],
+    "batches": []
+   }
+  },
+  {
+   "fn": "tendersOf",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "Cash"
+    }
+   ],
+   "out": [
+    {
+     "method": "Cash",
+     "type": "cash",
+     "amount": 10000
+    }
+   ]
+  },
+  {
+   "fn": "cashOf",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "Cash"
+    }
+   ],
+   "out": 10000
+  },
+  {
+   "fn": "totalByMethod",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "Cash"
+    }
+   ],
+   "out": [
+    [
+     "Cash",
+     10000
+    ]
+   ]
+  },
+  {
+   "fn": "payLabel",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "Cash"
+    }
+   ],
+   "out": "Cash"
+  },
+  {
+   "fn": "paidWith",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "Cash"
+    },
+    "Cash"
+   ],
+   "out": true
+  },
+  {
+   "fn": "isReturn",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "Cash"
+    }
+   ],
+   "out": false
+  },
+  {
+   "fn": "tendersOf",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 4000,
+     "payment": "Credit"
+    }
+   ],
+   "out": [
+    {
+     "method": "Cash",
+     "type": "cash",
+     "amount": 4000
+    }
+   ]
+  },
+  {
+   "fn": "cashOf",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 4000,
+     "payment": "Credit"
+    }
+   ],
+   "out": 4000
+  },
+  {
+   "fn": "totalByMethod",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 4000,
+     "payment": "Credit"
+    }
+   ],
+   "out": [
+    [
+     "Credit",
+     10000
+    ]
+   ]
+  },
+  {
+   "fn": "payLabel",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 4000,
+     "payment": "Credit"
+    }
+   ],
+   "out": "Credit"
+  },
+  {
+   "fn": "paidWith",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 4000,
+     "payment": "Credit"
+    },
+    "Cash"
+   ],
+   "out": false
+  },
+  {
+   "fn": "isReturn",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 4000,
+     "payment": "Credit"
+    }
+   ],
+   "out": false
+  },
+  {
+   "fn": "tendersOf",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "MTN MoMo",
+     "bankId": "bk1"
+    }
+   ],
+   "out": [
+    {
+     "method": "MTN MoMo",
+     "type": "other",
+     "amount": 10000,
+     "bankId": "bk1"
+    }
+   ]
+  },
+  {
+   "fn": "cashOf",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "MTN MoMo",
+     "bankId": "bk1"
+    }
+   ],
+   "out": 0
+  },
+  {
+   "fn": "totalByMethod",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "MTN MoMo",
+     "bankId": "bk1"
+    }
+   ],
+   "out": [
+    [
+     "MTN MoMo",
+     10000
+    ]
+   ]
+  },
+  {
+   "fn": "payLabel",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "MTN MoMo",
+     "bankId": "bk1"
+    }
+   ],
+   "out": "MTN MoMo"
+  },
+  {
+   "fn": "paidWith",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "MTN MoMo",
+     "bankId": "bk1"
+    },
+    "Cash"
+   ],
+   "out": false
+  },
+  {
+   "fn": "isReturn",
+   "args": [
+    {
+     "total": 10000,
+     "paid": 10000,
+     "payment": "MTN MoMo",
+     "bankId": "bk1"
+    }
+   ],
+   "out": false
+  },
+  {
+   "fn": "tendersOf",
+   "args": [
+    {
+     "total": 10000
+    }
+   ],
+   "out": [
+    {
+     "method": "Cash",
+     "type": "cash",
+     "amount": 10000
+    }
+   ]
+  },
+  {
+   "fn": "cashOf",
+   "args": [
+    {
+     "total": 10000
+    }
+   ],
+   "out": 10000
+  },
+  {
+   "fn": "totalByMethod",
+   "args": [
+    {
+     "total": 10000
+    }
+   ],
+   "out": [
+    [
+     "Cash",
+     10000
+    ]
+   ]
+  },
+  {
+   "fn": "payLabel",
+   "args": [
+    {
+     "total": 10000
+    }
+   ],
+   "out": ""
+  },
+  {
+   "fn": "paidWith",
+   "args": [
+    {
+     "total": 10000
+    },
+    "Cash"
+   ],
+   "out": false
+  },
+  {
+   "fn": "isReturn",
+   "args": [
+    {
+     "total": 10000
+    }
+   ],
+   "out": false
+  },
+  {
+   "fn": "tendersOf",
+   "args": [
+    {
+     "total": 0,
+     "paid": 0,
+     "payment": "Cash"
+    }
+   ],
+   "out": []
+  },
+  {
+   "fn": "cashOf",
+   "args": [
+    {
+     "total": 0,
+     "paid": 0,
+     "payment": "Cash"
+    }
+   ],
+   "out": 0
+  },
+  {
+   "fn": "totalByMethod",
+   "args": [
+    {
+     "total": 0,
+     "paid": 0,
+     "payment": "Cash"
+    }
+   ],
+   "out": [
+    [
+     "Cash",
+     0
+    ]
+   ]
+  },
+  {
+   "fn": "payLabel",
+   "args": [
+    {
+     "total": 0,
+     "paid": 0,
+     "payment": "Cash"
+    }
+   ],
+   "out": "Cash"
+  },
+  {
+   "fn": "paidWith",
+   "args": [
+    {
+     "total": 0,
+     "paid": 0,
+     "payment": "Cash"
+    },
+    "Cash"
+   ],
+   "out": true
+  },
+  {
+   "fn": "isReturn",
+   "args": [
+    {
+     "total": 0,
+     "paid": 0,
+     "payment": "Cash"
+    }
+   ],
+   "out": false
+  },
+  {
+   "fn": "tendersOf",
+   "args": [
+    {
+     "total": 12000,
+     "payment": "Split",
+     "paid": 9000,
+     "bankId": "bk0",
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": 5000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": 4000,
+       "bankId": "bk2"
+      },
+      {
+       "method": "Credit",
+       "type": "credit",
+       "amount": 3000
+      }
+     ]
+    }
+   ],
+   "out": [
+    {
+     "method": "Cash",
+     "type": "cash",
+     "amount": 5000,
+     "bankId": "bk0"
+    },
+    {
+     "method": "Card",
+     "type": "other",
+     "amount": 4000,
+     "bankId": "bk2"
+    }
+   ]
+  },
+  {
+   "fn": "cashOf",
+   "args": [
+    {
+     "total": 12000,
+     "payment": "Split",
+     "paid": 9000,
+     "bankId": "bk0",
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": 5000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": 4000,
+       "bankId": "bk2"
+      },
+      {
+       "method": "Credit",
+       "type": "credit",
+       "amount": 3000
+      }
+     ]
+    }
+   ],
+   "out": 5000
+  },
+  {
+   "fn": "totalByMethod",
+   "args": [
+    {
+     "total": 12000,
+     "payment": "Split",
+     "paid": 9000,
+     "bankId": "bk0",
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": 5000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": 4000,
+       "bankId": "bk2"
+      },
+      {
+       "method": "Credit",
+       "type": "credit",
+       "amount": 3000
+      }
+     ]
+    }
+   ],
+   "out": [
+    [
+     "Cash",
+     5000
+    ],
+    [
+     "Card",
+     4000
+    ],
+    [
+     "Credit",
+     3000
+    ]
+   ]
+  },
+  {
+   "fn": "payLabel",
+   "args": [
+    {
+     "total": 12000,
+     "payment": "Split",
+     "paid": 9000,
+     "bankId": "bk0",
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": 5000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": 4000,
+       "bankId": "bk2"
+      },
+      {
+       "method": "Credit",
+       "type": "credit",
+       "amount": 3000
+      }
+     ]
+    }
+   ],
+   "out": "Cash + Card + Credit"
+  },
+  {
+   "fn": "paidWith",
+   "args": [
+    {
+     "total": 12000,
+     "payment": "Split",
+     "paid": 9000,
+     "bankId": "bk0",
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": 5000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": 4000,
+       "bankId": "bk2"
+      },
+      {
+       "method": "Credit",
+       "type": "credit",
+       "amount": 3000
+      }
+     ]
+    },
+    "Cash"
+   ],
+   "out": true
+  },
+  {
+   "fn": "isReturn",
+   "args": [
+    {
+     "total": 12000,
+     "payment": "Split",
+     "paid": 9000,
+     "bankId": "bk0",
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": 5000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": 4000,
+       "bankId": "bk2"
+      },
+      {
+       "method": "Credit",
+       "type": "credit",
+       "amount": 3000
+      }
+     ]
+    }
+   ],
+   "out": false
+  },
+  {
+   "fn": "tendersOf",
+   "args": [
+    {
+     "total": 15000,
+     "payment": "Split",
+     "paid": 8000,
+     "insurance": {
+      "insurer": "Jubilee"
+     },
+     "payments": [
+      {
+       "method": "Cash",
+       "amount": 5000
+      },
+      {
+       "method": "Airtel",
+       "type": "momo",
+       "amount": 3000
+      }
+     ]
+    }
+   ],
+   "out": [
+    {
+     "method": "Cash",
+     "type": "cash",
+     "amount": 5000
+    },
+    {
+     "method": "Airtel",
+     "type": "momo",
+     "amount": 3000
+    }
+   ]
+  },
+  {
+   "fn": "cashOf",
+   "args": [
+    {
+     "total": 15000,
+     "payment": "Split",
+     "paid": 8000,
+     "insurance": {
+      "insurer": "Jubilee"
+     },
+     "payments": [
+      {
+       "method": "Cash",
+       "amount": 5000
+      },
+      {
+       "method": "Airtel",
+       "type": "momo",
+       "amount": 3000
+      }
+     ]
+    }
+   ],
+   "out": 5000
+  },
+  {
+   "fn": "totalByMethod",
+   "args": [
+    {
+     "total": 15000,
+     "payment": "Split",
+     "paid": 8000,
+     "insurance": {
+      "insurer": "Jubilee"
+     },
+     "payments": [
+      {
+       "method": "Cash",
+       "amount": 5000
+      },
+      {
+       "method": "Airtel",
+       "type": "momo",
+       "amount": 3000
+      }
+     ]
+    }
+   ],
+   "out": [
+    [
+     "Cash",
+     5000
+    ],
+    [
+     "Airtel",
+     3000
+    ],
+    [
+     "Jubilee",
+     7000
+    ]
+   ]
+  },
+  {
+   "fn": "payLabel",
+   "args": [
+    {
+     "total": 15000,
+     "payment": "Split",
+     "paid": 8000,
+     "insurance": {
+      "insurer": "Jubilee"
+     },
+     "payments": [
+      {
+       "method": "Cash",
+       "amount": 5000
+      },
+      {
+       "method": "Airtel",
+       "type": "momo",
+       "amount": 3000
+      }
+     ]
+    }
+   ],
+   "out": "Cash + Airtel"
+  },
+  {
+   "fn": "paidWith",
+   "args": [
+    {
+     "total": 15000,
+     "payment": "Split",
+     "paid": 8000,
+     "insurance": {
+      "insurer": "Jubilee"
+     },
+     "payments": [
+      {
+       "method": "Cash",
+       "amount": 5000
+      },
+      {
+       "method": "Airtel",
+       "type": "momo",
+       "amount": 3000
+      }
+     ]
+    },
+    "Cash"
+   ],
+   "out": true
+  },
+  {
+   "fn": "isReturn",
+   "args": [
+    {
+     "total": 15000,
+     "payment": "Split",
+     "paid": 8000,
+     "insurance": {
+      "insurer": "Jubilee"
+     },
+     "payments": [
+      {
+       "method": "Cash",
+       "amount": 5000
+      },
+      {
+       "method": "Airtel",
+       "type": "momo",
+       "amount": 3000
+      }
+     ]
+    }
+   ],
+   "out": false
+  },
+  {
+   "fn": "tendersOf",
+   "args": [
+    {
+     "total": -3000,
+     "paid": -3000,
+     "payment": "Cash",
+     "returnOf": "s1"
+    }
+   ],
+   "out": [
+    {
+     "method": "Cash",
+     "type": "cash",
+     "amount": -3000
+    }
+   ]
+  },
+  {
+   "fn": "cashOf",
+   "args": [
+    {
+     "total": -3000,
+     "paid": -3000,
+     "payment": "Cash",
+     "returnOf": "s1"
+    }
+   ],
+   "out": -3000
+  },
+  {
+   "fn": "totalByMethod",
+   "args": [
+    {
+     "total": -3000,
+     "paid": -3000,
+     "payment": "Cash",
+     "returnOf": "s1"
+    }
+   ],
+   "out": [
+    [
+     "Cash",
+     -3000
+    ]
+   ]
+  },
+  {
+   "fn": "payLabel",
+   "args": [
+    {
+     "total": -3000,
+     "paid": -3000,
+     "payment": "Cash",
+     "returnOf": "s1"
+    }
+   ],
+   "out": "Cash"
+  },
+  {
+   "fn": "paidWith",
+   "args": [
+    {
+     "total": -3000,
+     "paid": -3000,
+     "payment": "Cash",
+     "returnOf": "s1"
+    },
+    "Cash"
+   ],
+   "out": true
+  },
+  {
+   "fn": "isReturn",
+   "args": [
+    {
+     "total": -3000,
+     "paid": -3000,
+     "payment": "Cash",
+     "returnOf": "s1"
+    }
+   ],
+   "out": true
+  },
+  {
+   "fn": "tendersOf",
+   "args": [
+    {
+     "total": -5000,
+     "payment": "Split",
+     "returnOf": "s2",
+     "paid": -5000,
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": -2000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": -3000
+      }
+     ]
+    }
+   ],
+   "out": [
+    {
+     "method": "Cash",
+     "type": "cash",
+     "amount": -2000
+    },
+    {
+     "method": "Card",
+     "type": "other",
+     "amount": -3000
+    }
+   ]
+  },
+  {
+   "fn": "cashOf",
+   "args": [
+    {
+     "total": -5000,
+     "payment": "Split",
+     "returnOf": "s2",
+     "paid": -5000,
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": -2000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": -3000
+      }
+     ]
+    }
+   ],
+   "out": -2000
+  },
+  {
+   "fn": "totalByMethod",
+   "args": [
+    {
+     "total": -5000,
+     "payment": "Split",
+     "returnOf": "s2",
+     "paid": -5000,
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": -2000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": -3000
+      }
+     ]
+    }
+   ],
+   "out": [
+    [
+     "Cash",
+     -2000
+    ],
+    [
+     "Card",
+     -3000
+    ]
+   ]
+  },
+  {
+   "fn": "payLabel",
+   "args": [
+    {
+     "total": -5000,
+     "payment": "Split",
+     "returnOf": "s2",
+     "paid": -5000,
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": -2000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": -3000
+      }
+     ]
+    }
+   ],
+   "out": "Cash + Card"
+  },
+  {
+   "fn": "paidWith",
+   "args": [
+    {
+     "total": -5000,
+     "payment": "Split",
+     "returnOf": "s2",
+     "paid": -5000,
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": -2000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": -3000
+      }
+     ]
+    },
+    "Cash"
+   ],
+   "out": true
+  },
+  {
+   "fn": "isReturn",
+   "args": [
+    {
+     "total": -5000,
+     "payment": "Split",
+     "returnOf": "s2",
+     "paid": -5000,
+     "payments": [
+      {
+       "method": "Cash",
+       "type": "cash",
+       "amount": -2000
+      },
+      {
+       "method": "Card",
+       "type": "other",
+       "amount": -3000
+      }
+     ]
+    }
+   ],
+   "out": true
+  },
+  {
+   "fn": "byMethod",
+   "args": [
+    [
+     {
+      "total": 10000,
+      "paid": 10000,
+      "payment": "Cash"
+     },
+     {
+      "total": 10000,
+      "paid": 4000,
+      "payment": "Credit"
+     },
+     {
+      "total": 10000,
+      "paid": 10000,
+      "payment": "MTN MoMo",
+      "bankId": "bk1"
+     },
+     {
+      "total": 10000
+     },
+     {
+      "total": 0,
+      "paid": 0,
+      "payment": "Cash"
+     },
+     {
+      "total": 12000,
+      "payment": "Split",
+      "paid": 9000,
+      "bankId": "bk0",
+      "payments": [
+       {
+        "method": "Cash",
+        "type": "cash",
+        "amount": 5000
+       },
+       {
+        "method": "Card",
+        "type": "other",
+        "amount": 4000,
+        "bankId": "bk2"
+       },
+       {
+        "method": "Credit",
+        "type": "credit",
+        "amount": 3000
+       }
+      ]
+     },
+     {
+      "total": 15000,
+      "payment": "Split",
+      "paid": 8000,
+      "insurance": {
+       "insurer": "Jubilee"
+      },
+      "payments": [
+       {
+        "method": "Cash",
+        "amount": 5000
+       },
+       {
+        "method": "Airtel",
+        "type": "momo",
+        "amount": 3000
+       }
+      ]
+     },
+     {
+      "total": -3000,
+      "paid": -3000,
+      "payment": "Cash",
+      "returnOf": "s1"
+     },
+     {
+      "total": -5000,
+      "payment": "Split",
+      "returnOf": "s2",
+      "paid": -5000,
+      "payments": [
+       {
+        "method": "Cash",
+        "type": "cash",
+        "amount": -2000
+       },
+       {
+        "method": "Card",
+        "type": "other",
+        "amount": -3000
+       }
+      ]
+     }
+    ]
+   ],
+   "out": {
+    "Cash": 29000,
+    "MTN MoMo": 10000,
+    "Card": 1000,
+    "Airtel": 3000
+   }
+  },
+  {
+   "fn": "settleSplit",
+   "args": [
+    [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": "6000"
+     },
+     {
+      "method": "Card",
+      "type": "other",
+      "amount": 5000,
+      "bankId": "b1"
+     }
+    ],
+    10000,
+    0
+   ],
+   "out": {
+    "ok": true,
+    "payments": [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 5000
+     },
+     {
+      "method": "Card",
+      "type": "other",
+      "amount": 5000,
+      "bankId": "b1"
+     }
+    ],
+    "paid": 10000,
+    "tendered": 11000,
+    "change": 1000,
+    "credit": 0
+   }
+  },
+  {
+   "fn": "settleSplit",
+   "args": [
+    [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 3000
+     },
+     {
+      "method": "Card",
+      "type": "other",
+      "amount": 5000
+     }
+    ],
+    10000,
+    0
+   ],
+   "out": {
+    "ok": false,
+    "error": "UGX 2000 still to pay",
+    "payments": [],
+    "paid": 0,
+    "tendered": 0,
+    "change": 0,
+    "credit": 0
+   }
+  },
+  {
+   "fn": "settleSplit",
+   "args": [
+    [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 1000
+     },
+     {
+      "method": "Card",
+      "type": "other",
+      "amount": 12000
+     }
+    ],
+    10000,
+    0
+   ],
+   "out": {
+    "ok": false,
+    "error": "Only cash can be more than what is due (the change comes from it)",
+    "payments": [],
+    "paid": 0,
+    "tendered": 0,
+    "change": 0,
+    "credit": 0
+   }
+  },
+  {
+   "fn": "settleSplit",
+   "args": [
+    [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 10000
+     }
+    ],
+    10000,
+    0
+   ],
+   "out": {
+    "ok": false,
+    "error": "Enter at least two parts, or choose one payment method",
+    "payments": [],
+    "paid": 0,
+    "tendered": 0,
+    "change": 0,
+    "credit": 0
+   }
+  },
+  {
+   "fn": "settleSplit",
+   "args": [
+    [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": -1
+     },
+     {
+      "method": "Card",
+      "type": "other",
+      "amount": 5000
+     }
+    ],
+    4000,
+    0
+   ],
+   "out": {
+    "ok": false,
+    "error": "A part of the payment is less than 0",
+    "payments": [],
+    "paid": 0,
+    "tendered": 0,
+    "change": 0,
+    "credit": 0
+   }
+  },
+  {
+   "fn": "settleSplit",
+   "args": [
+    [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 2000
+     },
+     {
+      "method": "Credit",
+      "type": "credit",
+      "amount": 8000,
+      "bankId": "x"
+     }
+    ],
+    10000,
+    0
+   ],
+   "out": {
+    "ok": true,
+    "payments": [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 2000
+     },
+     {
+      "method": "Credit",
+      "type": "credit",
+      "amount": 8000
+     }
+    ],
+    "paid": 2000,
+    "tendered": 2000,
+    "change": 0,
+    "credit": 8000
+   }
+  },
+  {
+   "fn": "settleSplit",
+   "args": [
+    [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 2000
+     },
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 1500
+     },
+     {
+      "method": "MoMo",
+      "type": "momo",
+      "amount": 7000,
+      "ref": "TX-123"
+     }
+    ],
+    10000,
+    0
+   ],
+   "out": {
+    "ok": true,
+    "payments": [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 2000
+     },
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 1000
+     },
+     {
+      "method": "MoMo",
+      "type": "momo",
+      "amount": 7000,
+      "ref": "TX-123"
+     }
+    ],
+    "paid": 10000,
+    "tendered": 10500,
+    "change": 500,
+    "credit": 0
+   }
+  },
+  {
+   "fn": "settleSplit",
+   "args": [
+    [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 10.555
+     },
+     {
+      "method": "Card",
+      "type": "other",
+      "amount": "5.1"
+     }
+    ],
+    15.5,
+    2
+   ],
+   "out": {
+    "ok": true,
+    "payments": [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": 10.4
+     },
+     {
+      "method": "Card",
+      "type": "other",
+      "amount": 5.1
+     }
+    ],
+    "paid": 15.5,
+    "tendered": 15.66,
+    "change": 0.16,
+    "credit": 0
+   }
+  },
+  {
+   "fn": "settleSplit",
+   "args": [
+    [
+     {
+      "method": "Cash",
+      "type": "cash",
+      "amount": ""
+     },
+     {
+      "method": "Card",
+      "type": "other",
+      "amount": 5000
+     },
+     {
+      "method": "MoMo",
+      "type": "momo",
+      "amount": 5000
+     }
+    ],
+    10000,
+    0
+   ],
+   "out": {
+    "ok": true,
+    "payments": [
+     {
+      "method": "Card",
+      "type": "other",
+      "amount": 5000
+     },
+     {
+      "method": "MoMo",
+      "type": "momo",
+      "amount": 5000
+     }
+    ],
+    "paid": 10000,
+    "tendered": 10000,
+    "change": 0,
+    "credit": 0
+   }
+  },
+  {
+   "fn": "shiftCash",
+   "args": [
+    {
+     "sales": [
+      {
+       "id": "s1",
+       "cashier": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T08:10:00Z",
+       "total": 10000,
+       "paid": 10000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s2",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:00:00Z",
+       "total": 12000,
+       "payment": "Split",
+       "paid": 9000,
+       "payments": [
+        {
+         "method": "Cash",
+         "type": "cash",
+         "amount": 5000
+        },
+        {
+         "method": "Card",
+         "type": "other",
+         "amount": 4000
+        },
+        {
+         "method": "Credit",
+         "type": "credit",
+         "amount": 3000
+        }
+       ]
+      },
+      {
+       "id": "s3",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:30:00Z",
+       "total": 4000,
+       "paid": 4000,
+       "payment": "Cash",
+       "status": "refunded",
+       "refundedBy": "Ann",
+       "refundedAt": "2026-12-01T10:00:00Z"
+      },
+      {
+       "id": "s4",
+       "cashier": "Ann",
+       "date": "2026-12-01T11:00:00Z",
+       "total": -2000,
+       "paid": -2000,
+       "payment": "Cash",
+       "returnOf": "s1"
+      },
+      {
+       "id": "s5",
+       "cashier": "Ben",
+       "date": "2026-12-01T11:30:00Z",
+       "total": 7000,
+       "paid": 7000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s6",
+       "cashier": "Ann",
+       "branchId": "b2",
+       "date": "2026-12-01T11:40:00Z",
+       "total": 9000,
+       "paid": 9000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s7",
+       "cashier": "Ann",
+       "date": "2026-12-02T08:00:00Z",
+       "total": 1000,
+       "paid": 1000,
+       "payment": "Cash"
+      }
+     ],
+     "payments": [
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 1500
+      },
+      {
+       "kind": "supplier",
+       "by": "Ann",
+       "date": "2026-12-01T10:30:00Z",
+       "amount": 800
+      },
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 999,
+       "bankId": "bank1"
+      },
+      {
+       "kind": "insurer",
+       "by": "Ben",
+       "date": "2026-12-01",
+       "amount": 300,
+       "branchId": "b2"
+      }
+     ],
+     "expenses": [
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 600
+      },
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 50,
+       "bankId": "cash-drawer",
+       "branchId": "b2"
+      }
+     ],
+     "cashMoves": [
+      {
+       "kind": "in",
+       "amount": 2000,
+       "shiftId": "sh1",
+       "user": "Ann",
+       "date": "2026-12-01T08:00:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 700,
+       "user": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T10:40:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 400,
+       "shiftId": "other",
+       "user": "Ann",
+       "date": "2026-12-01T10:41:00Z"
+      }
+     ]
+    },
+    {
+     "id": "sh1",
+     "user": "Ann",
+     "openedAt": "2026-12-01T08:00:00Z",
+     "float": 20000
+    },
+    "2026-12-01T23:59:00Z"
+   ],
+   "out": {
+    "float": 20000,
+    "sales": 19000,
+    "refunds": 4000,
+    "returns": 2000,
+    "debts": 1500,
+    "paidIn": 2000,
+    "paidOut": 700,
+    "spent": 1400,
+    "expected": 34400
+   }
+  },
+  {
+   "fn": "shiftCash",
+   "args": [
+    {
+     "sales": [
+      {
+       "id": "s1",
+       "cashier": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T08:10:00Z",
+       "total": 10000,
+       "paid": 10000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s2",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:00:00Z",
+       "total": 12000,
+       "payment": "Split",
+       "paid": 9000,
+       "payments": [
+        {
+         "method": "Cash",
+         "type": "cash",
+         "amount": 5000
+        },
+        {
+         "method": "Card",
+         "type": "other",
+         "amount": 4000
+        },
+        {
+         "method": "Credit",
+         "type": "credit",
+         "amount": 3000
+        }
+       ]
+      },
+      {
+       "id": "s3",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:30:00Z",
+       "total": 4000,
+       "paid": 4000,
+       "payment": "Cash",
+       "status": "refunded",
+       "refundedBy": "Ann",
+       "refundedAt": "2026-12-01T10:00:00Z"
+      },
+      {
+       "id": "s4",
+       "cashier": "Ann",
+       "date": "2026-12-01T11:00:00Z",
+       "total": -2000,
+       "paid": -2000,
+       "payment": "Cash",
+       "returnOf": "s1"
+      },
+      {
+       "id": "s5",
+       "cashier": "Ben",
+       "date": "2026-12-01T11:30:00Z",
+       "total": 7000,
+       "paid": 7000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s6",
+       "cashier": "Ann",
+       "branchId": "b2",
+       "date": "2026-12-01T11:40:00Z",
+       "total": 9000,
+       "paid": 9000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s7",
+       "cashier": "Ann",
+       "date": "2026-12-02T08:00:00Z",
+       "total": 1000,
+       "paid": 1000,
+       "payment": "Cash"
+      }
+     ],
+     "payments": [
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 1500
+      },
+      {
+       "kind": "supplier",
+       "by": "Ann",
+       "date": "2026-12-01T10:30:00Z",
+       "amount": 800
+      },
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 999,
+       "bankId": "bank1"
+      },
+      {
+       "kind": "insurer",
+       "by": "Ben",
+       "date": "2026-12-01",
+       "amount": 300,
+       "branchId": "b2"
+      }
+     ],
+     "expenses": [
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 600
+      },
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 50,
+       "bankId": "cash-drawer",
+       "branchId": "b2"
+      }
+     ],
+     "cashMoves": [
+      {
+       "kind": "in",
+       "amount": 2000,
+       "shiftId": "sh1",
+       "user": "Ann",
+       "date": "2026-12-01T08:00:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 700,
+       "user": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T10:40:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 400,
+       "shiftId": "other",
+       "user": "Ann",
+       "date": "2026-12-01T10:41:00Z"
+      }
+     ]
+    },
+    {
+     "id": "sh1",
+     "user": "Ann",
+     "openedAt": "2026-12-01T08:00:00Z",
+     "float": 20000
+    },
+    "2026-12-01T10:15:00Z"
+   ],
+   "out": {
+    "float": 20000,
+    "sales": 19000,
+    "refunds": 4000,
+    "returns": 0,
+    "debts": 1500,
+    "paidIn": 2000,
+    "paidOut": 0,
+    "spent": 600,
+    "expected": 37900
+   }
+  },
+  {
+   "fn": "shiftCash",
+   "args": [
+    {
+     "sales": [
+      {
+       "id": "s1",
+       "cashier": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T08:10:00Z",
+       "total": 10000,
+       "paid": 10000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s2",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:00:00Z",
+       "total": 12000,
+       "payment": "Split",
+       "paid": 9000,
+       "payments": [
+        {
+         "method": "Cash",
+         "type": "cash",
+         "amount": 5000
+        },
+        {
+         "method": "Card",
+         "type": "other",
+         "amount": 4000
+        },
+        {
+         "method": "Credit",
+         "type": "credit",
+         "amount": 3000
+        }
+       ]
+      },
+      {
+       "id": "s3",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:30:00Z",
+       "total": 4000,
+       "paid": 4000,
+       "payment": "Cash",
+       "status": "refunded",
+       "refundedBy": "Ann",
+       "refundedAt": "2026-12-01T10:00:00Z"
+      },
+      {
+       "id": "s4",
+       "cashier": "Ann",
+       "date": "2026-12-01T11:00:00Z",
+       "total": -2000,
+       "paid": -2000,
+       "payment": "Cash",
+       "returnOf": "s1"
+      },
+      {
+       "id": "s5",
+       "cashier": "Ben",
+       "date": "2026-12-01T11:30:00Z",
+       "total": 7000,
+       "paid": 7000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s6",
+       "cashier": "Ann",
+       "branchId": "b2",
+       "date": "2026-12-01T11:40:00Z",
+       "total": 9000,
+       "paid": 9000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s7",
+       "cashier": "Ann",
+       "date": "2026-12-02T08:00:00Z",
+       "total": 1000,
+       "paid": 1000,
+       "payment": "Cash"
+      }
+     ],
+     "payments": [
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 1500
+      },
+      {
+       "kind": "supplier",
+       "by": "Ann",
+       "date": "2026-12-01T10:30:00Z",
+       "amount": 800
+      },
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 999,
+       "bankId": "bank1"
+      },
+      {
+       "kind": "insurer",
+       "by": "Ben",
+       "date": "2026-12-01",
+       "amount": 300,
+       "branchId": "b2"
+      }
+     ],
+     "expenses": [
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 600
+      },
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 50,
+       "bankId": "cash-drawer",
+       "branchId": "b2"
+      }
+     ],
+     "cashMoves": [
+      {
+       "kind": "in",
+       "amount": 2000,
+       "shiftId": "sh1",
+       "user": "Ann",
+       "date": "2026-12-01T08:00:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 700,
+       "user": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T10:40:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 400,
+       "shiftId": "other",
+       "user": "Ann",
+       "date": "2026-12-01T10:41:00Z"
+      }
+     ]
+    },
+    {
+     "id": "sh2",
+     "user": "Ann",
+     "branchId": "b2",
+     "openedAt": "2026-12-01T08:00:00Z",
+     "float": 0
+    },
+    "2026-12-01T23:59:00Z"
+   ],
+   "out": {
+    "float": 0,
+    "sales": 9000,
+    "refunds": 0,
+    "returns": 0,
+    "debts": 1500,
+    "paidIn": 0,
+    "paidOut": 0,
+    "spent": 1450,
+    "expected": 9050
+   }
+  },
+  {
+   "fn": "shiftCash",
+   "args": [
+    {
+     "sales": [
+      {
+       "id": "s1",
+       "cashier": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T08:10:00Z",
+       "total": 10000,
+       "paid": 10000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s2",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:00:00Z",
+       "total": 12000,
+       "payment": "Split",
+       "paid": 9000,
+       "payments": [
+        {
+         "method": "Cash",
+         "type": "cash",
+         "amount": 5000
+        },
+        {
+         "method": "Card",
+         "type": "other",
+         "amount": 4000
+        },
+        {
+         "method": "Credit",
+         "type": "credit",
+         "amount": 3000
+        }
+       ]
+      },
+      {
+       "id": "s3",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:30:00Z",
+       "total": 4000,
+       "paid": 4000,
+       "payment": "Cash",
+       "status": "refunded",
+       "refundedBy": "Ann",
+       "refundedAt": "2026-12-01T10:00:00Z"
+      },
+      {
+       "id": "s4",
+       "cashier": "Ann",
+       "date": "2026-12-01T11:00:00Z",
+       "total": -2000,
+       "paid": -2000,
+       "payment": "Cash",
+       "returnOf": "s1"
+      },
+      {
+       "id": "s5",
+       "cashier": "Ben",
+       "date": "2026-12-01T11:30:00Z",
+       "total": 7000,
+       "paid": 7000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s6",
+       "cashier": "Ann",
+       "branchId": "b2",
+       "date": "2026-12-01T11:40:00Z",
+       "total": 9000,
+       "paid": 9000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s7",
+       "cashier": "Ann",
+       "date": "2026-12-02T08:00:00Z",
+       "total": 1000,
+       "paid": 1000,
+       "payment": "Cash"
+      }
+     ],
+     "payments": [
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 1500
+      },
+      {
+       "kind": "supplier",
+       "by": "Ann",
+       "date": "2026-12-01T10:30:00Z",
+       "amount": 800
+      },
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 999,
+       "bankId": "bank1"
+      },
+      {
+       "kind": "insurer",
+       "by": "Ben",
+       "date": "2026-12-01",
+       "amount": 300,
+       "branchId": "b2"
+      }
+     ],
+     "expenses": [
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 600
+      },
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 50,
+       "bankId": "cash-drawer",
+       "branchId": "b2"
+      }
+     ],
+     "cashMoves": [
+      {
+       "kind": "in",
+       "amount": 2000,
+       "shiftId": "sh1",
+       "user": "Ann",
+       "date": "2026-12-01T08:00:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 700,
+       "user": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T10:40:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 400,
+       "shiftId": "other",
+       "user": "Ann",
+       "date": "2026-12-01T10:41:00Z"
+      }
+     ]
+    },
+    {
+     "id": "sh2",
+     "user": "Ann",
+     "branchId": "b2",
+     "openedAt": "2026-12-01T08:00:00Z",
+     "float": 0
+    },
+    "2026-12-01T10:15:00Z"
+   ],
+   "out": {
+    "float": 0,
+    "sales": 0,
+    "refunds": 0,
+    "returns": 0,
+    "debts": 1500,
+    "paidIn": 0,
+    "paidOut": 0,
+    "spent": 650,
+    "expected": 850
+   }
+  },
+  {
+   "fn": "shiftCash",
+   "args": [
+    {
+     "sales": [
+      {
+       "id": "s1",
+       "cashier": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T08:10:00Z",
+       "total": 10000,
+       "paid": 10000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s2",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:00:00Z",
+       "total": 12000,
+       "payment": "Split",
+       "paid": 9000,
+       "payments": [
+        {
+         "method": "Cash",
+         "type": "cash",
+         "amount": 5000
+        },
+        {
+         "method": "Card",
+         "type": "other",
+         "amount": 4000
+        },
+        {
+         "method": "Credit",
+         "type": "credit",
+         "amount": 3000
+        }
+       ]
+      },
+      {
+       "id": "s3",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:30:00Z",
+       "total": 4000,
+       "paid": 4000,
+       "payment": "Cash",
+       "status": "refunded",
+       "refundedBy": "Ann",
+       "refundedAt": "2026-12-01T10:00:00Z"
+      },
+      {
+       "id": "s4",
+       "cashier": "Ann",
+       "date": "2026-12-01T11:00:00Z",
+       "total": -2000,
+       "paid": -2000,
+       "payment": "Cash",
+       "returnOf": "s1"
+      },
+      {
+       "id": "s5",
+       "cashier": "Ben",
+       "date": "2026-12-01T11:30:00Z",
+       "total": 7000,
+       "paid": 7000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s6",
+       "cashier": "Ann",
+       "branchId": "b2",
+       "date": "2026-12-01T11:40:00Z",
+       "total": 9000,
+       "paid": 9000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s7",
+       "cashier": "Ann",
+       "date": "2026-12-02T08:00:00Z",
+       "total": 1000,
+       "paid": 1000,
+       "payment": "Cash"
+      }
+     ],
+     "payments": [
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 1500
+      },
+      {
+       "kind": "supplier",
+       "by": "Ann",
+       "date": "2026-12-01T10:30:00Z",
+       "amount": 800
+      },
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 999,
+       "bankId": "bank1"
+      },
+      {
+       "kind": "insurer",
+       "by": "Ben",
+       "date": "2026-12-01",
+       "amount": 300,
+       "branchId": "b2"
+      }
+     ],
+     "expenses": [
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 600
+      },
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 50,
+       "bankId": "cash-drawer",
+       "branchId": "b2"
+      }
+     ],
+     "cashMoves": [
+      {
+       "kind": "in",
+       "amount": 2000,
+       "shiftId": "sh1",
+       "user": "Ann",
+       "date": "2026-12-01T08:00:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 700,
+       "user": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T10:40:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 400,
+       "shiftId": "other",
+       "user": "Ann",
+       "date": "2026-12-01T10:41:00Z"
+      }
+     ]
+    },
+    {
+     "id": "sh3",
+     "user": "Ben",
+     "openedAt": "2026-12-01T08:00:00Z",
+     "float": 5000
+    },
+    "2026-12-01T23:59:00Z"
+   ],
+   "out": {
+    "float": 5000,
+    "sales": 7000,
+    "refunds": 0,
+    "returns": 0,
+    "debts": 0,
+    "paidIn": 0,
+    "paidOut": 0,
+    "spent": 0,
+    "expected": 12000
+   }
+  },
+  {
+   "fn": "shiftCash",
+   "args": [
+    {
+     "sales": [
+      {
+       "id": "s1",
+       "cashier": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T08:10:00Z",
+       "total": 10000,
+       "paid": 10000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s2",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:00:00Z",
+       "total": 12000,
+       "payment": "Split",
+       "paid": 9000,
+       "payments": [
+        {
+         "method": "Cash",
+         "type": "cash",
+         "amount": 5000
+        },
+        {
+         "method": "Card",
+         "type": "other",
+         "amount": 4000
+        },
+        {
+         "method": "Credit",
+         "type": "credit",
+         "amount": 3000
+        }
+       ]
+      },
+      {
+       "id": "s3",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:30:00Z",
+       "total": 4000,
+       "paid": 4000,
+       "payment": "Cash",
+       "status": "refunded",
+       "refundedBy": "Ann",
+       "refundedAt": "2026-12-01T10:00:00Z"
+      },
+      {
+       "id": "s4",
+       "cashier": "Ann",
+       "date": "2026-12-01T11:00:00Z",
+       "total": -2000,
+       "paid": -2000,
+       "payment": "Cash",
+       "returnOf": "s1"
+      },
+      {
+       "id": "s5",
+       "cashier": "Ben",
+       "date": "2026-12-01T11:30:00Z",
+       "total": 7000,
+       "paid": 7000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s6",
+       "cashier": "Ann",
+       "branchId": "b2",
+       "date": "2026-12-01T11:40:00Z",
+       "total": 9000,
+       "paid": 9000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s7",
+       "cashier": "Ann",
+       "date": "2026-12-02T08:00:00Z",
+       "total": 1000,
+       "paid": 1000,
+       "payment": "Cash"
+      }
+     ],
+     "payments": [
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 1500
+      },
+      {
+       "kind": "supplier",
+       "by": "Ann",
+       "date": "2026-12-01T10:30:00Z",
+       "amount": 800
+      },
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 999,
+       "bankId": "bank1"
+      },
+      {
+       "kind": "insurer",
+       "by": "Ben",
+       "date": "2026-12-01",
+       "amount": 300,
+       "branchId": "b2"
+      }
+     ],
+     "expenses": [
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 600
+      },
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 50,
+       "bankId": "cash-drawer",
+       "branchId": "b2"
+      }
+     ],
+     "cashMoves": [
+      {
+       "kind": "in",
+       "amount": 2000,
+       "shiftId": "sh1",
+       "user": "Ann",
+       "date": "2026-12-01T08:00:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 700,
+       "user": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T10:40:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 400,
+       "shiftId": "other",
+       "user": "Ann",
+       "date": "2026-12-01T10:41:00Z"
+      }
+     ]
+    },
+    {
+     "id": "sh3",
+     "user": "Ben",
+     "openedAt": "2026-12-01T08:00:00Z",
+     "float": 5000
+    },
+    "2026-12-01T10:15:00Z"
+   ],
+   "out": {
+    "float": 5000,
+    "sales": 0,
+    "refunds": 0,
+    "returns": 0,
+    "debts": 0,
+    "paidIn": 0,
+    "paidOut": 0,
+    "spent": 0,
+    "expected": 5000
+   }
+  },
+  {
+   "fn": "dayCash",
+   "args": [
+    {
+     "sales": [
+      {
+       "id": "s1",
+       "cashier": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T08:10:00Z",
+       "total": 10000,
+       "paid": 10000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s2",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:00:00Z",
+       "total": 12000,
+       "payment": "Split",
+       "paid": 9000,
+       "payments": [
+        {
+         "method": "Cash",
+         "type": "cash",
+         "amount": 5000
+        },
+        {
+         "method": "Card",
+         "type": "other",
+         "amount": 4000
+        },
+        {
+         "method": "Credit",
+         "type": "credit",
+         "amount": 3000
+        }
+       ]
+      },
+      {
+       "id": "s3",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:30:00Z",
+       "total": 4000,
+       "paid": 4000,
+       "payment": "Cash",
+       "status": "refunded",
+       "refundedBy": "Ann",
+       "refundedAt": "2026-12-01T10:00:00Z"
+      },
+      {
+       "id": "s4",
+       "cashier": "Ann",
+       "date": "2026-12-01T11:00:00Z",
+       "total": -2000,
+       "paid": -2000,
+       "payment": "Cash",
+       "returnOf": "s1"
+      },
+      {
+       "id": "s5",
+       "cashier": "Ben",
+       "date": "2026-12-01T11:30:00Z",
+       "total": 7000,
+       "paid": 7000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s6",
+       "cashier": "Ann",
+       "branchId": "b2",
+       "date": "2026-12-01T11:40:00Z",
+       "total": 9000,
+       "paid": 9000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s7",
+       "cashier": "Ann",
+       "date": "2026-12-02T08:00:00Z",
+       "total": 1000,
+       "paid": 1000,
+       "payment": "Cash"
+      }
+     ],
+     "payments": [
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 1500
+      },
+      {
+       "kind": "supplier",
+       "by": "Ann",
+       "date": "2026-12-01T10:30:00Z",
+       "amount": 800
+      },
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 999,
+       "bankId": "bank1"
+      },
+      {
+       "kind": "insurer",
+       "by": "Ben",
+       "date": "2026-12-01",
+       "amount": 300,
+       "branchId": "b2"
+      }
+     ],
+     "expenses": [
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 600
+      },
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 50,
+       "bankId": "cash-drawer",
+       "branchId": "b2"
+      }
+     ],
+     "cashMoves": [
+      {
+       "kind": "in",
+       "amount": 2000,
+       "shiftId": "sh1",
+       "user": "Ann",
+       "date": "2026-12-01T08:00:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 700,
+       "user": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T10:40:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 400,
+       "shiftId": "other",
+       "user": "Ann",
+       "date": "2026-12-01T10:41:00Z"
+      }
+     ]
+    },
+    "main",
+    "2026-12-01"
+   ],
+   "out": {
+    "sales": 26000,
+    "refunds": 4000,
+    "returns": 2000,
+    "debts": 1500,
+    "paidIn": 2000,
+    "paidOut": 1100,
+    "spent": 1400,
+    "net": 21000
+   }
+  },
+  {
+   "fn": "dayCash",
+   "args": [
+    {
+     "sales": [
+      {
+       "id": "s1",
+       "cashier": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T08:10:00Z",
+       "total": 10000,
+       "paid": 10000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s2",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:00:00Z",
+       "total": 12000,
+       "payment": "Split",
+       "paid": 9000,
+       "payments": [
+        {
+         "method": "Cash",
+         "type": "cash",
+         "amount": 5000
+        },
+        {
+         "method": "Card",
+         "type": "other",
+         "amount": 4000
+        },
+        {
+         "method": "Credit",
+         "type": "credit",
+         "amount": 3000
+        }
+       ]
+      },
+      {
+       "id": "s3",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:30:00Z",
+       "total": 4000,
+       "paid": 4000,
+       "payment": "Cash",
+       "status": "refunded",
+       "refundedBy": "Ann",
+       "refundedAt": "2026-12-01T10:00:00Z"
+      },
+      {
+       "id": "s4",
+       "cashier": "Ann",
+       "date": "2026-12-01T11:00:00Z",
+       "total": -2000,
+       "paid": -2000,
+       "payment": "Cash",
+       "returnOf": "s1"
+      },
+      {
+       "id": "s5",
+       "cashier": "Ben",
+       "date": "2026-12-01T11:30:00Z",
+       "total": 7000,
+       "paid": 7000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s6",
+       "cashier": "Ann",
+       "branchId": "b2",
+       "date": "2026-12-01T11:40:00Z",
+       "total": 9000,
+       "paid": 9000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s7",
+       "cashier": "Ann",
+       "date": "2026-12-02T08:00:00Z",
+       "total": 1000,
+       "paid": 1000,
+       "payment": "Cash"
+      }
+     ],
+     "payments": [
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 1500
+      },
+      {
+       "kind": "supplier",
+       "by": "Ann",
+       "date": "2026-12-01T10:30:00Z",
+       "amount": 800
+      },
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 999,
+       "bankId": "bank1"
+      },
+      {
+       "kind": "insurer",
+       "by": "Ben",
+       "date": "2026-12-01",
+       "amount": 300,
+       "branchId": "b2"
+      }
+     ],
+     "expenses": [
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 600
+      },
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 50,
+       "bankId": "cash-drawer",
+       "branchId": "b2"
+      }
+     ],
+     "cashMoves": [
+      {
+       "kind": "in",
+       "amount": 2000,
+       "shiftId": "sh1",
+       "user": "Ann",
+       "date": "2026-12-01T08:00:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 700,
+       "user": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T10:40:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 400,
+       "shiftId": "other",
+       "user": "Ann",
+       "date": "2026-12-01T10:41:00Z"
+      }
+     ]
+    },
+    null,
+    "2026-12-01"
+   ],
+   "out": {
+    "sales": 26000,
+    "refunds": 4000,
+    "returns": 2000,
+    "debts": 1500,
+    "paidIn": 2000,
+    "paidOut": 1100,
+    "spent": 1400,
+    "net": 21000
+   }
+  },
+  {
+   "fn": "dayCash",
+   "args": [
+    {
+     "sales": [
+      {
+       "id": "s1",
+       "cashier": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T08:10:00Z",
+       "total": 10000,
+       "paid": 10000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s2",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:00:00Z",
+       "total": 12000,
+       "payment": "Split",
+       "paid": 9000,
+       "payments": [
+        {
+         "method": "Cash",
+         "type": "cash",
+         "amount": 5000
+        },
+        {
+         "method": "Card",
+         "type": "other",
+         "amount": 4000
+        },
+        {
+         "method": "Credit",
+         "type": "credit",
+         "amount": 3000
+        }
+       ]
+      },
+      {
+       "id": "s3",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:30:00Z",
+       "total": 4000,
+       "paid": 4000,
+       "payment": "Cash",
+       "status": "refunded",
+       "refundedBy": "Ann",
+       "refundedAt": "2026-12-01T10:00:00Z"
+      },
+      {
+       "id": "s4",
+       "cashier": "Ann",
+       "date": "2026-12-01T11:00:00Z",
+       "total": -2000,
+       "paid": -2000,
+       "payment": "Cash",
+       "returnOf": "s1"
+      },
+      {
+       "id": "s5",
+       "cashier": "Ben",
+       "date": "2026-12-01T11:30:00Z",
+       "total": 7000,
+       "paid": 7000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s6",
+       "cashier": "Ann",
+       "branchId": "b2",
+       "date": "2026-12-01T11:40:00Z",
+       "total": 9000,
+       "paid": 9000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s7",
+       "cashier": "Ann",
+       "date": "2026-12-02T08:00:00Z",
+       "total": 1000,
+       "paid": 1000,
+       "payment": "Cash"
+      }
+     ],
+     "payments": [
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 1500
+      },
+      {
+       "kind": "supplier",
+       "by": "Ann",
+       "date": "2026-12-01T10:30:00Z",
+       "amount": 800
+      },
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 999,
+       "bankId": "bank1"
+      },
+      {
+       "kind": "insurer",
+       "by": "Ben",
+       "date": "2026-12-01",
+       "amount": 300,
+       "branchId": "b2"
+      }
+     ],
+     "expenses": [
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 600
+      },
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 50,
+       "bankId": "cash-drawer",
+       "branchId": "b2"
+      }
+     ],
+     "cashMoves": [
+      {
+       "kind": "in",
+       "amount": 2000,
+       "shiftId": "sh1",
+       "user": "Ann",
+       "date": "2026-12-01T08:00:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 700,
+       "user": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T10:40:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 400,
+       "shiftId": "other",
+       "user": "Ann",
+       "date": "2026-12-01T10:41:00Z"
+      }
+     ]
+    },
+    "b2",
+    "2026-12-01"
+   ],
+   "out": {
+    "sales": 9000,
+    "refunds": 0,
+    "returns": 0,
+    "debts": 1800,
+    "paidIn": 0,
+    "paidOut": 0,
+    "spent": 1450,
+    "net": 9350
+   }
+  },
+  {
+   "fn": "dayCash",
+   "args": [
+    {
+     "sales": [
+      {
+       "id": "s1",
+       "cashier": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T08:10:00Z",
+       "total": 10000,
+       "paid": 10000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s2",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:00:00Z",
+       "total": 12000,
+       "payment": "Split",
+       "paid": 9000,
+       "payments": [
+        {
+         "method": "Cash",
+         "type": "cash",
+         "amount": 5000
+        },
+        {
+         "method": "Card",
+         "type": "other",
+         "amount": 4000
+        },
+        {
+         "method": "Credit",
+         "type": "credit",
+         "amount": 3000
+        }
+       ]
+      },
+      {
+       "id": "s3",
+       "cashier": "Ann",
+       "date": "2026-12-01T09:30:00Z",
+       "total": 4000,
+       "paid": 4000,
+       "payment": "Cash",
+       "status": "refunded",
+       "refundedBy": "Ann",
+       "refundedAt": "2026-12-01T10:00:00Z"
+      },
+      {
+       "id": "s4",
+       "cashier": "Ann",
+       "date": "2026-12-01T11:00:00Z",
+       "total": -2000,
+       "paid": -2000,
+       "payment": "Cash",
+       "returnOf": "s1"
+      },
+      {
+       "id": "s5",
+       "cashier": "Ben",
+       "date": "2026-12-01T11:30:00Z",
+       "total": 7000,
+       "paid": 7000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s6",
+       "cashier": "Ann",
+       "branchId": "b2",
+       "date": "2026-12-01T11:40:00Z",
+       "total": 9000,
+       "paid": 9000,
+       "payment": "Cash"
+      },
+      {
+       "id": "s7",
+       "cashier": "Ann",
+       "date": "2026-12-02T08:00:00Z",
+       "total": 1000,
+       "paid": 1000,
+       "payment": "Cash"
+      }
+     ],
+     "payments": [
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 1500
+      },
+      {
+       "kind": "supplier",
+       "by": "Ann",
+       "date": "2026-12-01T10:30:00Z",
+       "amount": 800
+      },
+      {
+       "kind": "customer",
+       "by": "Ann",
+       "date": "2026-12-01",
+       "amount": 999,
+       "bankId": "bank1"
+      },
+      {
+       "kind": "insurer",
+       "by": "Ben",
+       "date": "2026-12-01",
+       "amount": 300,
+       "branchId": "b2"
+      }
+     ],
+     "expenses": [
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 600
+      },
+      {
+       "recordedBy": "Ann",
+       "date": "2026-12-01",
+       "amount": 50,
+       "bankId": "cash-drawer",
+       "branchId": "b2"
+      }
+     ],
+     "cashMoves": [
+      {
+       "kind": "in",
+       "amount": 2000,
+       "shiftId": "sh1",
+       "user": "Ann",
+       "date": "2026-12-01T08:00:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 700,
+       "user": "Ann",
+       "branchId": "main",
+       "date": "2026-12-01T10:40:00Z"
+      },
+      {
+       "kind": "out",
+       "amount": 400,
+       "shiftId": "other",
+       "user": "Ann",
+       "date": "2026-12-01T10:41:00Z"
+      }
+     ]
+    },
+    "main",
+    "2026-12-02"
+   ],
+   "out": {
+    "sales": 1000,
+    "refunds": 0,
+    "returns": 0,
+    "debts": 0,
+    "paidIn": 0,
+    "paidOut": 0,
+    "spent": 0,
+    "net": 1000
+   }
   }
  ]
 }

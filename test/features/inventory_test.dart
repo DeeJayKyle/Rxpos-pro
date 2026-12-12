@@ -9,6 +9,8 @@ import 'package:rxpos/core/entities/movement.dart';
 import 'package:rxpos/core/entities/product.dart';
 import 'package:rxpos/core/entities/settings.dart';
 import 'package:rxpos/core/rules/fefo.dart';
+import 'package:rxpos/core/rules/packs.dart' show unitChangeType;
+import 'package:rxpos/core/rules/stock.dart' show mainBranch;
 import 'package:rxpos/features/inventory/domain/medicines.dart';
 
 void main() {
@@ -48,12 +50,35 @@ void main() {
     expect((await store.rows('audit')).map((a) => a['action']), ['Medicine added', 'Price changed']);
   });
 
-  test('packs: named and more than one unit; names must differ', () async {
+  test('selling units (RxPOS 1.22): whole sizes of 2 or more, own names, smallest first, till start and sold loose', () async {
     final p = Product.fromRecord({'id': 'a', 'name': 'Calmex', 'unit': 'Tablet'});
-    await expectLater(savePacks(store, p, const [(name: 'Strip', size: '10', price: ''), (name: 'strip', size: '20', price: '')], user: 'T'), throwsA(isA<MedicineProblem>()));
-    final packs = await savePacks(store, p, const [(name: 'Strip', size: '10', price: '550'), (name: 'Box', size: '1', price: ''), (name: '', size: '5', price: '')], user: 'T');
-    expect(packs, [{'name': 'Strip', 'size': 10, 'price': 550.0}]);
-    expect((await store.rows('audit')).single['details'], 'Calmex: Strip = 10 Tablet');
+    PackRow r(String n, String s, [String pr = '', String w = '']) => (name: n, size: s, price: pr, wholesale: w);
+    await expectLater(saveSellingUnits(store, p, [r('Strip', '10'), r('strip', '20')], user: 'T'), throwsA(isA<MedicineProblem>()));
+    await expectLater(saveSellingUnits(store, p, [r('Box', '1')], user: 'T'), throwsA(isA<MedicineProblem>()));
+    await expectLater(saveSellingUnits(store, p, [r('Tablet', '2')], user: 'T'), throwsA(isA<MedicineProblem>()));
+    await expectLater(saveSellingUnits(store, p, const [], loose: false, user: 'T'), throwsA(isA<MedicineProblem>()));
+    await expectLater(saveSellingUnits(store, p, [r('Strip', '10')], sellAs: '', loose: false, user: 'T'), throwsA(isA<MedicineProblem>()));
+    final packs = await saveSellingUnits(store, p, [r('Box', '100', '', '40000'), r('Strip', '10', '550'), r('', '5')], sellAs: 'Strip', loose: false, user: 'T');
+    expect(packs, [{'name': 'Strip', 'size': 10, 'price': 550}, {'name': 'Box', 'size': 100, 'price': null, 'wholesale': 40000}]);
+    final saved = (await store.rows('products')).single;
+    expect((saved['sellAs'], saved['loose']), ('Strip', false));
+    expect((await store.rows('audit')).single['details'], 'Calmex: Strip = 10 Tablet, Box = 100 Tablet; the till starts on Strip; not sold loose');
+  });
+
+  test('change unit of issue (RxPOS 1.22): stock multiplied, prices divided, old unit kept as a pack', () async {
+    await saveMedicine(store, {'name': 'Calmex', 'unit': 'Box', 'cost': 5000, 'price': 8000, 'reorder': 2, 'openingStock': 3, 'openingBatch': 'B1'}, all: const [], settings: st, user: 'T');
+    final p = Product.fromRecord((await store.rows('products')).single);
+    final b = (await store.rows('batches')).single;
+    const all = {'stock.adjust', 'medicines.manage'};
+    final lots = [(branchId: mainBranch, batchId: '${b['id']}', qty: 3.0)];
+    await expectLater(changeUnitOfIssue(store, p, to: 'Tablet', factor: 100, lots: lots, can: const {'stock.adjust'}, settings: st, user: 'T'), throwsA(isA<MedicineProblem>()));
+    await expectLater(changeUnitOfIssue(store, p, to: 'Tablet', factor: 1, lots: lots, can: all, settings: st, user: 'T'), throwsA(isA<MedicineProblem>()));
+    final after = await changeUnitOfIssue(store, p, to: 'Tablet', factor: 100, lots: lots, can: all, settings: st, user: 'T');
+    expect((after['unit'], after['price'], after['cost'], after['reorder']), ('Tablet', 80, 50, 200));
+    expect(after['packs'], [{'name': 'Box', 'size': 100, 'price': 8000}]);
+    final moves = (await store.rows('movements')).where((m) => m['type'] == unitChangeType).toList();
+    expect((moves.single['qty'], moves.single['batchId']), (297, b['id']));
+    expect((await store.rows('audit')).last['action'], 'Unit of issue changed');
   });
 
   test('quick edit and missing barcodes', () async {

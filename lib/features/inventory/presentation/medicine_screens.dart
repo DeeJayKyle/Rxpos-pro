@@ -24,6 +24,7 @@ import '../../../core/network/files.dart';
 import '../../../core/network/cloud_api.dart' show cloudApiProvider;
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/money.dart';
+import '../../../core/rules/packs.dart';
 import '../../../core/rules/pricing.dart';
 import '../../../core/rules/search.dart';
 import '../../../core/rules/stock.dart';
@@ -115,7 +116,7 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
       ], actions: [
         if (manage) ('Edit', () => editMedicine(context, ref, p)),
         ('Stock card', () => context.go('/stock-card?id=${Uri.encodeComponent(p.id)}')),
-        if (manage) ('Packs (strip, box…)', () => editPacks(context, ref, p)),
+        if (manage) ('Selling units (strip, box…)', () => editPacks(context, ref, p)),
       ]);
     }
 
@@ -153,7 +154,7 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
               menu: (i) => [
                 if (manage) RowAction('Edit', Icons.edit_outlined, () => editMedicine(context, ref, shown[i]), keyId: 'list:edit'),
                 RowAction('Stock card', Icons.receipt_long_outlined, () => context.go('/stock-card?id=${Uri.encodeComponent(shown[i].id)}')),
-                if (manage) RowAction('Packs (strip, box…)', Icons.inventory_2_outlined, () => editPacks(context, ref, shown[i])),
+                if (manage) RowAction('Selling units (strip, box…)', Icons.inventory_2_outlined, () => editPacks(context, ref, shown[i])),
               ],
               bulk: manage
                   ? (rows) => [
@@ -182,7 +183,7 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
                     onTap: manage ? () => editMedicine(context, ref, p) : null,
                     trailingWidth: manage ? 110 : 0,
                     trailing: manage
-                        ? TextButton(key: Key('packs-${p.id}'), onPressed: () => editPacks(context, ref, p), child: Text('Packs${p.packs.isEmpty ? '' : ' (${p.packs.length})'}'))
+                        ? TextButton(key: Key('packs-${p.id}'), onPressed: () => editPacks(context, ref, p), child: Text('Units${p.packs.isEmpty ? '' : ' (${p.packs.length})'}'))
                         : null,
                     cells: [
                       Row(children: [
@@ -235,7 +236,7 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
                       TextButton(
                         key: Key('packs-${p.id}'),
                         onPressed: () => editPacks(context, ref, p),
-                        child: Text('Packs${p.packs.isEmpty ? '' : ' (${p.packs.length})'}'),
+                        child: Text('Units${p.packs.isEmpty ? '' : ' (${p.packs.length})'}'),
                       ),
                   ]),
                   onTap: manage ? () => editMedicine(context, ref, p) : null,
@@ -340,55 +341,190 @@ Future<void> editMedicine(BuildContext context, WidgetRef ref, Product? p) async
   }
 }
 
-/// Pack sizes: stock is counted in the smallest unit; a pack is a number of those units with its own price.
+/// Selling units (RxPOS 1.22): stock is counted in the smallest unit; a selling unit (pair, half strip, strip, box) is
+/// a number of those with its own retail and wholesale price. Also which unit the till starts on, whether single units
+/// are sold at all, and (with Adjust stock) changing the unit stock is counted in.
 Future<void> editPacks(BuildContext context, WidgetRef ref, Product p) async {
+  TextEditingController t(Object? v) => TextEditingController(text: v is num && v > 0 ? formatQty(v) : '');
   final rows = [
-    for (final k in p.packs.isEmpty ? const [Pack(name: 'Strip', size: 10)] : p.packs)
-      (name: TextEditingController(text: k.name), size: TextEditingController(text: formatQty(k.size)), price: TextEditingController(text: k.price > 0 ? formatQty(k.price) : '')),
+    for (final k in p.packs) (name: TextEditingController(text: k.name), size: TextEditingController(text: formatQty(k.size)), price: t(k.price), wholesale: t(k.wholesale)),
   ];
   final st = ref.read(settingsProvider).value ?? const PharmacySettings();
+  final can = ref.read(permissionsProvider).value ?? const <String>{};
+  final priceOk = can.contains('prices.edit');
   final unit = p.unit.isEmpty ? 'Unit' : p.unit;
+  String? sellAs = p.raw['sellAs'] == null ? null : '${p.raw['sellAs']}';
+  var loose = soldLoose(p);
+  var changeUnit = false;
   final ok = await showAppDialog<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
-      builder: (c, set) => AlertDialog(
-        title: Text('Pack sizes – ${p.name}'),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Stock is counted in ${unit}s (${st.money(p.price)} each). Add the packs you sell or receive, e.g. Strip = 10, Box = 100. '
-                'Leave the price blank for ${unit.toLowerCase()} price × size.', style: Theme.of(c).textTheme.bodySmall),
-            for (var n = 0; n < rows.length; n++)
-              Row(children: [
-                Expanded(flex: 3, child: TextField(key: Key('pack-name-$n'), controller: rows[n].name, decoration: const InputDecoration(labelText: 'Pack name', hintText: 'Strip / Box / Bottle'))),
-                const SizedBox(width: 8),
-                Expanded(flex: 2, child: TextField(key: Key('pack-size-$n'), controller: rows[n].size, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: '${unit}s in it'))),
-                const SizedBox(width: 8),
-                Expanded(flex: 2, child: TextField(controller: rows[n].price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Pack price'))),
-                IconButton(tooltip: 'Remove pack', icon: const Icon(Icons.close), onPressed: () => set(() => rows.removeAt(n))),
+      builder: (c, set) {
+        final presets = unitPresets(p.copyWith(packs: [for (final r in rows) Pack(name: r.name.text.trim(), size: double.tryParse(r.size.text) ?? 0)]));
+        bool has(String n) => rows.any((r) => r.name.text.trim().toLowerCase() == n.toLowerCase());
+        // the till's starting unit: '' one stock unit, a unit's name, null the Settings default (a radio group)
+        const byDefault = '\u0000default';
+        Widget radio(String? v, {bool enabled = true}) => Radio<String>(value: v ?? byDefault, enabled: enabled);
+        return AlertDialog(
+          title: Text('Selling units – ${p.name}'),
+          content: SizedBox(
+            width: 620,
+            child: SingleChildScrollView(child: RadioGroup<String>(
+              groupValue: sellAs ?? byDefault,
+              onChanged: (x) => set(() => sellAs = x == null || x == byDefault ? null : x),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Stock is counted in ${unit}s (${st.money(p.price)} each). Add every unit the till may sell it by: a pair, a half strip, a strip, a box. '
+                  'Leave a price blank for ${unit.toLowerCase()} price × size.', style: Theme.of(c).textTheme.bodySmall),
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 4, children: [
+                for (final k in presets)
+                  Tooltip(
+                    message: k.note.isNotEmpty ? k.note : k.size != null ? '${k.size} ${unit.toLowerCase()}s' : 'Set the strip first',
+                    child: OutlinedButton(
+                      onPressed: has(k.name) || k.size == null
+                          ? null
+                          : () => set(() => rows.add((name: TextEditingController(text: k.name), size: TextEditingController(text: '${k.size}'), price: TextEditingController(), wholesale: TextEditingController()))),
+                      child: Text('+ ${k.name}${k.size != null ? ' (${k.size})' : ''}'),
+                    ),
+                  ),
+                OutlinedButton(
+                    onPressed: () => set(() => rows.add((name: TextEditingController(), size: TextEditingController(), price: TextEditingController(), wholesale: TextEditingController()))),
+                    child: const Text('+ Other')),
               ]),
-            Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => set(() => rows.add((name: TextEditingController(), size: TextEditingController(), price: TextEditingController()))), child: const Text('+ Add pack'))),
-          ])),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save packs')),
-        ],
-      ),
+              const SizedBox(height: 8),
+              Row(children: [
+                Tooltip(message: 'Till starts on one $unit', child: radio('', enabled: loose)),
+                Expanded(
+                  child: CheckboxListTile(
+                    key: const Key('sold-loose'),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: loose,
+                    title: Text('$unit (sold loose): 1, ${st.money(p.price)}'),
+                    onChanged: (v) => set(() {
+                      loose = v ?? true;
+                      if (!loose && sellAs == '') sellAs = null;
+                    }),
+                  ),
+                ),
+              ]),
+              for (var n = 0; n < rows.length; n++)
+                Row(children: [
+                  Tooltip(message: 'Till starts on this unit', child: radio(rows[n].name.text.trim().isEmpty ? '\u0000row$n' : rows[n].name.text.trim(), enabled: rows[n].name.text.trim().isNotEmpty)),
+                  Expanded(flex: 3, child: TextField(key: Key('pack-name-$n'), controller: rows[n].name, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'Unit', hintText: 'Strip / Pair / Box'))),
+                  const SizedBox(width: 6),
+                  Expanded(flex: 2, child: TextField(key: Key('pack-size-$n'), controller: rows[n].size, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: '${unit}s in it'))),
+                  const SizedBox(width: 6),
+                  Expanded(flex: 2, child: TextField(controller: rows[n].price, readOnly: !priceOk, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Retail price'))),
+                  const SizedBox(width: 6),
+                  Expanded(flex: 2, child: TextField(controller: rows[n].wholesale, readOnly: !priceOk, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Wholesale price'))),
+                  IconButton(tooltip: 'Remove unit', icon: const Icon(Icons.close), onPressed: () => set(() {
+                    if (sellAs == rows[n].name.text.trim()) sellAs = null;
+                    rows.removeAt(n);
+                  })),
+                ]),
+              Row(children: [
+                radio(null),
+                const Expanded(child: Text('Till starts as Settings → Receipts & stock says (single units in retail, the largest pack in wholesale)')),
+              ]),
+              if (can.contains('stock.adjust'))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () {
+                      changeUnit = true;
+                      Navigator.pop(c, false);
+                    },
+                    child: const Text('Counted in the wrong unit? Change unit of issue…'),
+                  ),
+                ),
+            ]))),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save selling units')),
+          ],
+        );
+      },
     ),
   );
+  if (changeUnit && context.mounted) return changeUnitDialog(context, ref, p);
   if (ok != true) return;
   try {
     final d = await ref.read(pharmacyProvider.future);
     {
-      final packs = [for (final r in rows) if (r.name.text.trim().isNotEmpty) {'name': r.name.text.trim(), 'price': double.tryParse(r.price.text.trim()) ?? 0}];
-      final need = priceChangeNeed(p.toRecord(), {...p.toRecord(), 'packs': packs}, ref.read(permissionsProvider).value ?? const <String>{});
+      final packs = [
+        for (final r in rows)
+          if (r.name.text.trim().isNotEmpty) {'name': r.name.text.trim(), 'size': double.tryParse(r.size.text.trim()) ?? 0, 'price': double.tryParse(r.price.text.trim()) ?? 0, 'wholesale': double.tryParse(r.wholesale.text.trim()) ?? 0}
+      ];
+      final need = priceChangeNeed(p.toRecord(), {...p.toRecord(), 'packs': packs}, can);
       if (need == 'prices.edit' && context.mounted) return say(context, priceNeedWords(need!), error: true);
     }
-    await savePacks(ref.read(recordStoreProvider), p, [for (final r in rows) (name: r.name.text, size: r.size.text, price: r.price.text)], user: await _user(ref), branchId: d.branch);
-    if (context.mounted) say(context, '${p.name}: pack sizes saved');
+    await saveSellingUnits(ref.read(recordStoreProvider), p,
+        [for (final r in rows) (name: r.name.text, size: r.size.text, price: r.price.text, wholesale: r.wholesale.text)],
+        sellAs: sellAs, loose: loose, user: await _user(ref), branchId: d.branch);
+    if (context.mounted) say(context, '${p.name}: selling units saved');
   } on MedicineProblem catch (e) {
     if (context.mounted) say(context, e.message, error: true);
+  }
+}
+
+/// Change the unit of issue (RxPOS 1.22): e.g. Box to Tablet, 1 box = 100 tablets. Converts the stock in every branch,
+/// divides the prices and cost and keeps the old unit on sale as a pack. Needs Adjust stock and Medicines.
+Future<void> changeUnitDialog(BuildContext context, WidgetRef ref, Product p) async {
+  final st = ref.read(settingsProvider).value ?? const PharmacySettings();
+  final can = ref.read(permissionsProvider).value ?? const <String>{};
+  final from = p.unit.isEmpty ? 'Unit' : p.unit;
+  final d = await ref.read(pharmacyProvider.future);
+  final branches = [...{for (final b in await ref.read(recordStoreProvider).rows('branches')) '${b['id']}', mainBranch, d.branch}];
+  final lots = [
+    for (final br in branches)
+      for (final b in d.stock.batchesOf(p.id, atBranch: br))
+        if (b.qty != 0) (branchId: br, batchId: b.legacy ? null : b.id, qty: b.qty),
+  ];
+  final held = lots.fold<double>(0, (a, l) => a + l.qty);
+  final to = TextEditingController(text: from == 'Tablet' ? '' : 'Tablet'), factor = TextEditingController();
+  if (!context.mounted) return;
+  final ok = await showAppDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(builder: (c, set) {
+      final f = double.tryParse(factor.text.trim()) ?? 0;
+      final good = f >= 2 && f == f.roundToDouble() && to.text.trim().isNotEmpty;
+      final name = to.text.trim().isEmpty ? 'new unit' : to.text.trim();
+      return AlertDialog(
+        title: Text('Change unit of issue – ${p.name}'),
+        content: SizedBox(
+          width: 480,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Now counted in ${from}s: ${formatQty(held)} in stock, ${st.money(p.price)} each. Converting multiplies each batch, divides the prices and cost, '
+                'and keeps the ${from.toLowerCase()} on sale as a pack at its old price.', style: Theme.of(c).textTheme.bodySmall),
+            TextField(key: const Key('unit-to'), controller: to, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'New unit', hintText: 'Tablet')),
+            TextField(key: const Key('unit-factor'), controller: factor, onChanged: (_) => set(() {}), keyboardType: TextInputType.number, decoration: InputDecoration(labelText: '${name}s in one $from', hintText: 'e.g. 100')),
+            if (good) ...[
+              const SizedBox(height: 8),
+              Text('Stock: ${formatQty(held)} ${from.toLowerCase()}s → ${formatQty(held * f)} ${name.toLowerCase()}s'),
+              Text('Retail: ${st.money(p.price)} → ${st.money(p.price / f)} per ${name.toLowerCase()} · cost ${st.money(p.cost)} → ${st.money(p.cost / f)}'),
+              Text('Reorder level: ${formatQty(p.reorder)} → ${formatQty(p.reorder * f)}'),
+              Text('Make sure every till has synced first: a sale still waiting on another device would be taken in the old unit.', style: Theme.of(c).textTheme.bodySmall),
+            ],
+            if (!(can.contains('stock.adjust') && can.contains('medicines.manage')))
+              Text('Needs the Adjust stock and Medicines permissions.', style: TextStyle(color: Theme.of(c).colorScheme.error)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: good && can.contains('stock.adjust') && can.contains('medicines.manage') ? () => Navigator.pop(c, true) : null, child: const Text('Change unit')),
+        ],
+      );
+    }),
+  );
+  if (ok != true) return;
+  try {
+    await changeUnitOfIssue(ref.read(recordStoreProvider), p, to: to.text.trim(), factor: double.parse(factor.text.trim()), lots: lots, can: can, settings: st, user: await _user(ref), branchId: d.branch);
+    if (context.mounted) say(context, '${p.name} is now counted in ${to.text.trim()}s');
+  } on MedicineProblem catch (e) {
+    if (context.mounted) say(context, 'Not changed: ${e.message}', error: true);
   }
 }
 

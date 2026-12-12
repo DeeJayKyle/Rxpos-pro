@@ -39,6 +39,8 @@ double insurerShare(Map<String, Object?> s) {
   final ins = s['insurance'];
   if (s['status'] == 'refunded' || ins is! Map) return 0;
   final v = _n(ins['share']);
+  // a return of part of a sale (returns.dart) gives the insurer's share back: negative
+  if ('${s['returnOf'] ?? ''}'.isNotEmpty) return v < 0 ? v : 0;
   return v > 0 ? v : 0;
 }
 

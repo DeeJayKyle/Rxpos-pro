@@ -1896,8 +1896,9 @@ void main() {
     // packs
     await tester.tap(find.byKey(Key('packs-${fer['id']}')));
     await settle(tester);
-    await tester.enterText(find.byKey(const Key('pack-size-0')), '10');
-    await tester.tap(find.text('Save packs'));
+    await tester.tap(find.text('+ Strip (10)'));
+    await settle(tester);
+    await tester.tap(find.text('Save selling units'));
     await settle(tester);
     final withPacks = (await tester.runAsync(() => store.rows('products')))!.firstWhere((p) => p['id'] == fer['id']);
     expect(withPacks['packs'], [{'name': 'Strip', 'size': 10, 'price': null}]);

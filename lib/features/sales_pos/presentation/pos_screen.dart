@@ -1718,7 +1718,8 @@ class _SalePanel extends ConsumerWidget {
                                               value: l.pack?.name ?? '',
                                               isDense: true,
                                               items: [
-                                                DropdownMenuItem(value: '', child: Text(p!.unit.isEmpty ? 'Unit' : p.unit)),
+                                                // a medicine not sold loose offers only its packs (Selling units)
+                                                if (soldLoose(p!) || l.pack == null) DropdownMenuItem(value: '', child: Text(p.unit.isEmpty ? 'Unit' : p.unit)),
                                                 for (final k in packs) DropdownMenuItem(value: k.name, child: Text('${k.name} (${formatQty(k.size)})')),
                                               ],
                                               onChanged: (v) =>

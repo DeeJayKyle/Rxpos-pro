@@ -1,11 +1,13 @@
 // Refunding a sale (src/pages/Sales.jsx refund): the sale is marked refunded, every unit goes back to stock in the same
 // batches it came from, and the audit log says so: one transaction.
 import '../../../core/data/record_store.dart';
+import '../../../core/entities/product.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/insurance.dart';
 import '../../../core/rules/kits.dart';
+import '../../../core/rules/packs.dart' show unitScaleAt;
 import '../../../core/rules/stock.dart';
 
 class RefundProblem implements Exception {
@@ -44,7 +46,14 @@ String refundHow(Sale sale, double back, String Function(num) money) {
 Future<void> refundSale(RecordStore store, Sale sale, {required String user, required PharmacySettings settings, String reason = '', String approvedBy = ''}) async {
   if (sale.status == 'refunded') throw RefundProblem('${sale.number} was already refunded');
   final branch = sale.branchId.isEmpty ? mainBranch : sale.branchId;
-  await store.update((d) {
+  // a medicine counted in another unit since the sale (Change unit of issue, RxPOS 1.22) goes back in today's unit
+  final scale = <String, double>{};
+  Future<double> scaleOf(String id) async {
+    if (scale[id] case final f?) return f;
+    final r = await store.get('products', id);
+    return scale[id] = unitScaleAt(r == null ? null : Product.fromRecord(r), sale.date);
+  }
+  await store.update((d) async {
     final why = reason.trim().length > 240 ? reason.trim().substring(0, 240) : reason.trim();
     d.put('sales', {...sale.toRecord(), 'status': 'refunded', 'refundedBy': user, 'refundedAt': d.now, if (why.isNotEmpty) 'refundReason': why, if (approvedBy.isNotEmpty) 'refundApprovedBy': approvedBy});
     final raw = rawSaleItems(sale.raw);
@@ -54,13 +63,13 @@ Future<void> refundSale(RecordStore store, Sale sale, {required String user, req
       final kit = n < raw.length ? kitStockParts(raw[n]) : null;
       if (kit != null) {
         for (final (productId, batchId, qty) in kit) {
-          d.move(productId: productId, qty: qty, type: 'Refund', ref: sale.number, user: user, batchId: batchId, branchId: branch);
+          d.move(productId: productId, qty: qty * await scaleOf(productId), type: 'Refund', ref: sale.number, user: user, batchId: batchId, branchId: branch);
         }
         continue;
       }
       final parts = i.alloc.isNotEmpty ? [for (final a in i.alloc) (a.batchId, a.qty)] : [(null, i.qty)];
       for (final (batchId, qty) in parts) {
-        d.move(productId: i.id, qty: qty, type: 'Refund', ref: sale.number, user: user, batchId: batchId, branchId: branch);
+        d.move(productId: i.id, qty: qty * await scaleOf(i.id), type: 'Refund', ref: sale.number, user: user, batchId: batchId, branchId: branch);
       }
     }
     d.audit(user, 'Refund', '${sale.number} · ${settings.money(sale.total)}${why.isEmpty ? '' : ' · $why'}${approvedBy.isEmpty ? '' : ' · approved by $approvedBy'}', branch);

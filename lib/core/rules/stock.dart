@@ -101,6 +101,9 @@ class StockView {
   }
 
   double stockOf(String productId) => index.ofProduct(branch, productId);
+
+  /// A medicine record by id (null when unknown).
+  Product? productOf(String productId) => _products[productId];
 }
 
 /// Low stock: in stock, but at or below its reorder level (never-stocked medicines are not "low").

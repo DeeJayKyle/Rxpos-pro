@@ -10,6 +10,7 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/fefo.dart';
 import '../../../core/rules/money.dart';
 import '../../../core/rules/kits.dart';
+import '../../../core/rules/packs.dart' show unitChangedSince;
 import '../../../core/rules/stock.dart';
 
 class SaleEditProblem implements Exception {
@@ -50,6 +51,17 @@ Future<Map<String, Object?>> editSale(RecordStore store, Sale sale, {required Li
   final br = sale.branchId.isEmpty ? mainBranch : sale.branchId;
   final recordOnly = '${sale.raw['imported'] ?? ''}'.isNotEmpty;
   if (!recordOnly) {
+    // a medicine counted in another unit since this sale (Change unit of issue, RxPOS 1.22): its old quantities can't
+    // be moved line by line; refund the sale and sell it again instead
+    final raw = rawSaleItems(sale.raw);
+    for (var n = 0; n < sale.items.length; n++) {
+      final i = sale.items[n];
+      final kit = n < raw.length ? kitStockParts(raw[n]) : null;
+      final ids = kit == null ? [i.id] : [for (final (id, _, _) in kit) id];
+      if (ids.any((id) => unitChangedSince(stock.productOf(id), sale.date))) {
+        throw SaleEditProblem('${i.name} has been counted in another unit since this sale. Refund the sale and sell it again instead of editing it.');
+      }
+    }
     for (final l in lines) {
       if (rawKits.containsKey(l.id)) continue;
       final extra = l.qty.roundToDouble() - (l.original?.qty ?? 0);

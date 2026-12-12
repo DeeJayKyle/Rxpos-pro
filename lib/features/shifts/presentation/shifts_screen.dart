@@ -13,6 +13,7 @@ import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/entities/shift.dart';
 import '../../../core/presentation/widgets.dart';
+import '../../../core/rules/cash_moves.dart' show payInReasons, payOutReasons;
 import '../../auth/application/session_controller.dart';
 import '../domain/shifts.dart';
 import 'day_close_card.dart';
@@ -35,7 +36,10 @@ class ShiftsScreen extends ConsumerWidget {
     final shifts = rows.map(Shift.fromRecord).where((s) => seeAll || s.userId == session.userId).toList()
       ..sort((a, b) => b.openedAt.compareTo(a.openedAt));
     final open = shifts.where((s) => s.userId == session.userId && s.isOpen).firstOrNull;
-    final live = open == null ? null : shiftSummary(open, sales);
+    final live = open == null
+        ? null
+        : shiftSummary(open, sales, payments: ref.watch(tableProvider('payments')).value ?? const [], expenses: ref.watch(tableProvider('expenses')).value ?? const [],
+            cashMoves: ref.watch(tableProvider('cashMoves')).value ?? const []);
     // step 20: blind cash-up (Settings): while a shift is open its money figures are hidden from whoever may not see
     // everyone's shifts, so the cash is counted before anyone sees what the drawer should hold
     // roles review (30 Nov 2026): without "See the cash expected in the drawer" the cash-up is always blind
@@ -50,8 +54,12 @@ class ShiftsScreen extends ConsumerWidget {
             await openShift(ref.read(recordStoreProvider), userId: session.userId, user: session.userName, float: (v['float'] as num).toDouble(),
                 branchId: (await ref.read(pharmacyProvider.future)).branch);
           }, icon: const Icon(Icons.play_arrow), label: const Text('Open shift'))
-        else
+        else ...[
+          // RxPOS 1.25: cash paid into or out of the drawer, so the cash-up expects it
+          OutlinedButton.icon(onPressed: () => _cashMove(context, ref, open, 'in', st, session.userName), icon: const Icon(Icons.add_card), label: const Text('Pay cash in')),
+          OutlinedButton.icon(onPressed: () => _cashMove(context, ref, open, 'out', st, session.userName), icon: const Icon(Icons.payments_outlined), label: const Text('Pay cash out')),
           FilledButton.icon(onPressed: () => closeShiftFlow(context, ref, open, sales, st), icon: const Icon(Icons.lock_outline), label: const Text('Close shift')),
+        ],
       ],
       scroll: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -62,7 +70,7 @@ class ShiftsScreen extends ConsumerWidget {
         if (live != null && !hideMoney) ...[
           StatGrid(children: [
             StatCard(label: 'Sales this shift', value: st.money(live.total), sub: '${live.count} sales'),
-            StatCard(label: 'Expected cash', value: st.money(live.expectedCash), sub: 'float ${st.money(open!.float)} + cash − refunds'),
+            StatCard(label: 'Expected cash', value: st.money(live.expectedCash), sub: cashRows(live.cash).skip(1).map((r) => '${r.$1} ${st.money(r.$2)}').join(' · ')),
             StatCard(label: 'On credit', value: st.money(live.credit)),
             if (live.insured > 0) StatCard(label: 'Billed to insurers', value: st.money(live.insured)),
             for (final e in live.byMethod.entries) StatCard(label: e.key, value: st.money(e.value)),
@@ -136,7 +144,11 @@ Future<Uint8List> shiftReportPdf(Shift x, PharmacySettings st) {
         row('Discounts', st.money(n(sum['discounts']))),
         row('Refunds (${n(sum['refunds']).round()})', st.money(n(sum['refundTotal']))),
         pw.Divider(),
-        row('Opening float', st.money(x.float)),
+        // RxPOS 1.25: the drawer's cash flows when the shift kept them (src/shiftreport.ts)
+        if (sum['cash'] is Map)
+          for (final r in cashRows({for (final e in (sum['cash'] as Map).entries) '${e.key}': n(e.value)})) row(r.$1, st.money(r.$2))
+        else
+          row('Opening float', st.money(x.float)),
         row('Expected cash', st.money(x.expected)),
         if (x.raw['rebuilt'] == true)
           row('Cash count', 'none (rebuilt from sales)')
@@ -152,4 +164,32 @@ Future<Uint8List> shiftReportPdf(Shift x, PharmacySettings st) {
       ]),
     ));
   return doc.save();
+}
+
+/// The lines of the drawer's cash, as on the open shift and the report (RxPOS 1.43 src/shiftreport.ts cashRows).
+List<(String, double)> cashRows(Map<String, double> c) {
+  final rows = <(String, double)>[
+    ('Opening float', c['float'] ?? 0), ('Cash sales', c['sales'] ?? 0), ('Cash refunds and returns', -((c['refunds'] ?? 0) + (c['returns'] ?? 0))),
+    ('Debts paid in cash', c['debts'] ?? 0), ('Paid in', c['paidIn'] ?? 0), ('Paid out', -(c['paidOut'] ?? 0)), ('Expenses and payments in cash', -(c['spent'] ?? 0)),
+  ];
+  return [for (var i = 0; i < rows.length; i++) if (i < 2 || rows[i].$2 != 0) rows[i]];
+}
+
+Future<void> _cashMove(BuildContext context, WidgetRef ref, Shift open, String kind, PharmacySettings st, String user) async {
+  final out = kind == 'out';
+  final v = await editRecord(context, title: out ? 'Pay cash out of the drawer' : 'Pay cash into the drawer', save: out ? 'Pay out' : 'Pay in', fields: [
+    const FormFieldSpec('amount', 'Amount', kind: FieldKind.money, required: true),
+    FormFieldSpec('reason', 'Reason', kind: FieldKind.choice, required: true, options: [for (final r in out ? payOutReasons : payInReasons) (r, r)]),
+    const FormFieldSpec('note', 'Note (what it was for, if "Other")'),
+  ]);
+  if (v == null) return;
+  try {
+    final amount = moneyValue('${v['amount'] ?? ''}');
+    await recordCashMove(ref.read(recordStoreProvider), open, kind: kind, amount: amount, reason: '${v['reason'] ?? ''}', note: '${v['note'] ?? ''}', user: user, money: st.money);
+    if (context.mounted) say(context, out ? '${st.money(amount)} paid out of the drawer' : '${st.money(amount)} paid into the drawer');
+  } on CashMoveProblem catch (e) {
+    if (context.mounted) say(context, e.message, error: true);
+  } catch (e) {
+    if (context.mounted) say(context, 'Nothing was recorded: $e', error: true);
+  }
 }
