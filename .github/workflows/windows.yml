@@ -1,0 +1,80 @@
+# RxPos Pro for Windows: build the app, the installer and a portable zip as downloadable artifacts, then start the
+# built app once to check that it opens. Nothing is published or released from here, and nothing is sent to the live
+# RxPOS cloud or to the installed apps. The analyzer and the tests run in the Android workflow (same Dart code).
+name: Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.47.9' # the same Flutter as the Android build
+
+jobs:
+  windows:
+    name: Windows app and installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Version
+        run: echo "APP_VERSION=2.2.${{ github.run_number }}" >> $env:GITHUB_ENV
+      - name: Build
+        run: |
+          flutter config --enable-windows-desktop
+          flutter pub get
+          flutter build windows --release --build-name=$env:APP_VERSION --build-number=${{ github.run_number }}
+      - name: Add the Visual C++ runtime next to the app (a fresh Windows PC may not have it)
+        run: |
+          $rel = "build\windows\x64\runner\Release"
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR\System32\$dll" $rel
+          }
+          Get-ChildItem $rel | Select-Object Name, Length | Format-Table -AutoSize
+      - name: Installer (Inno Setup) and portable zip
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          $rel = (Resolve-Path "build\windows\x64\runner\Release").Path
+          New-Item -ItemType Directory -Force out | Out-Null
+          $out = (Resolve-Path out).Path
+          & $iscc "/DAppVersion=$env:APP_VERSION" "/DSourceDir=$rel" "/O$out" windows\installer\rxpos.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path "$rel\*" -DestinationPath "$out\RxPos-Pro-$env:APP_VERSION-portable.zip"
+          Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RxPos-Pro-Windows
+          path: out/*
+          retention-days: 14
+      - name: The app opens (started for 30 seconds, then closed)
+        run: |
+          $exe = (Resolve-Path "build\windows\x64\runner\Release\rxpos.exe").Path
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 30
+          if ($p.HasExited) {
+            Write-Output "::error::RxPos Pro closed by itself within 30 seconds (exit code $($p.ExitCode))."
+            exit 1
+          }
+          Stop-Process -Id $p.Id -Force
+          Write-Output "RxPos Pro was still open after 30 seconds."
