@@ -30,7 +30,7 @@ import '../sync/sync_engine.dart';
 /// Which installer this device takes ('windows' / 'android'); null where the app doesn't update itself (tests, other
 /// systems).
 ///
-/// Off for now (rxpos-flutter, Dec 2026): the cloud's /api/app/flutter-*.json files still name the retired pilot builds,
+/// Off for now (rxpos-pro, Dec 2026): the cloud's /api/app/flutter-*.json files still name the retired pilot builds,
 /// so this app must not take them. It comes back on with this repository's own release step ([selfUpdate]).
 const selfUpdate = bool.fromEnvironment('RXPOS_SELF_UPDATE');
 final updatePlatformProvider = Provider<String?>((_) => !selfUpdate ? null : kIsWeb ? 'web' : onWindows ? 'windows' : onAndroid ? 'android' : null);
