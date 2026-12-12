@@ -27,7 +27,7 @@
     <!-- new messages, calls and stock alerts while RxPOS is in the background (Android 13+ asks first) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="RxPOS Flutter"
+        android:label="RxPos Pro"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

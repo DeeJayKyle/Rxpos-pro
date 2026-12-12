@@ -63,13 +63,13 @@ class RxposApp extends ConsumerWidget {
     theme = dense(theme);
     // a theme previewed from the theme menu shows whatever the system's mode
     final followSystem = look.system && design == null && preview == null;
-    if (crash != null) return MaterialApp(debugShowCheckedModeBanner: false, title: 'RxPOS', theme: theme, home: CrashScreen(error: crash));
+    if (crash != null) return MaterialApp(debugShowCheckedModeBanner: false, title: 'RxPos Pro', theme: theme, home: CrashScreen(error: crash));
     return MaterialApp.router(
       key: ValueKey('app-${ref.watch(appRestartProvider)}'),
       // in a browser that ran the classic RxPOS, its unsent changes go up first (ClassicGate)
       // the zoom multiplies the system's text size (accessibility setting) instead of replacing it
       builder: (context, child) => ClassicGate(child: !ref.watch(sessionControllerProvider).hasValue && !ref.watch(sessionControllerProvider).hasError ? const OpeningScreen() : zoom == 1 ? child! : MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: _zoomed(MediaQuery.textScalerOf(context), zoom)), child: child!)),
-      title: 'RxPOS',
+      title: 'RxPos Pro',
       debugShowCheckedModeBanner: false,
       // following the system: its light and dark themes, live when it changes
       theme: theme,

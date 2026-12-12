@@ -1,4 +1,4 @@
-# RxPOS Flutter for Android: analyze and test, then build the Android APK as a downloadable artifact.
+# RxPos Pro for Android: analyze and test, then build the Android APK as a downloadable artifact.
 # Nothing is published or released from here, and nothing is sent to the live RxPOS cloud or to the installed apps:
 # the APKs are signed with a debug key unless this repository's Android signing secrets are set.
 name: Android
@@ -128,10 +128,10 @@ jobs:
           flutter build apk --release --build-name=2.2.${{ github.run_number }} --build-number=${{ github.run_number }}
           mkdir -p out
           s=""; [ "$SIGNED" = release ] || s="-debug"
-          cp build/app/outputs/flutter-apk/app-release.apk "out/RxPOS-Flutter-2.2.${{ github.run_number }}$s.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "out/RxPos-Pro-2.2.${{ github.run_number }}$s.apk"
           ls -l out
       - uses: actions/upload-artifact@v4
         with:
-          name: RxPOS-Android
+          name: RxPos-Pro-Android
           path: out/*.apk
           retention-days: 14

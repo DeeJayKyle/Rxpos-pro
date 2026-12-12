@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "RxPOS" "\0"
-            VALUE "FileDescription", "RxPOS" "\0"
+            VALUE "FileDescription", "RxPos Pro" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "rxpos" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 RxPOS. All rights reserved." "\0"
             VALUE "OriginalFilename", "rxpos.exe" "\0"
-            VALUE "ProductName", "RxPOS" "\0"
+            VALUE "ProductName", "RxPos Pro" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

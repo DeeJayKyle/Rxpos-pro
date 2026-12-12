@@ -1,6 +1,6 @@
-# RxPOS Flutter (Android first, then Windows)
+# RxPos Pro (Android first, then Windows)
 
-The RxPOS pharmacy point of sale as a Flutter app, in its own repository. It is built **Android first, then Windows**,
+RxPos Pro: the RxPOS pharmacy point of sale as a Flutter app, in its own repository. It is built **Android first, then Windows**,
 from one set of code; the web version is a separate step later.
 
 It started from the Flutter rebuild that was retired on 25 Nov 2026 (`archive/rxpos_flutter` in
@@ -17,7 +17,7 @@ repository), so pharmacies' data is never migrated: this app and the React app c
   Bluetooth, USB (OTG) or network (port 9100) thermal printer, the cash drawer opened through the printer after a cash
   sale, a test print and an Open drawer button (This device → Receipt printer). Same bytes as the React app's
   `src/escpos.ts`; if a direct print fails, the print dialog opens, so a receipt is never lost.
-- **Its own Android id** (`io.github.rxpos.flutter`, shown as "RxPOS Flutter"), so it installs next to the current app
+- **Its own Android id** (`io.github.rxpos.flutter`, shown as "RxPos Pro"), so it installs next to the current app
   and the retired pilot while it is tested.
 - **Self-update is off** (`selfUpdate` in `lib/core/update/app_updates.dart`): the cloud's update files still name the
   retired pilot builds. It comes back with this repository's own release step.
