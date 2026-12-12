@@ -537,7 +537,7 @@ class SaleController extends _$SaleController {
       'id': 'training-$_practiceCount', 'number': 'TRAINING-$_practiceCount', 'date': DateTime.now().toIso8601String(), 'training': true,
       'items': [for (final l in state.lines) {'id': l.id, 'name': l.name, 'qty': l.qty, 'price': l.price}],
       'subtotal': t.subtotal, 'discount': t.discount, 'tax': t.tax, 'total': t.total, 'paid': paid, 'tendered': tendered ?? paid,
-      'payment': method, if (payments != null) 'payments': payments, 'customerId': state.customerId, 'customerName': state.customerName, 'cashier': session?.userName ?? '', 'status': 'completed',
+      'payment': method, 'payments': ?payments, 'customerId': state.customerId, 'customerName': state.customerName, 'cashier': session?.userName ?? '', 'status': 'completed',
     };
     clear();
     return rec;

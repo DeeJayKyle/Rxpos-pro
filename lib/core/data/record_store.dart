@@ -186,7 +186,7 @@ class RecordStore {
     final rows = Map.of(had.rows);
     var seen = had.seen;
     final json = [for (final r in changed) r.readNullable<String>('json')];
-    final decoded = await decodeAll([for (final j in json) if (j != null) j]);
+    final decoded = await decodeAll([for (final j in json) ?j]);
     var k = 0;
     for (var i = 0; i < changed.length; i++) {
       final id = changed[i].read<String>('id'), seq = changed[i].read<int>('seq');

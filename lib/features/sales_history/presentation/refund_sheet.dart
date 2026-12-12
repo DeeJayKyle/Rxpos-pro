@@ -9,7 +9,7 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/kits.dart';
 import '../../../core/rules/money.dart';
 import '../../../core/rules/returns.dart';
-import '../../../core/rules/tenders.dart' show isSplit, tendersOf;
+import '../../../core/rules/tenders.dart' show Tender, isSplit, tendersOf;
 import '../domain/refund.dart';
 
 /// A manager's approval for a big refund (2026-11-18): who may approve, and a check of their PIN or password.
@@ -194,7 +194,7 @@ class _RefundSheetState extends State<RefundSheet> {
           Text(
             whole && !isSplit(s.raw)
                 ? refundHow(s, back, money)
-                : howBack([for (final x in whole ? tendersOf(s.raw) : plan?.tenders ?? const []) (method: x.method, type: x.type, amount: x.amount)], money),
+                : howBack([for (final x in whole ? tendersOf(s.raw) : plan?.tenders ?? const <Tender>[]) (method: x.method, type: x.type, amount: x.amount)], money),
             style: t.textTheme.bodySmall,
           ),
           Text(whole ? 'Every item goes back into stock, in the batch it came from.' : 'What is returned goes back into stock, in the batch it came from.', style: t.textTheme.bodySmall),

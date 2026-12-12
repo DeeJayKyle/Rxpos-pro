@@ -110,8 +110,10 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
               'tax': s.tax, 'total': s.total, 'paid': s.paid, 'status': s.status,
             },
         ];
+    // the returns (credit notes) only, picked out once, not every sale checked again for every row
+    final returnRows = [for (final r in rows ?? const <Map<String, Object?>>[]) if ('${r['returnOf'] ?? ''}'.isNotEmpty) r];
     bool canRefund(Sale s) => s.status != 'refunded' && '${s.raw['returnOf'] ?? ''}'.isEmpty && '${s.raw['imported'] ?? ''}'.isEmpty && session?.role != 'cashier' && _can('sales.refund') &&
-        !fullyReturned(s.raw, returnsOf(s.raw, [for (final x in rows) x.raw]));
+        !fullyReturned(s.raw, returnsOf(s.raw, returnRows));
 
     Widget pick(String label, String value, List<String> options, ValueChanged<String> set, {List<(String, String)>? labelled}) => SizedBox(
           width: 170,
