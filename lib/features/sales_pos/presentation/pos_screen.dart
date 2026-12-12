@@ -74,6 +74,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   /// The search waits this long after the last key before it filters (Enter acts at once).
   static const _searchPause = Duration(milliseconds: 120);
   Timer? _searchTimer;
+  // Speed: the medicine list on screen, worked out again only when the medicines, the stock, the filter, the
+  // favourites or the search change, not on every tap that changes the cart (each was a sort of ~12,700 medicines).
+  Object? _listKey;
+  ({List<Product> searchPool, List<Product> results})? _list;
 
   /// A keyboard-wedge scanner's burst, caught when nothing (or no text field) has focus; the search box takes its own.
   final _scan = ScanBuffer();
@@ -465,13 +469,21 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         final favs = _favs(ref.watch(deviceValueProvider('pos-favs')).value);
         // a typed search looks through every medicine (an out-of-stock one is found and says so); before typing, the
         // list follows the chip, A–Z
-        final pool = filterProducts(d, _view, favs: favs);
-        final searchPool = _view == 'instock' ? filterProducts(d, '', favs: favs) : pool;
-        final results = _view == 'kits'
-            ? const <Product>[]
-            : _q.trim().isEmpty
-            ? ([...pool]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()))).take(120).toList()
-            : searchProducts(searchPool, _q, stockOf: (p) => d.stockOf(p.id)).take(120).toList();
+        final listKey = (d, _view, _q, _view == 'fav' ? (List.of(favs)..sort()).join(',') : '');
+        if (_list == null || _listKey != listKey) {
+          final pool = filterProducts(d, _view, favs: favs);
+          final searchPool = _view == 'instock' ? filterProducts(d, '', favs: favs) : pool;
+          _listKey = listKey;
+          _list = (
+            searchPool: searchPool,
+            results: _view == 'kits'
+                ? const <Product>[]
+                : _q.trim().isEmpty
+                ? ([for (final p in pool) (p.name.toLowerCase(), p)]..sort((a, b) => a.$1.compareTo(b.$1))).take(120).map((x) => x.$2).toList()
+                : searchProducts(searchPool, _q, stockOf: (p) => d.stockOf(p.id)).take(120).toList(),
+          );
+        }
+        final searchPool = _list!.searchPool, results = _list!.results;
         // 1.10 kits first (all, in stock and the Kits filter), matched by name, what they hold or their barcode
         final ql = _q.trim().toLowerCase();
         final kits = _view == '' || _view == 'instock' || _view == 'kits'

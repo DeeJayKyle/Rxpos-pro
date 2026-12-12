@@ -98,7 +98,7 @@ class Edit {
     for (final p in _puts.values.where((p) => p.t == 'batches')) {
       if (p.rec['productId'] == productId && p.rec['batch'] == code && (p.rec['expiry'] ?? '') == expiry) return p.rec;
     }
-    for (final b in await _store.rows('batches')) {
+    for (final b in await _store.batchesOf(productId)) {
       if (b['productId'] == productId && b['batch'] == code && (b['expiry'] ?? '') == expiry) return b;
     }
     return put('batches', {'id': uid(), 'productId': productId,
@@ -112,10 +112,10 @@ class Edit {
     final till = (await SyncConfig.load(_store.db)).till;
     if (till == null || till <= 0) return legacyNumber(kind);
     final id = counterId(till);
-    final cur = _puts['counters|$id']?.rec ?? (await _store.rows('counters')).where((c) => c['id'] == id).firstOrNull ?? {'id': id, 'till': till};
+    final cur = _puts['counters|$id']?.rec ?? await _store.get('counters', id) ?? {'id': id, 'till': till};
     final n = ((cur[kind] as num?) ?? 0).toInt() + 1;
     put('counters', {...cur, kind: n});
-    final branch = _puts['branches|$branchId']?.rec ?? (await _store.rows('branches')).where((b) => b['id'] == branchId).firstOrNull;
+    final branch = _puts['branches|$branchId']?.rec ?? await _store.get('branches', branchId);
     return formatNumber(kind, branchCode(branch), till, n);
   }
 
@@ -149,7 +149,58 @@ class RecordStore {
       .watchSingle()
       .map((r) => r.read<int>('v'))
       .distinct()
-      .asyncMap((_) => rows(t));
+      .transform(_latestRead<int, List<Map<String, Object?>>>(() => _cached(t)));
+
+  // Speed: each watched record type kept decoded; a change re-reads and decodes only the records that changed since
+  // (the rec_changes log, createTableVersions), not the whole type: a sale no longer re-decodes every sale on the device.
+  final _tables = <String, ({Map<String, Map<String, Object?>> rows, int seen})>{};
+  final _locks = <String, Future<void>>{};
+
+  Future<int> _lastChange() async =>
+      (await db.customSelect('SELECT COALESCE(MAX(seq), 0) AS s FROM rec_changes', readsFrom: {db.records}).getSingle()).read<int>('s');
+
+  Future<List<Map<String, Object?>>> _cached(String t) {
+    final run = (_locks[t] ?? Future<void>.value()).then((_) => _refresh(t));
+    _locks[t] = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
+  Future<List<Map<String, Object?>>> _refresh(String t) async {
+    final had = _tables[t];
+    final top = await _lastChange();
+    if (had == null || top < had.seen) {
+      // first read (or the change log started again): everything, decoded off the screen's thread
+      final all = await (db.select(db.records)..where((x) => x.t.equals(t))).get();
+      final decoded = await decodeAll([for (final r in all) r.json]);
+      final rows = {for (var i = 0; i < all.length; i++) all[i].id: decoded[i]};
+      _tables[t] = (rows: rows, seen: top);
+      return rows.values.toList();
+    }
+    final changed = await db.customSelect(
+      'SELECT c.id AS id, c.seq AS seq, r.json AS json FROM rec_changes c LEFT JOIN records r ON r.t = c.t AND r.id = c.id '
+      'WHERE c.t = ?1 AND c.seq > ?2',
+      variables: [Variable.withString(t), Variable.withInt(had.seen)],
+      readsFrom: {db.records},
+    ).get();
+    if (changed.isEmpty) return had.rows.values.toList();
+    final rows = Map.of(had.rows);
+    var seen = had.seen;
+    final json = [for (final r in changed) r.readNullable<String>('json')];
+    final decoded = await decodeAll([for (final j in json) if (j != null) j]);
+    var k = 0;
+    for (var i = 0; i < changed.length; i++) {
+      final id = changed[i].read<String>('id'), seq = changed[i].read<int>('seq');
+      if (seq > seen) seen = seq;
+      if (json[i] == null) {
+        rows.remove(id);
+      } else {
+        rows[id] = decoded[k++];
+      }
+    }
+    // the log may have moved on while reading: what came after [top] is read next time (re-reading one is harmless)
+    _tables[t] = (rows: rows, seen: seen < top ? top : seen);
+    return rows.values.toList();
+  }
 
   /// Step 13: stock per branch, batch and medicine, added up by SQLite (the same keys as StockIndex.of: an empty
   /// branch is the main branch, a movement without a batch counts under `lb-<medicine>`, quantities read as numbers
@@ -185,7 +236,7 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
       .watchSingle()
       .map((r) => r.read<String>('sig'))
       .distinct()
-      .asyncMap((_) => stock());
+      .transform(_latestRead<String, StockIndex>(stock));
 
   Future<StockIndex> stock() async => StockIndex.fromTotals((await db.customSelect(_stockSql, readsFrom: {db.records, db.kv}).get()).map(_total));
 
@@ -273,6 +324,49 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
         return r;
       });
 }
+
+/// Read again when something changed, but while a read is running only the latest change counts: a sync saving page
+/// after page re-reads a list once it pauses, not once per page (each read of sales decodes every sale).
+StreamTransformer<T, R> _latestRead<T, R>(Future<R> Function() read) => StreamTransformer((changes, cancelOnError) {
+      late final StreamController<R> out;
+      StreamSubscription<T>? sub;
+      var busy = false, again = false, ended = false;
+      Future<void> run() async {
+        busy = true;
+        do {
+          again = false;
+          try {
+            final r = await read();
+            if (!out.isClosed) out.add(r);
+          } catch (e, s) {
+            if (!out.isClosed) out.addError(e, s);
+          }
+        } while (again && !out.isClosed);
+        busy = false;
+        if (ended && !out.isClosed) await out.close();
+      }
+
+      out = StreamController<R>(
+        onListen: () => sub = changes.listen((_) {
+          if (busy) {
+            again = true;
+          } else {
+            run();
+          }
+        }, onError: (Object e, StackTrace s) => out.addError(e, s),
+            onDone: () {
+          if (busy) {
+            ended = true;
+          } else {
+            out.close();
+          }
+        }, cancelOnError: cancelOnError),
+        onPause: () => sub?.pause(),
+        onResume: () => sub?.resume(),
+        onCancel: () => sub?.cancel(),
+      );
+      return out.stream.listen(null, cancelOnError: cancelOnError);
+    });
 
 @Riverpod(keepAlive: true)
 RecordStore recordStore(Ref ref) => RecordStore(ref.watch(appDatabaseProvider));

@@ -61,4 +61,31 @@ void main() {
     expect(rows, hasLength(2000));
     expect(rows[1999], {'id': 'r1999', 'n': 1999});
   });
+
+  test('a watched list reads only what changed and still matches the stored records', () async {
+    Map<String, Object?> byId(List<Map<String, Object?>> rows) => {for (final r in rows) '${r['id']}': r['total']};
+    await store.update((d) {
+      for (var i = 0; i < 30; i++) {
+        d.put('sales', {'id': 's$i', 'total': i * 100, 'items': <Object?>[]});
+      }
+    });
+    final seen = <List<Map<String, Object?>>>[];
+    final sub = store.watch('sales').listen(seen.add);
+    await settle();
+    expect(byId(seen.last), byId(await store.rows('sales')));
+    final first = seen.last.firstWhere((r) => r['id'] == 's1');
+    await store.update((d) => d.put('sales', {'id': 's2', 'total': 999, 'items': <Object?>[]}));
+    await store.update((d) => d.put('sales', {'id': 's30', 'total': 3000, 'items': <Object?>[]}));
+    await store.update((d) => d.del('sales', 's3'));
+    await settle();
+    expect(byId(seen.last), byId(await store.rows('sales')));
+    expect(byId(seen.last)['s2'], 999);
+    expect(byId(seen.last).containsKey('s3'), isFalse);
+    expect(identical(seen.last.firstWhere((r) => r['id'] == 's1'), first), isTrue, reason: 'an unchanged sale is not decoded again');
+    await sub.cancel();
+    // a screen opened again starts from what is already decoded, and still sees a change made meanwhile
+    await store.update((d) => d.put('sales', {'id': 's4', 'total': 1, 'items': <Object?>[]}));
+    final again = await store.watch('sales').first;
+    expect(byId(again), byId(await store.rows('sales')));
+  });
 }

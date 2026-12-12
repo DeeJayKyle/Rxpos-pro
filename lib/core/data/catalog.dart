@@ -2,10 +2,12 @@
 // Each device lays it underneath the pharmacy's own medicines; only medicines a pharmacy adds or changes are synced
 // (src/store.jsx withCatalog). Same file as the React app: src/data/catalog.json → assets/catalog.json.
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../entities/product.dart';
+import '../platform.dart' show offThreadWork;
 
 /// The time untouched catalogue medicines carry: anything newer is the pharmacy's own edit.
 const baseAt = '2000-01-01T00:00:00.000Z';
@@ -32,8 +34,12 @@ List<Product> catalogProducts(Map<String, Object?> catalog) {
   return [for (var i = 0; i < rows.length; i++) Product.fromRecord(catalogRecord(rows[i], i))];
 }
 
-Future<List<Product>> loadCatalog() async =>
-    catalogProducts((jsonDecode(await rootBundle.loadString('assets/catalog.json')) as Map).cast<String, Object?>());
+/// Read and build off the screen's thread (decoding ~10,000 medicines held up the app's opening); the web has no isolates.
+Future<List<Product>> loadCatalog() async {
+  final json = await rootBundle.loadString('assets/catalog.json');
+  List<Product> build(String j) => catalogProducts((jsonDecode(j) as Map).cast<String, Object?>());
+  return offThreadWork ? Isolate.run(() => build(json)) : build(json);
+}
 
 /// The pharmacy's medicines with the catalogue underneath: the pharmacy's own record of a catalogue medicine wins;
 /// catalogue medicines the pharmacy removed ([hidden]) or all of them when the owner switched the catalogue off

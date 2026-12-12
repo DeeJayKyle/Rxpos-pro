@@ -8,6 +8,7 @@ import '../entities/product.dart';
 import '../entities/settings.dart';
 import '../rules/balances.dart';
 import '../rules/gs1.dart';
+import '../rules/search.dart' show primeSearch;
 import '../rules/fefo.dart' show sellable;
 import '../rules/kits.dart';
 import '../rules/permissions.dart';
@@ -107,6 +108,8 @@ final medicineListProvider = FutureProvider<MedicineList>((ref) async {
   // sorted by name, lower case worked out once per medicine (not twice per comparison: ~350,000 for 12,700 medicines)
   final merged = withCatalog(own, cat, hidden: hidden, on: features['catalog'] != false);
   final keyed = [for (final p in merged) (p.name.toLowerCase(), p)]..sort((a, b) => a.$1.compareTo(b.$1));
+  // speed: the search strings of every medicine, ready before the first keystroke (core/rules/search.dart)
+  await primeSearch(merged);
   return MedicineList(products: [for (final k in keyed) k.$2], kits: kits, features: features);
 });
 

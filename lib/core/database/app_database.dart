@@ -130,8 +130,14 @@ AppDatabase appDatabase(Ref ref) {
 /// open, never part of the stored schema (the schema checks and upgrades don't see it).
 Future<void> createTableVersions(AppDatabase db) async {
   await db.customStatement('CREATE TEMP TABLE IF NOT EXISTS rec_versions (t TEXT PRIMARY KEY, v INTEGER NOT NULL)');
+  await db.customStatement('CREATE TEMP TABLE IF NOT EXISTS rec_changes (t TEXT NOT NULL, id TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (t, id))');
+  await db.customStatement('CREATE INDEX IF NOT EXISTS temp.rec_changes_seq ON rec_changes (seq)');
+  await db.customStatement('CREATE INDEX IF NOT EXISTS temp.rec_changes_t_seq ON rec_changes (t, seq)');
   for (final (event, row) in const [('INSERT', 'NEW'), ('UPDATE', 'NEW'), ('DELETE', 'OLD')]) {
     await db.customStatement('CREATE TEMP TRIGGER IF NOT EXISTS rec_v_${event.toLowerCase()} AFTER $event ON main.records BEGIN '
-        'INSERT INTO rec_versions (t, v) VALUES ($row.t, 1) ON CONFLICT (t) DO UPDATE SET v = v + 1; END');
+        'INSERT INTO rec_versions (t, v) VALUES ($row.t, 1) ON CONFLICT (t) DO UPDATE SET v = v + 1; '
+        // which record changed, in order: a watched list then reads and decodes only those (RecordStore.watch)
+        'INSERT INTO rec_changes (t, id, seq) VALUES ($row.t, $row.id, (SELECT COALESCE(MAX(seq), 0) + 1 FROM rec_changes)) '
+        'ON CONFLICT (t, id) DO UPDATE SET seq = excluded.seq; END');
   }
 }
