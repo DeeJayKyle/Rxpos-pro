@@ -7,7 +7,7 @@ Android first, then Windows, then the web (a separate repository). Each step end
 1. [x] New repository from the retired Flutter app (screens, Drift SQLite on the device, sync protocol 2 with the
        same cloud).
 2. [x] Direct receipt printing and the cash drawer (Bluetooth, USB, network ESC/POS), with a test print.
-3. [ ] CI green: analyze, tests, tests against the real cloud code, Android APK. The app was retired on 25 Nov and the
+3. [x] CI green: analyze, 647 tests, tests against the real cloud code, Android APK (12 Dec 2026). The app was retired on 25 Nov and the
        React app and cloud have moved on since, so expect some fixes here.
 4. [ ] Try the APK on a real till: sign in, first download, a cash sale with the receipt printed and the drawer
        opened, a sale offline then synced, a barcode scan with the camera and with a USB scanner.
