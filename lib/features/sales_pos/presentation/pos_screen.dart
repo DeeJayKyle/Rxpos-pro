@@ -40,6 +40,7 @@ import '../../../core/rules/search.dart';
 import '../../auth/application/session_controller.dart';
 import '../application/sale_controller.dart';
 import '../domain/cart.dart';
+import '../../../core/rules/tenders.dart' show settleSplit;
 import '../domain/scan_buffer.dart';
 import 'camera_scan.dart';
 import 'checkout_dialogs.dart';
@@ -339,6 +340,14 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final ins = s.insured;
     if (ins != null && s.customerId == walkIn) return _say('Choose the insured client for this sale', error: true);
     if (ins != null && ins.memberNo.trim().isEmpty) return _say('Enter the client\'s ${ins.insurerName} member number', error: true);
+    // RxPOS 1.25: the parts of a split payment add up, and a part on credit needs a registered client
+    if (method.id == splitMethod.id) {
+      final due0 = dueOf(ins, totalsOf(s.lines, discount: s.discount, settings: d.settings).total, d.settings);
+      final settled = settleSplit([for (final p in s.parts) splitPart(p.method, p.amount, d.methods, d.settings)], due0,
+          decimals: d.settings.decimalPlaces, fmt: d.settings.money);
+      if (!settled.ok) return _say(settled.error!, error: true);
+      if (settled.credit > 0 && s.customerId == walkIn) return _say('Select a registered customer for a credit sale', error: true);
+    }
     ControlledEntry? cd;
     MomoPaid? momo;
     var rx = false;
@@ -358,7 +367,12 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final due = dueOf(ins, totalsOf(s.lines, discount: s.discount, settings: d.settings).total, d.settings);
     // training mode: a practice receipt, nothing saved, no phone ever asked to pay
     if (ref.read(tillTrainingProvider)) {
-      final rec = await _sale.practice(method: method.name, paid: due, tendered: s.tendered);
+      final split = method.id == splitMethod.id
+          ? settleSplit([for (final p in s.parts) splitPart(p.method, p.amount, d.methods, d.settings)], due, decimals: d.settings.decimalPlaces, fmt: d.settings.money)
+          : null;
+      final rec = split != null
+          ? await _sale.practice(method: method.name, paid: split.paid, tendered: split.tendered, payments: split.payments)
+          : await _sale.practice(method: method.name, paid: due, tendered: s.tendered);
       if (!mounted) return;
       await showReceipt(context, rec, d.settings);
       _focusSearch();
@@ -377,8 +391,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     }
     final client = d.customers.where((x) => x.id == s.customerId && x.id != walkIn).firstOrNull;
     // step 8: a credit sale over the client's limit: Finance roles go on; others give a reason (audited, flagged)
+    // (a split sale with a part on credit too, RxPOS 1.25)
     Map<String, Object?>? creditOver;
-    if (method.type == 'credit') {
+    if (method.type == 'credit' || method.id == splitMethod.id) {
       final over = await _sale.creditCheck();
       if (over != null) {
         final can = ref.read(permissionsProvider).value ?? const <String>{};
@@ -1458,6 +1473,14 @@ class _SalePanel extends ConsumerWidget {
     final due = dueOf(ins == null ? null : s.insured, t.total, st);
     final held = heldSales(data, wholesale);
     final customer = data.customers.where((x) => x.id == s.customerId).firstOrNull;
+    // RxPOS 1.25: pay part one way and part another (cash and card, part on credit…); again to go back to one method
+    Widget splitChip() => ChoiceChip(
+          key: const Key('split-pay'),
+          label: const Text('Split pay'),
+          selected: method.id == splitMethod.id,
+          tooltip: 'Pay part one way and part another (cash and card, part on credit…)',
+          onSelected: (_) => method.id == splitMethod.id ? c.method(data.methods.first) : c.startSplit(),
+        );
     void guard(void Function() f) {
       try {
         f();
@@ -1903,14 +1926,77 @@ class _SalePanel extends ConsumerWidget {
                   child: Row(children: [
                     for (final m in data.methods)
                       Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(m.name), selected: m.id == method.id, onSelected: (_) => c.method(m))),
+                    if (data.methods.length > 1) splitChip(),
                   ]),
                 )
               else
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: [for (final m in data.methods) ChoiceChip(label: Text(m.name), selected: m.id == method.id, onSelected: (_) => c.method(m))],
+                  children: [
+                    for (final m in data.methods) ChoiceChip(label: Text(m.name), selected: m.id == method.id, onSelected: (_) => c.method(m)),
+                    if (data.methods.length > 1) splitChip(),
+                  ],
                 ),
+              if (method.id == splitMethod.id) ...[
+                const SizedBox(height: 8),
+                // RxPOS 1.25: one sale paid several ways (part cash, part card, part on credit…)
+                for (var n = 0; n < s.parts.length; n++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(children: [
+                      DropdownButton<String>(
+                        key: Key('split-method-$n'),
+                        value: data.methods.any((m) => m.name == s.parts[n].method) ? s.parts[n].method : null,
+                        isDense: true,
+                        items: [for (final m in data.methods) DropdownMenuItem(value: m.name, child: Text(m.name))],
+                        onChanged: (v) => c.setPart(n, method: v),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextFormField(
+                          key: ValueKey('split-amount-$n-${s.partsRev}'),
+                          initialValue: s.parts[n].amount,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: InputDecoration(labelText: 'Part ${n + 1} amount', isDense: true),
+                          onChanged: (v) => c.setPart(n, amount: v.replaceAll(',', '')),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          final others = [for (var i = 0; i < s.parts.length; i++) if (i != n) double.tryParse(s.parts[i].amount) ?? 0].fold<double>(0, (a, x) => a + x);
+                          c.setPart(n, amount: formatQty(due - others < 0 ? 0 : due - others), filled: true);
+                        },
+                        child: const Text('Rest'),
+                      ),
+                      if (s.parts.length > 2) IconButton(tooltip: 'Remove part ${n + 1}', icon: const Icon(Icons.close, size: 16), onPressed: () => c.removePart(n)),
+                    ]),
+                  ),
+                Builder(builder: (_) {
+                  final given = s.parts.fold<double>(0, (a, p) => a + (double.tryParse(p.amount) ?? 0));
+                  final settled = settleSplit([for (final p in s.parts) splitPart(p.method, p.amount, data.methods, data.settings)], due,
+                      decimals: data.settings.decimalPlaces, fmt: fmt);
+                  return Row(children: [
+                    TextButton.icon(
+                      onPressed: () => c.addPart(data.methods.where((m) => !s.parts.any((p) => p.method == m.name)).firstOrNull?.name ?? data.methods.first.name,
+                          formatQty(due - given < 0 ? 0 : due - given)),
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Add a part'),
+                    ),
+                    const Spacer(),
+                    Flexible(
+                      child: Text(
+                        settled.ok
+                            ? '${settled.change > 0 ? 'Change ${fmt(settled.change)}' : 'Paid in full'}${settled.credit > 0 ? ' · on credit ${fmt(settled.credit)}' : ''}'
+                            : given < due ? 'Still due ${fmt(due - given)}' : settled.error ?? '',
+                        key: const Key('split-status'),
+                        textAlign: TextAlign.right,
+                        style: TextStyle(fontWeight: FontWeight.w700, color: settled.ok && settled.credit == 0 ? context.tones.ok : context.tones.warn),
+                      ),
+                    ),
+                  ]);
+                }),
+              ],
               if (method.type == 'cash' || method.type == 'credit') ...[
                 const SizedBox(height: 8),
                 Row(

@@ -17,6 +17,7 @@ import '../../../core/rules/ids.dart';
 import '../../../core/rules/insurance.dart';
 import '../../../core/rules/money.dart' as money;
 import '../../../core/rules/packs.dart';
+import '../../../core/rules/tenders.dart' show settleSplit;
 import '../../auth/application/session_controller.dart';
 import '../../people/domain/balances.dart';
 import '../../proformas/domain/proformas.dart';
@@ -47,7 +48,13 @@ class SaleState {
     this.proforma,
     this.ticked = const {},
     this.insured,
+    this.parts = const [],
+    this.partsRev = 0,
   });
+  /// bumped when the till fills a part's amount itself (Rest, a part added or removed), so its field shows it
+  final int partsRev;
+  /// RxPOS 1.25 split pay: the parts as typed while [method] is [splitMethod]
+  final List<({String method, String amount})> parts;
   /// step 22: billed to an insurer (null = not insured)
   final Insured? insured;
   final List<CartLine> lines;
@@ -77,6 +84,8 @@ class SaleState {
     Set<String>? ticked,
     Insured? insured,
     bool clearInsured = false,
+    List<({String method, String amount})>? parts,
+    int? partsRev,
   }) {
     final l = lines ?? this.lines;
     return SaleState(
@@ -89,6 +98,8 @@ class SaleState {
       cursor: cursor ?? this.cursor,
       proforma: proforma,
       insured: clearInsured ? null : (insured ?? this.insured),
+      parts: parts ?? this.parts,
+      partsRev: partsRev ?? this.partsRev,
       ticked: {
         for (final id in ticked ?? this.ticked)
           if (l.any((x) => x.id == id)) id,
@@ -108,6 +119,7 @@ class SaleState {
     'tendered': tendered,
     if (insured != null) 'insKey': insured!.key,
     if (insured != null) 'memberNo': insured!.memberNo,
+    if (method?.id == splitMethod.id) 'parts': [for (final p in parts) {'method': p.method, 'amount': p.amount}],
   };
 }
 
@@ -171,8 +183,13 @@ class SaleController extends _$SaleController {
         final d = await _data;
         final lines = _linesOf(snap, d);
         if (lines.isNotEmpty) {
-          final m = d.methods.where((x) => x.id == snap['methodId']).firstOrNull;
+          final parts = [
+            for (final p in ((snap['parts'] as List?) ?? const []).whereType<Map>())
+              if (d.methods.any((m) => m.name == '${p['method']}')) (method: '${p['method']}', amount: '${p['amount'] ?? ''}'),
+          ];
+          final m = snap['methodId'] == splitMethod.id && parts.length >= 2 ? splitMethod : d.methods.where((x) => x.id == snap['methodId']).firstOrNull;
           state = SaleState(
+            parts: m == splitMethod ? parts : const [],
             lines: lines,
             customerId: '${snap['customerId'] ?? walkIn}',
             customerName: '${snap['customerName'] ?? 'Walk-in Customer'}',
@@ -398,10 +415,38 @@ class SaleController extends _$SaleController {
   List<CartLine> get lines => state.lines;
   /// Undo: put back the lines as they were before a remove or a clear
   void restoreLines(List<CartLine> lines) => state = state.copyWith(lines: lines, cursor: -1);
-  void clear() => state = SaleState(method: state.method);
+  void clear() => state = SaleState(method: _nextMethod);
+
+  /// The method the next sale starts with: the same one, but a split payment starts again from one method.
+  PaymentMethod? get _nextMethod => state.method?.id == splitMethod.id ? null : state.method;
   void customer(String id, String name) => state = state.copyWith(customerId: id, customerName: name);
   void discount(double v) => state = state.copyWith(discount: v < 0 ? 0 : v);
   void method(PaymentMethod m) => state = state.copyWith(method: m, clearTendered: true);
+  /// Split pay (RxPOS 1.25): two parts to start with, cash and another method; again to go back to one method.
+  Future<void> startSplit() async {
+    final d = await _data;
+    final ms = d.methods;
+    final cash = ms.where((m) => m.type == 'cash').firstOrNull?.name ?? (ms.isEmpty ? 'Cash' : ms.first.name);
+    final other = ms.where((m) => m.name != cash && m.type != 'momo').firstOrNull?.name ?? ms.where((m) => m.name != cash).firstOrNull?.name ?? cash;
+    state = state.copyWith(method: splitMethod, clearTendered: true, parts: state.parts.isNotEmpty ? state.parts : [(method: cash, amount: ''), (method: other, amount: '')]);
+  }
+
+  /// [filled]: the till wrote the amount (Rest), not the cashier typing it
+  void setPart(int n, {String? method, String? amount, bool filled = false}) {
+    final list = [...state.parts];
+    if (n < 0 || n >= list.length) return;
+    list[n] = (method: method ?? list[n].method, amount: amount ?? list[n].amount);
+    state = state.copyWith(parts: list, partsRev: filled ? state.partsRev + 1 : null);
+  }
+
+  void addPart(String method, String amount) =>
+      state = state.copyWith(parts: [...state.parts, (method: method, amount: amount)], partsRev: state.partsRev + 1);
+
+  void removePart(int n) {
+    if (state.parts.length <= 2) return;
+    state = state.copyWith(parts: [...state.parts]..removeAt(n), partsRev: state.partsRev + 1);
+  }
+
   void tendered(double? v) => state = v == null ? state.copyWith(clearTendered: true) : state.copyWith(tendered: v);
   void cursor(int i) => state = state.copyWith(cursor: i);
 
@@ -468,18 +513,22 @@ class SaleController extends _$SaleController {
   Future<({double limit, double owed, double adds})?> creditCheck() async {
     final d = await _data;
     final method = state.method ?? d.methods.first;
-    if (method.type != 'credit' || state.customerId == walkIn) return null;
+    final split = method.id == splitMethod.id
+        ? settleSplit([for (final p in state.parts) splitPart(p.method, p.amount, d.methods, d.settings)],
+            dueOf(state.insured, totalsOf(state.lines, discount: state.discount, settings: d.settings).total, d.settings), decimals: d.settings.decimalPlaces)
+        : null;
+    if ((split == null && method.type != 'credit') || (split != null && !(split.ok && split.credit > 0)) || state.customerId == walkIn) return null;
     final c = d.customers.where((x) => x.id == state.customerId).firstOrNull;
     final limit = (c?.raw['creditLimit'] as num?)?.toDouble() ?? 0;
     if (!(limit > 0)) return null;
     final store = ref.read(recordStoreProvider);
     final owed = customerBalance(state.customerId, (await store.rows('sales')).map(Sale.fromRecord), await store.rows('payments'), win: await store.balanceWindow());
     final total = totalsOf(state.lines, discount: state.discount, settings: d.settings).total;
-    return overLimit(limit: limit, owed: owed, total: dueOf(state.insured, total, d.settings), tendered: state.tendered);
+    return overLimit(limit: limit, owed: owed, total: dueOf(state.insured, total, d.settings), tendered: split != null ? split.paid : state.tendered);
   }
 
   /// A practice sale: the receipt's record only. Nothing is written anywhere; the till is cleared.
-  Future<Map<String, Object?>> practice({required String method, required double paid, double? tendered}) async {
+  Future<Map<String, Object?>> practice({required String method, required double paid, double? tendered, List<Map<String, Object?>>? payments}) async {
     final d = await _data;
     final session = await ref.read(sessionControllerProvider.future);
     final t = totalsOf(state.lines, discount: state.discount, settings: d.settings);
@@ -488,7 +537,7 @@ class SaleController extends _$SaleController {
       'id': 'training-$_practiceCount', 'number': 'TRAINING-$_practiceCount', 'date': DateTime.now().toIso8601String(), 'training': true,
       'items': [for (final l in state.lines) {'id': l.id, 'name': l.name, 'qty': l.qty, 'price': l.price}],
       'subtotal': t.subtotal, 'discount': t.discount, 'tax': t.tax, 'total': t.total, 'paid': paid, 'tendered': tendered ?? paid,
-      'payment': method, 'customerId': state.customerId, 'customerName': state.customerName, 'cashier': session?.userName ?? '', 'status': 'completed',
+      'payment': method, if (payments != null) 'payments': payments, 'customerId': state.customerId, 'customerName': state.customerName, 'cashier': session?.userName ?? '', 'status': 'completed',
     };
     clear();
     return rec;
@@ -518,6 +567,7 @@ class SaleController extends _$SaleController {
         rxChecked: rxChecked,
         creditOver: creditOver,
         insured: s.insured,
+        parts: method.id == splitMethod.id ? [for (final p in s.parts) splitPart(p.method, p.amount, d.methods, d.settings)] : const [],
       ),
       settings: d.settings,
       stock: d.stock,
@@ -530,7 +580,7 @@ class SaleController extends _$SaleController {
     // clear only what was sold (by line, so a sold medicine is never left on to be sold twice)
     final sold = {for (final l in s.lines) l.id};
     final left = [for (final l in state.lines) if (!sold.contains(l.id)) l];
-    state = SaleState(method: state.method, lines: left);
+    state = SaleState(method: _nextMethod, lines: left);
     return sale;
   }
 

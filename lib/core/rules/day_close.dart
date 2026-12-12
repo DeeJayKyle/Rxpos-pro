@@ -2,6 +2,7 @@
 // branch, its sales, expenses, payments, bank transactions and stock can't be changed or deleted from any device (the
 // cloud refuses it); a refund of its sale, or something new recorded for it later, is kept and flagged for the owner.
 // The close keeps the day's totals as they were. Reopening needs an administrator and a reason.
+import 'tenders.dart' show totalByMethod;
 import 'dates.dart';
 import 'stock.dart';
 
@@ -31,8 +32,10 @@ Map<String, Object?> daySnapshot(Iterable<Map<String, Object?>> sales, Iterable<
   final done = mine.where((s) => s['status'] != 'refunded').toList();
   final byPayment = <String, num>{};
   for (final s in done) {
-    final k = '${s['payment'] ?? 'Other'}';
-    byPayment[k] = (byPayment[k] ?? 0) + ((s['total'] as num?) ?? 0);
+    for (final (m, v) in totalByMethod(s)) {
+      final k = m.isEmpty ? 'Other' : m;
+      byPayment[k] = (byPayment[k] ?? 0) + v;
+    }
   }
   return {
     'sales': done.length,

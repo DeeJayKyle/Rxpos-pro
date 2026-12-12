@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:printing/printing.dart';
 
 import '../../../core/rules/kits.dart';
+import '../../../core/rules/returns.dart' show returnsOf, fullyReturned;
+import '../../../core/rules/tenders.dart' show isSplit, payLabel, paidWith;
 import '../../../core/rules/day_close.dart';
 import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
@@ -88,10 +90,10 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     final q = _q.trim().toLowerCase();
     bool edited(Sale s) => ((s.raw['edits'] as List?) ?? const []).isNotEmpty;
     final sales = inScope.where((s) {
-      if (q.isNotEmpty && ![s.number, s.customerName, s.cashier, s.payment, s.type, '${(s.raw['momo'] as Map?)?['txid'] ?? ''}', ...s.items.map((i) => i.name)].join(' ').toLowerCase().contains(q)) {
+      if (q.isNotEmpty && ![s.number, s.customerName, s.cashier, payLabel(s.raw), s.type, '${(s.raw['momo'] as Map?)?['txid'] ?? ''}', ...s.items.map((i) => i.name)].join(' ').toLowerCase().contains(q)) {
         return false;
       }
-      return (_cashier.isEmpty || s.cashier == _cashier) && (_payment.isEmpty || s.payment == _payment) && (_customer.isEmpty || s.customerName == _customer) &&
+      return (_cashier.isEmpty || s.cashier == _cashier) && (_payment.isEmpty || paidWith(s.raw, _payment)) && (_customer.isEmpty || s.customerName == _customer) &&
           (_status.isEmpty || (_status == 'edited' ? edited(s) : _status == 'refunded' ? s.status == 'refunded' : s.status != 'refunded'));
     }).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
@@ -104,11 +106,12 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
           for (final s in list)
             {
               'receipt': s.number, 'date': s.date, 'branch': branchName(s.branchId), 'type': s.type.isEmpty ? 'retail' : s.type, 'customer': s.customerName,
-              'cashier': s.cashier, 'payment': s.payment, 'momoRef': '${(s.raw['momo'] as Map?)?['txid'] ?? ''}', 'items': s.items.length, 'discount': s.discount,
+              'cashier': s.cashier, 'payment': payLabel(s.raw), 'momoRef': '${(s.raw['momo'] as Map?)?['txid'] ?? ''}', 'items': s.items.length, 'discount': s.discount,
               'tax': s.tax, 'total': s.total, 'paid': s.paid, 'status': s.status,
             },
         ];
-    bool canRefund(Sale s) => s.status != 'refunded' && '${s.raw['imported'] ?? ''}'.isEmpty && session?.role != 'cashier' && _can('sales.refund');
+    bool canRefund(Sale s) => s.status != 'refunded' && '${s.raw['returnOf'] ?? ''}'.isEmpty && '${s.raw['imported'] ?? ''}'.isEmpty && session?.role != 'cashier' && _can('sales.refund') &&
+        !fullyReturned(s.raw, returnsOf(s.raw, [for (final x in rows) x.raw]));
 
     Widget pick(String label, String value, List<String> options, ValueChanged<String> set, {List<(String, String)>? labelled}) => SizedBox(
           width: 170,
@@ -153,7 +156,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
             for (final s in sales)
               {
                 'receipt': s.number, 'date': s.date, 'branch': branchName(s.branchId), 'type': s.type.isEmpty ? 'retail' : s.type, 'customer': s.customerName,
-                'cashier': s.cashier, 'payment': s.payment, 'momoRef': '${(s.raw['momo'] as Map?)?['txid'] ?? ''}', 'items': s.items.length, 'discount': s.discount,
+                'cashier': s.cashier, 'payment': payLabel(s.raw), 'momoRef': '${(s.raw['momo'] as Map?)?['txid'] ?? ''}', 'items': s.items.length, 'discount': s.discount,
                 'tax': s.tax, 'total': s.total, 'paid': s.paid, 'status': s.status,
               },
           ],
@@ -161,7 +164,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
             PdfTable(
               head: const ['Receipt', 'Date', 'Customer', 'Cashier', 'Payment', 'Status', 'Total'],
               numeric: const [6],
-              body: [for (final s in sales) [s.number, _when(s.date), s.customerName, s.cashier, s.payment, s.status + (edited(s) ? ' (edited)' : ''), st.money(s.total)]],
+              body: [for (final s in sales) [s.number, _when(s.date), s.customerName, s.cashier, payLabel(s.raw), s.status + (edited(s) ? ' (edited)' : ''), st.money(s.total)]],
               foot: ['', '', '', '', '', 'Total (excl. refunds)', st.money(sum)],
             ),
           ],
@@ -177,7 +180,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
           () {
             final filters = [
               pick('Cashier', _cashier, opts((s) => s.cashier), (v) => _cashier = v),
-              pick('Payment', _payment, opts((s) => s.payment), (v) => _payment = v),
+              pick('Payment', _payment, ({for (final s in inScope) ...(isSplit(s.raw) ? [for (final p in (s.raw['payments'] as List)) '${(p as Map)['method'] ?? ''}'] : [s.payment])}..remove('')).toList()..sort(), (v) => _payment = v),
               pick('Customer', _customer, opts((s) => s.customerName), (v) => _customer = v),
               pick('Status', _status, const [], (v) => _status = v, labelled: _statuses),
             ];
@@ -227,7 +230,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                     onOpen: (i) => _open(sales[i], st),
                     onEdit: (i) {
                       final s = sales[i];
-                      if (s.status != 'refunded' && _can('sales.edit') && !_locked(s)) _edit(s, st);
+                      if (s.status != 'refunded' && _can('sales.edit') && !_locked(s) && !isSplit(s.raw) && '${s.raw['returnOf'] ?? ''}'.isEmpty && !_hasReturns(s)) _edit(s, st);
                     },
                     menu: (i) {
                       final s = sales[i];
@@ -235,7 +238,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                         RowAction('View', Icons.visibility_outlined, () => _open(s, st), keyId: 'list:open'),
                         RowAction('Print the receipt', Icons.print_outlined, () => Printing.layoutPdf(onLayout: (_) => receiptPdf(s, st), name: s.number)),
                         RowAction('Invoice (A4)', Icons.description_outlined, () => _invoice(s, st)),
-                        if (s.status != 'refunded' && _can('sales.edit') && !_locked(s)) RowAction('Edit', Icons.edit_outlined, () => _edit(s, st), keyId: 'list:edit'),
+                        if (s.status != 'refunded' && _can('sales.edit') && !_locked(s) && !isSplit(s.raw) && '${s.raw['returnOf'] ?? ''}'.isEmpty && !_hasReturns(s)) RowAction('Edit', Icons.edit_outlined, () => _edit(s, st), keyId: 'list:edit'),
                         RowAction('Copy the receipt number', Icons.copy, () => Clipboard.setData(ClipboardData(text: s.number))),
                       ];
                     },
@@ -252,7 +255,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                       if (MediaQuery.sizeOf(context).width >= 1100) {
                         final th = Theme.of(context);
                         final green = context.tones.ok, violet = context.tones.violet;
-                        final credit = s.payment.toLowerCase() == 'credit' || (s.paid < s.total && !refunded);
+                        final credit = s.payment.toLowerCase() == 'credit' || (s.paid < s.total && !refunded && '${s.raw['returnOf'] ?? ''}'.isEmpty);
                         final when = DateTime.tryParse(s.date)?.toLocal();
                         String two(int n) => n.toString().padLeft(2, '0');
                         return row(i).wrap(Row(children: [row(i).tickBox, Expanded(child: ColourTableRow(
@@ -273,7 +276,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                               itemBuilder: (_) => [
                                 const PopupMenuItem(value: 'receipt', child: Text('Print receipt')),
                                 const PopupMenuItem(value: 'invoice', child: Text('Invoice (A4)')),
-                                if (!refunded && _can('sales.edit') && !_locked(s)) const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                                if (!refunded && _can('sales.edit') && !_locked(s) && !isSplit(s.raw) && '${s.raw['returnOf'] ?? ''}'.isEmpty && !_hasReturns(s)) const PopupMenuItem(value: 'edit', child: Text('Edit')),
                               ],
                             ),
                           ]),
@@ -286,9 +289,13 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                             Text(when == null ? s.date : '${when.year}-${two(when.month)}-${two(when.day)}\n${two(when.hour)}:${two(when.minute)}'),
                             Text(s.customerName, maxLines: 2, overflow: TextOverflow.ellipsis),
                             Text((phoneOf[s.customerId] ?? '').isEmpty ? '—' : phoneOf[s.customerId]!),
-                            TonePill('${s.payment}${momo.isEmpty ? '' : ' $momo'}', color: credit ? violet : green, dot: false),
+                            TonePill('${payLabel(s.raw)}${momo.isEmpty ? '' : ' $momo'}', color: credit ? violet : green, dot: false),
                             // only unusual states carry a pill (2026-11-18): an ordinary sale's status is plain text
-                            refunded ? TonePill('refunded', color: th.colorScheme.error, dot: false) : Text(s.status, style: th.textTheme.bodySmall),
+                            refunded
+                                ? TonePill('refunded', color: th.colorScheme.error, dot: false)
+                                : '${s.raw['returnOf'] ?? ''}'.isNotEmpty
+                                    ? TonePill('return of ${s.raw['returnOfNumber'] ?? ''}', color: context.tones.warn, dot: false)
+                                    : Text(s.status, style: th.textTheme.bodySmall),
                             Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
                               Text(st.money(s.total), style: const TextStyle(fontWeight: FontWeight.w800)),
                               if (s.paid < s.total && !refunded) Text('${st.money(s.total - s.paid)} on credit', style: th.textTheme.bodySmall?.copyWith(color: violet)),
@@ -311,7 +318,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                         ]),
                         subtitle: Text([
                           _when(s.date), s.type.isEmpty ? 'retail' : s.type, if (branches.length > 1) branchName(s.branchId),
-                          if ((phoneOf[s.customerId] ?? '').isNotEmpty) phoneOf[s.customerId]!, '${s.payment}${momo.isEmpty ? '' : ' $momo'}', s.cashier,
+                          if ((phoneOf[s.customerId] ?? '').isNotEmpty) phoneOf[s.customerId]!, '${payLabel(s.raw)}${momo.isEmpty ? '' : ' $momo'}', s.cashier,
                           '${s.items.length} item${s.items.length == 1 ? '' : 's'}',
                           if (s.paid < s.total && !refunded) '${st.money(s.total - s.paid)} on credit',
                         ].join(' · ')),
@@ -329,7 +336,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                               const PopupMenuItem(value: 'view', child: Text('View')),
                               const PopupMenuItem(value: 'receipt', child: Text('Print receipt')),
                               const PopupMenuItem(value: 'invoice', child: Text('Invoice (A4)')),
-                              if (!refunded && _can('sales.edit') && !_locked(s)) const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                              if (!refunded && _can('sales.edit') && !_locked(s) && !isSplit(s.raw) && '${s.raw['returnOf'] ?? ''}'.isEmpty && !_hasReturns(s)) const PopupMenuItem(value: 'edit', child: Text('Edit')),
                             ],
                           ),
                         ]),
@@ -356,6 +363,9 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
   }
 
   bool _can(String p) => (ref.read(permissionsProvider).value ?? const <String>{}).contains(p);
+  /// RxPOS 1.25: the returns made of part of this sale (credit notes of their own)
+  List<Map<String, Object?>> _returnsOf(Sale s) => returnsOf(s.raw, ref.read(tableProvider('sales')).value ?? const []);
+  bool _hasReturns(Sale s) => _returnsOf(s).isNotEmpty;
   /// step 18: a closed day's sale can't be edited (a refund still can, and the owner is told)
   bool _locked(Sale s) => inClosedDay(s.raw, closedSet(ref.read(tableProvider('dayCloses')).value ?? const []));
 
@@ -396,7 +406,12 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
             if (s.discount > 0) Text('Discount −${st.money(s.discount)}'),
             if (s.tax > 0) Text('Tax ${st.money(s.tax)}'),
             Text('Total ${st.money(s.total)}', style: const TextStyle(fontWeight: FontWeight.w800)),
-            Text('Paid ${st.money(s.paid)} by ${s.payment}'),
+            if ('${s.raw['returnOf'] ?? ''}'.isNotEmpty)
+              Text('Return of ${s.raw['returnOfNumber'] ?? 'a sale'} · paid back (${payLabel(s.raw)}) ${st.money(-s.paid)}', key: const Key('return-of'))
+            else
+              Text('Paid ${st.money(s.paid)} by ${payLabel(s.raw)}'),
+            for (final r in _returnsOf(s))
+              Text('Returned ${r['number']} · ${_when('${r['date'] ?? ''}')} · ${st.money((r['total'] as num?) ?? 0)}', style: Theme.of(c).textTheme.bodySmall),
             if (s.raw['momo'] case final Map m)
               Text(m['confirmed'] == true ? 'Mobile Money ${m['txid'] ?? ''} · confirmed by the mobile network' : 'Mobile Money ${m['txid'] ?? ''} · recorded by staff (not confirmed by the network)'),
             if (s.status == 'refunded')
@@ -407,17 +422,18 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
           ])),
         ),
         actions: [
-          if (s.status != 'refunded' && _can('sales.edit') && !_locked(s))
+          if (s.status != 'refunded' && _can('sales.edit') && !_locked(s) && !isSplit(s.raw) && '${s.raw['returnOf'] ?? ''}'.isEmpty && !_hasReturns(s))
             TextButton.icon(onPressed: () {
               Navigator.pop(c);
               _edit(s, st);
             }, icon: const Icon(Icons.edit_outlined), label: const Text('Edit sale')),
-          if (s.status != 'refunded' && '${s.raw['imported'] ?? ''}'.isEmpty && session?.role != 'cashier' && _can('sales.refund'))
+          if (s.status != 'refunded' && '${s.raw['returnOf'] ?? ''}'.isEmpty && '${s.raw['imported'] ?? ''}'.isEmpty && session?.role != 'cashier' && _can('sales.refund') &&
+              !fullyReturned(s.raw, _returnsOf(s)))
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error),
               onPressed: () => _refund(s, st, session, c),
               icon: const Icon(Icons.undo),
-              label: const Text('Refund'),
+              label: Text(_hasReturns(s) ? 'Return more' : 'Refund'),
             ),
           TextButton.icon(onPressed: () async => Printing.sharePdf(bytes: await receiptPdf(s, st), filename: '${s.number}.pdf'), icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('PDF')),
           TextButton.icon(onPressed: () => _invoice(s, st), icon: const Icon(Icons.description_outlined), label: const Text('Invoice')),
@@ -438,7 +454,8 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     // 1.32: approving follows the "Approve with my PIN" switch, not the role's name
     final roles = (ref.read(tableProvider('roles')).value ?? const []).map(Role.fromRecord).toList();
     bool isApproverRole(String role) => canApprove(roles, role);
-    if (limit > 0 && !isApproverRole(session?.role ?? '') && refundMoney(s).back > limit) {
+    // asked in the sheet only when what goes back now is over the limit (a part return may be under it)
+    if (limit > 0 && !isApproverRole(session?.role ?? '')) {
       final users = ref.read(tableProvider('users')).value ?? const [];
       approval = RefundApproval(
         limit: limit,
@@ -446,9 +463,16 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
         verify: (id, secret) => ref.read(authRepositoryProvider).approve(session?.tenant ?? '', id, secret),
       );
     }
-    final choice = await showRefundSheet(c, s, st, batches: ref.read(tableProvider('batches')).value ?? const [], closedDay: _locked(s), approval: approval);
+    final choice = await showRefundSheet(c, s, st, batches: ref.read(tableProvider('batches')).value ?? const [], returns: _returnsOf(s), closedDay: _locked(s), approval: approval);
     if (choice == null) return;
     try {
+      if (choice.picks case final picks?) {
+        // RxPOS 1.25: part of the sale comes back, as a credit note of its own
+        final ret = await returnPart(ref.read(recordStoreProvider), s, picks, user: session?.userName ?? '', settings: st, reason: choice.why, approvedBy: choice.approvedBy);
+        if (dialog != null && dialog.mounted) Navigator.pop(dialog);
+        if (mounted) say(context, '${ret['number']}: returned and put back into stock');
+        return;
+      }
       await refundSale(ref.read(recordStoreProvider), s, user: session?.userName ?? '', settings: st, reason: choice.why, approvedBy: choice.approvedBy);
       if (dialog != null && dialog.mounted) Navigator.pop(dialog);
       if (mounted) say(context, '${s.number} refunded and items returned to stock');

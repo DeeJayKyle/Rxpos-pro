@@ -13,12 +13,14 @@ double _pow10(int d) {
   return f;
 }
 
-/// Round to [decimals] places, half up (as JavaScript's Math.round).
+/// Round to [decimals] places, half away from zero (src/money.ts round): the sign comes off first and goes back on, so
+/// a refund (a negative amount) rounds exactly like the sale it reverses.
 double round(num n, [int decimals = 0]) {
   final v = n.toDouble();
   if (!v.isFinite) return 0;
   final f = _pow10(decimals);
-  return ((v + _eps) * f + 0.5).floorToDouble() / f;
+  final r = ((v.abs() + _eps) * f + 0.5).floorToDouble() / f;
+  return v < 0 && r != 0 ? -r : r;
 }
 
 /// A line's net after its (amount) discount, rounded. Never negative.

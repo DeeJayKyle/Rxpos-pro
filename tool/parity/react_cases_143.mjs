@@ -16,6 +16,8 @@ const landing = await load('landing');
 const packs = await load('packs');
 const tenders = await load('tenders');
 const cashmoves = await load('cashmoves');
+const tax = await load('tax');
+const returns = await load('returns');
 
 const cases = [];
 const run = (fn, args, f) => {
@@ -139,6 +141,72 @@ const shifts = [
 ];
 for (const sh of shifts) for (const end of ['2026-12-01T23:59:00Z', '2026-12-01T10:15:00Z']) run('shiftCash', [cashDb, sh, end], () => cashmoves.shiftCash(cashDb, sh, end, dayOfFix));
 for (const [b, d] of [['main', '2026-12-01'], [null, '2026-12-01'], ['b2', '2026-12-01'], ['main', '2026-12-02']]) run('dayCash', [cashDb, b, d], () => cashmoves.dayCash(cashDb, b, d, dayOfFix));
+
+// VAT per item (1.38)
+const vatLines = [
+  [{ price: 1000, qty: 3, taxCategory: 'exempt' }, { price: 2500, qty: 2, taxCategory: 'standard' }, { price: 700, qty: 1, taxCategory: 'zero' }],
+  [{ price: 333.33, qty: 3, taxCategory: 'standard' }, { price: 100, qty: 1, discount: 20 }, { price: 50, qty: 2, taxCategory: 'bogus' }],
+  [{ price: 999, qty: 1, taxCategory: 'standard' }, { price: 1, qty: 1, taxCategory: 'standard' }],
+  [],
+];
+for (const l of vatLines) for (const [disc, rate, dec] of [[0, 18, 0], [1000, 18, 0], [7, 18, 2], [500, 0, 0]]) run('saleTax', [l, disc, rate, dec], () => tax.saleTax(l, { discount: disc, standardRate: rate, decimals: dec }));
+for (const [n, d, dec] of [[[100, 200, 300], 100, 0], [[1, 1, 1], 2, 0], [[0, 0], 5, 0], [[10, 30], 50, 0], [[10.5, 20.25], 3.33, 2]]) run('shareDiscount', [n, d, dec], () => tax.shareDiscount(n, d, dec));
+for (const [p, st] of [[{ taxCategory: 'exempt' }, {}], [{}, { defaultTaxCategory: 'zero' }], [{ taxCategory: 'x' }, { defaultTaxCategory: 'y' }], [null, {}]]) run('categoryOf', [p, st], () => tax.categoryOf(p, st));
+run('categoryOptions', [18], () => tax.categoryOptions(18));
+const vatSales = [
+  { subtotal: 10000, discount: 500, tax: 900, total: 10400, taxRate: 18, taxBreakdown: [{ category: 'standard', efris: '01', rate: 18, net: 5000, tax: 900 }, { category: 'exempt', efris: '03', rate: 0, net: 4500, tax: 0 }] },
+  { subtotal: 8000, total: 8000, tax: 0 },
+  { subtotal: 5000, discount: 0, tax: 900, total: 5900 },
+  { taxRate: 0, taxBreakdown: [{ category: 'exempt', efris: '03', rate: 0, net: 3000, tax: 0 }], tax: 0, total: 3000 },
+];
+for (const sl of vatSales) {
+  run('breakdownOf', [sl], () => tax.breakdownOf(sl));
+  run('showsVat', [sl], () => tax.showsVat(sl));
+  run('receiptVatRows', [sl], () => tax.receiptVatRows(sl, (n) => 'UGX ' + n));
+  run('lineMark', [sl, { taxCategory: 'exempt' }], () => tax.lineMark(sl, { taxCategory: 'exempt' }));
+}
+run('sumBreakdowns', [vatSales], () => tax.sumBreakdowns(vatSales.map((x, i) => [x, i === 2 ? -1 : 1])));
+for (const r of [{ category: 'standard', rate: 18 }, { category: 'zero', rate: 0 }, { category: 'exempt', rate: 0 }, { category: null, rate: null }]) run('breakdownLabel', [r], () => tax.breakdownLabel(r));
+
+// part returns (1.25)
+const rs = {
+  id: 's1', number: 'R-0001', customerId: 'c1', customerName: 'Grace', payment: 'Cash', bankId: 'cash-drawer', type: 'retail',
+  items: [
+    { id: 'p1', name: 'Amoxil 500', price: 500, qty: 30, pack: { name: 'Strip', size: 10, count: 3, price: 5000 }, alloc: [{ batchId: 'b1', batch: 'A1', expiry: '2027-01-31', qty: 20 }, { batchId: 'b2', batch: 'A2', expiry: '2028-01-31', qty: 10 }] },
+    { id: 'p2', name: 'Panadol', price: 200, qty: 5, alloc: [] },
+    { id: 'k1', name: 'Malaria kit', price: 3000, qty: 2, kit: { id: 'k1', components: [{ id: 'p3', name: 'Coartem', per: 1, qty: 2, alloc: [{ batchId: 'c1', qty: 2 }] }, { id: 'p2', name: 'Panadol', qty: 4, alloc: [{ batchId: 'x9', qty: 3 }, { batchId: 'x8', qty: 1 }] }] } },
+  ],
+  subtotal: 22000, discount: 1000, tax: 0, total: 21000, paid: 21000, tendered: 25000,
+};
+const rsCredit = { ...rs, id: 's2', number: 'R-0002', paid: 6000, payment: 'Credit' };
+const rsIns = { ...rs, id: 's3', number: 'R-0003', paid: 2100, insurance: { insurerId: 'i1', insurer: 'Jubilee', scheme: 'Gold', memberNo: 'J1', share: 18900 } };
+const rsSplit = { ...rs, id: 's4', number: 'R-0004', payment: 'Split', paid: 18000, tendered: 18000, payments: [{ method: 'Cash', type: 'cash', amount: 10000 }, { method: 'Card', type: 'other', amount: 8000, bankId: 'bk2' }, { method: 'Credit', type: 'credit', amount: 3000 }] };
+const rsVat = { ...rs, id: 's5', number: 'R-0005', items: rs.items.map((i, n) => ({ ...i, taxCategory: n === 0 ? 'exempt' : 'standard' })), tax: 1440, total: 22440, paid: 22440, taxRate: 18,
+  taxBreakdown: tax.saleTax(rs.items.map((i, n) => ({ ...i, taxCategory: n === 0 ? 'exempt' : 'standard' })), { discount: 1000, standardRate: 18 }).breakdown, rewards: { pointsValue: 0 } };
+rsVat.tax = tax.saleTax(rsVat.items, { discount: 1000, standardRate: 18 }).tax; rsVat.total = 21000 + rsVat.tax; rsVat.paid = rsVat.total;
+const rsReward = { ...rs, id: 's6', number: 'R-0006', discount: 0, rewards: { pointsValue: 400, voucherValue: 600 } };
+const pickSets = [[{ line: 0, qty: 10 }], [{ line: 1, qty: 2 }, { line: 2, qty: 1 }], [{ line: 0, qty: 5 }], [{ line: 1, qty: 9 }], [{ line: 7, qty: 1 }], [], [{ line: 1, qty: -1 }], [{ line: 0, qty: 30 }, { line: 1, qty: 5 }, { line: 2, qty: 2 }]];
+for (const sl of [rs, rsCredit, rsIns, rsSplit, rsVat, rsReward]) {
+  for (const p of pickSets) run('planReturn', [sl, [], p, 0], () => returns.planReturn(sl, [], p, 0));
+  // a second return after a first: the rest comes back to exactly zero
+  const plan1 = returns.planReturn(sl, [], [{ line: 0, qty: 10 }, { line: 1, qty: 2 }], 0);
+  const r1 = { id: 'r1', number: 'CN-1', ...returns.returnRecord(sl, plan1, { reason: 'Wrong strength', approvedBy: 'Mo' }) };
+  run('returnRecord', [sl, [{ line: 0, qty: 10 }, { line: 1, qty: 2 }]], () => r1);
+  run('returnable', [sl, [r1]], () => returns.returnable(sl, [r1]).map((x) => [x.line, x.sold, x.returned, x.left, x.step]));
+  run('fullyReturned', [sl, [r1]], () => returns.fullyReturned(sl, [r1]));
+  const rest = [{ line: 0, qty: 20 }, { line: 1, qty: 3 }, { line: 2, qty: 2 }];
+  run('planReturn', [sl, [r1], rest, 0], () => returns.planReturn(sl, [r1], rest, 0));
+  const plan2 = returns.planReturn(sl, [r1], rest, 0);
+  const r2 = { id: 'r2', number: 'CN-2', ...returns.returnRecord(sl, plan2) };
+  run('fullyReturned', [sl, [r1, r2]], () => returns.fullyReturned(sl, [r1, r2]));
+  run('returnFindings', [r2, sl, [r1]], () => returns.returnFindings(r2, sl, [r1]));
+}
+run('planReturn', [{ ...rs, status: 'refunded' }, [], [{ line: 1, qty: 1 }], 0], () => returns.planReturn({ ...rs, status: 'refunded' }, [], [{ line: 1, qty: 1 }], 0));
+run('returnsOf', [rs], () => returns.returnsOf(rs, [{ id: 'a', returnOf: 's1' }, { id: 'b', returnOf: 's2' }, { id: 'c', returnOf: 's1', deleted: true }, null, { id: 'd' }]).map((x) => x.id));
+const badRet = { id: 'r9', returnOfNumber: 'R-0001', total: 500, paid: 0, items: [{ line: 1, id: 'p9', name: 'Other', price: 250, qty: 2 }, { line: 9, id: 'p1', qty: -1 }] };
+run('returnFindings', [badRet, rs, []], () => returns.returnFindings(badRet, rs, []));
+run('returnFindings', [badRet, null, []], () => returns.returnFindings(badRet, null, []));
+run('returnFindings', [badRet, { ...rs, status: 'refunded' }, []], () => returns.returnFindings(badRet, { ...rs, status: 'refunded' }, []));
 
 fs.writeFileSync(target, JSON.stringify({ source: 'DeeJayKyle/rxpos src/*.ts', cases }, null, 1) + '\n');
 console.log(`${cases.length} cases → ${path.relative(process.cwd(), target)}`);

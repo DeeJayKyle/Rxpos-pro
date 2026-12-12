@@ -18,6 +18,7 @@ import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/rules/money.dart';
+import '../../../core/rules/tenders.dart' show isSplit, payLabel;
 import '../../extras/domain/extras.dart';
 import '../../sync_status/application/sync_controller.dart';
 
@@ -29,6 +30,15 @@ double _billed(Sale s) {
 }
 
 double _unpaid(Sale s) => s.total - s.paid - _billed(s);
+
+/// The payment lines of a receipt (RxPOS 1.25): a split sale shows each part, a part on credit as "On credit".
+List<Map<String, Object?>> _parts(Sale s) =>
+    [for (final p in (s.raw['payments'] as List?) ?? const []) if (p is Map) p.cast<String, Object?>()];
+double _amt(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
+String _partLabel(Map<String, Object?> p) => p['type'] == 'credit' ? 'On credit' : 'Paid (${p['method'] ?? ''})';
+bool _split(Sale s) => isSplit(s.raw) && !_isReturn(s);
+bool _isReturn(Sale s) => '${s.raw['returnOf'] ?? ''}'.isNotEmpty;
+
 
 String _insuredLine(Sale s) {
   final i = s.raw['insurance'] as Map;
@@ -56,9 +66,16 @@ String receiptText(Sale s, PharmacySettings st) {
     if (s.discount > 0) 'Discount: -${fmt(s.discount)}',
     if (s.tax > 0) 'Tax: ${fmt(s.tax)}',
     '*TOTAL: ${fmt(s.total)}*',
-    'Paid (${s.payment}): ${fmt(paid)}',
+    if (_isReturn(s)) ...[
+      'Return of ${s.raw['returnOfNumber'] ?? ''}',
+      'Paid back (${payLabel(s.raw)}): ${fmt(-s.paid)}',
+    ] else if (_split(s)) ...[
+      for (final p in _parts(s)) '${_partLabel(p)}: ${fmt(_amt(p['amount']))}',
+      if (s.tendered > s.paid) 'Change: ${fmt(s.tendered - s.paid)}',
+    ] else
+      'Paid (${s.payment}): ${fmt(paid)}',
     if (s.raw['insurance'] is Map) '${_insuredLine(s)}: ${fmt(_billed(s))}',
-    if (_unpaid(s) > 0.005) 'Balance: ${fmt(_unpaid(s))}',
+    if (!_split(s) && !_isReturn(s) && _unpaid(s) > 0.005) 'Balance: ${fmt(_unpaid(s))}',
     '',
     '${st.raw['receiptFooter'] ?? ''}'.isEmpty ? 'Thank you. Get well soon!' : '${st.raw['receiptFooter']}',
   ].join('\n');
@@ -120,10 +137,12 @@ Future<Uint8List> receiptPdf(Sale s, PharmacySettings st) async {
           if (s.discount > 0) row('Discount', '−${fmt(s.discount)}'),
           if (s.tax > 0) row('Tax', fmt(s.tax)),
           row('Total', fmt(s.total), bold: true),
-          if (!proforma) row('Paid (${s.payment})', fmt(s.paid)),
+          if (!proforma && _isReturn(s)) ...[row('Return of ${s.raw['returnOfNumber'] ?? ''}', ''), row('Paid back (${payLabel(s.raw)})', fmt(-s.paid))],
+          if (!proforma && _split(s)) for (final p in _parts(s)) row(_partLabel(p), fmt(_amt(p['amount']))),
+          if (!proforma && !_split(s) && !_isReturn(s)) row('Paid (${s.payment})', fmt(s.paid)),
           if (!proforma && s.tendered > s.paid) row('Change', fmt(s.tendered - s.paid)),
           if (!proforma && s.raw['insurance'] is Map) row(_insuredLine(s), fmt(_billed(s))),
-          if (!proforma && _unpaid(s) > 0.005) row('Balance on credit', fmt(_unpaid(s)), bold: true),
+          if (!proforma && !_split(s) && !_isReturn(s) && _unpaid(s) > 0.005) row('Balance on credit', fmt(_unpaid(s)), bold: true),
           if (s.raw['momo'] case final Map m)
             pw.Text(
               'Mobile Money ${m['txid'] ?? m['ref'] ?? ''} (${m['confirmed'] == true ? 'confirmed by ${m['provider'] == 'airtel' ? 'Airtel' : 'MTN'}' : 'recorded by staff'})',
@@ -376,7 +395,7 @@ Future<Uint8List> invoicePdf(Sale s, PharmacySettings st, {String customerPhone 
             if (s.discount > 0) row('Discount', '-${fmt(s.discount)}'),
             if (s.tax > 0) row('Tax', fmt(s.tax)),
             row('Total', fmt(s.total), bold: true),
-            row('Paid (${s.payment}${momo?['txid'] != null && '${momo!['txid']}'.isNotEmpty ? ' · ref ${momo['txid']}' : ''})', fmt(s.paid)),
+            row('Paid (${payLabel(s.raw)}${momo?['txid'] != null && '${momo!['txid']}'.isNotEmpty ? ' · ref ${momo['txid']}' : ''})', fmt(s.paid)),
             if (s.raw['insurance'] is Map) row('Billed to ${_insuredLine(s)}', fmt(_billed(s))),
             if (due > 0) row('Balance due', fmt(due), bold: true),
           ])),

@@ -84,6 +84,27 @@ void main() {
     expect(refundHow(s, 0, money), contains('no money goes back'));
   });
 
+  test('RxPOS 1.25: part of a sale comes back as a credit note; a whole refund after it is refused', () async {
+    await store.update((d) => d.put('sales', {'id': 'p1s', 'number': 'R-p1s', 'date': '2026-11-05T08:00:00', 'subtotal': 3000, 'total': 3000, 'status': 'completed',
+      'paid': 3000, 'payment': 'Cash', 'customerId': 'walk-in', 'branchId': 'main', 'items': [
+        {'id': 'p1', 'name': 'Amoxa', 'price': 100, 'qty': 20, 'pack': {'name': 'Strip', 'size': 10, 'count': 2, 'price': 1000}, 'alloc': [{'batchId': 'b1', 'qty': 15}, {'batchId': 'b2', 'qty': 5}]},
+        {'id': 'p2', 'name': 'Panadol', 'price': 200, 'qty': 5, 'alloc': [{'batchId': 'c1', 'qty': 5}]},
+      ]}));
+    final s = Sale.fromRecord((await store.get('sales', 'p1s'))!);
+    await expectLater(returnPart(store, s, [(line: 0, qty: 5)], user: 'Tia', settings: const PharmacySettings()),
+        throwsA(isA<RefundProblem>().having((e) => e.message, 'message', 'Amoxa was sold by the strip of 10: return whole ones')));
+    final ret = await returnPart(store, s, [(line: 0, qty: 10), (line: 1, qty: 2)], user: 'Tia', settings: const PharmacySettings(), reason: 'Customer returned it');
+    expect((ret['returnOf'], ret['total'], ret['paid'], ret['payment']), ('p1s', -1400, -1400, 'Cash'));
+    expect('${ret['number']}', startsWith('CN'));
+    final mv = [for (final m in await store.rows('movements')) (m['productId'], m['batchId'], m['qty'])]..sort((a, b) => '$a'.compareTo('$b'));
+    expect(mv, [('p1', 'b1', 5), ('p1', 'b2', 5), ('p2', 'c1', 2)], reason: 'back into the batches it came from, the last first');
+    expect((await store.get('sales', 'p1s'))!['status'], 'completed', reason: 'the sale itself is not changed');
+    expect((await store.rows('audit')).single['action'], 'Return');
+    await expectLater(refundSale(store, s, user: 'Tia', settings: const PharmacySettings()), throwsA(isA<RefundProblem>()));
+    final rest = await returnPart(store, s, [(line: 0, qty: 10), (line: 1, qty: 3)], user: 'Tia', settings: const PharmacySettings());
+    expect(rest['total'], -1600, reason: 'the rest brings the sale to exactly zero');
+  });
+
   group('stock adjustments', () {
     const p = Product(id: 'p1', name: 'Amoxa', cost: 300);
     const batches = [BatchStock(id: 'a', batch: 'A', qty: 5, expiry: '2027-01-01'), BatchStock(id: 'b', batch: 'B', qty: 10, expiry: '2028-01-01')];

@@ -12,6 +12,7 @@ import '../../../core/rules/money.dart';
 import '../../../core/rules/kits.dart';
 import '../../../core/rules/packs.dart' show unitChangedSince;
 import '../../../core/rules/stock.dart';
+import '../../../core/rules/tenders.dart' show isSplit;
 
 class SaleEditProblem implements Exception {
   SaleEditProblem(this.message);
@@ -45,6 +46,8 @@ Future<Map<String, Object?>> editSale(RecordStore store, Sale sale, {required Li
   if (!lines.any((l) => l.qty > 0)) throw SaleEditProblem('A sale needs at least one item. To cancel the whole sale, refund it.');
   if (reason.trim().isEmpty) throw SaleEditProblem('Say why the sale is being changed');
   if (sale.status == 'refunded') throw SaleEditProblem('${sale.number} was refunded and cannot be changed');
+  // RxPOS 1.25: a sale paid in parts isn't edited (its parts would no longer add up); refund it and sell again
+  if (isSplit(sale.raw)) throw SaleEditProblem('${sale.number} was paid in parts and cannot be edited. Refund it and sell it again.');
   // 1.10 kit lines (src/pages/Sales.jsx): a kit's count is not changed here (its price may be); a kit line removed puts
   // each of its medicines back in the batches they came from. Its contents are kept as they were saved.
   final rawKits = {for (final r in rawSaleItems(sale.raw)) if (r['kit'] is Map) '${r['id']}': r};

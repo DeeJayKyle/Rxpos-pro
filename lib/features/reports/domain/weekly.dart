@@ -1,5 +1,6 @@
 // The weekly summary (src/pages/Weekly.jsx weeklyStats): a week (Monday–Sunday) against the week before: totals,
 // sales by day, top sellers, items that stood out or slowed down, the team, payment methods.
+import '../../../core/rules/tenders.dart' show totalByMethod;
 import '../../../core/entities/sale.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/stock.dart';
@@ -70,8 +71,9 @@ WeekStats weeklyStats(Iterable<Sale> all, DateTime start, {String branch = 'all'
     final k = x.cashier.isEmpty ? '—' : x.cashier;
     final r = staff[k] ?? (0, 0.0);
     staff[k] = (r.$1 + 1, r.$2 + x.total);
-    final p = x.payment.isEmpty ? 'Cash' : x.payment;
-    pay[p] = (pay[p] ?? 0) + x.total;
+    for (final (p, v) in totalByMethod(x.raw)) {
+      pay[p] = (pay[p] ?? 0) + v; // a split sale under each of its methods
+    }
   }
   return WeekStats(
     start: s, end: iso(day(6)), total: sum(cur), prevTotal: sum(prev), count: cur.length, prevCount: prev.length, profit: profit(cur), prevProfit: profit(prev),

@@ -1,6 +1,7 @@
 // Ringing up and completing a sale: the till's rules (src/pages/POS.jsx) and the records it writes.
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos/core/rules/tenders.dart' show payLabel;
 import 'package:rxpos/core/sync/sync_config.dart';
 import 'package:rxpos/core/data/record_store.dart';
 import 'package:rxpos/core/database/app_database.dart';
@@ -163,6 +164,26 @@ void main() {
       final credit = await completeSale(store, cart: cart, c: const Checkout(method: PaymentMethod(id: 'credit', name: 'Credit', type: 'credit'), tendered: 100, customerId: 'c1', insured: ins),
           settings: s, stock: view(const [Movement(id: 'm', productId: 'p1', qty: 100, batchId: 'b-late')]), wholesale: false, cashier: 'Tia');
       expect((credit['paid'], Sale.fromRecord(credit).balance), (100, 200.0));
+    });
+
+    test('RxPOS 1.25: a split payment keeps each part; the change comes off the cash; credit needs a client', () async {
+      final stock = view(const [Movement(id: 'm', productId: 'p1', qty: 100, batchId: 'b-late')]);
+      final cart = [setCount(addToCart([], para, stock: 100, wholesale: false, settings: s).single, 50)]; // 3,000
+      const methods = [cash, PaymentMethod(id: 'momo', name: 'Mobile Money', type: 'momo'), PaymentMethod(id: 'credit', name: 'Credit', type: 'credit')];
+      List<Map<String, Object?>> parts(List<(String, String)> x) => [for (final (m, a) in x) splitPart(m, a, methods, s)];
+      final t = totalsOf(cart, discount: 0, settings: s);
+      expect(() => checkCheckout(cart, Checkout(method: splitMethod, parts: parts([('Cash', '1000'), ('Mobile Money', '1000')])), t, settings: s),
+          throwsA(isA<CartProblem>().having((e) => e.message, 'message', contains('still to pay'))));
+      expect(() => checkCheckout(cart, Checkout(method: splitMethod, parts: parts([('Cash', '1000'), ('Credit', '2000')])), t, settings: s),
+          throwsA(isA<CartProblem>().having((e) => e.message, 'message', 'Select a registered customer for a credit sale')));
+      final sale = await completeSale(store, cart: cart, c: Checkout(method: splitMethod, parts: parts([('Cash', '2500'), ('Mobile Money', '1000')])),
+          settings: s, stock: stock, wholesale: false, cashier: 'Tia');
+      expect((sale['payment'], sale['paid'], sale['tendered']), ('Split', 3000, 3500));
+      expect([for (final p in sale['payments'] as List) ((p as Map)['method'], p['amount'])], [('Cash', 2000), ('Mobile Money', 1000)]);
+      expect(payLabel(sale), 'Cash + Mobile Money');
+      final owing = await completeSale(store, cart: cart, c: Checkout(method: splitMethod, customerId: 'c1', customerName: 'Grace', parts: parts([('Cash', '1000'), ('Credit', '2000')])),
+          settings: s, stock: view(const [Movement(id: 'm', productId: 'p1', qty: 100, batchId: 'b-late')]), wholesale: false, cashier: 'Tia');
+      expect((owing['paid'], Sale.fromRecord(owing).balance), (1000, 2000.0));
     });
 
     test('step 8: credit limits: over only when this sale adds to what is owed beyond the limit', () {

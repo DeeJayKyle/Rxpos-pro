@@ -1,5 +1,6 @@
 // Reports for a date range (src/pages/Reports.jsx): sales, refunds, discounts, tax, cost of goods, gross profit,
 // expenses and net profit; by day, by payment method, by medicine (sales lines) and by cashier. Per branch.
+import '../../../core/rules/tenders.dart' show totalByMethod;
 import '../../../core/entities/sale.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/stock.dart';
@@ -51,7 +52,9 @@ Report report(Iterable<Sale> sales, Iterable<Map<String, Object?>> expenses, {re
     }
 
     add(r.byDay, d, s.total, cost);
-    add(r.byMethod, s.payment, s.paid, 0);
+    for (final (m, v) in totalByMethod(s.raw)) {
+      add(r.byMethod, m, v, 0); // a split sale under each of its methods (RxPOS 1.25)
+    }
     add(r.byCashier, s.cashier, s.total, cost);
     for (final i in s.items) {
       add(r.byMedicine, i.name, i.price * i.qty, i.cost * i.qty, i.qty);

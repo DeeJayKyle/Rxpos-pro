@@ -3,6 +3,7 @@
 // and transfers between accounts. Each account starts from its opening balance.
 import '../../../core/rules/balances.dart';
 import '../../../core/rules/money.dart';
+import '../../../core/rules/tenders.dart' show Tender, tendersOf;
 
 const cashDrawer = 'cash-drawer';
 
@@ -22,9 +23,24 @@ List<LedgerEntry> ledger(Map<String, List<Map<String, Object?>>> t) {
     if (s['imported'] == true) continue;
     final paid = s['paid'] == null ? _n(s['total']) : _n(s['paid']);
     final who = '${s['customerName'] ?? ''}';
-    if (paid > 0) e.add(LedgerEntry(date: '${s['date']}', desc: 'Sale ${s['number']}${who.isEmpty ? '' : ' – $who'}', inAmount: paid, outAmount: 0, account: _acct(s['bankId']), kind: 'Sales'));
-    if (s['status'] == 'refunded') {
-      e.add(LedgerEntry(date: '${s['refundedAt'] ?? s['date']}', desc: 'Refund ${s['number']}', inAmount: 0, outAmount: paid, account: _acct(s['bankId']), kind: 'Refunds'));
+    // each tender into its own account (a split sale, RxPOS 1.25); a return of part of a sale takes money back out
+    final tenders = tendersOf(s);
+    String part(Tender x) => tenders.length > 1 ? ' (${x.method})' : '';
+    if ('${s['returnOf'] ?? ''}'.isNotEmpty) {
+      for (final x in tenders) {
+        e.add(LedgerEntry(date: '${s['date']}', desc: 'Return ${s['number']} of ${'${s['returnOfNumber'] ?? ''}'.isEmpty ? 'a sale' : s['returnOfNumber']}${part(x)}', inAmount: 0, outAmount: -x.amount, account: _acct(x.bankId), kind: 'Refunds'));
+      }
+      continue;
+    }
+    if (paid > 0) {
+      for (final x in tenders) {
+        e.add(LedgerEntry(date: '${s['date']}', desc: 'Sale ${s['number']}${who.isEmpty ? '' : ' – $who'}${part(x)}', inAmount: x.amount, outAmount: 0, account: _acct(x.bankId), kind: 'Sales'));
+      }
+    }
+    if (s['status'] == 'refunded' && paid > 0) {
+      for (final x in tenders) {
+        e.add(LedgerEntry(date: '${s['refundedAt'] ?? s['date']}', desc: 'Refund ${s['number']}', inAmount: 0, outAmount: x.amount, account: _acct(x.bankId), kind: 'Refunds'));
+      }
     }
   }
   for (final p in t['purchases'] ?? const <Map<String, Object?>>[]) {

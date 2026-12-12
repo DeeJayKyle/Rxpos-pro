@@ -75,7 +75,7 @@ void main() {
     await expectLater(changeUnitOfIssue(store, p, to: 'Tablet', factor: 1, lots: lots, can: all, settings: st, user: 'T'), throwsA(isA<MedicineProblem>()));
     final after = await changeUnitOfIssue(store, p, to: 'Tablet', factor: 100, lots: lots, can: all, settings: st, user: 'T');
     expect((after['unit'], after['price'], after['cost'], after['reorder']), ('Tablet', 80, 50, 200));
-    expect(after['packs'], [{'name': 'Box', 'size': 100, 'price': 8000}]);
+    expect(after['packs'], [{'name': 'Box', 'size': 100, 'price': 8000, 'wholesale': 6250}]);
     final moves = (await store.rows('movements')).where((m) => m['type'] == unitChangeType).toList();
     expect((moves.single['qty'], moves.single['batchId']), (297, b['id']));
     expect((await store.rows('audit')).last['action'], 'Unit of issue changed');

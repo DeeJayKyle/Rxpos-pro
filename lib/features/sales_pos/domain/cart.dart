@@ -11,6 +11,7 @@ import '../../../core/rules/ids.dart';
 import '../../../core/rules/money.dart';
 import '../../../core/rules/packs.dart';
 import '../../../core/rules/stock.dart';
+import '../../../core/rules/tenders.dart' show settleSplit, splitPayment;
 
 const cashDrawer = 'cash-drawer';
 const walkIn = 'walk-in';
@@ -378,6 +379,16 @@ class Insured {
 /// What the patient pays at the till: the co-pay on an insured sale, else the total.
 double dueOf(Insured? ins, double total, PharmacySettings s) => ins == null ? total : copayOf(ins.scheme, total, decimals: s.decimalPlaces).copay;
 
+/// The till's "Split pay" choice (RxPOS 1.25): the sale is paid in parts ([Checkout.parts]).
+const splitMethod = PaymentMethod(id: 'split', name: splitPayment, type: 'split');
+
+/// A split part as typed at the till, with its method's type and account (src/pages/POS.tsx settled).
+Map<String, Object?> splitPart(String method, String amount, List<PaymentMethod> methods, PharmacySettings settings) {
+  final type = methods.where((m) => m.name == method).firstOrNull?.type ?? 'other';
+  return {'method': method, 'type': type, 'amount': amount,
+    'bankId': type == 'cash' || type == 'credit' ? cashDrawer : ((settings.raw['nonCashBankId'] as String?) ?? cashDrawer)};
+}
+
 class Checkout {
   const Checkout({
     required this.method,
@@ -391,7 +402,10 @@ class Checkout {
     this.rxChecked = false,
     this.creditOver,
     this.insured,
+    this.parts = const [],
   });
+  /// RxPOS 1.25 split payment ([method] is [splitMethod]): the parts as typed, {method, type, amount, bankId?}
+  final List<Map<String, Object?>> parts;
   /// Step 22: billed to an insurer (the patient pays the co-pay).
   final Insured? insured;
   /// Step 8: over the client's credit limit: {limit, owed, adds, reason?, finance?} (saved on the sale, audited).
@@ -423,6 +437,11 @@ void checkCheckout(List<CartLine> cart, Checkout c, Totals t, {required Pharmacy
   if (ins != null && c.customerId == walkIn) throw CartProblem('Choose the insured client for this sale');
   if (ins != null && ins.memberNo.trim().isEmpty) throw CartProblem('Enter the client\'s ${ins.insurerName} member number');
   final due = dueOf(ins, t.total, settings);
+  if (type == 'split') {
+    final settled = settleSplit(c.parts, due, decimals: settings.decimalPlaces, fmt: (n) => formatMoney(n, currency: settings.currency, decimals: settings.decimalPlaces, locale: settings.locale));
+    if (!settled.ok) throw CartProblem(settled.error!);
+    if (settled.credit > 0 && c.customerId == walkIn) throw CartProblem('Select a registered customer for a credit sale');
+  }
   if (type == 'cash' && c.tendered != null && c.tendered! < due - 1e-9) throw CartProblem('Amount tendered is less than ${ins != null ? 'the client pays' : 'the total'}');
   if (cart.any((l) => l.controlled) && c.controlled == null) throw CartProblem('Fill in the controlled-drugs register for this sale');
   if (cart.any((l) => l.rx) && !cart.any((l) => l.controlled) && !c.rxChecked) throw CartProblem('Confirm that a valid prescription was checked');
@@ -467,7 +486,8 @@ Future<Map<String, Object?>> completeSale(
   final credit = type == 'credit';
   final ins = c.insured;
   final due = dueOf(ins, t.total, settings);
-  final paid = credit ? [c.tendered ?? 0, due].reduce((a, b) => a < b ? a : b) : due;
+  final settled = type == 'split' ? settleSplit(c.parts, due, decimals: settings.decimalPlaces, fmt: (n) => formatMoney(n, currency: settings.currency, decimals: settings.decimalPlaces, locale: settings.locale)) : null;
+  final paid = settled != null ? settled.paid : credit ? [c.tendered ?? 0, due].reduce((a, b) => a < b ? a : b) : due;
   return store.update((d) async {
     final number = await d.number('R', branchId: branchId);
     // what one line takes from a batch is not offered to the next (a kit and a plain line may share a medicine)
@@ -539,10 +559,15 @@ Future<Map<String, Object?>> completeSale(
       'discount': numOut(t.discount),
       'tax': numOut(t.tax),
       'total': numOut(t.total),
-      'payment': c.method.name,
+      'payment': settled != null ? splitPayment : c.method.name,
       'paid': numOut(paid),
-      'tendered': numOut(type == 'cash' ? (c.tendered ?? due) : paid),
-      'bankId': type == 'cash' || credit ? cashDrawer : ((settings.raw['nonCashBankId'] as String?) ?? cashDrawer),
+      'tendered': numOut(type == 'cash' ? (c.tendered ?? due) : settled != null ? settled.tendered : paid),
+      // a split sale: each part into its own account (tenders.dart); the sale's own account is its first part's
+      if (settled != null) ...{
+        'payments': settled.payments,
+        'bankId': settled.payments.map((p) => p['bankId']).whereType<String>().firstOrNull ?? cashDrawer,
+      } else
+        'bankId': type == 'cash' || credit ? cashDrawer : ((settings.raw['nonCashBankId'] as String?) ?? cashDrawer),
       'customerId': c.customerId,
       'customerName': c.customerName,
       'cashier': cashier,

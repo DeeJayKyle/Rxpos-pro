@@ -6,6 +6,7 @@
 // recent history on a device (a window starting at W), the cloud adds up the entries dated before W ("brought
 // forward") and the device adds the entries dated from W; splitting by the date of each ENTRY keeps them exact.
 import 'insurance.dart';
+import 'tenders.dart' show tendersOf;
 
 const cashAccount = 'cash-drawer';
 const _mainBranch = 'main';
@@ -54,9 +55,18 @@ List<Entry> entriesOf(String t, Map<String, Object?>? r) {
         if (share != 0) out.add(Entry(kind: 'insurer', key: '$insurerId', date: date, amount: share));
       }
       if (r['imported'] != true) {
+        // each tender into its own account (a split sale, RxPOS 1.25); a return (negative) takes money back out
         final paid = _n(r['paid'] ?? r['total']);
-        if (paid > 0) money(r['bankId'], date, paid);
-        if (r['status'] == 'refunded') money(r['bankId'], r['refundedAt'] == null || r['refundedAt'] == '' ? date : '${r['refundedAt']}', -paid);
+        if (paid > 0 || '${r['returnOf'] ?? ''}'.isNotEmpty) {
+          for (final x in tendersOf(r)) {
+            money(x.bankId, date, x.amount);
+          }
+        }
+        if (r['status'] == 'refunded' && paid > 0) {
+          for (final x in tendersOf(r)) {
+            money(x.bankId, r['refundedAt'] == null || r['refundedAt'] == '' ? date : '${r['refundedAt']}', -x.amount);
+          }
+        }
       }
     case 'purchases':
       final owed = _n(r['total']) - _n(r['paid'] ?? r['total']);
