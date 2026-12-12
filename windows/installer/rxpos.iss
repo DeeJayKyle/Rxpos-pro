@@ -1,55 +1,52 @@
-; Windows installer for the Flutter RxPOS (Inno Setup 6). Built by .github/workflows/flutter-apps.yml:
-;   iscc /DAppVersion=2.0.0 /DSourceDir=<Release folder> rxpos.iss
-; Installs for the current user (no administrator needed) as "RxPOS". It sits next to the current (Electron) RxPOS app
-; without replacing it: its own AppId and its own folder (the Electron app uses Programs\RxPOS), and the desktop shortcut
-; is only made when there isn't an RxPOS one already. Copies installed as "RxPOS New" keep their folder when updated.
+; Windows installer for RxPos Pro (Inno Setup 6). Built by .github/workflows/windows.yml:
+;   iscc /DAppVersion=2.2.7 /DSourceDir=<Release folder> rxpos.iss
+; Installs for the current user (no administrator needed) as "RxPos Pro", next to the current RxPOS app (Electron,
+; in Programs\RxPOS) and the retired Flutter pilot ("RxPOS"), without replacing either: its own AppId, its own folder,
+; its own shortcuts. Its data stays on the computer when it is uninstalled (%APPDATA%\RxPOS\RxPos Pro).
 #ifndef AppVersion
-  #define AppVersion "2.0.0"
+  #define AppVersion "2.2.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\build\windows\x64\runner\Release"
 #endif
 
 [Setup]
-AppId={{6E2B6E1C-4A7E-4C61-9C8B-2F7D1B1A9E31}
-AppName=RxPOS
-AppVerName=RxPOS {#AppVersion}
-UninstallDisplayName=RxPOS
+; never reuse the pilot's AppId (6E2B6E1C-...): that would replace the pilot instead of installing next to it
+AppId={{69A0963D-6AC4-43D7-8EC9-27493126918E}
+AppName=RxPos Pro
+AppVerName=RxPos Pro {#AppVersion}
+UninstallDisplayName=RxPos Pro
 AppVersion={#AppVersion}
+VersionInfoVersion={#AppVersion}
 AppPublisher=RxPOS
-DefaultDirName={localappdata}\RxPOS\App
-DefaultGroupName=RxPOS
+DefaultDirName={userpf}\RxPos Pro
+DefaultGroupName=RxPos Pro
+DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-OutputBaseFilename=RxPOS-Setup-{#AppVersion}
+OutputBaseFilename=RxPos-Pro-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
 UninstallDisplayIcon={app}\rxpos.exe
-; the installer itself carries the RxPOS icon, not Inno Setup's
+; the installer itself carries the app's icon, not Inno Setup's
 SetupIconFile=..\runner\resources\app_icon.ico
 WizardStyle=modern
-; an update closes the running app first (the app also quits as it starts the update)
+; an update closes the running app first
 CloseApplications=force
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{group}\RxPOS"; Filename: "{app}\rxpos.exe"
-Name: "{userdesktop}\RxPOS"; Filename: "{app}\rxpos.exe"; Tasks: desktopicon; Check: NoOtherDesktopShortcut
+Name: "{group}\RxPos Pro"; Filename: "{app}\rxpos.exe"
+Name: "{userdesktop}\RxPos Pro"; Filename: "{app}\rxpos.exe"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"
 
 [Run]
-Filename: "{app}\rxpos.exe"; Description: "Open RxPOS"; Flags: nowait postinstall skipifsilent
-; an update the app installed by itself (/VERYSILENT): open it again
+Filename: "{app}\rxpos.exe"; Description: "Open RxPos Pro"; Flags: nowait postinstall skipifsilent
+; an update installed silently (/VERYSILENT): open the app again
 Filename: "{app}\rxpos.exe"; Flags: nowait; Check: WizardSilent
-
-[Code]
-// Don't replace the current RxPOS app's desktop shortcut (same name): make ours only when there is none yet.
-function NoOtherDesktopShortcut: Boolean;
-begin
-  Result := not FileExists(ExpandConstant('{userdesktop}\RxPOS.lnk'));
-end;

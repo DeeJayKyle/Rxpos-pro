@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "receipt_printer.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -28,6 +29,9 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Direct receipt printing and the cash drawer (channel "rxpos/printer").
+  std::unique_ptr<ReceiptPrinter> receipt_printer_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
