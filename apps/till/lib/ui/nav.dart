@@ -95,6 +95,9 @@ const sections = <NavSection>[
         about: 'Team events with repeats, refills falling due and batches expiring, on one month.'),
     NavPage('team.notes', 'Notes and SOPs', needs: 'sell', built: true, optional: true,
         about: 'Procedures, checklists and handovers, with pages under pages, shared by every till.'),
+    NavPage('team.quiz', 'Drug quiz', needs: 'sell', built: true, optional: true,
+        about: 'Eight quick questions on the medicines you stock, and a team board for the month.'),
+    NavPage('team.help', 'Get help', needs: '', built: true),
   ]),
   NavSection('reports', 'Reports', Icons.insert_chart_outlined, [
     NavPage('reports.dashboard', 'Dashboard', needs: 'reports', built: true),
@@ -127,7 +130,7 @@ List<NavSection> visibleSections(Session session) => [
           NavSection(s.id, s.title, s.icon, [for (final p in s.pages) if (_shows(session, p)) p], short: s.short),
     ];
 
-bool _shows(Session session, NavPage p) => session.can(p.needs) && !(p.optional && session.modulesOff.contains(p.id));
+bool _shows(Session session, NavPage p) => (p.needs.isEmpty || session.can(p.needs)) && !(p.optional && session.modulesOff.contains(p.id));
 
 bool mayOpen(Session session, String pageId) => _shows(session, pageOf(pageId));
 

@@ -15,14 +15,17 @@ import 'package:rxpos_pro/core/clock.dart';
 import 'package:rxpos_pro/core/money.dart';
 import 'package:rxpos_pro/data/backoffice.dart';
 import 'package:rxpos_pro/data/calendar.dart';
+import 'package:rxpos_pro/data/crash_log.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/device_prefs.dart';
+import 'package:rxpos_pro/data/help.dart';
 import 'package:rxpos_pro/data/insurers.dart';
 import 'package:rxpos_pro/data/kits.dart';
 import 'package:rxpos_pro/data/loyalty.dart';
 import 'package:rxpos_pro/data/notes.dart';
 import 'package:rxpos_pro/data/orders.dart';
+import 'package:rxpos_pro/data/quiz.dart';
 import 'package:rxpos_pro/data/quotes.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
@@ -32,9 +35,11 @@ import 'package:rxpos_pro/data/stock.dart';
 import 'package:rxpos_pro/data/supplier_returns.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/state/cart.dart';
+import 'package:rxpos_pro/state/look.dart';
 import 'package:rxpos_pro/state/sync_state.dart';
 import 'package:rxpos_pro/sync/backup.dart';
 import 'package:rxpos_pro/sync/cloud.dart';
+import 'package:rxpos_pro/ui/sales/quiz_page.dart' show quizRandomProvider;
 import 'package:rxpos_pro/ui/sales/reminders_page.dart' show linkOpenerProvider;
 import 'package:rxpos_pro/ui/shell.dart';
 import 'package:rxpos_pro/ui/stock/drug_info_page.dart' show drugInfoFetchProvider;
@@ -83,6 +88,7 @@ void main() {
         drugInfoFetchProvider.overrideWithValue((_) async => _sampleLabel),
         weatherFetchProvider.overrideWithValue((_) async => _sampleWeather),
         linkOpenerProvider.overrideWithValue((_) async => true),
+        quizRandomProvider.overrideWithValue(Random(5)),
       ],
       child: const RxPosApp(),
     ));
@@ -572,6 +578,46 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('3/6 done'), findsOneWidget);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/57-notes.png'));
+
+    // 58. Drug quiz: the second question answered wrongly, with two team-mates on the board
+    final cashierMe = SampleData.firstSession(db, role: 'cashier');
+    DrugQuiz(db).save(cashierMe, score: 6, total: 8, now: now);
+    DrugQuiz(db).save(me, score: 7, total: 8, now: now);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('team.quiz');
+    await _settle(tester);
+    await tester.tap(find.text('Start a quiz'));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('quiz-option-0')));
+    await _settle(tester);
+    await tester.tap(find.text('Next question'));
+    await _settle(tester);
+    expect(find.text('Question 2 of 8'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('quiz-option-2')));
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/58-quiz.png'));
+
+    // 59. Get help: support details set, a search that opens two answers, and a problem kept on this computer
+    SupportDetails.save(db, const SupportDetails(phone: '0772 123456', email: 'help@example.com', hours: 'Mon to Sat, 8 am to 8 pm'));
+    CrashLog(db).record(StateError('The printer did not answer'), null, now: now);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('team.help');
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'drawer');
+    await _settle(tester);
+    expect(find.text('The cash drawer does not open.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/59-help.png'));
+
+    // 60. The till in the dark look
+    container.read(lookChoiceProvider.notifier).setMode(LookMode.dark);
+    container.read(pageProvider.notifier).open('sell.till');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/60-dark-till.png'));
+    container.read(lookChoiceProvider.notifier).setMode(LookMode.light);
+    await _settle(tester);
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

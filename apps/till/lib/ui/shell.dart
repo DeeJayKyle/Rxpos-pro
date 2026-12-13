@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/clock.dart';
 import '../data/alerts.dart';
+import '../data/crash_log.dart';
 import '../data/device_prefs.dart';
 import '../data/weekly.dart';
 import '../state/app_state.dart';
@@ -29,10 +30,12 @@ import 'reports/weekly_glance.dart';
 import 'reports/weekly_page.dart';
 import 'sales/calendar_page.dart';
 import 'sales/customers_page.dart';
+import 'sales/help_page.dart';
 import 'sales/insurers_page.dart';
 import 'sales/loyalty_page.dart';
 import 'sales/notes_page.dart';
 import 'sales/prescriptions_page.dart';
+import 'sales/quiz_page.dart';
 import 'sales/quotes_page.dart';
 import 'sales/reminders_page.dart';
 import 'sales/returns_page.dart';
@@ -172,6 +175,7 @@ class _ShellState extends ConsumerState<Shell> {
   @override
   Widget build(BuildContext context) {
     final page = ref.watch(pageProvider);
+    CrashLog.currentPage = page;
     final locked = ref.watch(lockedProvider);
     ref.listen(settingsProvider, (_, _) => _resetIdle());
     final folded = page == 'sell.till' && !ref.watch(menuOpenProvider);
@@ -237,6 +241,8 @@ class _ShellState extends ConsumerState<Shell> {
         'team.reminders' => const RemindersPage(),
         'team.calendar' => const CalendarPage(),
         'team.notes' => const NotesPage(),
+        'team.quiz' => const QuizPage(),
+        'team.help' => const HelpPage(),
         'settings.look' => const LookPage(),
         'stock.import' => const ImportPage(),
         'stock.names' => const NamesPage(),
@@ -396,10 +402,12 @@ class _UserMenu extends ConsumerWidget {
       onSelected: (v) {
         if (v == 'lock') ref.read(lockedProvider.notifier).lock();
         if (v == 'pin') showChangePin(context, ref);
+        if (v == 'help') ref.read(pageProvider.notifier).open('team.help');
       },
       itemBuilder: (_) => const [
         PopupMenuItem(value: 'lock', child: Text('Lock or switch person  ·  Ctrl+L')),
         PopupMenuItem(value: 'pin', child: Text('Change my PIN')),
+        PopupMenuItem(value: 'help', child: Text('Get help')),
       ],
       child: Row(children: [
         Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [

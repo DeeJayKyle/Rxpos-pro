@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app.dart';
+import 'data/crash_log.dart';
 import 'data/database.dart';
 import 'data/seed.dart';
 import 'state/app_state.dart';
@@ -29,6 +30,21 @@ Future<void> main(List<String> args) async {
   Backups.applyStagedRestore(path);
   final db = AppDatabase.file(path);
   if (db.isEmpty) SampleData.install(db);
+  // Errors the app meets are kept on this computer for support, scrubbed of anything that could name a person.
+  final crashes = CrashLog(db);
+  final shown = FlutterError.onError;
+  FlutterError.onError = (details) {
+    try {
+      crashes.record(details.exception, details.stack, kind: 'flutter');
+    } catch (_) {}
+    shown?.call(details);
+  };
+  WidgetsBinding.instance.platformDispatcher.onError = (error, stack) {
+    try {
+      crashes.record(error, stack);
+    } catch (_) {}
+    return true;
+  };
   final folder = db.setting('backup.folder');
   final backups = Directory(folder is String && folder.isNotEmpty ? folder : '${dir.path}${sep}v3${sep}backups');
   runApp(ProviderScope(
