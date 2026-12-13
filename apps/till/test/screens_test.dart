@@ -1,7 +1,6 @@
 // Renders the main screens to PNG files in test/screens/, with the real fonts, so each build can be looked at
 // without a Windows PC. CI uploads them with the build. They are pictures, not comparisons: this test never fails
 // because a screen looks different.
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
