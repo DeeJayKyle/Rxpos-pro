@@ -6,7 +6,7 @@ import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/state/cart.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 void main() {
   late AppDatabase db;
@@ -72,7 +72,7 @@ void main() {
     final cart = const Cart().add(find('Prednisolone 5 mg'), 41);
     final saved = sales.complete(cart: cart, tender: cash(cart, 41000), session: session, settings: const Settings(), now: now);
     expect(saved.short, ['Prednisolone 5 mg']);
-    final expired = db.select("SELECT qty FROM batch b JOIN product p ON p.id = b.product_id "
+    final expired = db.select('SELECT qty FROM batch b JOIN product p ON p.id = b.product_id '
         "WHERE p.name = 'Prednisolone 5 mg' AND b.expiry < ?", [today]).single;
     expect(expired['qty'], 15);
   });
@@ -136,9 +136,9 @@ void main() {
   });
 
   test('a reversal must undo exactly one movement, once', () {
-    final m = db.select("SELECT id, batch_id, product_id, qty, user_id FROM stock_movement LIMIT 1").first;
+    final m = db.select('SELECT id, batch_id, product_id, qty, user_id FROM stock_movement LIMIT 1').first;
     void reverse(int qty) => db.execute(
-          "INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, reverses_id, user_id) "
+          'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, reverses_id, user_id) '
           "VALUES (?, 0, ?, ?, ?, ?, 'reverse', 'test', 'x', ?, ?)",
           [newId(), today, m['batch_id'], m['product_id'], qty, m['id'], m['user_id']],
         );

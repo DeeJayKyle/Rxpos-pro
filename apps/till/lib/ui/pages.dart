@@ -21,7 +21,7 @@ class _PageFrame extends StatelessWidget {
           Row(children: [
             Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
             const Spacer(),
-            if (trailing != null) trailing!,
+            ?trailing,
           ]),
           const SizedBox(height: 18),
           Expanded(child: child),

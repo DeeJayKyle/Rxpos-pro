@@ -2,7 +2,6 @@
 // without a Windows PC. CI uploads them with the build. They are pictures, not comparisons: this test never fails
 // because a screen looks different.
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
