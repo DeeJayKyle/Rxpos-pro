@@ -63,10 +63,12 @@ class ProductRow {
     this.loose = true,
     this.sellAs,
     this.aliases = const [],
+    this.refillDays,
   });
   final bool loose;
   final int? sellAs;
   final List<String> aliases; // other names the medicine is known by
+  final int? refillDays; // a repeat medicine, bought again about every this many days
   final String id;
   final String name;
   final String generic;
@@ -123,8 +125,10 @@ class ProductInput {
     this.loose = true,
     this.sellAs,
     this.aliases = const [],
+    this.refillDays,
   });
   final List<String> aliases;
+  final int? refillDays;
   final List<Pack> packs;
   final bool loose; // may be sold one unit at a time
   final int? sellAs; // pack size a new till line starts on
@@ -149,7 +153,7 @@ class ProductInput {
         id: p.id, name: p.name, generic: p.generic, form: p.form, pack: p.pack, unit: p.unit, barcode: p.barcode,
         retailPrice: p.retailPrice, wholesalePrice: p.wholesalePrice, vatRateBp: p.vatRateBp, reorderLevel: p.reorderLevel,
         shelf: p.shelf, category: p.category, rxOnly: p.rxOnly, controlled: p.controlled, active: p.active,
-        loose: p.loose, sellAs: p.sellAs, aliases: p.aliases,
+        loose: p.loose, sellAs: p.sellAs, aliases: p.aliases, refillDays: p.refillDays,
       );
 
   /// The same medicine with other names in place of these.
@@ -157,6 +161,7 @@ class ProductInput {
         id: id, name: name, generic: generic, form: form, pack: pack, unit: unit, barcode: barcode, retailPrice: retailPrice,
         wholesalePrice: wholesalePrice, vatRateBp: vatRateBp, reorderLevel: reorderLevel, shelf: shelf, category: category,
         rxOnly: rxOnly, controlled: controlled, active: active, packs: packs, loose: loose, sellAs: sellAs, aliases: names,
+        refillDays: refillDays,
       );
 }
 
@@ -190,6 +195,7 @@ class Medicines {
         loose: r['loose'] != 0,
         sellAs: r['sell_as'] as int?,
         aliases: splitAliases(r['aliases'] as String? ?? ''),
+        refillDays: r['refill_days'] as int?,
         stock: r['stock']! as int,
         value: r['value']! as int,
         nextExpiry: r['next_expiry'] as String?,
@@ -269,6 +275,9 @@ class Medicines {
     final barcode = (p.barcode ?? '').trim().isEmpty ? null : p.barcode!.trim();
     final aliases = tidyAliases(p.aliases, name);
     if (aliases.length > 400) throw StockRefused('Keep the other names to 400 characters');
+    if (p.refillDays != null && (p.refillDays! < 1 || p.refillDays! > 365)) {
+      throw StockRefused('A repeat medicine is bought again every 1 to 365 days');
+    }
     final t = now ?? DateTime.now();
     return db.transaction(() {
       final clash = db.select('SELECT id FROM product WHERE name = ? COLLATE NOCASE AND form = ? AND id <> ? AND active = 1',
@@ -281,14 +290,14 @@ class Medicines {
       final at = t.millisecondsSinceEpoch;
       final values = [name, p.generic.trim(), p.form.trim(), p.pack.trim(), unit, barcode, p.retailPrice, p.wholesalePrice,
         p.vatRateBp, p.reorderLevel, p.shelf.trim(), p.category.trim(), p.rxOnly ? 1 : 0, p.controlled ? 1 : 0, p.active ? 1 : 0,
-        p.loose ? 1 : 0, p.sellAs, aliases, at];
+        p.loose ? 1 : 0, p.sellAs, aliases, p.refillDays, at];
       String id;
       if (p.id == null) {
         id = newId();
         db.execute(
             'INSERT INTO product (name, generic, form, pack, unit, barcode, retail_price, wholesale_price, vat_rate_bp, reorder_level, '
-            'shelf, category, rx_only, controlled, active, loose, sell_as, aliases, updated_at, id) '
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'shelf, category, rx_only, controlled, active, loose, sell_as, aliases, refill_days, updated_at, id) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [...values, id]);
         audit(db, userId: session.userId, action: 'product_add', summary: 'Medicine added: $name at UGX ${shillings(p.retailPrice)}',
             entity: 'product', entityId: id, now: t);
@@ -300,7 +309,7 @@ class Medicines {
         db.execute(
             'UPDATE product SET name = ?, generic = ?, form = ?, pack = ?, unit = ?, barcode = ?, retail_price = ?, wholesale_price = ?, '
             'vat_rate_bp = ?, reorder_level = ?, shelf = ?, category = ?, rx_only = ?, controlled = ?, active = ?, loose = ?, sell_as = ?, '
-            'aliases = ?, updated_at = ? WHERE id = ?',
+            'aliases = ?, refill_days = ?, updated_at = ? WHERE id = ?',
             [...values, id]);
         if (old['retail_price'] != p.retailPrice) {
           audit(db, userId: session.userId, action: 'price_change',

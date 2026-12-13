@@ -239,6 +239,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
   final reorder = TextEditingController(text: p == null ? '10' : '${p.reorderLevel}');
   final shelf = TextEditingController(text: p?.shelf ?? '');
   final category = TextEditingController(text: p?.category ?? '');
+  final refill = TextEditingController(text: p?.refillDays == null ? '' : '${p!.refillDays}');
   var form = p?.form ?? 'Tablets';
   var rxOnly = p?.rxOnly ?? false;
   var controlled = p?.controlled ?? false;
@@ -265,6 +266,8 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
           if (v == null) return 'VAT is not a number';
           final level = int.tryParse(reorder.text.trim().isEmpty ? '0' : reorder.text.trim());
           if (level == null) return 'The reorder level is not a number';
+          final every = refill.text.trim().isEmpty ? null : int.tryParse(refill.text.trim());
+          if (refill.text.trim().isNotEmpty && every == null) return 'Repeat every: write a number of days';
           final packs = <Pack>[];
           for (final r in packRows) {
             if (r.name.text.trim().isEmpty && r.size.text.trim().isEmpty) continue;
@@ -284,7 +287,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
                     id: p?.id, name: name.text, generic: generic.text, form: form, pack: pack.text, unit: unit.text,
                     barcode: barcode.text, retailPrice: retail, wholesalePrice: ws, vatRateBp: (v * 100).round(), reorderLevel: level,
                     shelf: shelf.text, category: category.text, rxOnly: rxOnly || controlled, controlled: controlled, active: active,
-                    packs: packs, loose: loose, sellAs: sellAs, aliases: [aliases.text]),
+                    packs: packs, loose: loose, sellAs: sellAs, aliases: [aliases.text], refillDays: every),
                 now: ref.read(clockProvider)());
             ref.read(dataVersionProvider.notifier).bump();
             return null;
@@ -331,6 +334,8 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             SizedBox(width: 140, child: Field('Shelf', shelf)),
             const SizedBox(width: 12),
             Expanded(child: Field('Category', category)),
+            const SizedBox(width: 12),
+            SizedBox(width: 170, child: Field('Repeat every, days', refill, digits: true, hint: 'For chronic medicines')),
           ]),
           const Padding(
             padding: EdgeInsets.only(top: 2, bottom: 8),
@@ -392,7 +397,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
       ),
     ),
   );
-  for (final t in [name, generic, aliases, pack, unit, barcode, price, wholesale, vat, reorder, shelf, category]) {
+  for (final t in [name, generic, aliases, pack, unit, barcode, price, wholesale, vat, reorder, shelf, category, refill]) {
     t.dispose();
   }
   for (final r in packRows) {

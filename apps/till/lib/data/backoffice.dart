@@ -289,13 +289,14 @@ class Prescriptions {
 
   /// Records the prescription a sale was made against. A sale has at most one.
   String add(Session session, {required String saleId, required String patient, required String prescriber, String prescriberReg = '',
-      String facility = '', required String issuedOn, String note = '', DateTime? now}) {
+      String facility = '', required String issuedOn, String note = '', int? refillDays, DateTime? now}) {
     if (!session.can('prescriptions') && !session.can('sell')) throw BackOfficeRefused('Your role may not record prescriptions');
     if (patient.trim().length < 2) throw BackOfficeRefused('Enter the patient\'s name');
     if (prescriber.trim().length < 2) throw BackOfficeRefused('Enter the prescriber\'s name');
     final t = now ?? DateTime.now();
     if (DateTime.tryParse(issuedOn) == null) throw BackOfficeRefused('Enter the date on the prescription');
     if (issuedOn.compareTo(dayOf(t)) > 0) throw BackOfficeRefused('The prescription date cannot be in the future');
+    if (refillDays != null && (refillDays < 1 || refillDays > 365)) throw BackOfficeRefused('Refills are every 1 to 365 days');
     return db.transaction(() {
       if (db.select('SELECT 1 FROM sale WHERE id = ?', [saleId]).isEmpty) throw BackOfficeRefused('That sale is not on this till');
       if (db.select('SELECT 1 FROM prescription WHERE sale_id = ?', [saleId]).isNotEmpty) {
@@ -303,13 +304,15 @@ class Prescriptions {
       }
       final id = newId();
       final at = t.millisecondsSinceEpoch;
-      final values = [id, saleId, patient.trim(), prescriber.trim(), prescriberReg.trim(), facility.trim(), issuedOn, note.trim(), at, session.userId];
+      final values = [id, saleId, patient.trim(), prescriber.trim(), prescriberReg.trim(), facility.trim(), issuedOn, note.trim(), at, session.userId,
+        refillDays];
       db.execute(
-          'INSERT INTO prescription (id, sale_id, patient, prescriber, prescriber_reg, facility, issued_on, note, at, user_id) '
-          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', values);
+          'INSERT INTO prescription (id, sale_id, patient, prescriber, prescriber_reg, facility, issued_on, note, at, user_id, refill_days) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', values);
       recordChange(db, t, session.tillCode, 'prescription', id, {
         'id': id, 'saleId': saleId, 'patient': patient.trim(), 'prescriber': prescriber.trim(), 'prescriberReg': prescriberReg.trim(),
         'facility': facility.trim(), 'issuedOn': issuedOn, 'note': note.trim(), 'at': at, 'userId': session.userId,
+        'refillDays': refillDays,
       });
       return id;
     });

@@ -18,16 +18,19 @@ Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required S
   final facility = TextEditingController();
   final issued = TextEditingController(text: dayOf(ref.read(clockProvider)()));
   final note = TextEditingController();
+  final refill = TextEditingController();
   final saved = await showDialog<bool>(
     context: context,
     builder: (c) => SaveDialog(
       title: 'Prescription for $saleNumber',
       saveLabel: 'Save the prescription',
       onSave: () {
+        final every = refill.text.trim().isEmpty ? null : int.tryParse(refill.text.trim());
+        if (refill.text.trim().isNotEmpty && every == null) return 'Refill every: write a number of days';
         try {
           Prescriptions(ref.read(databaseProvider)).add(ref.read(sessionProvider),
               saleId: saleId, patient: patient.text, prescriber: prescriber.text, prescriberReg: reg.text, facility: facility.text,
-              issuedOn: issued.text.trim(), note: note.text, now: ref.read(clockProvider)());
+              issuedOn: issued.text.trim(), note: note.text, refillDays: every, now: ref.read(clockProvider)());
           ref.read(dataVersionProvider.notifier).bump();
           return null;
         } on StockRefused catch (e) {
@@ -47,11 +50,15 @@ Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required S
           const SizedBox(width: 12),
           Expanded(flex: 2, child: Field('Date on the prescription', issued, hint: 'YYYY-MM-DD')),
         ]),
-        Field('Note', note, hint: 'Dose, refills or anything else'),
+        Row(children: [
+          Expanded(child: Field('Note', note, hint: 'Dose or anything else')),
+          const SizedBox(width: 12),
+          SizedBox(width: 190, child: Field('Refill every, days', refill, digits: true, hint: 'Empty: no refills')),
+        ]),
       ]),
     ),
   );
-  for (final t in [patient, prescriber, reg, facility, issued, note]) {
+  for (final t in [patient, prescriber, reg, facility, issued, note, refill]) {
     t.dispose();
   }
   return saved == true;

@@ -23,11 +23,13 @@ import 'reports/statements_page.dart';
 import 'reports/stock_sheet_page.dart';
 import 'reports/weekly_glance.dart';
 import 'reports/weekly_page.dart';
+import 'sales/calendar_page.dart';
 import 'sales/customers_page.dart';
 import 'sales/insurers_page.dart';
 import 'sales/loyalty_page.dart';
 import 'sales/prescriptions_page.dart';
 import 'sales/quotes_page.dart';
+import 'sales/reminders_page.dart';
 import 'sales/returns_page.dart';
 import 'settings/cloud_page.dart';
 import 'settings/modules_page.dart';
@@ -47,6 +49,7 @@ import 'stock/orders_page.dart';
 import 'stock/receive_page.dart';
 import 'stock/reorder_page.dart';
 import 'stock/shelves_page.dart';
+import 'stock/storage_page.dart';
 import 'stock/supplier_returns_page.dart';
 import 'stock/suppliers.dart';
 import 'stock/transfers_page.dart';
@@ -224,6 +227,9 @@ class _ShellState extends ConsumerState<Shell> {
         'stock.orders' => const OrdersPage(),
         'stock.labels' => const LabelsPage(),
         'stock.druginfo' => const DrugInfoPage(),
+        'stock.storage' => const StoragePage(),
+        'team.reminders' => const RemindersPage(),
+        'team.calendar' => const CalendarPage(),
         'stock.import' => const ImportPage(),
         'stock.names' => const NamesPage(),
         'stock.shelves' => const ShelvesPage(),

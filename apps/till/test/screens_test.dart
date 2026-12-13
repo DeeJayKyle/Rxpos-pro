@@ -14,6 +14,7 @@ import 'package:rxpos_pro/app.dart';
 import 'package:rxpos_pro/core/clock.dart';
 import 'package:rxpos_pro/core/money.dart';
 import 'package:rxpos_pro/data/backoffice.dart';
+import 'package:rxpos_pro/data/calendar.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/insurers.dart';
@@ -24,6 +25,7 @@ import 'package:rxpos_pro/data/quotes.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/data/shifts.dart';
+import 'package:rxpos_pro/data/storage_log.dart';
 import 'package:rxpos_pro/data/stock.dart';
 import 'package:rxpos_pro/data/supplier_returns.dart';
 import 'package:rxpos_pro/state/app_state.dart';
@@ -31,10 +33,12 @@ import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/state/sync_state.dart';
 import 'package:rxpos_pro/sync/backup.dart';
 import 'package:rxpos_pro/sync/cloud.dart';
+import 'package:rxpos_pro/ui/sales/reminders_page.dart' show linkOpenerProvider;
 import 'package:rxpos_pro/ui/shell.dart';
 import 'package:rxpos_pro/ui/stock/drug_info_page.dart' show drugInfoFetchProvider;
 import 'package:rxpos_pro/ui/stock/labels_page.dart' show labelsToPrintProvider;
 import 'package:rxpos_pro/ui/stock/receive_page.dart' show orderToReceiveProvider;
+import 'package:rxpos_pro/ui/stock/storage_page.dart' show weatherFetchProvider;
 import 'package:rxpos_pro/print/printer.dart';
 import 'package:rxpos_pro/ui/till/pay_panel.dart';
 
@@ -75,6 +79,8 @@ void main() {
         printerServiceProvider.overrideWithValue(printer),
         backupFolderProvider.overrideWithValue(backupDir),
         drugInfoFetchProvider.overrideWithValue((_) async => _sampleLabel),
+        weatherFetchProvider.overrideWithValue((_) async => _sampleWeather),
+        linkOpenerProvider.overrideWithValue((_) async => true),
       ],
       child: const RxPosApp(),
     ));
@@ -502,6 +508,50 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/53-drug-info.png'));
 
+    // 54. Cold chain: a day of fridge and room readings, one out of range, with the weather
+    final me = SampleData.firstSession(db);
+    final log = StorageLog(db);
+    for (final (h, f, r) in [(7, 52, 228), (10, 61, 236), (13, 89, 251), (16, 66, 247), (19, 48, 233)]) {
+      log.add(me, place: 'fridge', tempTenths: f, now: DateTime(2026, 12, 12, h));
+      log.add(me, place: 'room', tempTenths: r, humidity: 58, now: DateTime(2026, 12, 12, h, 5));
+    }
+    log.add(me, place: 'fridge', tempTenths: 55, note: 'Door closed properly', now: DateTime(2026, 12, 13, 8));
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('stock.storage');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/54-cold-chain.png'));
+
+    // 55. Reminders: a chronic medicine due for Grace, and money owed
+    final metformin = Medicines(db).list(query: 'Metformin 500 mg').first;
+    Medicines(db).save(me, ProductInput(id: metformin.id, name: metformin.name, generic: metformin.generic, form: metformin.form,
+        pack: metformin.pack, unit: metformin.unit, barcode: metformin.barcode, retailPrice: metformin.retailPrice,
+        wholesalePrice: metformin.wholesalePrice, reorderLevel: metformin.reorderLevel, shelf: metformin.shelf, category: metformin.category,
+        packs: packsOf(db, [metformin.id])[metformin.id] ?? const [], loose: metformin.loose, sellAs: metformin.sellAs, refillDays: 30), now: now);
+    final grace = Customers(db).save(me, name: 'Grace Nansubuga', phone: '0772100200', creditLimit: 300000, now: now);
+    final metHit = catalog.search('Metformin 500 mg', '2026-11-11').firstWhere((h) => h.name == 'Metformin 500 mg');
+    final refillCart = const Cart().add(metHit, 30).copyWith(customer: Customer(grace, 'Grace Nansubuga'));
+    container.read(salesProvider).complete(cart: refillCart, session: me, settings: const Settings(), now: DateTime(2026, 11, 11, 10),
+        tender: Tender(refillCart.figures.total, [PaymentPart(PayMethod.credit, refillCart.figures.total)]));
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('team.reminders');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/55-reminders.png'));
+
+    // 56. Calendar: a weekly staff meeting, an inspection, refills and expiries
+    final cal = TeamCalendar(db);
+    cal.save(me, title: 'Staff meeting', day: '2026-12-07', start: '08:00', end: '08:30', repeat: 'weekly', now: now);
+    cal.save(me, title: 'NDA inspection', day: '2026-12-17', start: '10:00', now: now);
+    cal.save(me, title: 'Pay rent', day: '2026-12-31', repeat: 'monthly', now: now);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('team.calendar');
+    await _settle(tester);
+    await tester.tap(find.text('17').first);
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/56-calendar.png'));
+
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
@@ -516,6 +566,12 @@ void main() {
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/13-sign-in.png'));
   });
 }
+
+/// An Open-Meteo answer for a warm, humid afternoon in Kampala.
+final _sampleWeather = jsonEncode({
+  'current': {'temperature_2m': 28.4, 'relative_humidity_2m': 71, 'apparent_temperature': 30.9, 'weather_code': 2, 'wind_speed_10m': 11.2},
+  'daily': {'temperature_2m_max': [29.6, 28.1], 'temperature_2m_min': [18.2, 18.9], 'precipitation_probability_max': [35, 70]},
+});
 
 /// A short openFDA-style answer for the drug information screens.
 final _sampleLabel = jsonEncode({

@@ -71,6 +71,8 @@ const sections = <NavSection>[
         about: 'Bring a list of medicines, prices and opening stock in from a spreadsheet saved as CSV.'),
     NavPage('stock.druginfo', 'Drug information', needs: 'sell', built: true, optional: true,
         about: 'Read a medicine\'s label (uses, dosage, warnings, interactions) and print a sheet for the client. Needs the internet the first time.'),
+    NavPage('stock.storage', 'Cold chain and weather', needs: 'stock_view', built: true, optional: true,
+        about: 'Fridge, room and store temperatures against safe ranges, with the weather outside.'),
   ]),
   NavSection('money', 'Money', Icons.payments_outlined, [
     NavPage('money.shifts', 'Shifts and day close', needs: 'shifts', built: true),
@@ -85,6 +87,12 @@ const sections = <NavSection>[
         about: 'Every payment in and out of one account, with the balance after each.'),
     NavPage('money.payroll', 'Staff pay', needs: 'payroll', built: true, optional: true,
         about: 'Staff, attendance, salary advances and monthly pay with PAYE and NSSF.'),
+  ]),
+  NavSection('team', 'Team and care', Icons.groups_outlined, short: 'Team', [
+    NavPage('team.reminders', 'Reminders', needs: 'customers', built: true, optional: true,
+        about: 'Refills falling due and customers who owe, each a WhatsApp message away.'),
+    NavPage('team.calendar', 'Calendar', needs: 'sell', built: true, optional: true,
+        about: 'Team events with repeats, refills falling due and batches expiring, on one month.'),
   ]),
   NavSection('reports', 'Reports', Icons.insert_chart_outlined, [
     NavPage('reports.dashboard', 'Dashboard', needs: 'reports', built: true),
