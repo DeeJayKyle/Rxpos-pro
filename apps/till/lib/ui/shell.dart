@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/device_prefs.dart';
+import '../data/weekly.dart';
 import '../state/app_state.dart';
 import '../state/sync_state.dart';
 import 'money/accounts_page.dart';
@@ -19,6 +21,7 @@ import 'reports/report_pages.dart';
 import 'reports/sales_lines_page.dart';
 import 'reports/statements_page.dart';
 import 'reports/stock_sheet_page.dart';
+import 'reports/weekly_glance.dart';
 import 'reports/weekly_page.dart';
 import 'sales/customers_page.dart';
 import 'sales/insurers_page.dart';
@@ -65,12 +68,14 @@ class _ShellState extends ConsumerState<Shell> {
   bool _paletteOpen = false;
   Timer? _idle;
   Timer? _sync;
+  Timer? _glance;
 
   @override
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
     _resetIdle();
+    _glance = Timer(const Duration(seconds: 9), _weeklyGlance);
     if (ref.read(autoSyncProvider)) {
       // Send to the cloud and make the day's backup every half minute; the first round soon after opening.
       _sync = Timer.periodic(const Duration(seconds: 30), (_) => ref.read(syncProvider.notifier).tick());
@@ -85,7 +90,29 @@ class _ShellState extends ConsumerState<Shell> {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _idle?.cancel();
     _sync?.cancel();
+    _glance?.cancel();
     super.dispose();
+  }
+
+  /// Last week at a glance, once a week on this computer, for people who see reports and not while they sell.
+  void _weeklyGlance() {
+    if (!mounted) return;
+    final session = ref.read(sessionProvider);
+    if (!mayOpen(session, 'reports.weekly')) return;
+    if (ref.read(pageProvider) == 'sell.till' || ModalRoute.of(context)?.isCurrent == false) {
+      _glance = Timer(const Duration(seconds: 30), _weeklyGlance);
+      return;
+    }
+    final db = ref.read(databaseProvider);
+    final monday = shiftDay(mondayOf(ref.read(clockProvider)()), -7);
+    if (devicePref(db, 'weeklyGlance') == monday) return;
+    final week = Weekly(db).week(monday);
+    setDevicePref(db, 'weeklyGlance', monday);
+    if (week.empty) return;
+    showDialog<void>(
+      context: context,
+      builder: (_) => WeeklyGlance(week: week, onOpen: () => ref.read(pageProvider.notifier).open('reports.weekly')),
+    );
   }
 
   /// Locks the till after the minutes the administrator set with nobody touching it (0 means never).
