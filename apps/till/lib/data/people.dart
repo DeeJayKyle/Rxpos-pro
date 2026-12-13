@@ -159,6 +159,21 @@ class People {
     });
   }
 
+  /// The owner lets someone back in before their five-minute lock runs out.
+  void unlock(String userId, {required String byUserId, DateTime? now}) {
+    final t = now ?? DateTime.now();
+    db.transaction(() {
+      db.execute('UPDATE app_user SET pin_failures = 0, locked_until = NULL WHERE id = ?', [userId]);
+      audit(db,
+          userId: byUserId,
+          action: 'pin_unlocked',
+          summary: '${byId(byUserId)?.name ?? ''} unlocked ${byId(userId)?.name ?? ''} early',
+          entity: 'user',
+          entityId: userId,
+          now: t);
+    });
+  }
+
   void setPin(String userId, String pin, {required String? byUserId, DateTime? now}) {
     final problem = weakPin(pin);
     if (problem != null) throw ArgumentError(problem);

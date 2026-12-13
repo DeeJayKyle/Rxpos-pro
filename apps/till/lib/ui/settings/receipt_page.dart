@@ -25,6 +25,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late final phone = TextEditingController(text: style.phone);
   late final tin = TextEditingController(text: style.tin);
   late final footer = TextEditingController(text: style.footer);
+  late final hours = TextEditingController(text: (ref.read(databaseProvider).setting('display.hours') as String?) ?? '');
   late bool showCashier = style.showCashier;
   late bool qr = style.qr;
   late ReceiptLogo? logo = style.logo;
@@ -33,7 +34,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
 
   @override
   void dispose() {
-    for (final c in [address, phone, tin, footer]) {
+    for (final c in [address, phone, tin, footer, hours]) {
       c.dispose();
     }
     super.dispose();
@@ -67,6 +68,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     final db = ref.read(databaseProvider);
     db.transaction(() {
       saveReceiptStyle(db, _style);
+      db.setSetting('display.hours', hours.text.trim());
       db.setSetting('pay.methods', [for (final m in PayMethod.values) if (methods.contains(m.code)) m.code]);
     });
     ref.read(dataVersionProvider.notifier).bump();
@@ -155,6 +157,16 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                       ),
                     ],
                   ]),
+                ),
+              ],
+            ),
+            FormSection(
+              title: 'Client screen',
+              note: 'When no sale is open, the screen facing the client shows the pharmacy name, the receipt logo, these hours and a health tip.',
+              children: [
+                FormRow(
+                  label: 'Opening hours',
+                  child: FormText(controller: hours, hint: 'Mon to Sat 8:00 to 21:00 · Sun 10:00 to 18:00', onChanged: (_) => _touch()),
                 ),
               ],
             ),

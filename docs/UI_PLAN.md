@@ -2,7 +2,7 @@
 
 Every motion here switches off when Windows has animations turned off.
 
-Done so far: 1–41 (batch 1: 1–5, 7, 9; batch 2: 6, 8, 10–16; batch 3: 17–24; batch 4: 25–33; batch 5: 34–41). Next: batch 6, printouts, sign-in and the customer display (42–54).
+Done so far: 1–54 (batch 1: 1–5, 7, 9; batch 2: 6, 8, 10–16; batch 3: 17–24; batch 4: 25–33; batch 5: 34–41; batch 6: 42–54). Next: batch 7, from item 55.
 
 ## Motion and transitions
 1. Page change: the new page fades in and rises 8 px over 180 ms.

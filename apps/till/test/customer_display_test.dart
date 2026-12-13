@@ -37,6 +37,10 @@ void main() {
     final back = DisplayView.fromJson(v.toJson());
     expect(back.toJson(), v.toJson());
     expect(DisplayView.sale('Sample Pharmacy', const Cart()).kind, 'idle');
+    // hours and logo travel only while no sale is open
+    final idle = DisplayView.sale('Sample Pharmacy', const Cart(), hours: 'Mon to Sat 8:00 to 21:00', logo: 'x');
+    expect(DisplayView.fromJson(idle.toJson()).hours, 'Mon to Sat 8:00 to 21:00');
+    expect(DisplayView.sale('Sample Pharmacy', cart, hours: 'Mon to Sat', logo: 'x').toJson().containsKey('hours'), isFalse);
   });
 
   testWidgets('client screen pictures', (tester) async {
@@ -57,5 +61,6 @@ void main() {
         '46-customer-display');
     await shot(DisplayView(kind: 'done', pharmacy: 'Sample Pharmacy', total: cart.clientDue, paid: 10000, change: 10000 - cart.clientDue),
         '47-customer-display-thanks');
+    await shot(const DisplayView.idle('Sample Pharmacy', hours: 'Mon to Sat 8:00 to 21:00 · Sun 10:00 to 18:00'), '48-customer-display-idle');
   });
 }

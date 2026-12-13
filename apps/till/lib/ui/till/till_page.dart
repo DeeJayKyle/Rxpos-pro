@@ -773,7 +773,11 @@ class TillPageState extends ConsumerState<TillPage> {
       link.push(DisplayView(kind: 'done', pharmacy: pharmacy, total: s.total - s.insurerShare, paid: s.received, change: s.change));
       return;
     }
-    link.push(DisplayView.sale(pharmacy, cart, tender: mode == TillMode.paying ? tender : null));
+    final db = ref.read(databaseProvider);
+    link.push(DisplayView.sale(pharmacy, cart,
+        tender: mode == TillMode.paying ? tender : null,
+        hours: (db.setting('display.hours') as String?) ?? '',
+        logo: (db.setting('receipt.logo') as String?) ?? ''));
   }
 
   Future<void> openDisplay() async {

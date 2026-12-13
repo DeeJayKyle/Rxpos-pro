@@ -213,6 +213,21 @@ from the next one without asking.
   - `Figure(change: (now, before))` shows ▲/▼ against the same number of days just before (`daysBefore()`): sales,
     returns and profit on Sales and profit; spent on Expenses.
   - To make room on Expenses, its period buttons leave out Yesterday and its main button says "New expense".
+- Batch 6 (42–54):
+  - Receipts can carry a logo (Settings > Receipt: choose a PNG or JPEG; `print/logo.dart` turns it into
+    black-and-white dots, at most 384 wide, printed with GS v 0) and a QR code of the sale number for returns
+    (GS ( k; not on training sales). The page shows the receipt to scale on 58 or 80 mm paper
+    (`widgets/receipt_paper.dart`). Still needs a real printer to check the logo and the QR code.
+  - Sign-in: round initials buttons; a wrong PIN turns the dots red, shakes them and clears them; a clock with the
+    date, pharmacy and today's sales count; a note when an open sale stays on the till for whoever signs in; a
+    warning when Num Lock is off (seen from the number pad) or Caps Lock is on.
+  - Five wrong PINs: the panel shows the minutes left, and the owner can unlock early with their own PIN
+    (`People.unlock`, audited as `pin_unlocked`).
+  - Idle lock: a ten-second countdown at the top first; any key or click cancels it (`_LockingSoon` in `shell.dart`).
+  - After signing in, a greeting with the shift on this till, or "No shift is open" with an Open one button.
+  - Client screen: the running total sits big in the lower part and rolls to its new value; each line slides in.
+    With no sale open it shows the pharmacy name, the receipt logo, opening hours (Settings > Receipt > Client
+    screen, `display.hours`) and a health tip that changes every 12 seconds.
 
 ## Still to do
 

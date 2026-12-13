@@ -4,11 +4,13 @@ import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../core/clock.dart';
 import '../data/alerts.dart';
 import '../data/crash_log.dart';
 import '../data/device_prefs.dart';
+import '../data/shifts.dart';
 import '../data/weekly.dart';
 import '../state/app_state.dart';
 import '../state/look.dart';
@@ -18,6 +20,7 @@ import 'money/cash_book_page.dart';
 import 'money/debts_page.dart';
 import 'money/expenses_page.dart';
 import 'money/payroll_page.dart';
+import 'money/shift_dialogs.dart';
 import 'money/shifts_page.dart';
 import 'nav.dart';
 import 'pages.dart';
@@ -82,6 +85,8 @@ class Shell extends ConsumerStatefulWidget {
 class _ShellState extends ConsumerState<Shell> {
   bool _paletteOpen = false;
   Timer? _idle;
+  Timer? _count; // the ten-second warning before an idle lock
+  int? _secondsLeft;
   Timer? _sync;
   Timer? _glance;
 
@@ -104,6 +109,7 @@ class _ShellState extends ConsumerState<Shell> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _idle?.cancel();
+    _count?.cancel();
     _sync?.cancel();
     _glance?.cancel();
     super.dispose();
@@ -133,6 +139,11 @@ class _ShellState extends ConsumerState<Shell> {
   /// Locks the till after the minutes the administrator set with nobody touching it (0 means never).
   void _resetIdle() {
     _idle?.cancel();
+    if (_count != null) {
+      _count!.cancel();
+      _count = null;
+      if (mounted) setState(() => _secondsLeft = null);
+    }
     final minutes = ref.read(settingsProvider).lockAfterMinutes;
     if (minutes <= 0) return;
     _idle = Timer(Duration(minutes: minutes), _idleLock);
@@ -146,9 +157,39 @@ class _ShellState extends ConsumerState<Shell> {
       _idle = Timer(const Duration(minutes: 1), _idleLock);
       return;
     }
-    final name = ref.read(sessionProvider).userName;
-    ref.read(lockedProvider.notifier).lock();
-    notify(context, '$name was signed out: nobody used the till for a while.');
+    // A quiet ten-second countdown first; any key or click (which resets the idle timer) cancels it.
+    setState(() => _secondsLeft = 10);
+    _count = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      final left = (_secondsLeft ?? 1) - 1;
+      if (left > 0) return setState(() => _secondsLeft = left);
+      t.cancel();
+      _count = null;
+      setState(() => _secondsLeft = null);
+      if (ref.read(lockedProvider) || ref.read(cartProvider).lines.isNotEmpty) return _resetIdle();
+      final name = ref.read(sessionProvider).userName;
+      ref.read(lockedProvider.notifier).lock();
+      notify(context, '$name was signed out: nobody used the till for a while.');
+    });
+  }
+
+  /// After signing in: a one-line greeting with the state of the shift on this till.
+  void _greet() {
+    if (!mounted) return;
+    final s = ref.read(sessionProvider);
+    final now = ref.read(clockProvider)();
+    final first = s.userName.split(' ').first;
+    final hello = now.hour < 12 ? 'Good morning' : (now.hour < 17 ? 'Good afternoon' : 'Good evening');
+    final shift = Shifts(ref.read(databaseProvider)).openOn(s.tillCode);
+    if (shift != null) {
+      final whose = shift.userId == s.userId ? 'Your shift' : "${shift.userName.split(' ').first}'s shift";
+      notify(context, '$hello, $first. $whose has been open since ${DateFormat('HH:mm').format(shift.openedAt)}.');
+    } else if (s.can('shifts')) {
+      notify(context, '$hello, $first. No shift is open on this till.', warn: true,
+          action: SnackBarAction(label: 'Open one', onPressed: () => showStartShift(context, ref)));
+    } else {
+      notify(context, '$hello, $first. No shift is open on this till yet.');
+    }
   }
 
   /// Ctrl+K, Ctrl+L and F1 work wherever the focus is.
@@ -181,6 +222,9 @@ class _ShellState extends ConsumerState<Shell> {
     CrashLog.currentPage = page;
     final locked = ref.watch(lockedProvider);
     ref.listen(settingsProvider, (_, _) => _resetIdle());
+    ref.listen(lockedProvider, (was, now) {
+      if (was == true && !now) WidgetsBinding.instance.addPostFrameCallback((_) => _greet());
+    });
     // a notice belongs to the page it came from: changing page clears it
     ref.listen(pageProvider, (_, _) => appMessenger.currentState?.clearSnackBars());
     final shape = ref.watch(menuShapeProvider);
@@ -190,7 +234,8 @@ class _ShellState extends ConsumerState<Shell> {
       onPointerDown: (_) => _resetIdle(),
       onPointerSignal: (_) => _resetIdle(),
       child: Scaffold(
-        body: AnimatedSwitcher(
+        body: Stack(children: [
+          Positioned.fill(child: AnimatedSwitcher(
           duration: Motion.of(context, Motion.normal),
           switchInCurve: Motion.curve,
           child: locked
@@ -238,7 +283,10 @@ class _ShellState extends ConsumerState<Shell> {
                     ]),
                   ),
                 ]),
-        ),
+          )),
+          if (_secondsLeft != null && !locked)
+            Positioned(left: 0, right: 0, top: 92, child: Center(child: _LockingSoon(seconds: _secondsLeft!))),
+        ]),
       ),
     );
   }
@@ -937,4 +985,29 @@ class _AlertBellState extends ConsumerState<AlertBell> {
       ],
     );
   }
+}
+
+/// The quiet warning before an idle lock: any key or click keeps the till open.
+class _LockingSoon extends StatelessWidget {
+  const _LockingSoon({required this.seconds});
+  final int seconds;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Palette.ink.withValues(alpha: 0.86),
+        borderRadius: BorderRadius.circular(24),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(value: seconds / 10, strokeWidth: 2.5, color: Palette.page, backgroundColor: Palette.page.withValues(alpha: 0.2)),
+            ),
+            const SizedBox(width: 12),
+            Text('Locking in $seconds s · press any key or click to stay signed in',
+                style: TextStyle(fontSize: 15, color: Palette.page)),
+          ]),
+        ),
+      );
 }

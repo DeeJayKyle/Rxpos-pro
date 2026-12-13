@@ -69,7 +69,7 @@ class ReceiptPaper extends StatelessWidget {
           if (l.logo != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Center(child: CustomPaint(size: Size(l.logo!.width * dot, l.logo!.height * dot), painter: _LogoPainter(l.logo!))),
+              child: Center(child: CustomPaint(size: Size(l.logo!.width * dot, l.logo!.height * dot), painter: LogoPainter(l.logo!))),
             )
           else if (l.qr != null)
             Padding(
@@ -94,14 +94,16 @@ class ReceiptPaper extends StatelessWidget {
   }
 }
 
-class _LogoPainter extends CustomPainter {
-  _LogoPainter(this.logo);
+/// Draws a receipt logo dot by dot, as the printer will.
+class LogoPainter extends CustomPainter {
+  LogoPainter(this.logo, {Color? ink}) : ink = ink ?? Paper.ink;
   final ReceiptLogo logo;
+  final Color ink;
 
   @override
   void paint(Canvas canvas, Size size) {
     final d = size.width / logo.width;
-    final ink = Paint()..color = Paper.ink;
+    final ink = Paint()..color = this.ink;
     for (var y = 0; y < logo.height; y++) {
       for (var x = 0; x < logo.width; x++) {
         if (logo.dot(x, y)) canvas.drawRect(Rect.fromLTWH(x * d, y * d, d, d), ink);
@@ -110,7 +112,7 @@ class _LogoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LogoPainter old) => old.logo != logo;
+  bool shouldRepaint(LogoPainter old) => old.logo != logo || old.ink != ink;
 }
 
 /// A stand-in drawn like a QR code: its three corner squares and a pattern from the text. The printer makes the real one.

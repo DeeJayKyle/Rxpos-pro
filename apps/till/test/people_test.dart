@@ -88,6 +88,16 @@ void main() {
       expect(people.check(amina, '1357', now: now), isA<PinWrong>());
     });
 
+    test('the owner can unlock early: the old PIN works again and the audit log says who', () {
+      for (var i = 0; i < 5; i++) {
+        people.check(amina, '0000', now: now);
+      }
+      expect(people.check(amina, '1357', now: now), isA<PinLocked>());
+      people.unlock(amina, byUserId: owner, now: now);
+      expect(people.check(amina, '1357', now: now), isA<PinOk>());
+      expect(auditEntries(db).where((e) => e.action == 'pin_unlocked').single.summary, contains('unlocked Amina early'));
+    });
+
     test('a turned-off person cannot sign in', () {
       people.save(id: amina, name: 'Amina', role: 'cashier', maxDiscountPct: 10, active: false, byUserId: owner);
       expect(people.check(amina, '1357', now: now), isA<PinWrong>());

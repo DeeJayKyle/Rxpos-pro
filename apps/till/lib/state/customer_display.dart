@@ -7,7 +7,7 @@ import 'cart.dart';
 
 /// What the screen facing the client shows. It holds no records and can change nothing.
 class DisplayView {
-  const DisplayView.idle(this.pharmacy)
+  const DisplayView.idle(this.pharmacy, {this.hours = '', this.logo = ''})
       : kind = 'idle',
         lines = const [],
         discount = 0,
@@ -23,10 +23,13 @@ class DisplayView {
     this.total = 0,
     this.paid = 0,
     this.change = 0,
+    this.hours = '',
+    this.logo = '',
   });
 
   /// The sale as it is built, and while the client pays.
-  factory DisplayView.sale(String pharmacy, Cart cart, {Tender? tender}) {
+  /// [hours] and [logo] (a [ReceiptLogo] encoded) are only sent while no sale is open: that is when the screen shows them.
+  factory DisplayView.sale(String pharmacy, Cart cart, {Tender? tender, String hours = '', String logo = ''}) {
     final f = cart.figures;
     return DisplayView(
       kind: cart.isEmpty ? 'idle' : (tender == null ? 'sale' : 'paying'),
@@ -39,6 +42,8 @@ class DisplayView {
       total: cart.clientDue,
       paid: tender?.received ?? 0,
       change: tender?.change ?? 0,
+      hours: cart.isEmpty ? hours : '',
+      logo: cart.isEmpty ? logo : '',
     );
   }
 
@@ -49,6 +54,8 @@ class DisplayView {
   final int total;
   final int paid;
   final int change;
+  final String hours;
+  final String logo;
 
   Map<String, Object?> toJson() => {
         'kind': kind,
@@ -58,6 +65,8 @@ class DisplayView {
         'total': total,
         'paid': paid,
         'change': change,
+        if (hours.isNotEmpty) 'hours': hours,
+        if (logo.isNotEmpty) 'logo': logo,
       };
 
   static DisplayView fromJson(Map<String, Object?> j) => DisplayView(
@@ -70,6 +79,8 @@ class DisplayView {
         total: j['total']! as int,
         paid: j['paid']! as int,
         change: j['change']! as int,
+        hours: j['hours'] as String? ?? '',
+        logo: j['logo'] as String? ?? '',
       );
 }
 
