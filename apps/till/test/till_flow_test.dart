@@ -8,9 +8,12 @@ import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/ui/shell.dart';
 
+import 'support/fonts.dart';
+
 /// A whole sale from the keyboard alone: search, Enter, quantity, F12, exact cash, Enter.
 void main() {
   testWidgets('a sale from the keyboard alone', (tester) async {
+    await loadFonts();
     tester.view.physicalSize = const Size(1366, 768);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

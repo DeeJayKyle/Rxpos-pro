@@ -31,6 +31,14 @@ class _SaleDonePanelState extends State<SaleDonePanel> {
   late final FocusNode focus = FocusNode(onKeyEvent: _onKey);
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) focus.requestFocus();
+    });
+  }
+
+  @override
   void dispose() {
     focus.dispose();
     super.dispose();

@@ -15,22 +15,7 @@ import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/ui/shell.dart';
 import 'package:rxpos_pro/ui/till/pay_panel.dart';
 
-Future<void> _loadFonts() async {
-  final inter = FontLoader('Inter');
-  for (final f in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-    final bytes = File('assets/fonts/Inter-$f.ttf').readAsBytesSync();
-    inter.addFont(Future.value(ByteData.sublistView(bytes)));
-  }
-  await inter.load();
-  final root = Platform.environment['FLUTTER_ROOT'];
-  if (root != null) {
-    final icons = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
-    if (icons.existsSync()) {
-      final loader = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
-      await loader.load();
-    }
-  }
-}
+import 'support/fonts.dart';
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
@@ -42,7 +27,7 @@ void main() {
   autoUpdateGoldenFiles = true;
 
   testWidgets('screens', (tester) async {
-    await _loadFonts();
+    await loadFonts();
     tester.view.physicalSize = const Size(1366, 768);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

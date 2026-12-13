@@ -45,6 +45,10 @@ class _PayPanelState extends State<PayPanel> {
   void initState() {
     super.initState();
     amount.addListener(() => setState(() => error = null));
+    // autofocus alone is not enough: the till's search box still holds the focus while the screens swap
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) amountFocus.requestFocus();
+    });
   }
 
   @override
@@ -310,7 +314,7 @@ class _Toggle extends StatelessWidget {
   Widget build(BuildContext context) => Row(children: [
         Switch(value: value, onChanged: onChanged),
         const SizedBox(width: 8),
-        Text(label, style: const TextStyle(fontSize: 16)),
+        Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16))),
       ]);
 }
 
