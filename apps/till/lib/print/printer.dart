@@ -7,8 +7,8 @@ import '../data/database.dart';
 /// How this PC reaches its receipt printer. Cash drawers plug into the printer, so they come along with it.
 enum PrinterMode {
   none('none', 'No printer'),
-  windows('windows', 'Printer installed in Windows'),
-  network('network', 'Network printer (IP address)');
+  windows('windows', 'Windows printer'),
+  network('network', 'Network printer');
 
   const PrinterMode(this.code, this.label);
   final String code;

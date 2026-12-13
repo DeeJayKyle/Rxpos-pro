@@ -155,7 +155,7 @@ class _OpenShift extends ConsumerWidget {
             const SizedBox(width: 10),
             tile('Returns, UGX', shillings(f.refundsTotal)),
             const SizedBox(width: 10),
-            tile('In the drawer, UGX', shillings(f.expected)),
+            tile('Drawer, UGX', shillings(f.expected)),
           ]),
           const SizedBox(height: 14),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

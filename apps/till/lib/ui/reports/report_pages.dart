@@ -417,7 +417,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
                   right: const {1, 2, 3, 4, 5},
                   rows: [
                     for (final i in reports.byItem(from: from, to: to))
-                      [i.name, '${i.qty} ${i.unit}', _ugx(i.net), shillings(i.cost), _ugx(i.profit), '${i.marginPct.toStringAsFixed(0)}%'],
+                      [i.name, units(i.qty, i.unit), _ugx(i.net), shillings(i.cost), _ugx(i.profit), '${i.marginPct.toStringAsFixed(0)}%'],
                   ],
                 ),
                 ReportTable(
@@ -517,7 +517,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
                 empty: 'No sales in this time',
                 cells: (i) => [
                   cellText(i.name, style: strongCell),
-                  cellText('${i.qty} ${i.unit}', right: true),
+                  cellText(units(i.qty, i.unit), right: true),
                   cellText(_ugx(i.net), right: true),
                   cellText(shillings(i.cost), right: true, style: quietCell),
                   cellText(_ugx(i.profit), right: true, style: TextStyle(fontSize: 15.5, color: i.profit < 0 ? Palette.bad : Palette.ink)),

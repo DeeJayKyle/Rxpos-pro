@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/app_state.dart';
@@ -13,8 +14,8 @@ import '../widgets/glass.dart';
 
 String whenText(DateTime? t) {
   if (t == null) return 'Never';
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(t.day)}/${two(t.month)}/${t.year} ${two(t.hour)}:${two(t.minute)}';
+  // As dates read everywhere else in the app: "13 Dec 2026, 08:00".
+  return DateFormat('d MMM yyyy, HH:mm').format(t);
 }
 
 String sizeText(int bytes) =>
@@ -157,7 +158,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     final canRestore = ref.watch(databasePathProvider) != null;
     return PageFrame(
       title: 'Cloud and backups',
-      trailing: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null),
+      trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
       child: ListView(children: [
         FormSection(
           title: 'The pharmacy\'s cloud',

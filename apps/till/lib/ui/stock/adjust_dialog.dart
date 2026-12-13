@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../../core/money.dart';
 
 /// Takes stock off, or puts it back, for the batches of one medicine, with a reason.
 Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) async {
@@ -58,7 +59,7 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
                 Expanded(
                   child: Text(
                       '${b.batchNo.isEmpty ? 'No number' : b.batchNo} · '
-                      '${b.expiry == null ? 'no expiry' : DateFormat('MMM yyyy').format(DateTime.parse(b.expiry!))} · ${b.qty} ${p.unit}',
+                      '${b.expiry == null ? 'no expiry' : DateFormat('MMM yyyy').format(DateTime.parse(b.expiry!))} · ${units(b.qty, p.unit)}',
                       style: const TextStyle(fontSize: 15.5)),
                 ),
                 SizedBox(width: 110, child: Field('How many', fields[b.id]!, digits: true)),

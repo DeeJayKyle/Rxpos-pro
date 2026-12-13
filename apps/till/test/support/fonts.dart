@@ -10,6 +10,12 @@ Future<void> loadFonts() async {
     inter.addFont(Future.value(ByteData.sublistView(bytes)));
   }
   await inter.load();
+  // The receipt preview asks for Consolas, a Windows font. Liberation Mono has the same letter widths as Courier New,
+  // so it stands in where the test machine has it.
+  const mono = '/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf';
+  if (File(mono).existsSync()) {
+    await (FontLoader('Consolas')..addFont(Future.value(ByteData.sublistView(File(mono).readAsBytesSync())))).load();
+  }
   final root = Platform.environment['FLUTTER_ROOT'];
   if (root != null) {
     final icons = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');

@@ -178,7 +178,7 @@ class _CommandBarState extends ConsumerState<_CommandBar> {
                         child: Row(children: [
                           SizedBox(width: 34, child: Text('${i + 1}', style: TextStyle(color: Palette.quiet))),
                           Expanded(child: Text(cart.lines[i].name, style: const TextStyle(fontSize: 15.5))),
-                          Text('${cart.lines[i].qty} ${cart.lines[i].unit}${cart.lines[i].pctOff > 0 ? ' · ${cart.lines[i].pctOff}% off' : ''}',
+                          Text('${units(cart.lines[i].qty, cart.lines[i].unit)}${cart.lines[i].pctOff > 0 ? ' · ${cart.lines[i].pctOff}% off' : ''}',
                               style: TextStyle(color: Palette.quiet)),
                           const SizedBox(width: 16),
                           SizedBox(

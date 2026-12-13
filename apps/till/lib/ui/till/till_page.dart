@@ -317,7 +317,7 @@ class TillPageState extends ConsumerState<TillPage> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(o.name, style: const TextStyle(fontSize: 16)),
-                  subtitle: Text('${o.stock} ${o.unit} in stock'),
+                  subtitle: Text('${units(o.stock, o.unit)} in stock'),
                   trailing: Text('UGX ${shillings(o.price(cart.priceList))}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                   onTap: () => Navigator.pop(ctx, o),
                 ),

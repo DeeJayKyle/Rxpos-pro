@@ -118,7 +118,7 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
     final names = {for (final p in installed) p.name};
     return PageFrame(
       title: 'Tills and printers',
-      trailing: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null),
+      trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
       child: ListView(children: [
         FormSection(
           title: 'Receipt printer',

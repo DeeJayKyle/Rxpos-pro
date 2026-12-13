@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
 import '../theme.dart';
@@ -38,6 +39,12 @@ Widget moneyText(int amount, {bool strong = false, bool right = true}) => Align(
       ),
     );
 
+/// "2026-12-13" as people read it: "13 Dec 2026". Anything that is not a date is shown as it is.
+String _shown(String day) {
+  final d = DateTime.tryParse(day);
+  return d == null ? day : DateFormat('d MMM yyyy').format(d);
+}
+
 /// Picks a day with the date picker; shows it as a field.
 class DayField extends StatelessWidget {
   const DayField({super.key, required this.label, required this.value, required this.onChanged, this.first, this.last, this.optional = false});
@@ -57,7 +64,7 @@ class DayField extends StatelessWidget {
             final now = DateTime.now();
             final picked = await showDatePicker(
               context: context,
-              initialDate: value == null ? now : DateTime.parse(value!),
+              initialDate: DateTime.tryParse(value ?? '') ?? (last != null && last!.isBefore(now) ? last! : now),
               firstDate: first ?? DateTime(now.year - 5),
               lastDate: last ?? DateTime(now.year + 10),
             );
@@ -74,7 +81,7 @@ class DayField extends StatelessWidget {
                   ? IconButton(icon: const Icon(Icons.close, size: 18), tooltip: 'Clear', onPressed: () => onChanged(null))
                   : const Icon(Icons.event_outlined, size: 18),
             ),
-            child: Text(value ?? (optional ? 'None' : 'Pick a day'), style: const TextStyle(fontSize: 15)),
+            child: Text(value == null || value!.isEmpty ? (optional ? 'None' : 'Pick a day') : _shown(value!), style: const TextStyle(fontSize: 15)),
           ),
         ),
       );

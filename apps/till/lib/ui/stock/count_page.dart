@@ -100,7 +100,7 @@ class _CountPageState extends ConsumerState<CountPage> {
       title: 'Stock count',
       trailing: open == null
           ? Row(children: [
-              SizedBox(width: 280, child: Field('Name, e.g. Shelf A or Antibiotics', _name)),
+              SizedBox(width: 280, child: Field('Name', _name, hint: 'e.g. Shelf A or Antibiotics')),
               const SizedBox(width: 10),
               Padding(padding: const EdgeInsets.only(bottom: 12), child: FilledButton(onPressed: _start, child: const Text('Start a count'))),
             ])

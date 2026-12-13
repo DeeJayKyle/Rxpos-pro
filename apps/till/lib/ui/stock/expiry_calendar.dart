@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/stock.dart';
 import '../theme.dart';
+import '../../core/money.dart';
 
 /// The day a batch shows on: its expiry day, or the 1st for a month-only expiry (YYYY-MM).
 DateTime calendarDay(String expiry) => expiry.length == 7 ? DateTime.parse('$expiry-01') : DateTime.parse(expiry.substring(0, 10));
@@ -168,7 +169,7 @@ class _ExpiryCalendarState extends State<ExpiryCalendar> {
           borderRadius: BorderRadius.circular(4),
           onTap: () => widget.onPick(r),
           child: Tooltip(
-            message: '${r.name}\n${r.qty} ${r.unit}${r.batchNo.isEmpty ? '' : ' · batch ${r.batchNo}'}',
+            message: '${r.name}\n${units(r.qty, r.unit)}${r.batchNo.isEmpty ? '' : ' · batch ${r.batchNo}'}',
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(border: Border(left: BorderSide(color: strong, width: 3))),

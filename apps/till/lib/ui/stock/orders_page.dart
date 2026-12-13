@@ -157,7 +157,7 @@ class _Detail extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: 9),
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
               child: Row(children: [
-                SizedBox(width: 90, child: Text('${shillings(l.qty)} ${l.unit}', style: const TextStyle(fontSize: 15.5))),
+                SizedBox(width: 90, child: Text(units(l.qty, l.unit), style: const TextStyle(fontSize: 15.5))),
                 Expanded(child: Text(l.name, style: const TextStyle(fontSize: 15.5))),
                 l.total == null
                     ? Tag('No price', colour: Palette.amber)

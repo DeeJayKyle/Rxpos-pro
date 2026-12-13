@@ -349,7 +349,7 @@ class Returns {
         final q = qty[l.saleLineId] ?? 0;
         if (q < 0) throw ReturnRefused('Quantities are whole numbers from 0');
         if (q > 0 && l.left == 0) throw ReturnRefused('${l.name} has nothing left to return');
-        if (q > l.left) throw ReturnRefused('Only ${l.left} ${l.unit} of ${l.name} left to return');
+        if (q > l.left) throw ReturnRefused('Only ${units(l.left, l.unit)} of ${l.name} left to return');
       }
       final f = figureReturn(sale, qty);
       if (needsApproval(f, session, settings) && approver == null) {

@@ -22,7 +22,7 @@ Future<T?> showGlass<T>({
 /// Blurs whatever lies behind [child], across the space [child] fills. Used once, behind each pop-up: never on lists or
 /// the till, where it would cost speed and clarity.
 class Frost extends StatelessWidget {
-  const Frost({super.key, required this.child, this.sigma = 5});
+  const Frost({super.key, required this.child, this.sigma = 7});
   final Widget child;
   final double sigma;
   @override

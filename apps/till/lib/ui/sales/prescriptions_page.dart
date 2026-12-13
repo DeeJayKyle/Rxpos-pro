@@ -11,6 +11,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../money/money_widgets.dart';
 
 /// Records the prescription behind a sale. Returns true when it was saved.
 Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required String saleId, required String saleNumber, String items = ''}) async {
@@ -50,7 +51,17 @@ Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required S
         Row(children: [
           Expanded(flex: 3, child: Field('Clinic or hospital', facility)),
           const SizedBox(width: 12),
-          Expanded(flex: 2, child: Field('Date on the prescription', issued, hint: 'YYYY-MM-DD')),
+          Expanded(
+            flex: 2,
+            child: StatefulBuilder(
+              builder: (_, set) => DayField(
+                label: 'Date on the prescription',
+                value: issued.text,
+                last: ref.read(clockProvider)(),
+                onChanged: (v) => set(() => issued.text = v ?? issued.text),
+              ),
+            ),
+          ),
         ]),
         Row(children: [
           Expanded(child: Field('Note', note, hint: 'Dose or anything else')),

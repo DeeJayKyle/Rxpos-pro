@@ -257,7 +257,7 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
           const SizedBox(height: 14),
           Wrap(spacing: 10, runSpacing: 12, children: [
             for (final v in ugxCount) countBox('${shillings(v)} ×', _counts[v]!),
-            countBox('Other coins, UGX', _coins),
+            countBox('Other, UGX', _coins), // any coins not listed, as one amount
           ]),
           const SizedBox(height: 18),
           Row(children: [

@@ -74,7 +74,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          SearchBox(controller: _search, hint: 'Name, other name, generic or barcode', autofocus: true, onChanged: (_) => setState(() {})),
+          SearchBox(controller: _search, hint: 'Name, generic name or barcode', autofocus: true, onChanged: (_) => setState(() {})),
           const SizedBox(width: 16),
           SegmentedButton<String>(
             segments: const [
@@ -115,7 +115,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                       cellText([p.form, p.generic].where((s) => s.isNotEmpty).join(' · '), style: quietCell),
                   ]),
                   cellText(p.shelf),
-                  cellText('${p.stock} ${p.unit}', right: true, style: TextStyle(fontSize: 15.5, color: p.stock <= 0 ? Palette.bad : Palette.ink)),
+                  cellText(units(p.stock, p.unit), right: true, style: TextStyle(fontSize: 15.5, color: p.stock <= 0 ? Palette.bad : Palette.ink)),
                   cellText(shillings(p.retailPrice), right: true),
                   cellText(p.cost == 0 ? '' : shillings(p.cost), right: true, style: quietCell),
                   cellText(p.nextExpiry == null ? '' : _month(p.nextExpiry!), right: true,
@@ -317,7 +317,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             ),
           ]),
           Row(children: [
-            Expanded(child: Field('Pack note, e.g. 100 ml bottle', pack)),
+            Expanded(child: Field('Pack note', pack, hint: 'e.g. 100 ml bottle')),
             const SizedBox(width: 12),
             SizedBox(width: 140, child: Field('Single unit', unit, hint: 'tablet')),
             const SizedBox(width: 12),
@@ -331,13 +331,13 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             SizedBox(width: 110, child: Field('VAT %', vat, digits: true)),
           ]),
           Row(children: [
-            SizedBox(width: 160, child: Field('Reorder at', reorder, digits: true)),
+            SizedBox(width: 130, child: Field('Reorder at', reorder, digits: true)),
             const SizedBox(width: 12),
-            SizedBox(width: 140, child: Field('Shelf', shelf)),
+            SizedBox(width: 120, child: Field('Shelf', shelf)),
             const SizedBox(width: 12),
             Expanded(child: Field('Category', category)),
             const SizedBox(width: 12),
-            SizedBox(width: 170, child: Field('Repeat every, days', refill, digits: true, hint: 'For chronic medicines')),
+            SizedBox(width: 190, child: Field('Refill every, days', refill, digits: true, hint: 'Chronic medicines')),
           ]),
           Padding(
             padding: EdgeInsets.only(top: 2, bottom: 8),

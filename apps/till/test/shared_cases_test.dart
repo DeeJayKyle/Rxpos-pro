@@ -137,4 +137,19 @@ void main() {
     expect(parseShillings(''), isNull);
     expect(parseShillings('12a'), isNull);
   });
+
+  test('counts of a unit read as people say them', () {
+    expect(units(1, 'strip'), '1 strip');
+    expect(units(2, 'strip'), '2 strips');
+    expect(units(3, 'box'), '3 boxes');
+    expect(units(4, 'sachet'), '4 sachets');
+    expect(units(0, 'tablet'), '0 tablets');
+    expect(units(2, 'pouch'), '2 pouches');
+    expect(units(5, 'ml'), '5 ml', reason: 'measures do not take an s');
+    expect(units(2, 'tubes'), '2 tubes', reason: 'already plural');
+    expect(units(2, 'eye drop bottle'), '2 eye drop bottles');
+    expect(units(2, 'Ampoule'), '2 Ampoules');
+    expect(units(1200, 'tablet'), '1,200 tablets');
+    expect(units(-1, 'strip'), '−1 strip');
+  });
 }

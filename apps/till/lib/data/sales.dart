@@ -265,7 +265,7 @@ class Sales {
                 ? '${l.name}: this sale needs $want of $pname (kits included) but only ${result.available} can be sold'
                 : result.error == 'no_batch'
                     ? '${l.name} has no stock that can be sold'
-                    : 'Only ${result.available} ${l.baseUnit} of ${l.name} in stock');
+                    : 'Only ${units(result.available, l.baseUnit)} of ${l.name} in stock');
           }
           if (result.short > 0) short.add(pname);
           for (final a in result.allocations) {

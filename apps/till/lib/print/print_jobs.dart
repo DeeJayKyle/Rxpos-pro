@@ -43,7 +43,7 @@ class PrintJobs {
         for (var i = 0; i < (copy ? 1 : s.copies); i++) {
           await service.send(s, receiptBytes(lines, cut: s.cut, drawer: kick && i == 0));
         }
-        return PrintOutcome.done(kick ? 'Receipt printed and drawer opened' : 'Receipt printed on ${s.where}');
+        return PrintOutcome.done('Receipt printed on ${s.where}'); // the drawer has its own line on the screen
       }
       await service.send(s, drawerOnlyBytes());
       return const PrintOutcome.done('Drawer opened');

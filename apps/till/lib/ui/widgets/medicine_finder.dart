@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
+import '../../core/money.dart';
 
 /// Finds a medicine by name or barcode and hands it back.
 class MedicineFinder extends ConsumerWidget {
@@ -42,7 +43,7 @@ class MedicineFinder extends ConsumerWidget {
                 ListTile(
                   dense: true,
                   title: Text(p.name, style: const TextStyle(fontSize: 15.5)),
-                  subtitle: Text('${p.stock} ${p.unit} in stock'),
+                  subtitle: Text('${units(p.stock, p.unit)} in stock'),
                   onTap: () => select(p),
                 ),
             ]),

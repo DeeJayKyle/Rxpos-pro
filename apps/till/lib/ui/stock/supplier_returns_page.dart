@@ -176,7 +176,7 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
               ListTile(
                 dense: true,
                 title: Text(b.name),
-                subtitle: Text('Batch ${b.batchNo.isEmpty ? '(no number)' : b.batchNo} · expires ${expiryLabel(b.expiry)} · ${b.qty} ${b.unit} in stock'),
+                subtitle: Text('Batch ${b.batchNo.isEmpty ? '(no number)' : b.batchNo} · expires ${expiryLabel(b.expiry)} · ${units(b.qty, b.unit)} in stock'),
                 trailing: b.expiredOn(today) ? Tag('Expired', colour: Palette.bad) : null,
                 onTap: () => addBatch(b, set),
               ),
@@ -350,7 +350,7 @@ class _Detail extends StatelessWidget {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${l.qty} ${l.unit} · ${l.name}', style: const TextStyle(fontSize: 15.5)),
+                  Text('${units(l.qty, l.unit)} · ${l.name}', style: const TextStyle(fontSize: 15.5)),
                   Text('Batch ${l.batchNo.isEmpty ? '(no number)' : l.batchNo} · ${expiryLabel(l.expiry)} · ${l.reason}', style: quietCell),
                 ]),
               ),

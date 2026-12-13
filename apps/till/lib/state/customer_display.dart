@@ -33,7 +33,7 @@ class DisplayView {
       pharmacy: pharmacy,
       lines: [
         for (var i = 0; i < cart.lines.length; i++)
-          (cart.lines[i].name, '${cart.lines[i].qty} ${cart.lines[i].unit}', f.lines[i].gross),
+          (cart.lines[i].name, units(cart.lines[i].qty, cart.lines[i].unit), f.lines[i].gross),
       ],
       discount: f.discount,
       total: cart.clientDue,

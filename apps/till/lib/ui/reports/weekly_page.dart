@@ -115,7 +115,7 @@ class _WeeklyPageState extends ConsumerState<WeeklyPage> {
           Expanded(
             child: _Card(
               title: 'Top sellers',
-              child: _Rows([for (final t in w.top) (t.name, '${t.qty} ${t.unit}', shillings(t.net))], empty: 'Nothing sold this week'),
+              child: _Rows([for (final t in w.top) (t.name, units(t.qty, t.unit), shillings(t.net))], empty: 'Nothing sold this week'),
             ),
           ),
           const SizedBox(width: 16),

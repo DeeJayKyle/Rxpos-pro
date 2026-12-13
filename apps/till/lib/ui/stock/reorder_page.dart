@@ -75,7 +75,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
               : () {
                   final text = StringBuffer('Order from $pharmacy, $today\n');
                   for (final r in orderable) {
-                    text.writeln('${r.qty} ${r.unit} ${r.name}');
+                    text.writeln('${units(r.qty, r.unit)} ${r.name}');
                   }
                   Clipboard.setData(ClipboardData(text: text.toString()));
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -160,7 +160,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
               cellText(r.daysLeft == null ? '-' : (r.daysLeft == 0 ? 'Out now' : '${r.daysLeft} days'), right: true,
                   style: TextStyle(fontSize: 15.5, color: (r.daysLeft ?? 99) <= _lead ? Palette.bad : Palette.ink)),
               cellText(r.onOrder > 0 ? '${r.onOrder}' : '-', right: true, style: r.onOrder > 0 ? cellStyle : quietCell),
-              cellText(r.qty > 0 ? '${r.qty} ${r.unit}' : 'Covered', right: true, style: r.qty > 0 ? strongCell : quietCell),
+              cellText(r.qty > 0 ? units(r.qty, r.unit) : 'Covered', right: true, style: r.qty > 0 ? strongCell : quietCell),
               _BuyFrom(
                 choice: source[r.productId]!,
                 prices: orders.pricesFor(r.productId),
@@ -206,7 +206,7 @@ extension on _ReorderPageState {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 3),
                     child: Row(children: [
-                      SizedBox(width: 110, child: Text('${r.qty} ${r.unit}', style: const TextStyle(fontSize: 15))),
+                      SizedBox(width: 110, child: Text(units(r.qty, r.unit), style: const TextStyle(fontSize: 15))),
                       Expanded(child: Text(r.name, style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis)),
                       source[r.productId]!.cost == null
                           ? Tag('No price', colour: Palette.amber)

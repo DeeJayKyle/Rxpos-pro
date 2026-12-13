@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Settings > Branches, users and roles: the pharmacy's name, staff and their PINs, and what each role may do.
 class PeoplePage extends ConsumerStatefulWidget {
@@ -66,7 +67,7 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
     final now = ref.watch(clockProvider)();
     return PageFrame(
       title: 'Branches, users and roles',
-      trailing: FilledButton(onPressed: _dirty ? _saveNames : null, child: const Text('Save')),
+      trailing: SizedBox(width: 160, child: TillButton(label: _dirty ? 'Save changes' : 'Saved', primary: _dirty, onPressed: _dirty ? _saveNames : null)),
       child: ListView(children: [
         FormSection(title: 'Pharmacy', children: [
           FormRow(label: 'Pharmacy name', help: 'At the top of every receipt', child: FormText(controller: _pharmacy, onChanged: (_) => setState(() => _dirty = true))),

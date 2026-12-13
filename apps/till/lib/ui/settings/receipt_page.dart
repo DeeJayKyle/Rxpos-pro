@@ -86,7 +86,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     final preview = plainText(layoutReceipt(_sample(), st), st.width);
     return PageFrame(
       title: 'Receipt, tax and payments',
-      trailing: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null),
+      trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: ListView(children: [

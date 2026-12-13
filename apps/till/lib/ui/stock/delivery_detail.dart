@@ -13,6 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/medicine_finder.dart';
 import '../widgets/table.dart';
 import '../widgets/glass.dart';
+import 'receive_page.dart' show readExpiry;
 
 /// One past delivery, as it stands after any corrections, with the way to correct it.
 Future<void> showDelivery(BuildContext context, String purchaseId) =>
@@ -51,8 +52,11 @@ class _Edit {
   LineFix? fix() {
     final l = line;
     int? n(TextEditingController c) => int.tryParse(c.text.replaceAll(',', '').trim());
+    // Typed as on the receive screen (06/2028, 30/06/2028 or 2028-06-30); kept as typed when it cannot be read, so the
+    // check that follows names the problem.
+    final ex = readExpiry(expiry.text) ?? expiry.text.trim();
     if (l == null) {
-      return LineFix(productId: productId, packs: n(packs), packSize: n(size), total: n(total), batchNo: batch.text.trim(), expiry: expiry.text.trim());
+      return LineFix(productId: productId, packs: n(packs), packSize: n(size), total: n(total), batchNo: batch.text.trim(), expiry: ex);
     }
     if (remove) return LineFix.remove(l.key);
     final f = LineFix(
@@ -62,7 +66,7 @@ class _Edit {
       packSize: n(size) == l.packSize ? null : n(size) ?? 0,
       total: n(total) == l.total ? null : n(total) ?? -1,
       batchNo: batch.text.trim() == l.batchNo ? null : batch.text.trim(),
-      expiry: expiry.text.trim() == (l.expiry ?? '') ? null : expiry.text.trim(),
+      expiry: ex == (l.expiry ?? '') ? null : ex,
     );
     final same = f.productId == null && f.packs == null && f.packSize == null && f.total == null && f.batchNo == null && f.expiry == null;
     return same ? null : f;
@@ -255,7 +259,7 @@ class _DeliveryDialogState extends ConsumerState<DeliveryDialog> {
               const SizedBox(width: 8),
               SizedBox(width: 120, child: TextField(controller: e.batch, enabled: !e.remove, decoration: deco('Batch'))),
               const SizedBox(width: 8),
-              SizedBox(width: 120, child: TextField(controller: e.expiry, enabled: !e.remove, decoration: deco('Expiry (YYYY-MM-DD)'))),
+              SizedBox(width: 120, child: TextField(controller: e.expiry, enabled: !e.remove, decoration: deco('Expiry'))),
               const SizedBox(width: 8),
               SizedBox(
                 width: 100,

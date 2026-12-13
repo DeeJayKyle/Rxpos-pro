@@ -100,13 +100,13 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
         Padding(
           padding: EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
-            SizedBox(width: 150, child: Text('Quotation', style: head)),
+            SizedBox(width: 140, child: Text('Quotation', style: head)),
             SizedBox(width: 130, child: Text('Made', style: head)),
             Expanded(child: Text('Customer', style: head)),
-            SizedBox(width: 70, child: Text('Items', style: head)),
-            SizedBox(width: 200, child: Text('Status', style: head)),
-            SizedBox(width: 120, child: Text('UGX', textAlign: TextAlign.right, style: head)),
-            SizedBox(width: 250),
+            SizedBox(width: 60, child: Text('Items', style: head)),
+            SizedBox(width: 180, child: Text('Status', style: head)),
+            SizedBox(width: 110, child: Text('UGX', textAlign: TextAlign.right, style: head)),
+            SizedBox(width: 230),
           ]),
         ),
         const Divider(),
@@ -129,14 +129,14 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
                     return Container(
                       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
                       child: Row(children: [
-                        SizedBox(width: 150, child: Text(q.number, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                        SizedBox(width: 140, child: Text(q.number, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                         SizedBox(width: 130, child: Text(date.format(q.at), style: const TextStyle(fontSize: 15.5))),
                         Expanded(child: Text(q.customer ?? 'Walk-in', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5))),
-                        SizedBox(width: 70, child: Text('${q.items}', style: const TextStyle(fontSize: 15.5))),
-                        SizedBox(width: 200, child: Text(status, style: TextStyle(fontSize: 15.5, color: colour))),
-                        SizedBox(width: 120, child: Text(shillings(q.total), textAlign: TextAlign.right, style: const TextStyle(fontSize: 16))),
+                        SizedBox(width: 60, child: Text('${q.items}', style: const TextStyle(fontSize: 15.5))),
+                        SizedBox(width: 180, child: Text(status, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: colour))),
+                        SizedBox(width: 110, child: Text(shillings(q.total), textAlign: TextAlign.right, style: const TextStyle(fontSize: 16))),
                         SizedBox(
-                          width: 250,
+                          width: 230,
                           child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                             IconButton(
                               tooltip: 'Print',
@@ -149,7 +149,10 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
                             if (q.status == 'open') ...[
                               TextButton(onPressed: () => _cancel(q), child: const Text('Cancel')),
                               const SizedBox(width: 4),
-                              OutlinedButton(onPressed: () => _sell(q), child: const Text('Sell')),
+                              Tooltip(
+                                message: expired ? 'Expired: it goes on the till at today\'s prices' : 'Put it on the till at the quoted prices',
+                                child: OutlinedButton(onPressed: () => _sell(q), child: const Text('Sell')),
+                              ),
                             ],
                           ]),
                         ),

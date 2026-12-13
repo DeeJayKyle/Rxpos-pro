@@ -169,5 +169,32 @@ int? parseShillings(String text) {
 /// "1 sale", "3 sales": a count with the word that fits it, the number grouped like money.
 String counted(int n, String one, [String? many]) => '${shillings(n)} ${n == 1 ? one : (many ?? '${one}s')}';
 
+/// A count of a medicine's unit, as people say it: "1 strip", "2 strips", "3 boxes", "5 ml". Units written as
+/// measures (ml, mg, g, kg, l, IU) and words that are already plural stay as they are.
+String units(int n, String unit) {
+  final u = unit.trim();
+  if (n == 1 || n == -1 || u.isEmpty) return '${shillings(n)} $u';
+  return '${shillings(n)} ${pluralUnit(u)}';
+}
+
+/// The plural of a unit word: strip to strips, box to boxes, sachet to sachets; measures and plurals unchanged.
+String pluralUnit(String unit) {
+  final words = unit.split(' ');
+  final last = words.last;
+  final lower = last.toLowerCase();
+  const measures = {'ml', 'mg', 'g', 'kg', 'l', 'iu', 'mcg', 'cm', 'm'};
+  String plural;
+  if (measures.contains(lower) || lower.endsWith('s') || !RegExp(r'[a-z]$').hasMatch(lower)) {
+    plural = last;
+  } else if (lower.endsWith('ch') || lower.endsWith('sh') || lower.endsWith('x') || lower.endsWith('z')) {
+    plural = '${last}es';
+  } else if (lower.endsWith('y') && !RegExp(r'[aeiou]y$').hasMatch(lower)) {
+    plural = '${last.substring(0, last.length - 1)}ies';
+  } else {
+    plural = '${last}s';
+  }
+  return [...words.take(words.length - 1), plural].join(' ');
+}
+
 /// The same words with a capital first letter, for the start of a cell or a line.
 String upFirst(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

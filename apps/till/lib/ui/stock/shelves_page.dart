@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../../core/money.dart';
 import 'medicines_page.dart' show medicineToOpenProvider;
 import 'supplier_returns_page.dart' show returnsOutputProvider;
 
@@ -131,7 +132,7 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
                   cellText(r.name, style: strongCell),
                   r.shelf.isEmpty ? cellText('-', style: quietCell) : Align(alignment: Alignment.centerLeft, child: Tag(r.shelf)),
                   cellText(r.category, style: quietCell),
-                  cellText('${r.stock} ${r.unit}', right: true),
+                  cellText(units(r.stock, r.unit), right: true),
                 ],
               ),
             ),

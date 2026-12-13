@@ -302,7 +302,7 @@ class PurchaseOrders {
     final o = _open(id);
     final b = StringBuffer('Purchase order ${o.number}\nFrom $pharmacy to ${o.supplier}\n\n');
     for (final l in lines(id)) {
-      b.writeln('${l.qty} ${l.unit}  ${l.name}');
+      b.writeln('${units(l.qty, l.unit)}  ${l.name}');
     }
     if (o.note.isNotEmpty) b.write('\n${o.note}\n');
     return b.toString();

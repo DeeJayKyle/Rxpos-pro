@@ -4,12 +4,14 @@ import 'package:intl/intl.dart';
 
 import '../core/clock.dart';
 import '../core/money.dart';
+import '../data/sales.dart';
 import '../state/app_state.dart';
 import 'nav.dart';
 import 'sales/sale_detail.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/page_frame.dart';
+import 'widgets/table.dart';
 
 /// A page that is planned but not built yet: says what it will hold and when.
 class PlannedPage extends StatelessWidget {
@@ -73,68 +75,129 @@ class HeldSalesPage extends ConsumerWidget {
   }
 }
 
-class SalesHistoryPage extends ConsumerWidget {
+class SalesHistoryPage extends ConsumerStatefulWidget {
   const SalesHistoryPage({super.key});
+  @override
+  ConsumerState<SalesHistoryPage> createState() => _SalesHistoryPageState();
+}
+
+class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
+  final _search = TextEditingController();
+  String? _day; // null: today
+  String _query = '';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String _shift(String day, int by) {
+    final d = DateTime.parse(day).add(Duration(days: by));
+    return dayOf(d);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
-    final day = dayOf(ref.read(clockProvider)());
-    final sales = ref.watch(salesProvider).recent(day: day);
-    final total = sales.where((s) => !s.voided).fold(0, (a, s) => a + s.total);
-    final time = DateFormat('HH:mm');
-    final head = TextStyle(fontSize: 15, color: Palette.quiet);
+    final now = ref.read(clockProvider)();
+    final today = dayOf(now);
+    final day = _day ?? today;
+    final searching = _query.trim().isNotEmpty;
+    // A search looks through every day; otherwise the list is the chosen day's.
+    final sales = ref.watch(salesProvider).recent(day: searching ? null : day, query: _query);
+    final kept = sales.where((s) => !s.voided).toList();
+    final total = kept.fold(0, (a, s) => a + s.total - s.returned);
+    final voided = sales.length - kept.length;
+    final dayWords = day == today
+        ? 'Today'
+        : day == _shift(today, -1)
+            ? 'Yesterday'
+            : DateFormat('EEE d MMM yyyy').format(DateTime.parse(day));
+    final time = DateFormat(searching ? 'd MMM HH:mm' : 'HH:mm');
+
+    Future<void> pick() async {
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: DateTime.parse(day),
+        firstDate: DateTime(now.year - 5),
+        lastDate: now,
+      );
+      if (picked != null) setState(() => _day = dayOf(picked));
+    }
+
     return PageFrame(
       title: 'Sales history',
-      trailing: Text('Today: ${sales.length} ${sales.length == 1 ? 'sale' : 'sales'} · UGX ${shillings(total)}', style: const TextStyle(fontSize: 17)),
+      trailing: Text(
+        searching
+            ? '${counted(sales.length, 'sale')} found'
+            : '${counted(kept.length, 'sale')}${voided > 0 ? ' · $voided voided' : ''} · UGX ${shillings(total)}',
+        style: const TextStyle(fontSize: 17),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Row(children: [
-            SizedBox(width: 150, child: Text('Sale', style: head)),
-            SizedBox(width: 90, child: Text('Time', style: head)),
-            SizedBox(width: 80, child: Text('Items', style: head)),
-            Expanded(child: Text('Paid by', style: head)),
-            SizedBox(width: 160, child: Text('Served by', style: head)),
-            SizedBox(width: 140, child: Text('UGX', textAlign: TextAlign.right, style: head)),
-          ]),
-        ),
-        const Divider(),
+        Row(children: [
+          IconButton(
+            tooltip: 'Day before',
+            onPressed: searching ? null : () => setState(() => _day = _shift(day, -1)),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          SizedBox(
+            width: 210,
+            child: OutlinedButton.icon(
+              onPressed: searching ? null : pick,
+              icon: const Icon(Icons.event_outlined, size: 18),
+              label: Text(dayWords, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Day after',
+            onPressed: searching || day == today ? null : () => setState(() => _day = _shift(day, 1)),
+            icon: const Icon(Icons.chevron_right),
+          ),
+          if (day != today && !searching)
+            TextButton(onPressed: () => setState(() => _day = null), child: const Text('Today')),
+          const Spacer(),
+          SearchBox(
+            controller: _search,
+            hint: 'Sale number or customer, any day',
+            width: 320,
+            onChanged: (v) => setState(() => _query = v),
+          ),
+        ]),
+        const SizedBox(height: 8),
         Expanded(
-          child: sales.isEmpty
-              ? Center(child: Text('No sales yet today', style: TextStyle(fontSize: 16, color: Palette.quiet)))
-              : ListView.builder(
-                  itemCount: sales.length,
-                  itemExtent: 52,
-                  itemBuilder: (_, i) {
-                    final s = sales[i];
-                    return InkWell(
-                      onTap: () => showSaleDetail(context, s.id),
-                      child: Container(
-                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
-                      child: Row(children: [
-                        SizedBox(width: 150, child: Text(s.number, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-                        SizedBox(width: 90, child: Text(time.format(s.at), style: const TextStyle(fontSize: 16))),
-                        SizedBox(width: 80, child: Text('${s.lines}', style: const TextStyle(fontSize: 16))),
-                        Expanded(
-                          child: Text(
-                              s.voided ? '${s.methods} · voided' : (s.returned > 0 ? '${s.methods} · ${s.fullyReturned ? 'all returned' : 'part returned'}' : s.methods),
-                              style: TextStyle(fontSize: 16, color: s.voided || s.returned > 0 ? Palette.bad : Palette.ink)),
-                        ),
-                        SizedBox(width: 160, child: Text(s.userName, style: const TextStyle(fontSize: 16))),
-                        SizedBox(
-                          width: 140,
-                          child: Text(shillings(s.total),
-                              textAlign: TextAlign.right, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                        ),
-                      ]),
-                    ),
-                    );
-                  },
-                ),
+          child: RowList<SaleSummary>(
+            cols: const [
+              Col('Sale', width: 140),
+              Col('Time', width: 120),
+              Col('Items', width: 70, right: true),
+              Col('Paid by', flex: 3),
+              Col('Customer', flex: 2),
+              Col('Served by', width: 130),
+              Col('UGX', width: 120, right: true),
+            ],
+            rows: sales,
+            empty: searching ? 'No sale matches "${_query.trim()}"' : (day == today ? 'No sales yet today' : 'No sales on this day'),
+            onTap: (s) => showSaleDetail(context, s.id),
+            cells: (s) => [
+              cellText(s.number, style: strongCell),
+              cellText(time.format(s.at)),
+              cellText('${s.lines}', right: true),
+              cellText(
+                s.voided ? '${s.methods} · voided' : (s.returned > 0 ? '${s.methods} · ${s.fullyReturned ? 'all returned' : 'part returned'}' : s.methods),
+                style: TextStyle(fontSize: 15.5, color: s.voided || s.returned > 0 ? Palette.bad : Palette.ink),
+              ),
+              cellText(s.customer ?? 'Walk-in', style: s.customer == null ? quietCell : cellStyle),
+              cellText(s.userName),
+              cellText(shillings(s.total),
+                  right: true,
+                  style: s.voided ? strongCell.copyWith(color: Palette.faint, decoration: TextDecoration.lineThrough) : strongCell),
+            ],
+          ),
         ),
         const SizedBox(height: 10),
-        Text('Click a sale to see it, print a copy or take items back.', style: TextStyle(color: Palette.quiet)),
+        Text('Click a sale to see it, print a copy or take items back. The total leaves out voided sales and money given back.',
+            style: TextStyle(color: Palette.quiet)),
       ]),
     );
   }

@@ -104,7 +104,8 @@ class Look {
 
   /// Light glass, for pop-ups only: the veil over the page, the frosted panel and its bright edge.
   Color get glassVeil => dark ? const Color(0x66000000) : swatches[0].withValues(alpha: 0.20);
-  Color get glassFill => dark ? Color.alphaBlend(Colors.white.withValues(alpha: 0.07), page).withValues(alpha: 0.88) : Colors.white.withValues(alpha: 0.84);
+  // Dense enough that nothing behind a box can be read through it: the frost shows only at the edges and in colour.
+  Color get glassFill => dark ? Color.alphaBlend(Colors.white.withValues(alpha: 0.07), page).withValues(alpha: 0.95) : Colors.white.withValues(alpha: 0.93);
   Color get glassEdge => dark ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.85);
 
   /// Text that sits on the accent (a filled button): white, or near-black when white would not read.

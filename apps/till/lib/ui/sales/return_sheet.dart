@@ -205,7 +205,7 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
           child: Text(l.name,
               overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: done ? Palette.faint : Palette.ink)),
         ),
-        SizedBox(width: 70, child: Text('${l.sold} ${l.unit}', textAlign: TextAlign.right, style: const TextStyle(fontSize: 15))),
+        SizedBox(width: 96, child: Text(units(l.sold, l.unit), textAlign: TextAlign.right, style: const TextStyle(fontSize: 15))),
         SizedBox(
           width: 110,
           child: Text(l.returned == 0 ? '' : '${l.returned} back', textAlign: TextAlign.right, style: TextStyle(fontSize: 15, color: Palette.quiet)),
@@ -265,7 +265,7 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         row('Sale total', shillings(sale.total)),
         if (sale.returnedSoFar > 0) row('Returned before', shillings(sale.returnedSoFar)),
-        row(f.rest ? 'The rest of the sale' : 'Part returned', shillings(f.amount)),
+        row(f.rest ? 'The rest of the sale' : 'Returning now', shillings(f.amount)),
         if (f.insurerOff > 0) row('Off the ${sale.insurerName} bill', shillings(f.insurerOff)),
         if (f.creditCancelled > 0) row('Credit cancelled', shillings(f.creditCancelled)),
         const Divider(height: 18),

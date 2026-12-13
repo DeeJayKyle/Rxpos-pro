@@ -13,6 +13,7 @@ import '../widgets/table.dart';
 import 'delivery_detail.dart';
 import 'suppliers.dart';
 import '../widgets/glass.dart';
+import '../money/money_widgets.dart';
 
 /// Turns what was typed as an expiry into YYYY-MM-DD. Takes 2028-06-30, 30/06/2028, 06/2028 or 6/28 (the end of
 /// that month). Null when it cannot be read.
@@ -287,7 +288,16 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 const SizedBox(width: 16),
                 Flexible(child: SizedBox(width: 200, child: Field('Invoice number', _invoice))),
                 const SizedBox(width: 12),
-                SizedBox(width: 150, child: Field('Invoice date', _date, hint: 'YYYY-MM-DD')),
+                SizedBox(
+                  width: 170,
+                  // Picked, never typed: the invoice date cannot be in the future.
+                  child: DayField(
+                    label: 'Invoice date',
+                    value: _date.text,
+                    last: ref.read(clockProvider)(),
+                    onChanged: (v) => setState(() => _date.text = v ?? _date.text),
+                  ),
+                ),
               ]),
               const SizedBox(height: 6),
               Row(children: [
@@ -539,7 +549,7 @@ class _AddMedicine extends ConsumerWidget {
                 ListTile(
                   dense: true,
                   title: Text(p.name, style: const TextStyle(fontSize: 15.5)),
-                  subtitle: Text('${p.stock} ${p.unit} in stock · ${shillings(p.retailPrice)}'),
+                  subtitle: Text('${units(p.stock, p.unit)} in stock · ${shillings(p.retailPrice)}'),
                   onTap: () => select(p),
                 ),
             ]),

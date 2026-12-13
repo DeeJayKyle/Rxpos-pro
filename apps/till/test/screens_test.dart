@@ -133,7 +133,8 @@ void main() {
     await _settle(tester);
     expect(find.text('Sale complete'), findsOneWidget);
     expect(printer.sent, hasLength(1)); // the receipt, with the drawer kick in front
-    expect(find.text('Receipt printed and drawer opened'), findsOneWidget);
+    expect(find.text('Receipt printed on EPSON TM-T20III Receipt'), findsOneWidget);
+    expect(find.text('Drawer opened'), findsOneWidget, reason: 'the drawer has its own line, not repeated in the receipt line');
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/4-sale-done.png'));
 
     // 5. Sales history shows it

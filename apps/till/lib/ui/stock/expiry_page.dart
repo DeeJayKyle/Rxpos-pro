@@ -152,7 +152,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                         cellText(month.format(DateTime.parse(r.expiry)), style: TextStyle(fontSize: 15.5, color: gone ? Palette.bad : Palette.ink)),
                         cellText(gone ? 'expired' : 'in $days days', style: quietCell),
                       ]),
-                      cellText('${r.qty} ${r.unit}', right: true),
+                      cellText(units(r.qty, r.unit), right: true),
                       cellText(shillings(r.value), right: true),
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         if (canReturn)

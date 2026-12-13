@@ -80,7 +80,7 @@ class SaleDetail extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(children: [
                     Expanded(child: Text(l.name, style: const TextStyle(fontSize: 16))),
-                    SizedBox(width: 150, child: Text('${l.sold} ${l.unit} x ${shillings(l.unitPrice)}', style: quiet)),
+                    SizedBox(width: 150, child: Text('${units(l.sold, l.unit)} × ${shillings(l.unitPrice)}', style: quiet)),
                     SizedBox(width: 90, child: Text(l.returned > 0 ? '${l.returned} back' : '', style: TextStyle(fontSize: 15, color: Palette.bad))),
                     SizedBox(width: 110, child: Text(shillings(l.total), textAlign: TextAlign.right, style: const TextStyle(fontSize: 16))),
                   ]),

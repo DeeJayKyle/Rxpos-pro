@@ -175,7 +175,7 @@ class _NewTransferState extends ConsumerState<_NewTransfer> {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(children: [
                     Expanded(child: cellText(l.row.name, style: strongCell)),
-                    SizedBox(width: 150, child: cellText('${transfers.sellable(l.row.id, today)} ${l.row.unit} here', style: quietCell)),
+                    SizedBox(width: 150, child: cellText('${units(transfers.sellable(l.row.id, today), l.row.unit)} here', style: quietCell)),
                     SizedBox(
                       width: 90,
                       child: TextField(
