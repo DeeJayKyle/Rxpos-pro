@@ -280,7 +280,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                   Col('Client', flex: 2),
                   Col('Status', width: 124),
                   Col('Note', flex: 2),
-                  Col('', width: 90),
+                  Col('', width: 104),
                 ],
                 rows: vouchers,
                 empty: _only == VoucherState.active ? 'No vouchers can be used now. Issue some with the button above.' : 'No vouchers here',
@@ -299,6 +299,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(
                       tooltip: 'Copy code',
+                      visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.copy, size: 18),
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: v.code));
@@ -306,7 +307,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                       },
                     ),
                     if (v.state == VoucherState.active && canIssue)
-                      IconButton(tooltip: 'Cancel this voucher', icon: const Icon(Icons.block, size: 18), onPressed: () => _cancel(v)),
+                      IconButton(visualDensity: VisualDensity.compact, tooltip: 'Cancel this voucher', icon: const Icon(Icons.block, size: 18), onPressed: () => _cancel(v)),
                   ]),
                 ],
               ),

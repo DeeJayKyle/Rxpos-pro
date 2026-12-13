@@ -65,11 +65,11 @@ void main() {
   group('the plan', () {
     test('new, existing and rows with problems', () {
       final p = planOf('Name,Price,Stock,Expiry\n'
-          'Zinc 20 mg,500,40,2027-06-30\n'
+          'Loratadine 10 mg,500,40,2027-06-30\n'
           'Paracetamol 500 mg,150,,\n'
           'Ferrous sulphate,,,\n'
           ',200,5,\n'
-          'Zinc 20 mg,600,1,\n'
+          'Loratadine 10 mg,600,1,\n'
           'Vitamin C,abc,,\n'
           'Old syrup,3000,4,2025-01-31\n');
       final byLine = {for (final r in p.rows) r.line: r};
@@ -94,7 +94,7 @@ void main() {
     });
 
     test('prices written with shillings and commas are read', () {
-      final p = planOf('Name,Price,Cost\nZinc 20 mg,"UGX 1,500",900/=\n');
+      final p = planOf('Name,Price,Cost\nLoratadine 10 mg,"UGX 1,500",900/=\n');
       expect(p.rows.single.price, 1500);
       expect(p.rows.single.cost, 900);
     });
@@ -103,21 +103,21 @@ void main() {
   group('importing', () {
     test('new medicines and opening stock go in as one adjustment that cannot be changed', () {
       final p = planOf('Name,Generic,Form,Price,Cost,Stock,Batch,Expiry,Shelf\n'
-          'Zinc 20 mg,Zinc sulphate,Tablet,500,300,40,Z1,2027-06-30,B2\n'
-          'Cough syrup 100 ml,,Syrup,4500,,6,,06/2027,\n');
+          'Loratadine 10 mg,Loratadine,Tablet,500,300,40,Z1,2027-06-30,B2\n'
+          'Chlorphenamine syrup 100 ml,,Syrup,4500,,6,,06/2027,\n');
       final done = MedicineImport(db).apply(owner, p, mode: ImportMode.update, now: now);
       expect(done.added, 2);
       expect(done.stockRows, 2);
       expect(done.adjustNumber, isNotNull);
 
-      final zinc = hit('Zinc 20 mg')!;
+      final zinc = hit('Loratadine 10 mg')!;
       expect(zinc.stock, 40);
       final row = db.select('SELECT cost, shelf, generic FROM product WHERE id = ?', [zinc.id]).first;
       expect(row['cost'], 300);
       expect(row['shelf'], 'B2');
-      expect(row['generic'], 'Zinc sulphate');
+      expect(row['generic'], 'Loratadine');
       expect(db.select('SELECT batch_no, expiry FROM batch WHERE product_id = ?', [zinc.id]).first['expiry'], '2027-06-30');
-      final syrup = hit('Cough syrup 100 ml')!;
+      final syrup = hit('Chlorphenamine syrup 100 ml')!;
       expect(syrup.stock, 6);
       expect(db.select('SELECT batch_no, expiry FROM batch WHERE product_id = ?', [syrup.id]).first['batch_no'], 'IMPORT');
 
@@ -134,11 +134,11 @@ void main() {
       final before = hit('Paracetamol 500 mg')!;
       final csv = 'Name,Price,Shelf\nParacetamol 500 mg,999,Z9\n';
       MedicineImport(db).apply(owner, planOf(csv), mode: ImportMode.skip, now: now);
-      expect(hit('Paracetamol 500 mg')!.price, before.price);
+      expect(hit('Paracetamol 500 mg')!.retailPrice, before.retailPrice);
 
       final done = MedicineImport(db).apply(owner, planOf(csv), mode: ImportMode.update, now: now);
       expect(done.updated, 1);
-      expect(hit('Paracetamol 500 mg')!.price, 999);
+      expect(hit('Paracetamol 500 mg')!.retailPrice, 999);
       final row = db.select('SELECT shelf, generic, aliases FROM product WHERE id = ?', [before.id]).first;
       expect(row['shelf'], 'Z9');
       expect(row['aliases'], contains('Panadol'), reason: 'cells left out of the file keep what was there');
@@ -160,11 +160,11 @@ void main() {
 
     test('a cashier may not import, and a bad row stops the whole import', () {
       final cashier = SampleData.firstSession(db, role: 'cashier');
-      final p = planOf('Name,Price,Stock\nZinc 20 mg,500,10\n');
+      final p = planOf('Name,Price,Stock\nLoratadine 10 mg,500,10\n');
       expect(() => MedicineImport(db).apply(cashier, p, mode: ImportMode.update, now: now), throwsA(isA<StockRefused>()));
-      expect(hit('Zinc 20 mg'), isNull);
+      expect(hit('Loratadine 10 mg'), isNull);
 
-      final bad = planOf('Name,Price,Stock,Barcode\nZinc 20 mg,500,10,9999000011111\nVitamin C 100 mg,300,5,9999000011111\n');
+      final bad = planOf('Name,Price,Stock,Barcode\nLoratadine 10 mg,500,10,9999000011111\nVitamin C 100 mg,300,5,9999000011111\n');
       expect(bad.good.length, 2);
       final count = db.select('SELECT COUNT(*) n FROM product').first['n'];
       expect(() => MedicineImport(db).apply(owner, bad, mode: ImportMode.update, now: now), throwsA(isA<StockRefused>()));

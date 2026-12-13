@@ -4,12 +4,15 @@ import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
+import '../../data/device_prefs.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
+import 'expiry_calendar.dart';
+import 'medicines_page.dart' show medicineToOpenProvider;
 import 'supplier_returns_page.dart' show batchToReturnProvider;
 
 /// Stock > Expiry and adjustments: what expires soon, taking expired stock off in one step, and every adjustment made.
@@ -22,6 +25,7 @@ class ExpiryPage extends ConsumerStatefulWidget {
 class _ExpiryPageState extends ConsumerState<ExpiryPage> {
   int _months = 3; // 0: already expired
   bool _history = false;
+  bool? _calendar; // remembered on this computer
 
   Future<void> _writeOff(List<ExpiryRow> expired) async {
     final value = expired.fold(0, (a, r) => a + r.value);
@@ -61,6 +65,13 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
     final canReturn = (ref.watch(sessionProvider).can('receive') || ref.watch(sessionProvider).can('count')) &&
         !ref.watch(sessionProvider).modulesOff.contains('stock.returns');
     final month = DateFormat('d MMM yyyy');
+    final db = ref.watch(databaseProvider);
+    final calendar = _calendar ??= devicePref(db, 'expiry_view') == 'calendar';
+    void setView(bool c) {
+      setDevicePref(db, 'expiry_view', c ? 'calendar' : 'list');
+      setState(() => _calendar = c);
+    }
+
     return PageFrame(
       title: 'Expiry and adjustments',
       trailing: SegmentedButton<bool>(
@@ -73,6 +84,17 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
           ? _Adjustments(rows: control.adjustments())
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, icon: Icon(Icons.view_list_outlined), label: Text('List')),
+                    ButtonSegment(value: true, icon: Icon(Icons.calendar_month_outlined), label: Text('Calendar')),
+                  ],
+                  selected: {calendar},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) => setView(s.first),
+                ),
+                const SizedBox(width: 12),
+                if (!calendar)
                 SegmentedButton<int>(
                   segments: const [
                     ButtonSegment(value: 0, label: Text('Expired')),
@@ -86,7 +108,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                   onSelectionChanged: (s) => setState(() => _months = s.first),
                 ),
                 const Spacer(),
-                Text('${rows.length} batches · UGX ${shillings(rows.fold(0, (a, r) => a + r.value))} at cost',
+                if (!calendar) Text('${rows.length} batches · UGX ${shillings(rows.fold(0, (a, r) => a + r.value))} at cost',
                     style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
                 const SizedBox(width: 16),
                 if (canEdit)
@@ -96,6 +118,19 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                   ),
               ]),
               const SizedBox(height: 12),
+              if (calendar)
+                Expanded(
+                  child: ExpiryCalendar(
+                    rows: control.expiring('9999-12-31'),
+                    today: now,
+                    warnDays: ref.watch(settingsProvider).expiryWarnDays,
+                    onPick: (r) {
+                      ref.read(medicineToOpenProvider.notifier).set(r.productId);
+                      ref.read(pageProvider.notifier).open('stock.medicines');
+                    },
+                  ),
+                )
+              else
               Expanded(
                 child: RowList<ExpiryRow>(
                   cols: const [Col('Medicine', flex: 3), Col('Shelf', width: 80), Col('Batch', width: 120), Col('Expires', width: 140),

@@ -35,6 +35,7 @@ import 'stock/names_page.dart';
 import 'stock/orders_page.dart';
 import 'stock/receive_page.dart';
 import 'stock/reorder_page.dart';
+import 'stock/shelves_page.dart';
 import 'stock/supplier_returns_page.dart';
 import 'stock/suppliers.dart';
 import 'sign_in.dart';
@@ -189,6 +190,7 @@ class _ShellState extends ConsumerState<Shell> {
         'stock.druginfo' => const DrugInfoPage(),
         'stock.import' => const ImportPage(),
         'stock.names' => const NamesPage(),
+        'stock.shelves' => const ShelvesPage(),
         'stock.expiry' => const ExpiryPage(),
         'money.expenses' => const ExpensesPage(),
         'money.suppliers' => const SuppliersPage(),

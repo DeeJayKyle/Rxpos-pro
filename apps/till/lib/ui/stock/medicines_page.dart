@@ -15,6 +15,15 @@ import 'labels_page.dart' show labelsToPrintProvider;
 
 /// Stock > Medicines and prices: every medicine with its stock, prices and batches. One click shows its batches and
 /// stock card; editing is a dialog, so the list never moves under the person.
+/// A medicine to open on the Medicines page, set by pages that link to it (the expiry calendar, shelves).
+class MedicineToOpen extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void set(String? id) => state = id;
+}
+
+final medicineToOpenProvider = NotifierProvider<MedicineToOpen, String?>(MedicineToOpen.new);
+
 class MedicinesPage extends ConsumerStatefulWidget {
   const MedicinesPage({super.key});
   @override
@@ -25,6 +34,13 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
   final _search = TextEditingController();
   String _filter = 'all';
   String? _picked;
+
+  @override
+  void initState() {
+    super.initState();
+    _picked = ref.read(medicineToOpenProvider);
+    if (_picked != null) Future.microtask(() => ref.read(medicineToOpenProvider.notifier).set(null));
+  }
 
   @override
   void dispose() {

@@ -49,12 +49,12 @@ void main() {
     });
 
     test('suggestions, renaming and leaving a name', () {
-      bring('Name,Price\nIBUPROFEN 200MG TABS,300\ncough syrup 100ml,4000\nIbuprofen 400MG,500\n');
+      bring('Name,Price\nIBUPROFEN 200MG TABS,300\nchlorphenamine syrup 100ml,4000\nIbuprofen 400MG,500\n');
       final check = NameCheck(db);
       final fixes = check.suggestions();
       final byFrom = {for (final f in fixes) f.from: f};
       expect(byFrom['IBUPROFEN 200MG TABS']!.to, 'Ibuprofen 200 mg tablets');
-      expect(byFrom['cough syrup 100ml']!.to, 'Cough syrup 100 ml');
+      expect(byFrom['chlorphenamine syrup 100ml']!.to, 'Chlorphenamine syrup 100 ml');
       expect(byFrom.containsKey('Ibuprofen 400MG'), isFalse, reason: 'Ibuprofen 400 mg is already on the list: that is a merge');
 
       final id = idOf('IBUPROFEN 200MG TABS');
@@ -65,8 +65,8 @@ void main() {
       expect(Catalog(db).search('IBUPROFEN 200MG', today).any((h) => h.id == id), isTrue, reason: 'the old name still finds it');
       expect(db.select("SELECT COUNT(*) n FROM change_record WHERE entity = 'product' AND entity_id = ?", [id]).first['n'], greaterThan(1));
 
-      check.dismiss([byFrom['cough syrup 100ml']!]);
-      expect(check.suggestions().where((f) => f.from == 'cough syrup 100ml'), isEmpty);
+      check.dismiss([byFrom['chlorphenamine syrup 100ml']!]);
+      expect(check.suggestions().where((f) => f.from == 'chlorphenamine syrup 100ml'), isEmpty);
       final cashier = SampleData.firstSession(db, role: 'cashier');
       expect(() => check.rename(cashier, check.suggestions(), now: now), throwsA(isA<StockRefused>()));
     });
@@ -94,7 +94,7 @@ void main() {
       bring('Name,Form,Price,Cost,Stock,Batch,Expiry,Barcode,Shelf\n'
           'Loratadine 10 mg,Tablets,1500,800,30,L1,2027-05-31,,\n'
           'LORATADINE 10MG TABS,,1400,,12,L2,2027-08-31,6009876543210,C4\n'
-          'Loratidine 10mg,Tablets,1500,,5,L1,2027-05-31,,\n');
+          'Loratidine 10mg,Tablets,1500,800,5,L1,2027-05-31,,\n');
       final keep = idOf('Loratadine 10 mg');
       final b = idOf('LORATADINE 10MG TABS');
       final c = idOf('Loratidine 10mg');
@@ -110,7 +110,7 @@ void main() {
       expect(moved(keep), 47, reason: 'batch quantities still equal the sum of movements');
       expect(moved(b), 0);
       expect(db.select("SELECT COUNT(*) n FROM batch WHERE product_id = ? AND batch_no = 'L1'", [keep]).first['n'], 1,
-          reason: 'the same batch from two names becomes one batch');
+          reason: 'the same batch at the same cost from two names becomes one batch');
 
       final kept = db.select('SELECT aliases, barcode, shelf FROM product WHERE id = ?', [keep]).first;
       expect(splitAliases(kept['aliases']! as String), containsAll(['LORATADINE 10MG TABS', 'Loratidine 10mg']));
