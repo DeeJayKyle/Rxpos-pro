@@ -223,6 +223,103 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
   return out;
 }
 
+/// A credit note for a return, read back from what was saved.
+class CreditNoteData {
+  const CreditNoteData({
+    required this.pharmacy,
+    required this.branch,
+    required this.number,
+    required this.saleNumber,
+    required this.at,
+    required this.cashier,
+    required this.approver,
+    required this.customer,
+    required this.reason,
+    required this.lines,
+    required this.amount,
+    required this.vat,
+    required this.refunds,
+  });
+  final String pharmacy;
+  final String branch;
+  final String number;
+  final String saleNumber;
+  final DateTime at;
+  final String cashier;
+  final String? approver;
+  final String? customer;
+  final String reason;
+  final List<(String name, String unit, int qty, int amount)> lines;
+  final int amount;
+  final int vat;
+  final List<(PayMethod, int)> refunds;
+
+  static CreditNoteData? load(AppDatabase db, String returnId) {
+    final rows = db.select('''
+      SELECT r.*, s.number AS sale_number, b.name AS branch, b.pharmacy, u.name AS cashier, a.name AS approver, c.name AS customer
+      FROM sale_return r JOIN sale s ON s.id = r.sale_id JOIN branch b ON b.id = s.branch_id JOIN app_user u ON u.id = r.user_id
+      LEFT JOIN app_user a ON a.id = r.approver_id LEFT JOIN customer c ON c.id = s.customer_id WHERE r.id = ?''', [returnId]);
+    if (rows.isEmpty) return null;
+    final r = rows.first;
+    final note = r['note'] as String;
+    return CreditNoteData(
+      pharmacy: r['pharmacy'] as String,
+      branch: r['branch'] as String,
+      number: r['number'] as String,
+      saleNumber: r['sale_number'] as String,
+      at: DateTime.fromMillisecondsSinceEpoch(r['at'] as int),
+      cashier: r['cashier'] as String,
+      approver: r['approver'] as String?,
+      customer: r['customer'] as String?,
+      reason: note.isEmpty ? r['reason'] as String : '${r['reason']}: $note',
+      lines: [
+        for (final l in db.select('''
+          SELECT sl.name, sl.unit, rl.qty, rl.amount FROM return_line rl JOIN sale_line sl ON sl.id = rl.sale_line_id
+          WHERE rl.return_id = ? ORDER BY sl.line_no''', [returnId]))
+          (l['name'] as String, l['unit'] as String, l['qty'] as int, l['amount'] as int),
+      ],
+      amount: r['amount'] as int,
+      vat: r['vat'] as int,
+      refunds: [
+        for (final p in db.select('SELECT method, amount FROM refund_payment WHERE return_id = ? ORDER BY rowid', [returnId]))
+          (PayMethod.values.firstWhere((m) => m.code == p['method']), p['amount'] as int),
+      ],
+    );
+  }
+}
+
+List<PrintLine> layoutCreditNote(CreditNoteData r, ReceiptStyle st, {bool copy = false}) {
+  final w = st.width;
+  final rule = PrintLine('-' * w);
+  return [
+    for (final l in wrap(r.pharmacy, w ~/ 2)) PrintLine(l, align: Align.center, bold: true, big: true),
+    for (final l in wrap(r.branch, w)) PrintLine(l, align: Align.center),
+    if (st.phone.isNotEmpty) PrintLine('Tel ${st.phone}', align: Align.center),
+    if (st.tin.isNotEmpty) PrintLine('TIN ${st.tin}', align: Align.center),
+    const PrintLine('CREDIT NOTE', align: Align.center, bold: true),
+    if (copy) const PrintLine('COPY', align: Align.center, bold: true),
+    rule,
+    PrintLine(spread(r.number, receiptTime(r.at), w)),
+    PrintLine('For sale ${r.saleNumber}'),
+    if (st.showCashier) PrintLine('By ${r.cashier}'),
+    if (r.approver != null) PrintLine('Approved by ${r.approver}'),
+    if (r.customer != null) PrintLine('Customer ${r.customer}'),
+    for (final l in wrap('Reason: ${r.reason}', w)) PrintLine(l),
+    rule,
+    for (final (name, unit, qty, amount) in r.lines) ...[
+      for (final t in wrap(name, w)) PrintLine(t),
+      PrintLine(spread('  $qty $unit back', shillings(amount), w)),
+    ],
+    rule,
+    PrintLine(spread('RETURNED', 'UGX ${shillings(r.amount)}', w), bold: true),
+    PrintLine(spread(r.vat > 0 ? 'VAT included' : 'VAT', r.vat > 0 ? shillings(r.vat) : 'Exempt', w)),
+    for (final (m, a) in r.refunds)
+      PrintLine(spread(m == PayMethod.credit ? 'Credit cancelled' : '${m.label} back', shillings(a), w)),
+    rule,
+    const PrintLine('Items returned to stock.', align: Align.center),
+  ];
+}
+
 String plainText(List<PrintLine> lines, int width) {
   final b = StringBuffer();
   for (final l in lines) {

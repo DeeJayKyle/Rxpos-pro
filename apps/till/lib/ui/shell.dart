@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import 'nav.dart';
 import 'pages.dart';
 import 'reports/audit_page.dart';
+import 'sales/returns_page.dart';
 import 'settings/people_page.dart';
 import 'settings/printers_page.dart';
 import 'settings/receipt_page.dart';
@@ -118,6 +119,7 @@ class _ShellState extends ConsumerState<Shell> {
         'sell.till' => const TillPage(),
         'sell.held' => const HeldSalesPage(),
         'sales.history' => const SalesHistoryPage(),
+        'sell.returns' => const ReturnsPage(),
         'settings.people' => const PeoplePage(),
         'reports.audit' => const AuditPage(),
         'settings.tills' => const PrintersPage(),

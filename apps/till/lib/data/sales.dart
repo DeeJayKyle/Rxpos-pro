@@ -86,7 +86,11 @@ class SavedSale {
 }
 
 class SaleSummary {
-  const SaleSummary(this.id, this.number, this.at, this.total, this.methods, this.lines, this.userName, this.voided);
+  const SaleSummary(this.id, this.number, this.at, this.total, this.methods, this.lines, this.userName, this.voided,
+      {this.returned = 0, this.customer});
+  final int returned; // value taken back on credit notes so far
+  final String? customer;
+  bool get fullyReturned => returned >= total && total > 0;
   final String id;
   final String number;
   final DateTime at;
@@ -245,15 +249,18 @@ class Sales {
     );
   }
 
-  List<SaleSummary> recent({String? day, int limit = 200}) {
+  /// Sales newest first: one day's, or (with [query]) any whose number or customer matches.
+  List<SaleSummary> recent({String? day, String query = '', int limit = 200}) {
+    final q = query.trim();
     final rows = db.select('''
-      SELECT s.id, s.number, s.at, s.total, u.name AS user_name,
+      SELECT s.id, s.number, s.at, s.total, u.name AS user_name, c.name AS customer,
         (SELECT COUNT(*) FROM sale_line l WHERE l.sale_id = s.id) AS lines,
         (SELECT GROUP_CONCAT(method, ',') FROM payment p WHERE p.sale_id = s.id) AS methods,
+        (SELECT COALESCE(SUM(r.amount), 0) FROM sale_return r WHERE r.sale_id = s.id) AS returned,
         EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id) AS voided
-      FROM sale s JOIN app_user u ON u.id = s.user_id
-      WHERE (?1 IS NULL OR s.day = ?1)
-      ORDER BY s.at DESC LIMIT ?2''', [day, limit]);
+      FROM sale s JOIN app_user u ON u.id = s.user_id LEFT JOIN customer c ON c.id = s.customer_id
+      WHERE (?1 IS NULL OR s.day = ?1) AND (?3 = '' OR s.number LIKE ?4 OR c.name LIKE ?4)
+      ORDER BY s.at DESC LIMIT ?2''', [day, limit, q, '%$q%']);
     String label(String? codes) => (codes ?? '')
         .split(',')
         .where((c) => c.isNotEmpty)
@@ -264,7 +271,9 @@ class Sales {
       for (final r in rows)
         SaleSummary(r['id']! as String, r['number']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int),
             r['total']! as int, label(r['methods'] as String?), r['lines']! as int, r['user_name']! as String,
-            (r['voided']! as int) == 1),
+            (r['voided']! as int) == 1,
+            returned: r['returned']! as int,
+            customer: r['customer'] as String?),
     ];
   }
 

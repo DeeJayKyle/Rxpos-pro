@@ -51,6 +51,26 @@ class PrintJobs {
     }
   }
 
+  /// Prints a return's credit note. The drawer opens with it when [drawer] is true and cash goes back.
+  Future<PrintOutcome> creditNote(String returnId, {bool copy = false, bool print = true, bool drawer = false}) async {
+    final s = setup;
+    final r = CreditNoteData.load(db, returnId);
+    if (r == null) return const PrintOutcome.failed('That return was not found');
+    final kick = drawer && !copy && r.refunds.any((p) => p.$1.code == 'cash');
+    if (!print && !kick) return const PrintOutcome.skipped('Credit note not printed');
+    if (!s.ready) return PrintOutcome.none;
+    try {
+      if (print) {
+        await service.send(s, receiptBytes(layoutCreditNote(r, readReceiptStyle(db, width: s.width), copy: copy), cut: s.cut, drawer: kick));
+        return PrintOutcome.done(kick ? 'Credit note printed and drawer opened' : 'Credit note printed');
+      }
+      await service.send(s, drawerOnlyBytes());
+      return const PrintOutcome.done('Drawer opened');
+    } on PrintFailed catch (e) {
+      return PrintOutcome.failed(e.message);
+    }
+  }
+
   Future<PrintOutcome> drawer() async {
     final s = setup;
     if (!s.ready) return const PrintOutcome.failed('The drawer opens through the receipt printer, which is not set up yet');

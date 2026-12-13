@@ -131,7 +131,21 @@ void main() {
     await _settle(tester);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/10-audit.png'));
 
-    // 11. Locked: Amina picked, two digits of her PIN typed
+    // 11 and 12. Returns: the page, then the sheet with one item coming back
+    container.read(pageProvider.notifier).open('sell.returns');
+    await _settle(tester);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/11-returns.png'));
+    await tester.tap(find.text('Return').first);
+    await _settle(tester);
+    await tester.tap(find.byIcon(Icons.add).first);
+    await tester.tap(find.text('Customer returned it'));
+    await _settle(tester);
+    expect(find.text('Return and give back UGX 1,000'), findsOneWidget);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/12-return-sheet.png'));
+    await tester.tap(find.text('Keep the sale'));
+    await _settle(tester);
+
+    // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -142,6 +156,6 @@ void main() {
     await tester.tap(find.text('1'));
     await tester.tap(find.text('3'));
     await _settle(tester);
-    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/11-sign-in.png'));
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/13-sign-in.png'));
   });
 }

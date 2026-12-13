@@ -28,8 +28,7 @@ const sections = <NavSection>[
   NavSection('sell', 'Sell', Icons.point_of_sale_outlined, [
     NavPage('sell.till', 'Till', needs: 'sell', key: 'F1', built: true),
     NavPage('sell.held', 'Held sales', needs: 'sell', built: true),
-    NavPage('sell.returns', 'Returns and refunds', needs: 'refund',
-        holds: 'Find a sale, take items back into stock and refund cash, mobile money or credit.', phase: 'Phase 2, next part'),
+    NavPage('sell.returns', 'Returns and refunds', needs: 'refund', built: true),
     NavPage('sell.quotes', 'Quotations', needs: 'quotes',
         holds: 'Price a list of medicines for a customer, print it, and turn it into a sale later.', phase: 'Phase 2, next part'),
   ]),

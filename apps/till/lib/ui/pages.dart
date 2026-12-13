@@ -6,6 +6,7 @@ import '../core/clock.dart';
 import '../core/money.dart';
 import '../state/app_state.dart';
 import 'nav.dart';
+import 'sales/sale_detail.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/page_frame.dart';
@@ -107,13 +108,19 @@ class SalesHistoryPage extends ConsumerWidget {
                   itemExtent: 52,
                   itemBuilder: (_, i) {
                     final s = sales[i];
-                    return Container(
+                    return InkWell(
+                      onTap: () => showSaleDetail(context, s.id),
+                      child: Container(
                       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
                       child: Row(children: [
                         SizedBox(width: 150, child: Text(s.number, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                         SizedBox(width: 90, child: Text(time.format(s.at), style: const TextStyle(fontSize: 16))),
                         SizedBox(width: 80, child: Text('${s.lines}', style: const TextStyle(fontSize: 16))),
-                        Expanded(child: Text(s.methods, style: const TextStyle(fontSize: 16))),
+                        Expanded(
+                          child: Text(
+                              s.voided ? '${s.methods} · voided' : (s.returned > 0 ? '${s.methods} · ${s.fullyReturned ? 'all returned' : 'part returned'}' : s.methods),
+                              style: TextStyle(fontSize: 16, color: s.voided || s.returned > 0 ? Palette.bad : Palette.ink)),
+                        ),
                         SizedBox(width: 160, child: Text(s.userName, style: const TextStyle(fontSize: 16))),
                         SizedBox(
                           width: 140,
@@ -121,12 +128,13 @@ class SalesHistoryPage extends ConsumerWidget {
                               textAlign: TextAlign.right, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                         ),
                       ]),
+                    ),
                     );
                   },
                 ),
         ),
         const SizedBox(height: 10),
-        const Text('Opening a sale, reprinting and voiding come in the next part of phase 2.', style: TextStyle(color: Palette.quiet)),
+        const Text('Click a sale to see it, print a copy or take items back.', style: TextStyle(color: Palette.quiet)),
       ]),
     );
   }
