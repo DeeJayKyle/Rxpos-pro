@@ -167,7 +167,7 @@ class Shifts {
       final id = newId();
       final kind = paidIn ? 'paid_in' : 'paid_out';
       final why = n.isEmpty ? reason : '$reason: $n';
-      db.execute('INSERT INTO cash_movement (id, shift_id, at, day, user_id, kind, amount, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      db.execute('INSERT INTO cash_movement (id, shift_id, at, day, user_id, kind, amount, reason, by_hand) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)',
           [id, s.id, t.millisecondsSinceEpoch, dayOf(t), session.userId, kind, amount, why]);
       _record(t, session.tillCode, 'cash_movement', id, {
         'id': id, 'shiftId': s.id, 'at': t.millisecondsSinceEpoch, 'day': dayOf(t), 'userId': session.userId, 'kind': kind,

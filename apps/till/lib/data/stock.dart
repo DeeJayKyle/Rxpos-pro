@@ -482,7 +482,7 @@ class Purchasing {
   Purchasing(this.db);
   final AppDatabase db;
 
-  static const _owed = '''
+  static const owedSql = '''
     (SELECT COALESCE(SUM(total - paid), 0) FROM purchase WHERE supplier_id = s.id)
     + (SELECT COALESCE(SUM(total_change), 0) FROM purchase_correction WHERE supplier_id = s.id)
     - (SELECT COALESCE(SUM(amount), 0) FROM supplier_payment WHERE supplier_id = s.id)
@@ -490,7 +490,7 @@ class Purchasing {
 
   List<SupplierRow> suppliers({String query = '', bool withInactive = false}) => [
         for (final r in db.select('''
-          SELECT s.*, $_owed AS owed, (SELECT MAX(at) FROM purchase WHERE supplier_id = s.id) AS last
+          SELECT s.*, $owedSql AS owed, (SELECT MAX(at) FROM purchase WHERE supplier_id = s.id) AS last
           FROM supplier s WHERE (? = '' OR s.name LIKE ?) AND (? OR s.active = 1) ORDER BY s.name COLLATE NOCASE''',
             [query.trim(), '%${query.trim()}%', withInactive ? 1 : 0]))
           SupplierRow(
@@ -506,7 +506,7 @@ class Purchasing {
       ];
 
   int owedTo(String supplierId) =>
-      db.select('SELECT $_owed AS owed FROM supplier s WHERE s.id = ?', [supplierId]).first['owed']! as int;
+      db.select('SELECT $owedSql AS owed FROM supplier s WHERE s.id = ?', [supplierId]).first['owed']! as int;
 
   /// Adds or changes a supplier. A name already used is refused, whatever its capitals.
   String saveSupplier(Session session,

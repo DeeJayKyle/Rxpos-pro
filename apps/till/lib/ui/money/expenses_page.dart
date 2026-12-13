@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
 import '../../data/backoffice.dart';
+import '../../data/money.dart';
 import '../../data/stock.dart' show StockRefused, methodWords;
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -26,8 +27,12 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     final payee = TextEditingController();
     final reference = TextEditingController();
     final note = TextEditingController();
-    var category = expenseCategories.first;
+    final money = Money(ref.read(databaseProvider));
+    final categories = [for (final c in money.categories()) c.name];
+    final accounts = money.accounts();
+    var category = categories.first;
     var method = 'cash';
+    String? account;
     await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
@@ -38,7 +43,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             if (a == null) return 'Enter the amount';
             try {
               final number = Expenses(ref.read(databaseProvider)).add(ref.read(sessionProvider),
-                  category: category, amount: a, method: method, payee: payee.text, reference: reference.text, note: note.text,
+                  category: category, amount: a, method: method, payee: payee.text, reference: reference.text, note: note.text, accountId: account,
                   now: ref.read(clockProvider)());
               ref.read(dataVersionProvider.notifier).bump();
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Expense $number recorded')));
@@ -49,10 +54,10 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             DropdownButtonFormField<String>(
-                      isExpanded: true,
+              isExpanded: true,
               initialValue: category,
               decoration: InputDecoration(labelText: 'What for', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
-              items: [for (final x in expenseCategories) DropdownMenuItem(value: x, child: Text(x))],
+              items: [for (final x in categories) DropdownMenuItem(value: x, child: Text(x))],
               onChanged: (v) => set(() => category = v ?? category),
             ),
             const SizedBox(height: 12),
@@ -69,9 +74,22 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               ],
               selected: {method},
               showSelectedIcon: false,
-              onSelectionChanged: (v) => set(() => method = v.first),
+              onSelectionChanged: (v) => set(() {
+                method = v.first;
+                account = null;
+              }),
             ),
             const SizedBox(height: 12),
+            if (method != 'cash' && accounts.where((a) => a.kind == method).length > 1) ...[
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: account ?? accountForMethod(method),
+                decoration: InputDecoration(labelText: 'Paid from', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                items: [for (final a in accounts.where((a) => a.kind == method)) DropdownMenuItem(value: a.id, child: Text(a.name))],
+                onChanged: (v) => set(() => account = v),
+              ),
+              const SizedBox(height: 12),
+            ],
             Field('Receipt or reference', reference),
             Field('Note', note, hint: category == 'Other' ? 'Say what it was for' : null),
           ]),

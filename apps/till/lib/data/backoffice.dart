@@ -3,6 +3,7 @@ import '../core/money.dart';
 import 'audit.dart';
 import 'database.dart';
 import 'docs.dart';
+import 'money.dart' show Money;
 import 'sales.dart';
 import 'stock.dart' show StockRefused, expectedCashIn, methodWords;
 
@@ -35,11 +36,14 @@ class Expenses {
 
   /// Records money spent. Cash comes out of the drawer of the open shift, so the cash-up expects it gone.
   String add(Session session, {required String category, required int amount, required String method, String payee = '',
-      String reference = '', String note = '', DateTime? now}) {
+      String reference = '', String note = '', String? accountId, DateTime? now}) {
     if (!session.can('money')) throw BackOfficeRefused('Your role may not record expenses');
-    if (!expenseCategories.contains(category)) throw BackOfficeRefused('Pick what it was for');
+    final saved = Money(db).categoryName(category);
+    if (saved == null) throw BackOfficeRefused('Pick what it was for');
+    category = saved;
     if (amount <= 0) throw BackOfficeRefused('Enter an amount');
     if (!const ['cash', 'bank', 'mobile_money'].contains(method)) throw BackOfficeRefused('Say how it was paid');
+    final account = method == 'cash' ? null : Money(db).resolveAccount(method, accountId);
     final n = note.trim();
     if (category == 'Other' && n.isEmpty) throw BackOfficeRefused('Say what the money was for');
     if (n.length > 200) throw BackOfficeRefused('Keep the note to 200 characters');
@@ -56,9 +60,9 @@ class Expenses {
       final id = newId();
       final number = takeNumber(db, 'expense', session.tillCode, 'EX');
       db.execute(
-          'INSERT INTO expense (id, number, category, payee, amount, method, reference, at, day, user_id, shift_id, note) '
-          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [id, number, category, payee.trim(), amount, method, reference.trim(), at, dayOf(t), session.userId, shiftId, n]);
+          'INSERT INTO expense (id, number, category, payee, amount, method, reference, at, day, user_id, shift_id, note, account_id) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, number, category, payee.trim(), amount, method, reference.trim(), at, dayOf(t), session.userId, shiftId, n, account]);
       if (shiftId != null) {
         final mid = newId();
         final why = 'Expense: $category${payee.trim().isEmpty ? '' : ', ${payee.trim()}'} ($number)';
@@ -71,6 +75,7 @@ class Expenses {
       recordChange(db, t, session.tillCode, 'expense', id, {
         'id': id, 'number': number, 'category': category, 'payee': payee.trim(), 'amount': amount, 'method': method,
         'reference': reference.trim(), 'at': at, 'day': dayOf(t), 'userId': session.userId, 'shiftId': shiftId, 'note': n,
+        'accountId': account,
       });
       audit(db, userId: session.userId, action: 'expense',
           summary: 'Expense $number: $category, UGX ${shillings(amount)} by ${methodWords(method)}', entity: 'expense', entityId: id, now: t);

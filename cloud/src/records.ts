@@ -4,11 +4,12 @@
 export const ENTITIES = [
   'sale', 'sale_void', 'return', 'quote', 'shift', 'cash_movement', 'day_close', 'day_reopen', 'purchase', 'purchase_correction', 'purchase_order', 'stock_transfer', 'transfer_receipt', 'supplier_payment', 'supplier_return', 'missed_sale', 'stock_adjust', 'product_merge',
   'stock_count', 'expense', 'customer_payment', 'insurer_payment', 'prescription', 'product', 'customer', 'supplier', 'insurer', 'user', 'setting', 'voucher',
+  'expense_category', 'money_account', 'bank_move', 'loan', 'loan_payment', 'staff_member', 'attendance', 'salary_advance', 'payroll_run',
 ] as const;
 export type Entity = (typeof ENTITIES)[number];
 
 /** Records every till applies from the others: the shared lists rather than one till's own documents. */
-export const SHARED: readonly Entity[] = ['product', 'customer', 'supplier', 'insurer', 'user', 'setting', 'voucher'];
+export const SHARED: readonly Entity[] = ['product', 'customer', 'supplier', 'insurer', 'user', 'setting', 'voucher', 'expense_category', 'money_account'];
 
 export interface ChangeRecord {
   id: string;

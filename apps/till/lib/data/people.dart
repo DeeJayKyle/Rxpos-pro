@@ -22,7 +22,8 @@ enum Permission {
   shifts('shifts', 'Open and close their own shift'),
   dayClose('day_close', 'Close the day'),
   dayReopen('day_reopen', 'Reopen a closed day, with a reason'),
-  money('money', 'Expenses, suppliers and payments'),
+  money('money', 'Expenses, suppliers, banks, loans and payments'),
+  payroll('payroll', 'Staff pay, attendance and salary advances'),
   reports('reports', 'Reports and the dashboard'),
   audit('audit', 'See the audit log'),
   vouchers('vouchers', 'Issue and cancel loyalty vouchers'),
@@ -41,7 +42,7 @@ String roleLabel(String role) => role[0].toUpperCase() + role.substring(1);
 const defaultPermissions = <String, Set<String>>{
   'admin': {
     'sell', 'wholesale', 'discount', 'quotes', 'refund', 'approve', 'sales_view', 'customers', 'prescriptions', 'stock_view',
-    'stock_edit', 'receive', 'count', 'shifts', 'day_close', 'day_reopen', 'money', 'reports', 'audit', 'vouchers', 'settings',
+    'stock_edit', 'receive', 'count', 'shifts', 'day_close', 'day_reopen', 'money', 'payroll', 'reports', 'audit', 'vouchers', 'settings',
   },
   'pharmacist': {
     'sell', 'wholesale', 'discount', 'quotes', 'refund', 'approve', 'sales_view', 'customers', 'prescriptions', 'stock_view',
