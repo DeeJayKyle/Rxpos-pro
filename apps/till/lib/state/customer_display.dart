@@ -1,0 +1,136 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import '../core/money.dart';
+import 'cart.dart';
+
+/// What the screen facing the client shows. It holds no records and can change nothing.
+class DisplayView {
+  const DisplayView.idle(this.pharmacy)
+      : kind = 'idle',
+        lines = const [],
+        discount = 0,
+        total = 0,
+        paid = 0,
+        change = 0;
+
+  const DisplayView({
+    required this.kind,
+    required this.pharmacy,
+    this.lines = const [],
+    this.discount = 0,
+    this.total = 0,
+    this.paid = 0,
+    this.change = 0,
+  });
+
+  /// The sale as it is built, and while the client pays.
+  factory DisplayView.sale(String pharmacy, Cart cart, {Tender? tender}) {
+    final f = cart.figures;
+    return DisplayView(
+      kind: cart.isEmpty ? 'idle' : (tender == null ? 'sale' : 'paying'),
+      pharmacy: pharmacy,
+      lines: [
+        for (var i = 0; i < cart.lines.length; i++)
+          (cart.lines[i].name, '${cart.lines[i].qty} ${cart.lines[i].unit}', f.lines[i].gross),
+      ],
+      discount: f.discount,
+      total: cart.clientDue,
+      paid: tender?.received ?? 0,
+      change: tender?.change ?? 0,
+    );
+  }
+
+  final String kind; // idle, sale, paying, done
+  final String pharmacy;
+  final List<(String, String, int)> lines; // name, quantity, amount
+  final int discount;
+  final int total;
+  final int paid;
+  final int change;
+
+  Map<String, Object?> toJson() => {
+        'kind': kind,
+        'pharmacy': pharmacy,
+        'lines': [for (final l in lines) [l.$1, l.$2, l.$3]],
+        'discount': discount,
+        'total': total,
+        'paid': paid,
+        'change': change,
+      };
+
+  static DisplayView fromJson(Map<String, Object?> j) => DisplayView(
+        kind: j['kind']! as String,
+        pharmacy: j['pharmacy']! as String,
+        lines: [
+          for (final l in (j['lines']! as List<Object?>).cast<List<Object?>>()) (l[0]! as String, l[1]! as String, l[2]! as int),
+        ],
+        discount: j['discount']! as int,
+        total: j['total']! as int,
+        paid: j['paid']! as int,
+        change: j['change']! as int,
+      );
+}
+
+/// The till's side: a link on this PC only (127.0.0.1). The display window connects and is sent each change.
+class CustomerDisplayLink {
+  ServerSocket? _server;
+  final _clients = <Socket>[];
+  String _last = '';
+  Process? _window;
+
+  bool get open => _window != null;
+
+  /// Opens the client's screen as a second window of the same program.
+  Future<String?> show() async {
+    if (_window != null) return null;
+    try {
+      _server ??= await ServerSocket.bind(InternetAddress.loopbackIPv4, 0)
+        ..listen((s) {
+          _clients.add(s);
+          if (_last.isNotEmpty) s.write(_last);
+          s.listen((_) {}, onDone: () => _clients.remove(s), onError: (_) => _clients.remove(s));
+        });
+      final p = await Process.start(Platform.resolvedExecutable, ['--customer-display', '--port=${_server!.port}']);
+      _window = p;
+      unawaited(p.exitCode.then((_) => _window = null));
+      return null;
+    } on Object catch (e) {
+      return 'The client screen did not open: $e';
+    }
+  }
+
+  void close() {
+    _window?.kill();
+    _window = null;
+  }
+
+  void push(DisplayView v) {
+    final line = '${jsonEncode(v.toJson())}\n';
+    if (line == _last) return;
+    _last = line;
+    for (final c in [..._clients]) {
+      try {
+        c.write(line);
+      } on Object {
+        _clients.remove(c);
+      }
+    }
+  }
+}
+
+/// The display window's side: reads the till's views as they come, and tries again if the till restarts.
+Stream<DisplayView> displayFeed(int port) async* {
+  while (true) {
+    try {
+      final s = await Socket.connect(InternetAddress.loopbackIPv4, port);
+      await for (final line in s.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter())) {
+        yield DisplayView.fromJson((jsonDecode(line) as Map).cast<String, Object?>());
+      }
+    } on Object {
+      // the till is not there yet, or went away
+    }
+    await Future<void>.delayed(const Duration(seconds: 2));
+  }
+}

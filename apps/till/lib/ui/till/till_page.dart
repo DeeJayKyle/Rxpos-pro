@@ -14,6 +14,7 @@ import '../../data/training.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
+import '../../state/customer_display.dart';
 import '../money/shift_dialogs.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -440,6 +441,7 @@ class TillPageState extends ConsumerState<TillPage> {
           lastDrawer = false;
           mode = TillMode.done;
         });
+        showOnDisplay();
         return null;
       } on SaleRefused catch (e) {
         return e.message;
@@ -462,6 +464,7 @@ class TillPageState extends ConsumerState<TillPage> {
         lastDrawer = drawer;
         mode = TillMode.done;
       });
+      showOnDisplay();
       return null;
     } on SaleRefused catch (e) {
       return e.message;
@@ -470,6 +473,7 @@ class TillPageState extends ConsumerState<TillPage> {
 
   void newSale([String firstKey = '']) {
     setState(() => mode = TillMode.selling);
+    showOnDisplay();
     query.text = firstKey;
     query.selection = TextSelection.collapsed(offset: firstKey.length);
     WidgetsBinding.instance.addPostFrameCallback((_) => focusSearch());
@@ -527,6 +531,29 @@ class TillPageState extends ConsumerState<TillPage> {
     }
   }
 
+  /// Keeps the screen that faces the client in step with the till.
+  void showOnDisplay({Tender? tender}) {
+    final pharmacy = ref.read(sessionProvider).pharmacy;
+    final link = ref.read(customerDisplayProvider);
+    if (mode == TillMode.done && lastSale != null) {
+      final s = lastSale!;
+      link.push(DisplayView(kind: 'done', pharmacy: pharmacy, total: s.total - s.insurerShare, paid: s.received, change: s.change));
+      return;
+    }
+    link.push(DisplayView.sale(pharmacy, cart, tender: mode == TillMode.paying ? tender : null));
+  }
+
+  Future<void> openDisplay() async {
+    final problem = await ref.read(customerDisplayProvider).show();
+    if (!mounted) return;
+    if (problem != null) {
+      notify(context, problem, problem: true);
+      return;
+    }
+    showOnDisplay();
+    focusSearch();
+  }
+
   void startTraining() {
     if (cart.isNotEmpty) {
       notify(context, 'Finish or clear the sale first, then start training.');
@@ -546,6 +573,7 @@ class TillPageState extends ConsumerState<TillPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(cartProvider, (_, _) => showOnDisplay());
     final c = ref.watch(cartProvider);
     ref.watch(dataVersionProvider);
     final practising = ref.watch(trainingProvider);
@@ -619,6 +647,7 @@ class TillPageState extends ConsumerState<TillPage> {
                 settings: ref.watch(settingsProvider),
                 onBack: () => newSale(),
                 onComplete: complete,
+                onTender: (t) => showOnDisplay(tender: t),
               ),
             ),
           ],
@@ -773,12 +802,15 @@ class TillOptions extends ConsumerWidget {
             showPracticeReceipts(context, ref);
           case 'commands':
             showCommandBar(context, state);
+          case 'display':
+            state.openDisplay();
         }
       },
       itemBuilder: (_) => [
         PopupMenuItem(value: 'training', child: Text(practising ? 'Stop training' : 'Start training (practice sales)')),
         const PopupMenuItem(value: 'practice', child: Text('Practice receipts')),
         const PopupMenuItem(value: 'commands', child: Text('Command bar  ·  Ctrl+J')),
+        const PopupMenuItem(value: 'display', child: Text('Customer display (screen facing the client)')),
       ],
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),

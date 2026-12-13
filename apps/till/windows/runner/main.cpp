@@ -1,6 +1,7 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
+#include <wchar.h>
 
 #include "flutter_window.h"
 #include "utils.h"
@@ -24,10 +25,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
+  // The screen that faces the client opens on the second monitor when there is one.
+  const bool display = command_line != nullptr && wcsstr(command_line, L"--customer-display") != nullptr;
+
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1366, 768);
-  if (!window.Create(L"RxPos Pro", origin, size)) {
+  if (display) {
+    size = Win32Window::Size(1024, 720);
+    if (::GetSystemMetrics(SM_CMONITORS) > 1) origin = Win32Window::Point(static_cast<unsigned int>(::GetSystemMetrics(SM_CXSCREEN) + 20), 20);
+  }
+  if (!window.Create(display ? L"RxPos Pro - customer display" : L"RxPos Pro", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

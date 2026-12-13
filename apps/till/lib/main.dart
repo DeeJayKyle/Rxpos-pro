@@ -9,10 +9,18 @@ import 'data/database.dart';
 import 'data/seed.dart';
 import 'state/app_state.dart';
 import 'state/sync_state.dart';
+import 'state/customer_display.dart';
 import 'sync/backup.dart';
+import 'ui/customer_display_app.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The screen that faces the client: the till starts this same program with --customer-display. It opens no database.
+  if (args.contains('--customer-display')) {
+    final port = int.tryParse(args.firstWhere((a) => a.startsWith('--port='), orElse: () => '--port=0').substring(7)) ?? 0;
+    runApp(CustomerDisplayApp(feed: displayFeed(port)));
+    return;
+  }
   // %APPDATA%\RxPOS\RxPos Pro\v3 on Windows: a fresh folder, so files from earlier test builds are never mixed in.
   final dir = await getApplicationSupportDirectory();
   final sep = Platform.pathSeparator;

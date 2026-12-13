@@ -16,6 +16,7 @@ class PayPanel extends StatefulWidget {
     required this.settings,
     required this.onBack,
     required this.onComplete,
+    this.onTender,
     this.dueLabel = 'Total due',
   });
 
@@ -29,6 +30,9 @@ class PayPanel extends StatefulWidget {
 
   /// Saves the sale; returns an error message, or null when saved.
   final String? Function(Tender tender, {required bool print, required bool drawer}) onComplete;
+
+  /// Told what is paid so far, for the screen that faces the client.
+  final ValueChanged<Tender>? onTender;
 
   @override
   State<PayPanel> createState() => _PayPanelState();
@@ -157,6 +161,11 @@ class _PayPanelState extends State<PayPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final told = widget.onTender;
+    if (told != null) {
+      final t = tender;
+      WidgetsBinding.instance.addPostFrameCallback((_) => told(t));
+    }
     final t = tender;
     final cash = method == PayMethod.cash;
     return Panel(

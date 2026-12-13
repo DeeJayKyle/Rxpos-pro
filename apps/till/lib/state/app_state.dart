@@ -10,6 +10,7 @@ import '../print/print_jobs.dart';
 import '../print/printer.dart';
 import '../ui/nav.dart' show homePageFor;
 import 'cart.dart';
+import 'customer_display.dart';
 
 /// The open database. Set once at start-up (and in tests) with an override.
 final databaseProvider = Provider<AppDatabase>((ref) => throw UnimplementedError('databaseProvider is set in main'));
@@ -87,6 +88,13 @@ class TrainingNotifier extends Notifier<bool> {
 }
 
 final trainingProvider = NotifierProvider<TrainingNotifier, bool>(TrainingNotifier.new);
+
+/// The link to the screen that faces the client. Tests leave it closed.
+final customerDisplayProvider = Provider<CustomerDisplayLink>((ref) {
+  final link = CustomerDisplayLink();
+  ref.onDispose(link.close);
+  return link;
+});
 
 class CartNotifier extends Notifier<Cart> {
   @override
