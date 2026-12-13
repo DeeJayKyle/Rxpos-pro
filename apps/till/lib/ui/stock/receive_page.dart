@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
+import '../../data/orders.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -35,8 +36,17 @@ String? readExpiry(String text) {
   return null;
 }
 
+/// A purchase order to open on the receive page, set by the Purchase orders page.
+class OrderToReceive extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void set(String? id) => state = id;
+}
+
+final orderToReceiveProvider = NotifierProvider<OrderToReceive, String?>(OrderToReceive.new);
+
 class _Line {
-  _Line(this.p)
+  _Line(this.p, {this.ordered})
       : packs = TextEditingController(text: '1'),
         size = TextEditingController(text: '1'),
         total = TextEditingController(),
@@ -45,6 +55,8 @@ class _Line {
         price = TextEditingController();
   final ProductRow p;
   final TextEditingController packs, size, total, batch, expiry, price;
+  final int? ordered; // units on the purchase order, when the delivery fills one
+  int scanned = 0; // packs checked by scanning
   void dispose() {
     for (final c in [packs, size, total, batch, expiry, price]) {
       c.dispose();
@@ -83,11 +95,59 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
   final _lines = <_Line>[];
   String? _problem;
   int _addKey = 0;
+  String? _orderId;
+  String _orderNumber = '';
 
   @override
   void initState() {
     super.initState();
     _date.text = dayOf(ref.read(clockProvider)());
+    final order = ref.read(orderToReceiveProvider);
+    if (order != null) {
+      _fillFromOrder(order);
+      Future.microtask(() => ref.read(orderToReceiveProvider.notifier).set(null));
+    }
+  }
+
+  /// Starts the delivery from a purchase order: its supplier and lines, each at the expected cost.
+  void _fillFromOrder(String id) {
+    final db = ref.read(databaseProvider);
+    final orders = PurchaseOrders(db);
+    final o = orders.byId(id);
+    if (o == null) return;
+    final meds = Medicines(db);
+    for (final l in _lines) {
+      l.dispose();
+    }
+    _lines.clear();
+    for (final l in orders.lines(id)) {
+      final p = meds.byId(l.productId);
+      if (p == null) continue;
+      final line = _Line(p, ordered: l.qty)..packs.text = '${l.qty}';
+      if (l.total != null) line.total.text = '${l.total}';
+      _lines.add(line);
+    }
+    _supplier = o.supplierId;
+    _orderId = o.id;
+    _orderNumber = o.number;
+    _problem = null;
+  }
+
+  /// A medicine picked or scanned. Against an order, a medicine already on it is checked off one pack at a time.
+  void _pick(ProductRow p) {
+    setState(() {
+      _addKey++;
+      if (_orderId != null) {
+        final on = _lines.where((l) => l.p.id == p.id).firstOrNull;
+        if (on != null) {
+          on.scanned++;
+          return;
+        }
+        _lines.add(_Line(p)..scanned = 1);
+        return;
+      }
+      _lines.add(_Line(p));
+    });
   }
 
   @override
@@ -109,6 +169,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
         paid: amountOf(_paid.text) ?? -1,
         paidWith: _paidWith,
         note: _note.text,
+        orderId: _orderId,
       );
 
   void _clear() {
@@ -120,6 +181,8 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     _paid.text = '0';
     _note.clear();
     _problem = null;
+    _orderId = null;
+    _orderNumber = '';
   }
 
   Future<void> _save() async {
@@ -160,7 +223,10 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
       final (_, number) = buying.receive(ref.read(sessionProvider), d, now: now);
       ref.read(dataVersionProvider.notifier).bump();
       setState(_clear);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Delivery $number saved. The stock is up.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Delivery $number saved. The stock is up.${d.orderId != null ? ' The purchase order is marked received.' : ''}')));
+      }
     } on StockRefused catch (e) {
       setState(() => _problem = e.message);
     }
@@ -192,7 +258,13 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                     initialValue: suppliers.any((s) => s.id == _supplier) ? _supplier : null,
                     decoration: InputDecoration(labelText: 'Supplier', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
                     items: [for (final s in suppliers) DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis))],
-                    onChanged: (v) => setState(() => _supplier = v),
+                    onChanged: (v) => setState(() {
+                      _supplier = v;
+                      if (_orderId != null && PurchaseOrders(db).byId(_orderId!)?.supplierId != v) {
+                        _orderId = null;
+                        _orderNumber = '';
+                      }
+                    }),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -210,10 +282,24 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 SizedBox(width: 150, child: Field('Invoice date', _date, hint: 'YYYY-MM-DD')),
               ]),
               const SizedBox(height: 6),
-              _AddMedicine(key: ValueKey(_addKey), onPick: (p) => setState(() {
-                    _lines.add(_Line(p));
-                    _addKey++;
-                  })),
+              Row(children: [
+                _AddMedicine(key: ValueKey(_addKey), onPick: _pick),
+                const SizedBox(width: 16),
+                Expanded(child: _OrderPicker(
+                  supplierId: _supplier,
+                  orderId: _orderId,
+                  orderNumber: _orderNumber,
+                  lines: _lines,
+                  onPick: (id) => setState(() {
+                    if (id == null) {
+                      _orderId = null;
+                      _orderNumber = '';
+                    } else {
+                      _fillFromOrder(id);
+                    }
+                  }),
+                )),
+              ]),
               const SizedBox(height: 10),
               const _Head(),
               Expanded(
@@ -330,6 +416,11 @@ class _LineRow extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             cellText(line.p.name, style: strongCell),
+            if (line.ordered != null)
+              cellText('Ordered ${line.ordered} · checked ${line.scanned} of ${int.tryParse(line.packs.text) ?? 0} packs',
+                  style: quietCell.copyWith(color: line.scanned >= (int.tryParse(line.packs.text) ?? 0) && line.scanned > 0 ? Palette.good : Palette.quiet))
+            else if (line.scanned > 0)
+              cellText('Not on the order · checked ${line.scanned}', style: quietCell.copyWith(color: Palette.amber)),
             cellText('Sells at ${shillings(line.p.retailPrice)} a ${line.p.unit}${line.p.cost > 0 ? ' · last cost ${shillings(line.p.cost)}' : ''}',
                 style: quietCell),
           ]),
@@ -350,6 +441,56 @@ class _LineRow extends StatelessWidget {
         SizedBox(width: 44, child: IconButton(tooltip: 'Remove the line', onPressed: onRemove, icon: const Icon(Icons.close))),
       ]),
     );
+  }
+}
+
+/// Which purchase order the delivery fills, if any. Lists the open orders that may be received.
+class _OrderPicker extends ConsumerWidget {
+  const _OrderPicker({required this.supplierId, required this.orderId, required this.orderNumber, required this.lines, required this.onPick});
+  final String? supplierId;
+  final String? orderId;
+  final String orderNumber;
+  final List<_Line> lines;
+  final ValueChanged<String?> onPick;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final open = PurchaseOrders(ref.watch(databaseProvider))
+        .list(supplierId: supplierId)
+        .where((o) => o.status == 'draft' || o.status == 'sent')
+        .toList();
+    if (orderId != null) {
+      final ordered = lines.where((l) => l.ordered != null).length;
+      final checked = lines.where((l) => l.ordered != null && l.scanned > 0 && l.scanned >= (int.tryParse(l.packs.text) ?? 0)).length;
+      return Row(children: [
+        const Icon(Icons.assignment_outlined, color: Palette.accent),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text('Filling order $orderNumber · scan each pack to check it: $checked of $ordered lines checked',
+              overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
+        ),
+        TextButton(onPressed: () => onPick(null), child: const Text('Not from an order')),
+      ]);
+    }
+    if (open.isEmpty) return const SizedBox();
+    return Row(children: [
+      Flexible(
+        child: Text('${counted(open.length, 'open purchase order')}${supplierId == null ? '' : ' for this supplier'}',
+            overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+      ),
+      const SizedBox(width: 8),
+      PopupMenuButton<String>(
+        tooltip: 'Fill the delivery from a purchase order',
+        onSelected: onPick,
+        itemBuilder: (_) => [
+          for (final o in open)
+            PopupMenuItem(value: o.id, child: Text('${o.number} · ${o.supplier} · ${counted(o.lines, 'line')}')),
+        ],
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Text('Fill from an order', style: TextStyle(fontSize: 15, color: Palette.accent, fontWeight: FontWeight.w600)),
+        ),
+      ),
+    ]);
   }
 }
 

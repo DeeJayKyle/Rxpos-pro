@@ -6,6 +6,7 @@ import 'audit.dart';
 import 'catalog.dart';
 import 'database.dart';
 import 'docs.dart';
+import 'orders.dart';
 import 'sales.dart';
 
 class StockRefused implements Exception {
@@ -412,8 +413,10 @@ class Delivery {
     this.paid = 0,
     this.paidWith = '',
     this.note = '',
+    this.orderId,
   });
   final String supplierId;
+  final String? orderId; // the purchase order this delivery fills, which becomes Received
   final String invoiceNo;
   final String invoiceDate;
   final List<ReceiveLine> lines;
@@ -598,11 +601,12 @@ class Purchasing {
           'packs': l.packs, 'packSize': l.packSize, 'qty': l.qty, 'total': l.total, 'unitCost': l.unitCost, 'newPrice': l.newPrice,
           'movementId': mid});
       }
+      if (d.orderId != null) PurchaseOrders(db).markReceived(session, d.orderId!, id, t);
       if (shiftId != null) _drawerOut(session, shiftId, t, d.paid, 'Supplier paid: $supplier, $number');
       recordChange(db, t, session.tillCode, 'purchase', id, {
         'id': id, 'number': number, 'supplierId': d.supplierId, 'invoiceNo': d.invoiceNo.trim(), 'invoiceDate': d.invoiceDate,
         'at': at, 'day': today, 'userId': session.userId, 'total': total, 'paid': d.paid, 'paidWith': d.paidWith, 'shiftId': shiftId,
-        'note': d.note.trim(), 'lines': lines,
+        'note': d.note.trim(), 'orderId': d.orderId, 'lines': lines,
       });
       for (final pid in changed) {
         recordChange(db, t, session.tillCode, 'product', pid, productRecord(db, pid));
@@ -941,8 +945,12 @@ class StockControl {
         (SELECT COALESCE(SUM(qty), 0) FROM batch WHERE product_id = p.id AND (expiry IS NULL OR expiry >= ?)) AS stock,
         (SELECT COALESCE(SUM(-m.qty), 0) FROM stock_movement m WHERE m.product_id = p.id AND m.kind IN ('sale', 'sale_return')
            AND m.day >= ? AND m.day <= ?) AS sold,
+        (SELECT s.id FROM purchase_line l JOIN purchase pu ON pu.id = l.purchase_id JOIN supplier s ON s.id = pu.supplier_id
+           WHERE l.product_id = p.id ORDER BY pu.at DESC LIMIT 1) AS supplier_id,
         (SELECT s.name FROM purchase_line l JOIN purchase pu ON pu.id = l.purchase_id JOIN supplier s ON s.id = pu.supplier_id
-           WHERE l.product_id = p.id ORDER BY pu.at DESC LIMIT 1) AS supplier
+           WHERE l.product_id = p.id ORDER BY pu.at DESC LIMIT 1) AS supplier,
+        (SELECT COALESCE(SUM(l.qty), 0) FROM purchase_order_line l JOIN purchase_order o ON o.id = l.order_id
+           WHERE l.product_id = p.id AND o.status IN ('requested', 'draft', 'sent')) AS on_order
       FROM product p WHERE p.active = 1''', [today, from, today]);
     final out = <ReorderRow>[];
     for (final r in rows) {
@@ -956,8 +964,12 @@ class StockControl {
       if (!listed) continue;
       var qty = perDay > 0 ? target - stock : 2 * level - stock;
       if (qty < 1) qty = level > stock ? level - stock : 1;
+      // Units already on open purchase orders are on their way; order only the rest.
+      final onOrder = r['on_order']! as int;
+      qty = qty > onOrder ? qty - onOrder : 0;
       out.add(ReorderRow(r['id']! as String, r['name']! as String, r['unit']! as String, stock, sold, perDay,
-          daysLeft.isFinite ? daysLeft.floor() : null, qty, r['cost']! as int, r['supplier'] as String?));
+          daysLeft.isFinite ? daysLeft.floor() : null, qty, r['cost']! as int, r['supplier'] as String?,
+          supplierId: r['supplier_id'] as String?, onOrder: onOrder));
     }
     out.sort((a, b) => (a.daysLeft ?? 99999).compareTo(b.daysLeft ?? 99999));
     return out;
@@ -1006,7 +1018,8 @@ class CountLine {
 }
 
 class ReorderRow {
-  const ReorderRow(this.productId, this.name, this.unit, this.stock, this.sold, this.perDay, this.daysLeft, this.qty, this.cost, this.supplier);
+  const ReorderRow(this.productId, this.name, this.unit, this.stock, this.sold, this.perDay, this.daysLeft, this.qty, this.cost, this.supplier,
+      {this.supplierId, this.onOrder = 0});
   final String productId;
   final String name;
   final String unit;
@@ -1017,4 +1030,6 @@ class ReorderRow {
   final int qty;
   final int cost;
   final String? supplier;
+  final String? supplierId; // who it was last bought from
+  final int onOrder; // units on open purchase orders already
 }

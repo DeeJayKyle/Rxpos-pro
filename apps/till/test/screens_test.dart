@@ -15,6 +15,7 @@ import 'package:rxpos_pro/data/backoffice.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/import_rxpos.dart';
+import 'package:rxpos_pro/data/orders.dart';
 import 'package:rxpos_pro/data/quotes.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
@@ -28,6 +29,7 @@ import 'package:rxpos_pro/sync/cloud.dart';
 import 'package:rxpos_pro/sync/import_stage.dart';
 import 'package:rxpos_pro/ui/settings/import_page.dart';
 import 'package:rxpos_pro/ui/shell.dart';
+import 'package:rxpos_pro/ui/stock/receive_page.dart' show orderToReceiveProvider;
 import 'package:rxpos_pro/print/printer.dart';
 import 'package:rxpos_pro/ui/till/pay_panel.dart';
 
@@ -306,6 +308,30 @@ void main() {
     await _settle(tester);
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/36-till-packs.png'));
+
+    // 37. Purchase orders: one sent to Quality Chemicals, one draft for Abacus with a line still unpriced; the sent one open
+    final abacus = Purchasing(db).saveSupplier(ownerSession, name: 'Abacus Pharma', now: now);
+    final po = PurchaseOrders(db);
+    final made = po.createMany(ownerSession, {
+      supplierId: [OrderLineInput(pid('Amoxil 500 mg'), 300, 330), OrderLineInput(pid('Paracetamol 500 mg'), 500, 70),
+        OrderLineInput(pid('Cetirizine 10 mg'), 100, 160)],
+      abacus: [OrderLineInput(pid('Zinc 20 mg'), 200, 80), OrderLineInput(pid('ORS sachet'), 150)],
+    }, now: now);
+    po.markSent(ownerSession, made.first.$1, now: now);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('stock.orders');
+    await _settle(tester);
+    await tester.tap(find.text(made.first.$2));
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/37-purchase-orders.png'));
+
+    // 38. Receiving the sent order: supplier and lines filled from it, ready for batch and expiry
+    container.read(orderToReceiveProvider.notifier).set(made.first.$1);
+    container.read(pageProvider.notifier).open('stock.receive');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/38-receive-from-order.png'));
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
