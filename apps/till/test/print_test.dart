@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/core/clock.dart';
 import 'package:rxpos_pro/core/money.dart';
@@ -7,6 +9,7 @@ import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/print/escpos.dart';
+import 'package:rxpos_pro/print/logo.dart';
 import 'package:rxpos_pro/print/print_jobs.dart';
 import 'package:rxpos_pro/print/printer.dart';
 import 'package:rxpos_pro/print/receipt.dart';
@@ -82,6 +85,40 @@ void main() {
       expect(text, contains('Mobile money'));
       expect(text, contains('Ref MP123'));
       expect(text, isNot(contains('Change')));
+    });
+
+    test('the receipt ends with a QR code of the sale number, and can leave it out', () {
+      final saved = sell((t) => [PaymentPart(PayMethod.cash, t)]);
+      final r = ReceiptData.load(db, saved.id)!;
+      final lines = layoutReceipt(r, const ReceiptStyle());
+      expect(lines.where((l) => l.qr == r.number), hasLength(1));
+      expect(plainText(lines, 48), contains('[ QR code: ${r.number} ]'));
+      // GS ( k, store the data: the sale number follows "1 P 0".
+      final bytes = receiptBytes(lines, cut: false, drawer: false);
+      expect(_has(bytes, [0x1d, 0x28, 0x6b, r.number.length + 3, 0x00, 0x31, 0x50, 0x30, ...r.number.codeUnits]), isTrue);
+      expect(layoutReceipt(r, const ReceiptStyle(qr: false)).any((l) => l.qr != null), isFalse);
+    });
+
+    test('a logo is turned into black dots and printed as a raster', () {
+      // 16 by 2 pixels: the left half black, the right half white, the last pixel transparent.
+      final rgba = Uint8List(16 * 2 * 4);
+      for (var y = 0; y < 2; y++) {
+        for (var x = 0; x < 16; x++) {
+          final i = (y * 16 + x) * 4;
+          final v = x < 8 ? 0 : 255;
+          rgba.setAll(i, [v, v, v, x == 15 ? 0 : 255]);
+        }
+      }
+      final logo = ReceiptLogo.fromRgba(rgba, 16, 2);
+      expect((logo.width, logo.height), (16, 2));
+      expect(logo.bits, [0xff, 0x00, 0xff, 0x00]);
+      expect(ReceiptLogo.decode(logo.encode())!.bits, logo.bits);
+      // Wide pictures shrink to 384 dots.
+      expect(ReceiptLogo.fromRgba(Uint8List(1000 * 10 * 4), 1000, 10).width, 384);
+      final saved = sell((t) => [PaymentPart(PayMethod.cash, t)]);
+      final lines = layoutReceipt(ReceiptData.load(db, saved.id)!, ReceiptStyle(logo: logo));
+      expect(lines.first.logo, logo);
+      expect(_has(receiptBytes(lines, cut: false, drawer: false), [0x1d, 0x76, 0x30, 0x00, 2, 0, 2, 0, 0xff, 0x00, 0xff, 0x00]), isTrue);
     });
 
     test('a reprint is marked COPY', () {

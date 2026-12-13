@@ -53,6 +53,27 @@ class EscPos {
     return this;
   }
 
+  /// A black-and-white picture, printed as a raster (GS v 0): [widthBytes] bytes a row, one bit a dot.
+  EscPos raster(int widthBytes, int height, List<int> bits) {
+    _b.add([_gs, 0x76, 0x30, 0x00, widthBytes & 0xff, widthBytes >> 8, height & 0xff, height >> 8]);
+    _b.add(bits);
+    _b.addByte(0x0a);
+    return this;
+  }
+
+  /// A QR code the printer draws itself (GS ( k, model 2): [size] is the dot size of each square, 1 to 16.
+  EscPos qr(String data, {int size = 6}) {
+    final d = ascii.encode(data);
+    final n = d.length + 3;
+    _b.add([_gs, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]); // model 2
+    _b.add([_gs, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, size.clamp(1, 16)]); // dot size
+    _b.add([_gs, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x31]); // error correction M
+    _b.add([_gs, 0x28, 0x6b, n & 0xff, n >> 8, 0x31, 0x50, 0x30, ...d]); // store the data
+    _b.add([_gs, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30]); // print it
+    _b.addByte(0x0a);
+    return this;
+  }
+
   Uint8List bytes() => _b.toBytes();
 
   static const _plain = {

@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/directions.dart';
 import '../../core/money.dart';
+import '../../print/logo.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/receipt_paper.dart';
 
 /// Settings > Receipt, tax and payments: what the receipt says, with a live preview, and which payments the till takes.
 class ReceiptSettingsPage extends ConsumerStatefulWidget {
@@ -24,6 +26,8 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late final tin = TextEditingController(text: style.tin);
   late final footer = TextEditingController(text: style.footer);
   late bool showCashier = style.showCashier;
+  late bool qr = style.qr;
+  late ReceiptLogo? logo = style.logo;
   late Set<String> methods = ref.read(settingsProvider).payMethods.toSet();
   bool dirty = false;
 
@@ -42,7 +46,20 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
         tin: tin.text.trim(),
         footer: footer.text.trim(),
         showCashier: showCashier,
+        qr: qr,
+        logo: logo,
       );
+
+  Future<void> _pickLogo() async {
+    final picked = await ref.read(logoFileProvider)();
+    if (!mounted) return;
+    if (picked == null) {
+      notify(context, 'That picture could not be read. Try a PNG or JPEG.', problem: true);
+      return;
+    }
+    setState(() => logo = picked);
+    _touch();
+  }
 
   void _touch() => setState(() => dirty = true);
 
@@ -83,7 +100,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final st = _style;
-    final preview = plainText(layoutReceipt(_sample(), st), st.width);
+    final preview = layoutReceipt(_sample(), st);
     return PageFrame(
       title: 'Receipt, tax and payments',
       trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
@@ -108,6 +125,36 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                     showCashier = v;
                     _touch();
                   },
+                ),
+                FormSwitch(
+                  label: 'QR code with the sale number at the foot, for returns',
+                  value: qr,
+                  onChanged: (v) {
+                    qr = v;
+                    _touch();
+                  },
+                ),
+                FormRow(
+                  label: 'Logo',
+                  help: 'Printed in black and white at the top. A simple dark logo on white prints best.',
+                  child: Row(children: [
+                    OutlinedButton.icon(
+                      onPressed: _pickLogo,
+                      icon: const Icon(Icons.image_outlined, size: 18),
+                      label: Text(logo == null ? 'Choose a picture' : 'Choose another'),
+                    ),
+                    if (logo != null) ...[
+                      const SizedBox(width: 8),
+                      TextButton(
+                        style: dangerText(),
+                        onPressed: () {
+                          setState(() => logo = null);
+                          _touch();
+                        },
+                        child: const Text('No logo'),
+                      ),
+                    ],
+                  ]),
                 ),
               ],
             ),
@@ -138,26 +185,17 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
         ),
         const SizedBox(width: 24),
         Container(
-          width: st.width == 32 ? 300 : 430,
+          width: st.width == 32 ? 340 : 470,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: Palette.rail,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Preview · ${st.width == 32 ? '58 mm' : '80 mm'} paper', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+            Text('Preview · ${st.width == 32 ? '58 mm' : '80 mm'} paper, drawn to scale', style: TextStyle(fontSize: 15, color: Palette.quiet)),
             const SizedBox(height: 10),
             Expanded(
-              child: SingleChildScrollView(
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  color: Colors.white,
-                  child: Text(preview,
-                      style: const TextStyle(
-                          color: Paper.ink,
-                          fontFamily: 'Consolas', fontFamilyFallback: ['Courier New', 'monospace'], fontSize: 12.5, height: 1.35)),
-                ),
-              ),
+              child: SingleChildScrollView(child: Center(child: ReceiptPaper(lines: preview, width: st.width))),
             ),
           ]),
         ),

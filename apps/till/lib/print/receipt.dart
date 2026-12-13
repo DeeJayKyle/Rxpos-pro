@@ -5,6 +5,7 @@ import '../core/money.dart';
 import '../data/database.dart';
 import '../data/shifts.dart';
 import 'escpos.dart';
+import 'logo.dart';
 
 /// Everything printed on one receipt, read back from the saved sale so a reprint is always identical.
 class ReceiptData {
@@ -240,11 +241,17 @@ class ReceiptPayment {
 
 /// One printed line: the same list feeds the paper and the on-screen preview, so they can't disagree.
 class PrintLine {
-  const PrintLine(this.text, {this.align = Align.left, this.bold = false, this.big = false});
+  const PrintLine(this.text, {this.align = Align.left, this.bold = false, this.big = false, this.qr, this.logo});
   final String text;
   final Align align;
   final bool bold;
   final bool big;
+
+  /// Printed as a QR code holding this, in place of text.
+  final String? qr;
+
+  /// Printed as this picture, in place of text.
+  final ReceiptLogo? logo;
 }
 
 /// What the administrator sets for every receipt.
@@ -256,6 +263,8 @@ class ReceiptStyle {
     this.tin = '',
     this.footer = 'Thank you. Get well soon.',
     this.showCashier = true,
+    this.logo,
+    this.qr = true,
   });
 
   /// Characters per line: 32 for 58 mm paper, 48 for 80 mm paper.
@@ -265,6 +274,12 @@ class ReceiptStyle {
   final String tin;
   final String footer;
   final bool showCashier;
+
+  /// The pharmacy's black-and-white logo at the top, if it has one.
+  final ReceiptLogo? logo;
+
+  /// A QR code with the sale number at the foot, so a return finds the sale by scanning it.
+  final bool qr;
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
@@ -309,6 +324,7 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
   final w = st.width;
   final rule = PrintLine('-' * w);
   final out = <PrintLine>[
+    if (st.logo != null) PrintLine('', align: Align.center, logo: st.logo),
     for (final l in wrap(r.pharmacy, w ~/ 2)) PrintLine(l, align: Align.center, bold: true, big: true),
     for (final l in wrap(r.branch, w)) PrintLine(l, align: Align.center),
     for (final l in wrap(st.address, w)) PrintLine(l, align: Align.center),
@@ -369,6 +385,11 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
   }
   out.add(rule);
   out.addAll([for (final l in wrap(st.footer, w)) PrintLine(l, align: Align.center)]);
+  // A practice sale cannot be returned, so it gets no code.
+  if (st.qr && !r.training) {
+    out.add(PrintLine('', align: Align.center, qr: r.number));
+    out.add(PrintLine('Scan for returns · ${r.number}', align: Align.center));
+  }
   return out;
 }
 
@@ -605,6 +626,11 @@ List<PrintLine> layoutDayReport(AppDatabase db, DayState d, ReceiptStyle st) {
 String plainText(List<PrintLine> lines, int width) {
   final b = StringBuffer();
   for (final l in lines) {
+    if (l.logo != null || l.qr != null) {
+      final t = l.logo != null ? '[ logo ]' : '[ QR code: ${l.qr} ]';
+      b.writeln((' ' * ((width - t.length) ~/ 2).clamp(0, width) + t).trimRight());
+      continue;
+    }
     final room = l.big ? width ~/ 2 : width;
     final t = l.text.length > room ? l.text.substring(0, room) : l.text;
     final padded = switch (l.align) {
@@ -621,7 +647,13 @@ Uint8List receiptBytes(List<PrintLine> lines, {required bool cut, required bool 
   final p = EscPos();
   if (drawer) p.openDrawer(); // first, so the drawer is open while the receipt prints
   for (final l in lines) {
-    p.align(l.align).bold(l.bold).big(l.big).text(l.text);
+    if (l.logo case final logo?) {
+      p.align(Align.center).raster(logo.width ~/ 8, logo.height, logo.bits);
+    } else if (l.qr case final data?) {
+      p.align(Align.center).qr(data);
+    } else {
+      p.align(l.align).bold(l.bold).big(l.big).text(l.text);
+    }
   }
   p.bold(false).big(false).align(Align.left).feed(4);
   if (cut) p.cut();
@@ -652,7 +684,10 @@ ReceiptStyle readReceiptStyle(AppDatabase db, {required int width}) {
   }
 
   final cashier = db.setting('receipt.show_cashier');
+  final qr = db.setting('receipt.qr');
   return ReceiptStyle(
+    logo: ReceiptLogo.decode(db.setting('receipt.logo')),
+    qr: qr is bool ? qr : d.qr,
     width: width,
     address: text('receipt.address', d.address),
     phone: text('receipt.phone', d.phone),
@@ -668,4 +703,6 @@ void saveReceiptStyle(AppDatabase db, ReceiptStyle s) {
   db.setSetting('receipt.tin', s.tin);
   db.setSetting('receipt.footer', s.footer);
   db.setSetting('receipt.show_cashier', s.showCashier);
+  db.setSetting('receipt.qr', s.qr);
+  db.setSetting('receipt.logo', s.logo?.encode() ?? '');
 }
