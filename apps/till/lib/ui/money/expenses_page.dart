@@ -114,9 +114,13 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       title: 'Expenses',
       trailing: Row(children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
-        const SizedBox(width: 16),
-        OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => const _CategoriesDialog()), child: const Text('Categories')),
         const SizedBox(width: 8),
+        IconButton(
+          tooltip: 'Expense categories',
+          onPressed: () => showDialog<void>(context: context, builder: (_) => const _CategoriesDialog()),
+          icon: const Icon(Icons.category_outlined),
+        ),
+        const SizedBox(width: 4),
         FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: const Text('Record an expense')),
       ]),
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

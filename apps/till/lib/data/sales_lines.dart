@@ -92,7 +92,7 @@ class SalesLines {
       SELECT * FROM (
         SELECT s.at, s.number AS receipt, s.id AS sale_id, COALESCE(c.name, '') AS customer, who.name AS cashier, l.product_id,
           l.name, p.generic, l.qty * l.pack_size AS qty, l.unit, $_methods AS methods, s.price_list,
-          CASE WHEN s.subtotal = 0 THEN 0 ELSE (l.total * s.total * 2 + s.subtotal) / (s.subtotal * 2) END AS amount,
+          l.total AS amount, -- each line already carries its share of the receipt discount
           (SELECT COALESCE(SUM(-m.qty * b.cost), 0) FROM stock_movement m JOIN batch b ON b.id = m.batch_id
              WHERE m.kind = 'sale' AND m.line_id = l.id) AS cost,
           0 AS is_return
