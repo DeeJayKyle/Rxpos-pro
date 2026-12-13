@@ -41,7 +41,7 @@ class DrugQuiz {
 
   /// Medicines with a generic name, those in stock when there are at least [length] of them, all of them otherwise.
   (List<QuizMedicine> base, List<QuizMedicine> all) medicines() {
-    QuizMedicine of(Map r) => QuizMedicine(r['name'] as String, (r['generic'] as String).trim(), (r['form'] as String).trim());
+    QuizMedicine of(Map<String, Object?> r) => QuizMedicine(r['name'] as String, (r['generic'] as String).trim(), (r['form'] as String).trim());
     final all = [for (final r in db.select('SELECT name, generic, form FROM product WHERE active = 1 ORDER BY name')) of(r)];
     final stocked = [
       for (final r in db.select('SELECT p.name, p.generic, p.form FROM product p WHERE p.active = 1 AND '

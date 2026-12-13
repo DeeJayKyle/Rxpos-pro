@@ -1,0 +1,76 @@
+# Handover: RxPos Pro (13 Dec 2026)
+
+Notes for the next Claude Code session picking up this repo. Herbert (the owner) asked for the work to continue in
+Claude Code. Read this, then README.md and docs/data-model.md.
+
+## What RxPos Pro is
+
+A fresh, faster pharmacy POS that rebuilds every behaviour of today's RxPOS (repo DeeJayKyle/rxpos), page by page,
+down to the small details. Windows first; Android and web later, doing the same.
+
+- It works **alongside** RxPOS, not instead of it. There is no "bring over from RxPOS" feature (removed in migration 007).
+- Both apps will share **one cloud** (the one RxPOS uses today). RxPos Pro will speak the RxPOS sync format
+  (protocol v2). That cloud connection is the **last** piece, as Herbert asked.
+
+## Rules Herbert set
+
+- Never change DeeJayKyle/rxpos, its cloud or its live tills. Read it only.
+- Do not connect RxPos Pro to the live RxPOS cloud until Herbert says so. Build and test against a local copy.
+- Ask Herbert before a GitHub release (app updates need one) and before anything that needs secrets.
+- This repo is public: no tokens, passwords or pharmacy data in it.
+- Leave the `windows` and `catch-up-143` branches alone. Work on `main`.
+- Keep the stock and money tests strict. Say plainly what still needs a real printer or cash drawer to check.
+- He wants every phase finished, working and polished, without stopping for approval in between.
+
+## How the code is laid out
+
+- `apps/till`: the Flutter Windows app (Flutter 3.47, Dart 3.13, Riverpod 3, sqlite3).
+  - `lib/data`: one file per area (sales, stock, shifts, insurers, loyalty, notes, alerts, quiz, crash_log, ...).
+    Every change that must sync writes a `change_record` row through `recordChange()` in `docs.dart`.
+  - `lib/ui`: pages by menu section; `ui/nav.dart` lists every page and the permission it needs; `ui/shell.dart`
+    routes them. `ui/theme.dart` holds the looks (18 colour families, light and dark); `Palette` colours are getters,
+    so they are never `const`.
+  - `test/`: unit tests per area, and `screens_test.dart`, which walks through ~60 screens, fails on any overflow or
+    exception, and saves screen pictures.
+- `packages/schema/migrations`: numbered SQL steps (001 to 021). After adding one, run `bash tool/sync_schema.sh`
+  from `apps/till`.
+- `cloud/`: the cloud side (has its own workflow).
+
+## Checking work
+
+Flutter is not installed in the cloud sessions used so far; the build machine does the checking. Push to `main` and
+read the "Till" workflow: `flutter analyze --no-fatal-infos` (warnings fail it) then `flutter test`. The "Analyze,
+test and screen pictures" job uploads the screen pictures. Do not dispatch runs by hand; a newer push cancels an older
+run.
+
+## Done
+
+Phases 1 to 5 and most of the gap list: till, payments, receipts and A4 invoices, returns, held sales, quotations,
+PIN sign-in, roles, shifts and day close, insurers, loyalty and vouchers, prescriptions and controlled drugs, clinical
+safety, kits, customer display, training mode, medicines, deliveries, supplier prices and returns, purchase orders,
+stock counts, reorder, expiry, transfers between branches, shelves, labels, import, tidy names, drug information,
+cold chain and weather, money pages (expenses, suppliers, debts, banks and loans, cash book, payroll), reports
+(dashboard, sales, lines, weekly, stock, daily sheet, balance sheet and cash flow, PDF export, audit log), reminders,
+calendar, notes and SOPs, themes, alerts bell, Get help, drug quiz, problem reports.
+
+The last fully green build is c44dce4. The commit after it (help, quiz, problem reports) failed only on one analyzer
+warning in `lib/data/quiz.dart`, fixed in the handover commit; check that its run passes.
+
+## Still to do
+
+1. Confirm the help, quiz and problem-report commit passes, including the new screens 58 to 60.
+2. Updates: an in-app updater needs GitHub releases, so ask Herbert before making one.
+3. The shared cloud connection (last): sync with the RxPOS cloud in its v2 format, tested against a local copy first.
+   With it come the features that need the cloud: SMS and messages, team chat, scheduled report emails, the daily owner
+   summary, other branches' live stock, the Google Sheet link, the calendar link, sending problem reports, and
+   Windows notifications for alerts.
+4. Android and web versions, once Herbert is happy with Windows.
+
+## Open questions for Herbert
+
+- Printers and PCs: which receipt printer and cash drawer models the pharmacies use, so printing can be checked on real
+  hardware.
+- URA EFRIS fiscal receipts: built to work offline, but sending needs each pharmacy's URA credentials.
+- Several tills in one branch: how stock should be shared between them before the cloud connection exists.
+- The cloud: his go-ahead before RxPos Pro connects to the live RxPOS cloud (on Cloudflare).
+- AI features (prescription and invoice scanning, AI search) need an AI service account.
