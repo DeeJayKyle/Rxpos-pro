@@ -71,6 +71,7 @@ import 'widgets/problem_note.dart';
 import 'till/till_page.dart';
 import 'widgets/glass.dart';
 import 'widgets/common.dart';
+import 'widgets/dimmable.dart';
 import 'widgets/tour.dart';
 
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '3.0');
@@ -273,7 +274,7 @@ class _ShellState extends ConsumerState<Shell> {
           child: locked
               ? const SignInScreen(key: ValueKey('locked'))
               : Column(key: const ValueKey('open'), children: [
-                  const TopBar(),
+                  Dimmable(dim: page == 'sell.till' && ref.watch(nightTillProvider), child: const TopBar()),
                   const Divider(),
                   Expanded(
                     child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

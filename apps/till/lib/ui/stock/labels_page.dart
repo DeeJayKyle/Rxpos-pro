@@ -245,7 +245,11 @@ class _Preview extends StatelessWidget {
     final s = options.size;
     const px = 4.4; // pixels a millimetre
     final k = s.heightMm / 30;
-    return Center(
+    // White paper on a surround that turns dark in dark looks.
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      decoration: BoxDecoration(color: Palette.paperSurround, borderRadius: BorderRadius.circular(10)),
+      child: Center(
       child: Container(
         width: s.widthMm * px,
         height: s.heightMm * px,
@@ -264,6 +268,7 @@ class _Preview extends StatelessWidget {
           SizedBox(height: s.heightMm * px * 0.26, width: double.infinity, child: const CustomPaint(painter: _Bars())),
         ])),
       ),
+    ),
     );
   }
 }

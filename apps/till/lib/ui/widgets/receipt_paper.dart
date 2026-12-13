@@ -53,9 +53,16 @@ class ReceiptPaper extends StatelessWidget {
     final paper = paperMm * _px * zoom;
     final printed = printMm * _px * zoom;
     final charWidth = printed / width;
-    // A monospaced letter is about 0.6 of its size wide.
-    final size = charWidth / 0.6;
-    final style = TextStyle(color: Paper.ink, fontFamily: 'Consolas', fontFamilyFallback: const ['Courier New', 'monospace'], fontSize: size, height: 1.3);
+    // The letter width of the font this computer really has, so a full line just fills the printed width.
+    const probe = TextStyle(fontFamily: 'Consolas', fontFamilyFallback: ['Courier New', 'monospace'], fontSize: 10);
+    final tp = TextPainter(text: TextSpan(text: '0' * 40, style: probe), textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling)
+      ..layout();
+    final perPoint = tp.width / 40 / 10;
+    tp.dispose();
+    final size = charWidth / (perPoint > 0 ? perPoint : 0.6);
+    // no letter spacing from the app's text theme: it would push a full line past the paper's edge
+    final style = TextStyle(
+        color: Paper.ink, fontFamily: 'Consolas', fontFamilyFallback: const ['Courier New', 'monospace'], fontSize: size, height: 1.3, letterSpacing: 0, wordSpacing: 0);
     final dot = printed / (printMm * 8); // one printer dot on screen
     return Container(
       width: paper,
@@ -82,6 +89,7 @@ class ReceiptPaper extends StatelessWidget {
               l.text,
               maxLines: 1,
               softWrap: false,
+              textScaler: TextScaler.noScaling, // drawn to scale, whatever the person's text size
               textAlign: switch (l.align) { esc.Align.left => TextAlign.left, esc.Align.center => TextAlign.center, esc.Align.right => TextAlign.right },
               style: style.copyWith(
                 fontWeight: l.bold || l.big ? FontWeight.w700 : FontWeight.w400,

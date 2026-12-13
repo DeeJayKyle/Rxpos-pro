@@ -45,6 +45,7 @@ const settingsIndex = <SettingEntry>[
   SettingEntry('Backups', 'settings.cloud', 'Cloud and backups', 'backup copy restore'),
   SettingEntry('Folder', 'settings.cloud', 'Cloud and backups · Backups', 'flash disk drive backup folder'),
   // Look and colours, modules
+  SettingEntry('Light or dark', 'settings.look', 'Look and colours · On this computer', 'dark mode night theme hours evening'),
   SettingEntry('Look and colours', 'settings.look', 'Settings', 'theme dark light colour color text size'),
   SettingEntry('Modules on or off', 'settings.modules', 'Settings', 'features turn off hide pages'),
 ];

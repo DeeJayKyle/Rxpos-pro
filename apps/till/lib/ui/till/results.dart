@@ -7,6 +7,7 @@ import '../../data/catalog.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
 import '../theme.dart';
+import '../widgets/dimmable.dart';
 import '../widgets/page_help_panel.dart';
 import '../widgets/tour.dart';
 import 'till_page.dart';
@@ -33,6 +34,7 @@ class SearchArea extends ConsumerWidget {
     final favourites = ref.watch(favouritesProvider);
     final results = state.results;
     final list = cart.priceList;
+    final night = ref.watch(nightTillProvider);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         const Text('Till', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
@@ -44,6 +46,15 @@ class SearchArea extends ConsumerWidget {
           icon: const Icon(Icons.help_outline),
         ),
         const Spacer(),
+        // One click dims the till but the total and Pay, for late hours.
+        IconButton(
+          tooltip: night ? 'Night till is on: click to brighten the till' : 'Night till: dim everything but the total and Pay',
+          onPressed: () => ref.read(nightTillProvider.notifier).toggle(),
+          isSelected: night,
+          icon: const Icon(Icons.bedtime_outlined),
+          selectedIcon: Icon(Icons.bedtime, color: Palette.accent),
+        ),
+        const SizedBox(width: 6),
         _PriceListSwitch(
           value: list,
           onChanged: (v) {
@@ -53,6 +64,7 @@ class SearchArea extends ConsumerWidget {
         ),
       ]),
       const SizedBox(height: 14),
+      Expanded(child: Dimmable(dim: night, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TourTarget(id: 'search', child: TextField(
         controller: state.query,
         focusNode: state.searchFocus,
@@ -116,6 +128,7 @@ class SearchArea extends ConsumerWidget {
             ),
         ]),
       ],
+      ]))),
     ]);
   }
 }

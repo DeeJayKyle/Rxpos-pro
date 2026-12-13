@@ -24,6 +24,7 @@ import '../money/shift_dialogs.dart';
 import '../stock/drug_info_page.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/dimmable.dart';
 import '../widgets/tour.dart';
 import 'cart_panel.dart';
 import 'command_bar.dart';
@@ -840,6 +841,7 @@ class TillPageState extends ConsumerState<TillPage> {
             SizedBox(
               width: 470,
               child: TourTarget(id: 'cart', child: CartPanel(
+                dim: ref.watch(nightTillProvider),
                 cart: c,
                 number: number,
                 onPay: openPay,
@@ -957,7 +959,7 @@ class TillPageState extends ConsumerState<TillPage> {
         ),
         if (selling) ...[
           const Divider(),
-          TourTarget(id: 'keys', child: FKeyBar(trailing: TillOptions(state: this), onTap: {
+          TourTarget(id: 'keys', child: Dimmable(dim: ref.watch(nightTillProvider), child: FKeyBar(trailing: TillOptions(state: this), onTap: {
             'F2': hold,
             'F3': pickCustomer,
             'F4': discount,
@@ -966,7 +968,7 @@ class TillPageState extends ConsumerState<TillPage> {
             'F10': saveQuote,
             'F12': openPay,
             'Esc': clearSale,
-          })),
+          }))),
         ],
       ]),
     );

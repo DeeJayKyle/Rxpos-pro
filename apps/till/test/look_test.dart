@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/painting.dart' show Color;
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/state/look.dart';
@@ -37,8 +38,10 @@ void main() {
         // The three colours are all at work: main (or, in dark, the secondary lifted to read) on buttons, secondary on
         // the chosen page and chart bars, accent on the highlight.
         expect(l.menuSel, f.core[1], reason: '$name chosen page in the secondary colour');
-        expect(l.chart, f.core[1], reason: '$name chart bars in the secondary colour');
-        expect(l.chartHi, f.core[2], reason: '$name highlight in the accent colour');
+        // dark looks dim chart fills a little (82% over the page), so they do not glare
+        Color fill(Color c) => l.dark ? Color.alphaBlend(c.withValues(alpha: 0.82), f.darkTones.bg) : c;
+        expect(l.chart, fill(f.core[1]), reason: '$name chart bars in the secondary colour');
+        expect(l.chartHi, fill(f.core[2]), reason: '$name highlight in the accent colour');
         expect(l.menuMark, f.core[2], reason: '$name menu marker in the accent colour');
         if (!l.dark) expect(l.accent, f.core[0], reason: '$name buttons in the main colour');
         if (!l.dark) expect(l.hero, f.core[0], reason: '$name hero card in the main colour');
@@ -83,5 +86,41 @@ void main() {
     Palette.use(Looks.family('violet-current').dark);
     expect(Palette.page, Looks.family('violet-current').dark.page);
     expect(buildTheme().brightness.name, 'dark');
+  });
+
+  test('green, amber and red read at 4.5:1 on the page, on cards and on their own soft fills, light and dark', () {
+    for (final f in Looks.families) {
+      for (final l in [f.light, f.dark]) {
+        for (final (name, c, soft) in [('green', l.good, l.goodSoft), ('amber', l.amber, l.amberSoft), ('red', l.bad, l.badSoft)]) {
+          for (final (on, fill) in [('page', l.page), ('card', l.card), ('soft fill', soft)]) {
+            expect(contrast(c, fill), greaterThanOrEqualTo(4.5), reason: '${l.id} ${l.dark ? 'dark' : 'light'}: $name on $on');
+          }
+        }
+      }
+    }
+  });
+
+  test('dark looks: softer body text that still reads, a menu darker than the page, cards lighter, white paper', () {
+    for (final f in Looks.families) {
+      final d = f.dark;
+      expect(d.ink, isNot(f.darkTones.text), reason: f.id);
+      expect(contrast(d.ink, d.page), greaterThanOrEqualTo(7), reason: f.id);
+      expect(d.menu.computeLuminance(), lessThan(d.page.computeLuminance()), reason: f.id);
+      expect(d.card.computeLuminance(), greaterThan(d.page.computeLuminance()), reason: f.id);
+      expect(d.paperSurround.computeLuminance(), lessThan(d.page.computeLuminance()), reason: f.id);
+    }
+  });
+
+  test('dark at night: the hours wrap past midnight, and a computer keeps its own', () {
+    const h = NightHours(19, 7);
+    expect(h.isNight(DateTime(2026, 12, 13, 18, 59)), isFalse);
+    expect(h.isNight(DateTime(2026, 12, 13, 19)), isTrue);
+    expect(h.isNight(DateTime(2026, 12, 14, 2)), isTrue);
+    expect(h.isNight(DateTime(2026, 12, 14, 7)), isFalse);
+    expect(const NightHours(13, 15).isNight(DateTime(2026, 12, 13, 14)), isTrue);
+    expect(const NightHours(8, 8).isNight(DateTime(2026, 12, 13, 8)), isFalse);
+    final db = AppDatabase.memory();
+    expect(NightHours.read(db).from, 19);
+    db.close();
   });
 }

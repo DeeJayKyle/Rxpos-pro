@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'state/look.dart';
@@ -15,6 +18,8 @@ class RxPosApp extends ConsumerStatefulWidget {
 }
 
 class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver {
+  final _screen = GlobalKey();
+  ui.Image? _before; // the last frame of the old look, fading out over the new one
   @override
   void initState() {
     super.initState();
@@ -23,6 +28,7 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _before?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -46,11 +52,13 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
     final look = ref.watch(lookProvider);
     final now = Palette.now;
     if (look.id != now.id || look.dark != now.dark) {
+      // Light to dark and back: the old colours fade into the new ones over 250 ms instead of jumping.
+      if (look.dark != now.dark && MediaQuery.maybeDisableAnimationsOf(context) != true) _snapshot();
       Palette.use(look);
       WidgetsBinding.instance.addPostFrameCallback((_) => _repaintAll());
     }
     final scale = ref.watch(textSizeProvider).scale;
-    return MaterialApp(
+    final app = MaterialApp(
       title: 'RxPos Pro',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: appMessenger,
@@ -64,5 +72,39 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
       },
       home: const Shell(),
     );
+    final before = _before;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Stack(fit: StackFit.expand, children: [
+        RepaintBoundary(key: _screen, child: app),
+        if (before != null)
+          IgnorePointer(
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(before),
+              tween: Tween(begin: 1, end: 0),
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOut,
+              onEnd: () => setState(() {
+                _before?.dispose();
+                _before = null;
+              }),
+              builder: (_, o, _) => Opacity(opacity: o, child: RawImage(image: before, fit: BoxFit.fill)),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  /// Takes the screen as it is now, before the new colours are drawn.
+  void _snapshot() {
+    final box = _screen.currentContext?.findRenderObject();
+    if (box is! RenderRepaintBoundary || !box.hasSize) return;
+    try {
+      final image = box.toImageSync(pixelRatio: View.of(context).devicePixelRatio);
+      _before?.dispose();
+      _before = image;
+    } on Object {
+      // no fade then; the colours simply change
+    }
   }
 }

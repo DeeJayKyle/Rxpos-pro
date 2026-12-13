@@ -7,6 +7,7 @@ import '../../data/catalog.dart';
 import '../../state/cart.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/dimmable.dart';
 import '../widgets/tour.dart';
 
 /// The right side of the till: the sale as it builds up, its totals and Pay.
@@ -43,7 +44,11 @@ class CartPanel extends StatelessWidget {
     this.onRemoveVoucher,
     this.onDirections,
     this.onDrugInfo,
+    this.dim = false,
   });
+
+  /// Night till: all but the total and Pay is dimmed.
+  final bool dim;
 
   final ValueChanged<int>? onDirections; // write how line i is to be taken
   final ValueChanged<int>? onDrugInfo; // null: drug information switched off
@@ -79,6 +84,10 @@ class CartPanel extends StatelessWidget {
     return Panel(
       padding: EdgeInsets.fromLTRB(26, compact ? 14 : 18, 26, compact ? 14 : 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: Dimmable(
+            dim: dim,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text(number == 'Practice' ? 'Practice sale' : 'Sale $number', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
           OutlinedButton(
@@ -155,6 +164,9 @@ class CartPanel extends StatelessWidget {
           _TotalRow('Sale total', shillings(f.total), compact: compact),
           _TotalRow('${cart.insurance!.insurerName} pays', shillings(-cart.insurerShare), compact: compact),
         ],
+            ]),
+          ),
+        ),
         SizedBox(height: compact ? 8 : 14),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(cart.insurance == null ? 'Total' : 'Client pays', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),

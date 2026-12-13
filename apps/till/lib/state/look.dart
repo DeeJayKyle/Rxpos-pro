@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show Brightness, PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,11 +8,12 @@ import '../data/device_prefs.dart';
 import '../ui/theme.dart';
 import 'app_state.dart';
 
-/// Light, dark, or whatever Windows is set to.
+/// Light, dark, whatever Windows is set to, or dark only in the evening and night hours set on this computer.
 enum LookMode {
   light('Light'),
   dark('Dark'),
-  system('Follow Windows');
+  system('Follow Windows'),
+  night('Dark at night');
 
   const LookMode(this.label);
   final String label;
@@ -91,6 +93,54 @@ class PlatformDark extends Notifier<bool> {
 
 final platformDarkProvider = NotifierProvider<PlatformDark, bool>(PlatformDark.new);
 
+/// The hours this computer turns dark in [LookMode.night]: from [from] o'clock until [to] o'clock (7 pm to 7 am at first).
+class NightHours {
+  const NightHours(this.from, this.to);
+  final int from;
+  final int to;
+
+  bool isNight(DateTime t) => from == to ? false : (from < to ? t.hour >= from && t.hour < to : t.hour >= from || t.hour < to);
+
+  static NightHours read(AppDatabase db) {
+    final parts = (devicePref(db, 'look.night') ?? '').split('-');
+    final from = parts.length == 2 ? int.tryParse(parts[0]) : null;
+    final to = parts.length == 2 ? int.tryParse(parts[1]) : null;
+    return from != null && to != null && from >= 0 && from < 24 && to >= 0 && to < 24 ? NightHours(from, to) : const NightHours(19, 7);
+  }
+}
+
+class NightHoursNotifier extends Notifier<NightHours> {
+  @override
+  NightHours build() => NightHours.read(ref.watch(databaseProvider));
+
+  void set(NightHours h) {
+    setDevicePref(ref.read(databaseProvider), 'look.night', '${h.from}-${h.to}');
+    state = h;
+  }
+}
+
+final nightHoursProvider = NotifierProvider<NightHoursNotifier, NightHours>(NightHoursNotifier.new);
+
+/// Whether it is night now by those hours; looks again every minute while [LookMode.night] is in use.
+class NightNow extends Notifier<bool> {
+  Timer? _tick;
+
+  @override
+  bool build() {
+    final hours = ref.watch(nightHoursProvider);
+    final clock = ref.watch(clockProvider);
+    _tick?.cancel();
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+      final now = hours.isNight(clock());
+      if (now != state) state = now;
+    });
+    ref.onDispose(() => _tick?.cancel());
+    return hours.isNight(clock());
+  }
+}
+
+final nightNowProvider = NotifierProvider<NightNow, bool>(NightNow.new);
+
 /// The colours to draw with now.
 final lookProvider = Provider<Look>((ref) {
   final c = ref.watch(lookChoiceProvider);
@@ -98,6 +148,7 @@ final lookProvider = Provider<Look>((ref) {
     LookMode.light => false,
     LookMode.dark => true,
     LookMode.system => ref.watch(platformDarkProvider),
+    LookMode.night => ref.watch(nightNowProvider),
   };
   final f = Looks.family(c.preview ?? c.family);
   return dark ? f.dark : f.light;

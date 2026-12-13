@@ -243,6 +243,22 @@ from the next one without asking.
   - Tills and printers: test buttons for the printer, the cash drawer and the client screen, each with its result
     beside it. The walk test skips "Show a test" so tests never open a second window. Still needs a real printer,
     drawer and second screen to check.
+- Batch 8 (61–72), dark looks:
+  - In `Look.collection` (theme.dart), dark looks get body text 14% toward the muted tone, chart fills at 82% over
+    the page, a deeper glass veil (`0x8C000000`) with a lighter edge, fields filled with the card tone, scrollbars and
+    date and time pickers in the look's tones, and a soft accent glow on the focused field (`GlowBorder`) and on the
+    chosen row in lists (`RowList`).
+  - Status colours were already lightened for dark; `look_test.dart` now checks green, amber and red at 4.5:1 on the
+    page, cards and their soft fills in all ten looks, and that dark menus are darker and cards lighter than the page.
+  - `LookMode.night` ("Dark at night"): dark between hours set per computer (device pref `look.night`, 19 to 7 at
+    first), checked every minute (`nightNowProvider`). Settings > Look and colours has an "On this computer" section.
+  - Switching between light and dark fades over 250 ms: `app.dart` keeps a picture of the last frame
+    (`toImageSync`) and fades it out over the new colours. Not when Windows turns animations off.
+  - Receipt and label previews stay white paper on a dark surround (`Palette.paperSurround`).
+  - Night till: the moon button beside Retail/Wholesale dims everything on the till but the total and Pay
+    (`widgets/dimmable.dart`, device pref `till.night`).
+  - Fixed: the receipt preview from batch 6 cut off the right edge of each line (the theme's letter spacing); it now
+    measures the real font and fits 32 or 48 letters exactly.
 
 ## Still to do
 

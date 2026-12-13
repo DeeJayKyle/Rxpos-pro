@@ -224,7 +224,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
           width: st.width == 32 ? 340 : 470,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: Palette.rail,
+            color: Palette.paperSurround,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

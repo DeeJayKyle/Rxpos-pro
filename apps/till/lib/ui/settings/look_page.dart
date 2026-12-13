@@ -5,6 +5,7 @@ import '../../data/audit.dart';
 import '../../state/app_state.dart';
 import '../../state/look.dart';
 import '../theme.dart';
+import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/common.dart';
 
@@ -19,6 +20,7 @@ class LookPage extends ConsumerWidget {
     final db = ref.watch(databaseProvider);
     final pharmacy = PharmacyLooks.read(db);
     final choice = ref.watch(lookChoiceProvider);
+    final night = ref.watch(nightHoursProvider);
     final allowed = pharmacy.allowed.isEmpty ? [for (final f in Looks.families) f.id] : pharmacy.allowed;
 
     void save(List<String> ids, String def) {
@@ -41,6 +43,32 @@ class LookPage extends ConsumerWidget {
     return PageFrame(
       title: 'Look and colours',
       child: ListView(children: [
+        FormSection(
+          title: 'On this computer',
+          note: 'Light or dark is each computer\'s own choice; it is also in the look menu at the top.',
+          children: [
+            FormRow(
+              label: 'Light or dark',
+              controlWidth: 560,
+              child: Choice<LookMode>(
+                options: [for (final m in LookMode.values) (m, m.label)],
+                value: choice.mode,
+                onChanged: (m) => ref.read(lookChoiceProvider.notifier).setMode(m),
+              ),
+            ),
+            if (choice.mode == LookMode.night)
+              FormRow(
+                label: 'Dark hours',
+                help: 'Dark from the first hour until the second, every day',
+                controlWidth: 300,
+                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  _Hour(value: night.from, onChanged: (h) => ref.read(nightHoursProvider.notifier).set(NightHours(h, night.to))),
+                  const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('until')),
+                  _Hour(value: night.to, onChanged: (h) => ref.read(nightHoursProvider.notifier).set(NightHours(night.from, h))),
+                ]),
+              ),
+          ],
+        ),
         Text('Choose the looks people on this pharmacy\'s tills may pick, and the one a new computer starts on. '
             'Everyone picks light, dark or Windows\' own setting from the top bar, on their own computer.',
             style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
@@ -181,3 +209,17 @@ class _Mini extends StatelessWidget {
 
 /// A colour as #RRGGBB, as the theme specification writes it.
 String hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+class _Hour extends StatelessWidget {
+  const _Hour({required this.value, required this.onChanged});
+  final int value;
+  final ValueChanged<int> onChanged;
+  @override
+  Widget build(BuildContext context) => DropdownButton<int>(
+        value: value,
+        underline: const SizedBox(),
+        borderRadius: BorderRadius.circular(10),
+        items: [for (var h = 0; h < 24; h++) DropdownMenuItem(value: h, child: Text('${h.toString().padLeft(2, '0')}:00'))],
+        onChanged: (h) => h == null ? null : onChanged(h),
+      );
+}

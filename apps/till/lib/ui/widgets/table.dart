@@ -377,6 +377,14 @@ class _RowListState<T> extends State<RowList<T>> {
         ),
       ),
     );
+    // In dark looks the chosen row glows softly in the accent.
+    if (on && Palette.dark) {
+      row = DecoratedBox(
+        decoration: BoxDecoration(boxShadow: [BoxShadow(color: Palette.accent.withValues(alpha: 0.22), blurRadius: 12, spreadRadius: -1)]),
+        position: DecorationPosition.background,
+        child: row,
+      );
+    }
     if (widget.menu != null) {
       row = GestureDetector(onSecondaryTapDown: (d) => _openMenu(r, d.globalPosition), child: row);
     }

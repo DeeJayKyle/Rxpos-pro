@@ -76,9 +76,12 @@ class Look {
     Color soft(Color c) => Color.alphaBlend(c.withValues(alpha: 0.12), over);
     const nearBlack = Color(0xFF0B1220);
     final hero = dark ? t.surface2 : main;
+    // Dark looks: body text a touch softer than pure white, and chart fills dimmed a little, so nothing glares.
+    final ink = dark ? Color.lerp(t.text, t.muted, 0.14)! : t.text;
+    Color dim(Color c) => dark ? Color.alphaBlend(c.withValues(alpha: 0.82), t.bg) : c;
     return Look(
       id: id, name: name, group: group, dark: dark,
-      ink: t.text, quiet: t.muted, faint: Color.alphaBlend(t.muted.withValues(alpha: 0.75), t.bg), line: t.border,
+      ink: ink, quiet: t.muted, faint: Color.alphaBlend(t.muted.withValues(alpha: 0.75), t.bg), line: t.border,
       rail: t.surface2, page: t.bg,
       accent: a, accentSoft: Color.alphaBlend(second.withValues(alpha: dark ? 0.26 : 0.24), over),
       accentWash: Color.alphaBlend(second.withValues(alpha: dark ? 0.13 : 0.11), over),
@@ -87,7 +90,7 @@ class Look {
       keyCap: t.surface,
       menu: t.sidebar, menuInk: t.sidebarText, menuQuiet: Color.alphaBlend(t.sidebarText.withValues(alpha: 0.78), t.sidebar),
       menuSel: second, menuSelInk: contrast(main, second) >= 4.5 ? main : nearBlack, menuMark: third,
-      chart: second, chartHi: third,
+      chart: dim(second), chartHi: dim(third),
       hero: hero, onHero: contrast(Colors.white, hero) >= 4.5 ? Colors.white : nearBlack,
       swatches: core,
     );
@@ -103,10 +106,17 @@ class Look {
         ];
 
   /// Light glass, for pop-ups only: the veil over the page, the frosted panel and its bright edge.
-  Color get glassVeil => dark ? const Color(0x66000000) : swatches[0].withValues(alpha: 0.20);
+  // Dark looks: a deeper veil, and a faint light edge so the box stands off the page.
+  Color get glassVeil => dark ? const Color(0x8C000000) : swatches[0].withValues(alpha: 0.20);
   // Dense enough that nothing behind a box can be read through it: the frost shows only at the edges and in colour.
-  Color get glassFill => dark ? Color.alphaBlend(Colors.white.withValues(alpha: 0.07), page).withValues(alpha: 0.95) : Colors.white.withValues(alpha: 0.93);
-  Color get glassEdge => dark ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.85);
+  Color get glassFill => dark ? Color.alphaBlend(Colors.white.withValues(alpha: 0.09), page).withValues(alpha: 0.96) : Colors.white.withValues(alpha: 0.93);
+  Color get glassEdge => dark ? Colors.white.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.85);
+
+  /// Around paper on screen (receipt and label previews): the paper stays white; in dark looks the surround is dark.
+  Color get paperSurround => dark ? Color.alphaBlend(Colors.black.withValues(alpha: 0.32), page) : rail;
+
+  /// Fields in dark looks sit on a raised surface tone rather than the page.
+  Color get fieldFill => dark ? card : page;
 
   /// Text that sits on the accent (a filled button): white, or near-black when white would not read.
   Color get onAccent => contrast(Colors.white, accent) >= 4.5 ? Colors.white : const Color(0xFF111111);
@@ -221,6 +231,8 @@ abstract final class Palette {
   static Color get glassVeil => _now.glassVeil;
   static Color get glassFill => _now.glassFill;
   static Color get glassEdge => _now.glassEdge;
+  static Color get paperSurround => _now.paperSurround;
+  static bool get dark => _now.dark;
 
   /// A soft card: the surface colour, a clear border and a faint shadow.
   static BoxDecoration softBox({double radius = 12, Color? fill, Color? border}) => BoxDecoration(
@@ -317,14 +329,30 @@ ThemeData buildTheme([Look? look]) {
       ),
     ),
     // Flat forms: a clear edge, no shadow, the accent when a box has the cursor.
+    // In dark looks the box with the cursor glows softly in the accent.
     inputDecorationTheme: InputDecorationTheme(
+      filled: l.dark,
+      fillColor: l.fieldFill,
       border: edge(l.line),
       enabledBorder: edge(l.line),
-      focusedBorder: edge(l.accent, 1.6),
+      focusedBorder: l.dark ? GlowBorder(l.accent) : edge(l.accent, 1.6),
       errorBorder: edge(l.bad),
       focusedErrorBorder: edge(l.bad, 1.6),
       disabledBorder: edge(l.line.withValues(alpha: 0.5)),
     ),
+    // Scrollbars and pickers in the look's own surface tones.
+    scrollbarTheme: ScrollbarThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => l.quiet.withValues(alpha: s.contains(WidgetState.hovered) || s.contains(WidgetState.dragged) ? 0.6 : 0.35)),
+      radius: const Radius.circular(8),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: l.dark ? l.card : null,
+      surfaceTintColor: Colors.transparent,
+      headerBackgroundColor: l.dark ? l.rail : null,
+      headerForegroundColor: l.dark ? l.ink : null,
+      dividerColor: l.line,
+    ),
+    timePickerTheme: TimePickerThemeData(backgroundColor: l.dark ? l.card : null),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
       TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
     }),
@@ -342,4 +370,32 @@ abstract final class Motion {
 
   /// [d], or no motion at all when Windows is set not to show animations (Accessibility, Visual effects).
   static Duration of(BuildContext context, Duration d) => MediaQuery.maybeDisableAnimationsOf(context) == true ? Duration.zero : d;
+}
+
+/// The focused field in dark looks: the accent edge with a soft glow outside it.
+class GlowBorder extends OutlineInputBorder {
+  GlowBorder(this.glow, {super.borderSide = const BorderSide(width: 1.6), super.borderRadius = const BorderRadius.all(Radius.circular(8))})
+      : super();
+  final Color glow;
+
+  @override
+  BorderSide get borderSide => super.borderSide.copyWith(color: glow);
+
+  @override
+  GlowBorder copyWith({BorderSide? borderSide, BorderRadius? borderRadius, double? gapPadding}) =>
+      GlowBorder(glow, borderSide: borderSide ?? super.borderSide, borderRadius: borderRadius ?? this.borderRadius);
+
+  @override
+  void paint(Canvas canvas, Rect rect,
+      {double? gapStart, double gapExtent = 0.0, double gapPercentage = 0.0, TextDirection? textDirection}) {
+    canvas.drawRRect(
+      borderRadius.toRRect(rect),
+      Paint()
+        ..color = glow.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    super.paint(canvas, rect, gapStart: gapStart, gapExtent: gapExtent, gapPercentage: gapPercentage, textDirection: textDirection);
+  }
 }
