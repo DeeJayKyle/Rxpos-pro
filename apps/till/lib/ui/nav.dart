@@ -42,6 +42,8 @@ const sections = <NavSection>[
         about: 'The prescription behind each sale of a prescription-only medicine.'),
     NavPage('sales.controlled', 'Controlled-drug register', needs: 'prescriptions', built: true, optional: true,
         about: 'The register of controlled medicines, ready for an inspector.'),
+    NavPage('sales.old', 'Sales from RxPOS', needs: 'sales_view', built: true, optional: true,
+        about: 'Sales made in RxPOS before the switch, to look up.'),
   ]),
   NavSection('stock', 'Stock', Icons.inventory_2_outlined, [
     NavPage('stock.medicines', 'Medicines and prices', needs: 'stock_view', built: true),
@@ -68,6 +70,7 @@ const sections = <NavSection>[
     NavPage('settings.receipt', 'Receipt, tax and payments', needs: 'settings', built: true),
     NavPage('settings.cloud', 'Cloud and backups', needs: 'settings', built: true),
     NavPage('settings.modules', 'Modules on or off', needs: 'settings', built: true),
+    NavPage('settings.import', 'Bring over from RxPOS', needs: 'settings', built: true),
   ]),
 ];
 
