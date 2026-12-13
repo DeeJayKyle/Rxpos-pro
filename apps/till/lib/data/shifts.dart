@@ -335,12 +335,22 @@ class DaySnapshot {
 }
 
 class DayState {
-  const DayState(this.day, this.snapshot, {this.closedAt, this.closedBy});
+  const DayState(this.day, this.snapshot, {this.closedAt, this.closedBy, this.reopens = const []});
   final String day;
   final DaySnapshot snapshot;
   final DateTime? closedAt;
   final String? closedBy;
+  final List<DayReopen> reopens; // oldest first
   bool get closed => closedAt != null;
+}
+
+/// A closed day opened again: who, when and why. The close it undid is kept with it.
+class DayReopen {
+  const DayReopen(this.at, this.by, this.reason, this.wasClosedAt);
+  final DateTime at;
+  final String by;
+  final String reason;
+  final DateTime wasClosedAt;
 }
 
 /// Closing the day: once every shift is closed, the day's figures are kept and nothing more can land on it.
@@ -383,12 +393,50 @@ class DayClose {
   }
 
   DayState state(String day) {
+    final reopens = [
+      for (final x in db.select('SELECT r.at, r.reason, r.closed_at, u.name FROM day_reopen r JOIN app_user u ON u.id = r.user_id '
+          'WHERE r.day = ? ORDER BY r.at', [day]))
+        DayReopen(DateTime.fromMillisecondsSinceEpoch(x['at']! as int), x['name']! as String, x['reason']! as String,
+            DateTime.fromMillisecondsSinceEpoch(x['closed_at']! as int)),
+    ];
     final r = db.select('SELECT d.closed_at, d.snapshot, u.name FROM day_close d JOIN app_user u ON u.id = d.user_id WHERE d.day = ?',
         [day]);
-    if (r.isEmpty) return DayState(day, snapshot(day));
+    if (r.isEmpty) return DayState(day, snapshot(day), reopens: reopens);
     final row = r.first;
     return DayState(day, DaySnapshot.fromJson(day, jsonDecode(row['snapshot']! as String) as Map<String, Object?>),
-        closedAt: DateTime.fromMillisecondsSinceEpoch(row['closed_at']! as int), closedBy: row['name'] as String?);
+        closedAt: DateTime.fromMillisecondsSinceEpoch(row['closed_at']! as int), closedBy: row['name'] as String?, reopens: reopens);
+  }
+
+  /// The newest closed day, the only one that may be reopened: a later day's figures stand on it.
+  String? lastClosed() => db.select('SELECT MAX(day) AS d FROM day_close').first['d'] as String?;
+
+  /// Opens a closed day again, for example one closed too early. Needs the reopen permission and a reason; the close it
+  /// undoes is kept, and closing the day again keeps the new figures.
+  void reopen(Session session, String day, {required String reason, DateTime? now}) {
+    if (!session.can('day_reopen')) throw ShiftRefused('Your role may not reopen a closed day');
+    final why = reason.trim();
+    if (why.length < 3) throw ShiftRefused('Say why the day is being reopened');
+    if (why.length > 200) throw ShiftRefused('Keep the reason under 200 characters');
+    final t = now ?? DateTime.now();
+    db.transaction(() {
+      final c = db.select('SELECT closed_at, user_id, snapshot FROM day_close WHERE day = ?', [day]);
+      if (c.isEmpty) throw ShiftRefused('That day is not closed');
+      if (lastClosed() != day) throw ShiftRefused('Only the newest closed day can be reopened');
+      final id = newId();
+      final at = t.millisecondsSinceEpoch;
+      final close = c.first;
+      db.execute('INSERT INTO day_reopen (id, day, at, user_id, reason, closed_at, closed_by, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, day, at, session.userId, why, close['closed_at'], close['user_id'], close['snapshot']]);
+      final rec = newId();
+      db.execute('INSERT INTO change_record (id, at, entity, entity_id, payload) VALUES (?, ?, ?, ?, ?)', [
+        rec, at, 'day_reopen', day,
+        jsonEncode({'id': rec, 'at': at, 'till': session.tillCode, 'entity': 'day_reopen', 'entityId': day, 'schemaVersion': 1,
+          'data': {'id': id, 'day': day, 'at': at, 'userId': session.userId, 'reason': why, 'closedAt': close['closed_at'],
+            'closedBy': close['user_id']}}),
+      ]);
+      audit(db, userId: session.userId, action: 'day_reopen', summary: 'Day $day reopened: $why', entity: 'day_close', entityId: day,
+          now: t);
+    });
   }
 
   DaySnapshot close(Session session, String day, {DateTime? now}) {

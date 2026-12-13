@@ -187,4 +187,61 @@ void main() {
       }
     }
   });
+
+  test('a void takes the whole sale back today, needs a reason and a manager for staff, and then shows as voided', () {
+    People(db).setPermissions('cashier', {...permissionsOf(db, 'cashier'), 'refund'}, byUserId: owner.userId);
+    final staff = Session.forUser(db, cashier.userId);
+    final cart = const Cart().add(find('Cetirizine 10 mg'), 2).add(find('Paracetamol 500 mg'), 3);
+    final before = {'Cetirizine 10 mg': stockOf('Cetirizine 10 mg'), 'Paracetamol 500 mg': stockOf('Paracetamol 500 mg')};
+    final sale = sell(cart, tender: Tender(cart.figures.total, [
+      const PaymentPart(PayMethod.cash, 3000),
+      PaymentPart(PayMethod.mobileMoney, cart.figures.total - 3000),
+    ]));
+    SavedReturn v({Session? by, String reason = 'Rang up the wrong customer', String? approver, String? pin, DateTime? at}) =>
+        returns.voidSale(saleId: sale.id, reason: reason, session: by ?? staff, settings: settings, approverId: approver,
+            approverPin: pin, now: at ?? later);
+
+    expect(() => v(reason: 'x'), throwsA(isA<ReturnRefused>()));
+    expect(() => v(), throwsA(isA<ReturnRefused>())); // staff need a manager
+    expect(() => v(approver: owner.userId, pin: '0000'), throwsA(isA<ReturnRefused>()));
+    expect(() => v(by: owner, at: now.add(const Duration(days: 1))), throwsA(isA<ReturnRefused>())); // only on its own day
+    expect(db.select('SELECT COUNT(*) AS n FROM sale_return').first['n'], 0);
+
+    final done = v(approver: owner.userId, pin: '2468');
+    expect(done.figures.amount, cart.figures.total);
+    expect({for (final (m, a) in done.figures.back) m: a}, {PayMethod.cash: 3000, PayMethod.mobileMoney: cart.figures.total - 3000});
+    expect(stockOf('Cetirizine 10 mg'), before['Cetirizine 10 mg']);
+    expect(stockOf('Paracetamol 500 mg'), before['Paracetamol 500 mg']);
+    final after = SaleForReturn.load(db, sale.id)!;
+    expect(after.voided, isTrue);
+    expect(after.anythingLeft, isFalse);
+    final row = db.select('SELECT reason, return_id, approver_id FROM sale_void WHERE sale_id = ?', [sale.id]).single;
+    expect(row['reason'], 'Rang up the wrong customer');
+    expect(row['return_id'], done.id);
+    expect(row['approver_id'], owner.userId);
+    expect(db.select('SELECT reason, approver_id FROM sale_return WHERE id = ?', [done.id]).single['reason'], voidReason);
+    expect(db.select("SELECT COUNT(*) AS n FROM change_record WHERE entity = 'sale_void'").first['n'], 1);
+    expect(auditEntries(db).first.summary, contains('voided'));
+    expect(sales.recheckStock(), isEmpty);
+
+    // Once voided, never again, never returned, never changed.
+    expect(() => v(by: owner), throwsA(isA<ReturnRefused>()));
+    expect(() => give(sale.id, {after.lines.first.saleLineId: 1}), throwsA(isA<ReturnRefused>()));
+    expect(() => db.execute('DELETE FROM sale_void'), throwsA(anything));
+    expect(() => db.execute("UPDATE sale_void SET reason = 'x'"), throwsA(anything));
+    // The void reason is not one a till worker can pick for an ordinary return.
+    expect(returnReasons, isNot(contains(voidReason)));
+  });
+
+  test('a sale that has partly come back cannot be voided, and a manager voids without a second PIN', () {
+    final a = sell(const Cart().add(find('ORS sachet'), 4));
+    give(a.id, {linesOf(a.id).single.saleLineId: 1});
+    expect(() => returns.voidSale(saleId: a.id, reason: 'Wrong customer', session: owner, settings: settings, now: later),
+        throwsA(isA<ReturnRefused>()));
+    final b = sell(const Cart().add(find('Amoxiclav 625 mg'), 7)); // well over the refund limit
+    final done = returns.voidSale(saleId: b.id, reason: 'Customer changed their mind at the counter', session: owner, settings: settings,
+        now: later);
+    expect(done.figures.moneyBack, 126000);
+    expect(SaleForReturn.load(db, b.id)!.voided, isTrue);
+  });
 }

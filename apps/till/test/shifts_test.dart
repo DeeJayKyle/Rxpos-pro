@@ -192,4 +192,43 @@ void main() {
     expect(d, contains('DAY REPORT 13/12/2026'));
     expect(d, contains('Cash for the day'));
   });
+
+  test('the newest closed day can be reopened with a reason, keeps the close it undid, and closes again', () {
+    final day = DayClose(db);
+    final s = shifts.start(cashier, float: 0, now: now);
+    final cart = const Cart().add(find('Paracetamol 500 mg'), 2);
+    sell(cart, [const PaymentPart(PayMethod.cash, 2000)]);
+    shifts.close(cashier, shiftId: s.id, counted: 2000, now: at(100));
+    day.close(owner, today, now: at(110));
+
+    expect(() => day.reopen(cashier, today, reason: 'Last customer'), throwsA(isA<ShiftRefused>())); // no permission
+    expect(() => day.reopen(owner, today, reason: ' '), throwsA(isA<ShiftRefused>()));
+    expect(() => day.reopen(owner, dayOf(now.subtract(const Duration(days: 1))), reason: 'Not closed'), throwsA(isA<ShiftRefused>()));
+    expect(() => db.execute('DELETE FROM day_close'), throwsA(anything));
+
+    day.reopen(owner, today, reason: 'Closed before the last customer paid', now: at(120));
+    final open = day.state(today);
+    expect(open.closed, isFalse);
+    expect(open.reopens.single.reason, 'Closed before the last customer paid');
+    expect(open.reopens.single.by, 'Owner');
+    expect(count("SELECT COUNT(*) FROM day_reopen WHERE snapshot LIKE '%2000%'"), 1);
+    expect(() => db.execute('DELETE FROM day_reopen'), throwsA(anything));
+
+    // Selling goes on, then the day closes again with the new figures.
+    final s2 = shifts.start(cashier, float: 0, now: at(130));
+    sell(cart, [const PaymentPart(PayMethod.cash, 2000)], minute: 131);
+    shifts.close(cashier, shiftId: s2.id, counted: 2000, now: at(140));
+    final again = day.close(owner, today, now: at(150));
+    expect(again.salesTotal, 4000);
+    expect(day.state(today).closed, isTrue);
+    expect(day.state(today).reopens, hasLength(1));
+    expect(count("SELECT COUNT(*) FROM change_record WHERE entity = 'day_reopen'"), 1);
+    expect(count("SELECT COUNT(*) FROM audit_log WHERE action = 'day_reopen'"), 1);
+
+    // Only the newest closed day may be reopened.
+    final tomorrow = now.add(const Duration(days: 1, hours: 12));
+    day.close(owner, dayOf(tomorrow), now: tomorrow);
+    expect(day.lastClosed(), dayOf(tomorrow));
+    expect(() => day.reopen(owner, today, reason: 'Too late for this one', now: tomorrow), throwsA(isA<ShiftRefused>()));
+  });
 }

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/returns.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import 'return_sheet.dart';
+import 'void_dialog.dart';
 
 /// One saved sale: what was sold, how it was paid, what came back, with a reprint and a return.
 Future<void> showSaleDetail(BuildContext context, String saleId) =>
@@ -47,6 +49,13 @@ class SaleDetail extends ConsumerWidget {
         width: 720,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Sold by ${r.cashier} · ${r.customer ?? 'Walk-in customer'}', style: quiet),
+          for (final v in db.select('SELECT v.reason, u.name, a.name AS approver FROM sale_void v JOIN app_user u ON u.id = v.user_id '
+              'LEFT JOIN app_user a ON a.id = v.approver_id WHERE v.sale_id = ?', [saleId]))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('Voided by ${v['name']}${v['approver'] == null ? '' : ', approved by ${v['approver']}'}: ${v['reason']}',
+                  style: const TextStyle(fontSize: 15, color: Palette.bad)),
+            ),
           const SizedBox(height: 12),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 280),
@@ -97,6 +106,23 @@ class SaleDetail extends ConsumerWidget {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
         OutlinedButton.icon(onPressed: reprint, icon: const Icon(Icons.print_outlined), label: const Text('Print a copy')),
+        if (session.can('refund') && Returns.whyNoVoid(sale, dayOf(ref.read(clockProvider)())) == null)
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: Palette.bad),
+            onPressed: () async {
+              final number = await showVoidDialog(context, saleId);
+              if (number == null) return;
+              final settings = ref.read(settingsProvider);
+              final o = await ref.read(printJobsProvider).creditNote(
+                  db.select('SELECT return_id FROM sale_void WHERE sale_id = ?', [saleId]).first['return_id']! as String,
+                  print: settings.printReceipt, drawer: settings.openDrawer);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sale voided with $number. ${o.message}')));
+              }
+            },
+            icon: const Icon(Icons.block),
+            label: const Text('Void'),
+          ),
         if (session.can('refund') && sale.anythingLeft)
           FilledButton.icon(
             onPressed: () => showReturnSheet(context, saleId),

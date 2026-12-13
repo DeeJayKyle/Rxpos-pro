@@ -17,6 +17,9 @@ const returnReasons = [
   'Other',
 ];
 
+/// The reason on the credit note of a voided sale. It is not offered for ordinary returns.
+const voidReason = 'Sale voided';
+
 class ReturnableLine {
   const ReturnableLine({
     required this.saleLineId,
@@ -267,9 +270,11 @@ class Returns {
     String? approverId,
     String? approverPin,
     DateTime? now,
+    bool asVoid = false,
+    String? approvedBy, // a manager whose PIN the caller has just checked (a void)
   }) {
     if (!session.can('refund')) throw ReturnRefused('Your role may not take back items. Ask a manager.');
-    if (!returnReasons.contains(reason)) throw ReturnRefused('Choose why it is coming back');
+    if (!(asVoid ? reason == voidReason : returnReasons.contains(reason))) throw ReturnRefused('Choose why it is coming back');
     final n = note.trim();
     if (reason == 'Other' && n.isEmpty) throw ReturnRefused('Say why in the note');
     if (n.length > 200) throw ReturnRefused('Keep the note under 200 characters');
@@ -278,9 +283,9 @@ class Returns {
     final day = dayOf(t);
 
     // A manager's PIN is checked first, on its own, so wrong tries count even when the return is not saved.
-    String? approver;
+    String? approver = approvedBy;
     final before = SaleForReturn.load(db, saleId);
-    if (before != null && needsApproval(figureReturn(before, qty), session, settings)) {
+    if (approver == null && before != null && needsApproval(figureReturn(before, qty), session, settings)) {
       final f = figureReturn(before, qty);
       if (approverId == null || approverPin == null || approverPin.isEmpty) {
         throw ReturnRefused('UGX ${shillings(f.moneyBack)} back needs a manager: choose them and enter their PIN');
@@ -376,6 +381,85 @@ class Returns {
           entityId: id,
           now: t);
       return SavedReturn(id, number, f);
+    });
+  }
+
+  /// Whether [sale] can still be voided today: made today, nothing returned yet, not voided.
+  static String? whyNoVoid(SaleForReturn sale, String today) {
+    if (sale.voided) return 'This sale was already voided';
+    if (sale.day != today) return 'Only today\'s sales can be voided. Take items back as a return instead.';
+    if (sale.earlier.isNotEmpty) return 'Part of this sale has come back already. Take the rest back as a return.';
+    return null;
+  }
+
+  /// Voids a whole sale made today: everything goes back to the shelf and every shilling back the way it was paid, as one
+  /// credit note, and the void row says why. Someone without the approve permission needs a manager's PIN.
+  SavedReturn voidSale({
+    required String saleId,
+    required String reason,
+    required Session session,
+    required Settings settings,
+    String? approverId,
+    String? approverPin,
+    DateTime? now,
+  }) {
+    if (!session.can('refund')) throw ReturnRefused('Your role may not void sales. Ask a manager.');
+    final why = reason.trim();
+    if (why.length < 3) throw ReturnRefused('Say why the sale is being voided');
+    if (why.length > 200) throw ReturnRefused('Keep the reason under 200 characters');
+    final t = now ?? DateTime.now();
+    final before = SaleForReturn.load(db, saleId);
+    if (before == null) throw ReturnRefused('That sale was not found');
+    final no = whyNoVoid(before, dayOf(t));
+    if (no != null) throw ReturnRefused(no);
+    String? approver;
+    if (!session.can('approve')) {
+      if (approverId == null || approverPin == null || approverPin.isEmpty) {
+        throw ReturnRefused('A void needs a manager: choose them and enter their PIN');
+      }
+      if (!approvers(session.userId).any((p) => p.id == approverId)) throw ReturnRefused('That person may not approve voids');
+      final check = People(db).check(approverId, approverPin, now: t);
+      if (check is! PinOk) {
+        final name = People(db).byId(approverId)?.name ?? '';
+        throw ReturnRefused(check is PinLocked ? '$name is locked out after wrong PINs' : 'That PIN is not right for $name');
+      }
+      approver = approverId;
+    }
+    return db.transaction(() {
+      final sale = SaleForReturn.load(db, saleId)!;
+      final again = whyNoVoid(sale, dayOf(t));
+      if (again != null) throw ReturnRefused(again);
+      final saved = save(
+        saleId: saleId,
+        qty: {for (final l in sale.lines) if (l.left > 0) l.saleLineId: l.left},
+        reason: voidReason,
+        note: why,
+        session: session,
+        settings: settings,
+        now: t,
+        asVoid: true,
+        approvedBy: approver,
+      );
+      final id = newId();
+      final at = t.millisecondsSinceEpoch;
+      db.execute('INSERT INTO sale_void (id, sale_id, at, day, user_id, reason, return_id, approver_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, saleId, at, dayOf(t), session.userId, why, saved.id, approver]);
+      final rec = newId();
+      db.execute('INSERT INTO change_record (id, at, entity, entity_id, payload) VALUES (?, ?, ?, ?, ?)', [
+        rec, at, 'sale_void', id,
+        jsonEncode({'id': rec, 'at': at, 'till': session.tillCode, 'entity': 'sale_void', 'entityId': id, 'schemaVersion': 1,
+          'data': {'id': id, 'saleId': saleId, 'at': at, 'day': dayOf(t), 'userId': session.userId, 'reason': why,
+            'returnId': saved.id, 'approverId': approver}}),
+      ]);
+      audit(db,
+          userId: session.userId,
+          action: 'void',
+          summary: 'Sale ${sale.number} voided with ${saved.number}: $why'
+              '${approver == null ? '' : ', approved by ${People(db).byId(approver)?.name ?? ''}'}',
+          entity: 'sale',
+          entityId: saleId,
+          now: t);
+      return saved;
     });
   }
 

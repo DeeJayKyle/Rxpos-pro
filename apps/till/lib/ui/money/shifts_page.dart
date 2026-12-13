@@ -288,10 +288,64 @@ class _Days extends ConsumerWidget {
     }
   }
 
+  Future<void> _reopen(BuildContext context, WidgetRef ref, DayState d) async {
+    final reason = TextEditingController();
+    String? problem;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text('Reopen ${_dayName(d.day)}?'),
+          content: SizedBox(
+            width: 440,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Sales, returns and stock changes can be saved on this day again until it is closed again. '
+                  'The figures it was closed with are kept, and the reason goes in the audit log.',
+                  style: TextStyle(fontSize: 15, height: 1.4)),
+              const SizedBox(height: 14),
+              TextField(
+                controller: reason,
+                autofocus: true,
+                maxLength: 200,
+                onChanged: (_) => set(() {}),
+                decoration: InputDecoration(labelText: 'Why', hintText: 'For example: closed before the last customer paid',
+                    isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+              ),
+              if (problem != null) Text(problem!, style: const TextStyle(fontSize: 15, color: Palette.bad)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Keep it closed')),
+            FilledButton(
+              onPressed: reason.text.trim().length < 3
+                  ? null
+                  : () {
+                      try {
+                        DayClose(ref.read(databaseProvider))
+                            .reopen(ref.read(sessionProvider), d.day, reason: reason.text, now: ref.read(clockProvider)());
+                        ref.read(dataVersionProvider.notifier).bump();
+                        Navigator.pop(c);
+                        notify(context, '${_dayName(d.day)} is open again');
+                      } on ShiftRefused catch (e) {
+                        set(() => problem = e.message);
+                      }
+                    },
+              child: const Text('Reopen the day'),
+            ),
+          ],
+        ),
+      ),
+    );
+    reason.dispose();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final today = dayOf(ref.watch(clockProvider)());
-    final days = DayClose(ref.watch(databaseProvider)).recent(today);
+    final dayClose = DayClose(ref.watch(databaseProvider));
+    final days = dayClose.recent(today);
+    final lastClosed = dayClose.lastClosed();
+    final mayReopen = ref.watch(sessionProvider).can('day_reopen');
     final time = DateFormat('HH:mm');
     return Panel(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
@@ -312,11 +366,14 @@ class _Days extends ConsumerWidget {
                       Text(d.day == today ? 'Today' : _dayName(d.day), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
                       Text(
                         '${d.snapshot.salesCount} ${d.snapshot.salesCount == 1 ? 'sale' : 'sales'} · UGX ${shillings(d.snapshot.net)}'
-                        '${d.closed ? ' · closed ${time.format(d.closedAt!)}${d.closedBy == null ? '' : ' by ${d.closedBy}'}' : ''}',
+                        '${d.closed ? ' · closed ${time.format(d.closedAt!)}${d.closedBy == null ? '' : ' by ${d.closedBy}'}' : ''}'
+                        '${!d.closed && d.reopens.isNotEmpty ? ' · reopened by ${d.reopens.last.by}' : ''}',
                         style: const TextStyle(fontSize: 13.5, color: Palette.quiet),
                       ),
                     ]),
                   ),
+                  if (d.closed && mayReopen && d.day == lastClosed)
+                    TextButton(onPressed: () => _reopen(context, ref, d), child: const Text('Reopen')),
                   if (d.closed)
                     IconButton(
                       tooltip: 'Print the day report',
