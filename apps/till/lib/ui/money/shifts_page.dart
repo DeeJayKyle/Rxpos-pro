@@ -112,9 +112,14 @@ class _OpenShift extends ConsumerWidget {
         Row(children: [
           Container(width: 10, height: 10, decoration: const BoxDecoration(color: Palette.good, shape: BoxShape.circle)),
           const SizedBox(width: 10),
-          Text('Shift open since ${time.format(shift.openedAt)} · ${shift.userName} · float UGX ${shillings(shift.float)}',
-              style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
-          const Spacer(),
+          Expanded(
+            child: Text('Shift open since ${time.format(shift.openedAt)} · ${shift.userName} · float UGX ${shillings(shift.float)}',
+                overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        // The buttons sit on their own line so the title never pushes them off a narrow screen.
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           SizedBox(width: 130, child: TillButton(label: 'Pay cash in', onPressed: () => showCashMove(context, paidIn: true))),
           const SizedBox(width: 8),
           SizedBox(width: 140, child: TillButton(label: 'Pay cash out', onPressed: () => showCashMove(context, paidIn: false))),
