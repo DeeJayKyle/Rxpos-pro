@@ -25,6 +25,7 @@ class Session {
     required this.role,
     required this.maxDiscountPct,
     this.permissions = const {},
+    this.modulesOff = const {},
   });
 
   final String branchId;
@@ -36,6 +37,7 @@ class Session {
   final String role;
   final int maxDiscountPct;
   final Set<String> permissions;
+  final Set<String> modulesOff; // pages the administrator turned off for the whole pharmacy
 
   bool can(String permission) => role == 'owner' || permissions.contains(permission);
   bool get isAdmin => can('settings');
@@ -56,6 +58,7 @@ class Session {
       role: role,
       maxDiscountPct: u['max_discount_pct']! as int,
       permissions: permissionsOf(db, role),
+      modulesOff: {for (final m in (db.setting('modules.off') as List<Object?>?) ?? const []) m.toString()},
     );
   }
 }

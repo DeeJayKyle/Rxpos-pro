@@ -146,6 +146,18 @@ void main() {
       expect(mayOpen(changed, 'sales.history'), isFalse);
     });
 
+    test('a page the administrator turned off is gone for everyone, and can come back', () {
+      db.setSetting('modules.off', ['money.expenses', 'sell.quotes', 'sell.till']);
+      final boss = Session.forUser(db, owner);
+      final ids = visibleSections(boss).expand((s) => s.pages).map((p) => p.id).toSet();
+      expect(ids, isNot(contains('money.expenses')));
+      expect(ids, isNot(contains('sell.quotes')));
+      expect(ids, contains('sell.till'), reason: 'the till cannot be turned off');
+      expect(mayOpen(boss, 'money.expenses'), isFalse);
+      db.setSetting('modules.off', <String>[]);
+      expect(mayOpen(Session.forUser(db, owner), 'money.expenses'), isTrue);
+    });
+
     test('every change to people is in the audit log', () {
       final id = people.save(name: 'Juma', role: 'pharmacist', maxDiscountPct: 5, active: true, byUserId: owner);
       people.setPin(id, '2580', byUserId: owner);

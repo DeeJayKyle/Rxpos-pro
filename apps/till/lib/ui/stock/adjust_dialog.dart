@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../data/stock.dart';
+import '../../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/table.dart';
+
+/// Takes stock off, or puts it back, for the batches of one medicine, with a reason.
+Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) async {
+  final db = ref.read(databaseProvider);
+  final meds = Medicines(db);
+  final p = meds.byId(productId);
+  if (p == null) return;
+  final batches = meds.batches(productId);
+  final fields = {for (final b in batches) b.id: TextEditingController()};
+  final note = TextEditingController();
+  var reason = 'Damaged';
+  var takeOff = true;
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => SaveDialog(
+        title: 'Adjust ${p.name}',
+        saveLabel: 'Save adjustment',
+        onSave: () {
+          final lines = <AdjustLine>[];
+          for (final b in batches) {
+            final t = fields[b.id]!.text.trim();
+            if (t.isEmpty) continue;
+            final n = int.tryParse(t);
+            if (n == null || n < 0) return 'Enter whole numbers';
+            if (n > 0) lines.add(AdjustLine(b.id, takeOff ? -n : n));
+          }
+          try {
+            StockControl(db).adjust(ref.read(sessionProvider), reason: reason, lines: lines, note: note.text, now: ref.read(clockProvider)());
+            ref.read(dataVersionProvider.notifier).bump();
+            return null;
+          } on StockRefused catch (e) {
+            return e.message;
+          }
+        },
+        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SegmentedButton<bool>(
+            segments: const [ButtonSegment(value: true, label: Text('Take off')), ButtonSegment(value: false, label: Text('Put back'))],
+            selected: {takeOff},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => set(() => takeOff = s.first),
+          ),
+          const SizedBox(height: 14),
+          for (final b in batches)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                      '${b.batchNo.isEmpty ? 'No number' : b.batchNo} · '
+                      '${b.expiry == null ? 'no expiry' : DateFormat('MMM yyyy').format(DateTime.parse(b.expiry!))} · ${b.qty} ${p.unit}',
+                      style: const TextStyle(fontSize: 15.5)),
+                ),
+                SizedBox(width: 110, child: Field('How many', fields[b.id]!, digits: true)),
+              ]),
+            ),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<String>(
+            initialValue: reason,
+            decoration: InputDecoration(labelText: 'Reason', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+            items: [for (final r in adjustReasons) DropdownMenuItem(value: r, child: Text(r))],
+            onChanged: (v) => set(() => reason = v ?? reason),
+          ),
+          const SizedBox(height: 12),
+          Field('Note', note, hint: 'What happened'),
+          const Text('The adjustment is kept for good, with your name, in the stock card and the audit log.',
+              style: TextStyle(fontSize: 14, color: Palette.quiet)),
+        ]),
+      ),
+    ),
+  );
+  for (final f in fields.values) {
+    f.dispose();
+  }
+  note.dispose();
+  if (saved == true && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Stock of ${p.name} adjusted')));
+  }
+}

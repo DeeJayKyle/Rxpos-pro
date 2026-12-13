@@ -5,12 +5,10 @@ import 'package:rxpos_pro/core/clock.dart';
 import 'package:rxpos_pro/core/money.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
-import 'package:rxpos_pro/data/people.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/data/shifts.dart';
 import 'package:rxpos_pro/data/stock.dart';
-import 'package:rxpos_pro/print/receipt.dart';
 import 'package:rxpos_pro/state/cart.dart';
 
 void main() {
@@ -94,7 +92,7 @@ void main() {
       final para = find('Paracetamol 500 mg');
       Sales(db).complete(
           cart: const Cart().add(para, 7),
-          tender: const Tender(7000, [PaymentPart(PayMethod.cash, 7000)]),
+          tender: Tender(7000, [PaymentPart(PayMethod.cash, 7000)]),
           session: cashier,
           settings: settings,
           now: at(5));
@@ -265,7 +263,7 @@ void main() {
       // A sale of 5 from the same batch after it was counted.
       Sales(db).complete(
           cart: const Cart().add(para, 5),
-          tender: const Tender(5000, [PaymentPart(PayMethod.cash, 5000)]),
+          tender: Tender(5000, [PaymentPart(PayMethod.cash, 5000)]),
           session: cashier,
           settings: settings,
           now: at(3));

@@ -1,0 +1,207 @@
+import 'database.dart';
+
+/// Sales, returns, cost and profit for a stretch of days. Prices include VAT, so profit is worked out on the figures
+/// without VAT; cost comes from the batches the stock actually left, not from today's cost.
+class Totals {
+  const Totals({
+    required this.sales,
+    required this.salesValue,
+    required this.salesVat,
+    required this.discounts,
+    required this.returns,
+    required this.returnsValue,
+    required this.returnsVat,
+    required this.cost,
+  });
+  final int sales;
+  final int salesValue;
+  final int salesVat;
+  final int discounts;
+  final int returns;
+  final int returnsValue;
+  final int returnsVat;
+  final int cost; // of goods sold, less the cost of goods returned
+  int get net => salesValue - returnsValue;
+  int get netWithoutVat => salesValue - salesVat - (returnsValue - returnsVat);
+  int get profit => netWithoutVat - cost;
+  double get marginPct => netWithoutVat == 0 ? 0 : profit * 100 / netWithoutVat;
+  int get average => sales == 0 ? 0 : (salesValue / sales).round();
+}
+
+class DayLine {
+  const DayLine(this.day, this.sales, this.net, this.profit);
+  final String day;
+  final int sales;
+  final int net;
+  final int profit;
+}
+
+class ItemLine {
+  const ItemLine(this.productId, this.name, this.unit, this.qty, this.net, this.cost);
+  final String productId;
+  final String name;
+  final String unit;
+  final int qty;
+  final int net; // without VAT, after returns
+  final int cost;
+  int get profit => net - cost;
+  double get marginPct => net == 0 ? 0 : profit * 100 / net;
+}
+
+class PersonLine {
+  const PersonLine(this.name, this.sales, this.net, this.discounts);
+  final String name;
+  final int sales;
+  final int net;
+  final int discounts;
+}
+
+class MovementLine {
+  const MovementLine(this.kind, this.units, this.value);
+  final String kind;
+  final int units;
+  final int value; // at batch cost
+}
+
+class Reports {
+  Reports(this.db);
+  final AppDatabase db;
+
+  int _one(String sql, List<Object?> args) => (db.select(sql, args).first.values.first as int?) ?? 0;
+
+  Totals totals({required String from, required String to}) {
+    final s = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS v, COALESCE(SUM(vat), 0) AS t, COALESCE(SUM(discount), 0) AS d '
+        'FROM sale WHERE day >= ? AND day <= ?', [from, to]).first;
+    final r = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS v, COALESCE(SUM(vat), 0) AS t FROM sale_return '
+        'WHERE day >= ? AND day <= ?', [from, to]).first;
+    final cost = _one('''
+      SELECT COALESCE(SUM(-m.qty * b.cost), 0) FROM stock_movement m JOIN batch b ON b.id = m.batch_id
+      WHERE m.kind IN ('sale', 'sale_return') AND m.day >= ? AND m.day <= ?''', [from, to]);
+    return Totals(
+      sales: s['n']! as int, salesValue: s['v']! as int, salesVat: s['t']! as int, discounts: s['d']! as int,
+      returns: r['n']! as int, returnsValue: r['v']! as int, returnsVat: r['t']! as int, cost: cost,
+    );
+  }
+
+  /// One line per day that had sales or returns, oldest first.
+  List<DayLine> byDay({required String from, required String to}) {
+    final rows = db.select('''
+      WITH d AS (
+        SELECT day, COUNT(*) AS n, SUM(total - vat) AS v FROM sale WHERE day >= ?1 AND day <= ?2 GROUP BY day),
+      r AS (
+        SELECT day, SUM(amount - vat) AS v FROM sale_return WHERE day >= ?1 AND day <= ?2 GROUP BY day),
+      c AS (
+        SELECT m.day, SUM(-m.qty * b.cost) AS v FROM stock_movement m JOIN batch b ON b.id = m.batch_id
+        WHERE m.kind IN ('sale', 'sale_return') AND m.day >= ?1 AND m.day <= ?2 GROUP BY m.day),
+      days AS (SELECT day FROM d UNION SELECT day FROM r)
+      SELECT days.day, COALESCE(d.n, 0) AS n, COALESCE(d.v, 0) - COALESCE(r.v, 0) AS net, COALESCE(c.v, 0) AS cost
+      FROM days LEFT JOIN d ON d.day = days.day LEFT JOIN r ON r.day = days.day LEFT JOIN c ON c.day = days.day
+      ORDER BY days.day''', [from, to]);
+    return [
+      for (final r in rows) DayLine(r['day']! as String, r['n']! as int, r['net']! as int, (r['net']! as int) - (r['cost']! as int)),
+    ];
+  }
+
+  /// Medicines by what they brought in, after returns, with the cost of the batches they left.
+  List<ItemLine> byItem({required String from, required String to, int limit = 500}) {
+    final rows = db.select('''
+      WITH sold AS (
+        SELECT l.product_id, SUM(l.qty) AS qty, SUM(l.total - l.vat) AS v FROM sale_line l JOIN sale s ON s.id = l.sale_id
+        WHERE s.day >= ?1 AND s.day <= ?2 GROUP BY l.product_id),
+      back AS (
+        SELECT l.product_id, SUM(rl.qty) AS qty, SUM(rl.amount - rl.vat) AS v FROM return_line rl
+        JOIN sale_return r ON r.id = rl.return_id JOIN sale_line l ON l.id = rl.sale_line_id
+        WHERE r.day >= ?1 AND r.day <= ?2 GROUP BY l.product_id),
+      cost AS (
+        SELECT m.product_id, SUM(-m.qty * b.cost) AS v FROM stock_movement m JOIN batch b ON b.id = m.batch_id
+        WHERE m.kind IN ('sale', 'sale_return') AND m.day >= ?1 AND m.day <= ?2 GROUP BY m.product_id),
+      ids AS (SELECT product_id FROM sold UNION SELECT product_id FROM back)
+      SELECT p.id, p.name, p.unit, COALESCE(sold.qty, 0) - COALESCE(back.qty, 0) AS qty,
+        COALESCE(sold.v, 0) - COALESCE(back.v, 0) AS net, COALESCE(cost.v, 0) AS cost
+      FROM ids JOIN product p ON p.id = ids.product_id LEFT JOIN sold ON sold.product_id = p.id
+      LEFT JOIN back ON back.product_id = p.id LEFT JOIN cost ON cost.product_id = p.id
+      ORDER BY net DESC, p.name LIMIT ?3''', [from, to, limit]);
+    return [
+      for (final r in rows)
+        ItemLine(r['id']! as String, r['name']! as String, r['unit']! as String, r['qty']! as int, r['net']! as int, r['cost']! as int),
+    ];
+  }
+
+  List<PersonLine> byPerson({required String from, required String to}) => [
+        for (final r in db.select('''
+          SELECT u.name, COUNT(*) AS n, SUM(s.total) AS v, SUM(s.discount) AS d FROM sale s JOIN app_user u ON u.id = s.user_id
+          WHERE s.day >= ? AND s.day <= ? GROUP BY u.id ORDER BY v DESC''', [from, to]))
+          PersonLine(r['name']! as String, r['n']! as int, r['v']! as int, r['d']! as int),
+      ];
+
+  /// Money taken by method, less money given back by the same method.
+  Map<String, int> byMethod({required String from, required String to}) {
+    final out = <String, int>{};
+    for (final r in db.select('SELECT p.method, SUM(p.amount) AS v FROM payment p JOIN sale s ON s.id = p.sale_id '
+        'WHERE s.day >= ? AND s.day <= ? GROUP BY p.method', [from, to])) {
+      out[r['method']! as String] = r['v']! as int;
+    }
+    for (final r in db.select('SELECT p.method, SUM(p.amount) AS v FROM refund_payment p JOIN sale_return r ON r.id = p.return_id '
+        'WHERE r.day >= ? AND r.day <= ? GROUP BY p.method', [from, to])) {
+      final m = r['method']! as String;
+      out[m] = (out[m] ?? 0) - (r['v']! as int);
+    }
+    return out;
+  }
+
+  /// Sales per hour of the day, for seeing the busy times.
+  List<int> byHour({required String from, required String to}) {
+    final out = List<int>.filled(24, 0);
+    for (final r in db.select('SELECT at FROM sale WHERE day >= ? AND day <= ?', [from, to])) {
+      out[DateTime.fromMillisecondsSinceEpoch(r['at']! as int).hour]++;
+    }
+    return out;
+  }
+
+  /// Every kind of stock movement between two days, in units and at cost.
+  List<MovementLine> movements({required String from, required String to}) => [
+        for (final r in db.select('''
+          SELECT m.kind, SUM(m.qty) AS u, SUM(m.qty * b.cost) AS v FROM stock_movement m JOIN batch b ON b.id = m.batch_id
+          WHERE m.day >= ? AND m.day <= ? GROUP BY m.kind ORDER BY m.kind''', [from, to]))
+          MovementLine(r['kind']! as String, r['u']! as int, r['v']! as int),
+      ];
+
+  /// What the stock was worth at cost at the end of [day], worked back from the movements.
+  int stockValueOn(String day) =>
+      _one('SELECT COALESCE(SUM(m.qty * b.cost), 0) FROM stock_movement m JOIN batch b ON b.id = m.batch_id WHERE m.day <= ?', [day]);
+
+  /// Stock value by category, at cost and at retail price, for what is on hand now.
+  List<(String category, int cost, int retail, int lines)> stockByCategory() => [
+        for (final r in db.select('''
+          SELECT CASE WHEN p.category = '' THEN 'No category' ELSE p.category END AS c, SUM(b.qty * b.cost) AS cost,
+            SUM(b.qty * p.retail_price) AS retail, COUNT(DISTINCT p.id) AS n
+          FROM batch b JOIN product p ON p.id = b.product_id WHERE b.qty > 0 GROUP BY c ORDER BY cost DESC'''))
+          (r['c']! as String, r['cost']! as int, r['retail']! as int, r['n']! as int),
+      ];
+
+  /// Medicines with stock that have not sold in [days] days, most money tied up first.
+  List<(String name, int qty, int value, String? lastSold)> slowMovers({required String today, int days = 90, int limit = 50}) {
+    final since = DateTime.parse(today).subtract(Duration(days: days));
+    final from = '${since.year.toString().padLeft(4, '0')}-${since.month.toString().padLeft(2, '0')}-${since.day.toString().padLeft(2, '0')}';
+    return [
+      for (final r in db.select('''
+        SELECT p.name, SUM(b.qty) AS qty, SUM(b.qty * b.cost) AS v,
+          (SELECT MAX(day) FROM stock_movement WHERE product_id = p.id AND kind = 'sale') AS last
+        FROM product p JOIN batch b ON b.product_id = p.id WHERE b.qty > 0 GROUP BY p.id
+        HAVING last IS NULL OR last < ? ORDER BY v DESC LIMIT ?''', [from, limit]))
+        (r['name']! as String, r['qty']! as int, r['v']! as int, r['last'] as String?),
+    ];
+  }
+}
+
+/// Words for a movement kind, shared by the stock card and the reports.
+String movementWords(String kind) => switch (kind) {
+      'receive' => 'Received',
+      'sale' => 'Sold',
+      'sale_return' => 'Returned by customers',
+      'void' => 'Sale voided',
+      'adjust' => 'Adjusted by hand',
+      'expire' => 'Expired, taken off',
+      'count' => 'Stock count',
+      _ => kind,
+    };

@@ -1,0 +1,312 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/clock.dart';
+import '../../core/money.dart';
+import '../../data/stock.dart';
+import '../../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/page_frame.dart';
+import '../widgets/table.dart';
+import 'adjust_dialog.dart';
+
+/// Stock > Medicines and prices: every medicine with its stock, prices and batches. One click shows its batches and
+/// stock card; editing is a dialog, so the list never moves under the person.
+class MedicinesPage extends ConsumerStatefulWidget {
+  const MedicinesPage({super.key});
+  @override
+  ConsumerState<MedicinesPage> createState() => _MedicinesPageState();
+}
+
+class _MedicinesPageState extends ConsumerState<MedicinesPage> {
+  final _search = TextEditingController();
+  String _filter = 'all';
+  String? _picked;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _edit(ProductRow? p) async {
+    final saved = await editMedicine(context, ref, p);
+    if (saved != null) setState(() => _picked = saved);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(dataVersionProvider);
+    final meds = Medicines(ref.watch(databaseProvider));
+    final session = ref.watch(sessionProvider);
+    final rows = meds.list(query: _search.text, filter: _filter);
+    final today = dayOf(ref.watch(clockProvider)());
+    final picked = _picked == null ? null : meds.byId(_picked!);
+    final (cost, retail, _) = meds.stockValue();
+    final canEdit = session.can('stock_edit');
+    return PageFrame(
+      title: 'Medicines and prices',
+      trailing: Row(children: [
+        Text('Stock at cost UGX ${shillings(cost)} · at price UGX ${shillings(retail)}', style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+        const SizedBox(width: 20),
+        if (canEdit) FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('Add a medicine')),
+      ]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          SearchBox(controller: _search, hint: 'Name, generic or barcode', autofocus: true, onChanged: (_) => setState(() {})),
+          const SizedBox(width: 16),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'all', label: Text('All')),
+              ButtonSegment(value: 'low', label: Text('Low')),
+              ButtonSegment(value: 'out', label: Text('Out of stock')),
+              ButtonSegment(value: 'inactive', label: Text('Turned off')),
+            ],
+            selected: {_filter},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => setState(() => _filter = s.first),
+          ),
+          const Spacer(),
+          Text('${rows.length} medicines', style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+        ]),
+        const SizedBox(height: 12),
+        Expanded(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: RowList<ProductRow>(
+                cols: const [
+                  Col('Medicine', flex: 3),
+                  Col('Shelf', width: 70),
+                  Col('In stock', width: 110, right: true),
+                  Col('Price', width: 90, right: true),
+                  Col('Cost', width: 80, right: true),
+                  Col('Next expiry', width: 120, right: true),
+                  Col('', width: 120, right: true),
+                ],
+                rows: rows,
+                selected: (p) => p.id == _picked,
+                onTap: (p) => setState(() => _picked = _picked == p.id ? null : p.id),
+                empty: _search.text.isEmpty ? 'No medicines here' : 'No medicine matches "${_search.text}"',
+                cells: (p) => [
+                  Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    cellText(p.name, style: strongCell),
+                    if (p.generic.isNotEmpty || p.form.isNotEmpty)
+                      cellText([p.form, p.generic].where((s) => s.isNotEmpty).join(' · '), style: quietCell),
+                  ]),
+                  cellText(p.shelf),
+                  cellText('${p.stock} ${p.unit}', right: true, style: TextStyle(fontSize: 15.5, color: p.stock <= 0 ? Palette.bad : Palette.ink)),
+                  cellText(shillings(p.retailPrice), right: true),
+                  cellText(p.cost == 0 ? '' : shillings(p.cost), right: true, style: quietCell),
+                  cellText(p.nextExpiry == null ? '' : _month(p.nextExpiry!), right: true,
+                      style: TextStyle(fontSize: 15.5, color: p.nextExpiry != null && p.nextExpiry!.compareTo(today) < 0 ? Palette.bad : Palette.ink)),
+                  Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
+                    if (p.controlled) const Tag('CD', colour: Palette.bad) else if (p.rxOnly) const Tag('Rx', colour: Palette.accent),
+                    if (p.active && p.stock <= 0) const Tag('Out', colour: Palette.bad) else if (p.low) const Tag('Low', colour: Palette.amber),
+                  ]),
+                ],
+              ),
+            ),
+            SidePanel(
+              open: picked != null,
+              width: 470,
+              child: picked == null ? const SizedBox() : _Detail(p: picked, onEdit: canEdit ? () => _edit(picked) : null, onClose: () => setState(() => _picked = null)),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+String _month(String day) => DateFormat('MMM yyyy').format(DateTime.parse(day));
+
+class _Detail extends ConsumerWidget {
+  const _Detail({required this.p, required this.onEdit, required this.onClose});
+  final ProductRow p;
+  final VoidCallback? onEdit;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final meds = Medicines(ref.watch(databaseProvider));
+    final batches = meds.batches(p.id);
+    final card = meds.card(p.id, limit: 60);
+    final today = dayOf(ref.watch(clockProvider)());
+    final canAdjust = ref.watch(sessionProvider).can('stock_edit');
+    final date = DateFormat('d MMM HH:mm');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
+        IconButton(tooltip: 'Close', onPressed: onClose, icon: const Icon(Icons.close)),
+      ]),
+      Text([p.pack, if (p.barcode != null) 'barcode ${p.barcode}', if (p.category.isNotEmpty) p.category].where((s) => s.isNotEmpty).join(' · '),
+          style: quietCell),
+      const SizedBox(height: 14),
+      FigureRow([
+        Figure('In stock', '${p.stock}', note: p.unit),
+        Figure('Price', shillings(p.retailPrice), note: p.wholesalePrice == null ? 'no wholesale' : 'wholesale ${shillings(p.wholesalePrice!)}'),
+        Figure('Margin', p.marginPct == null ? '-' : '${p.marginPct}%', note: p.cost == 0 ? 'no cost yet' : 'cost ${shillings(p.cost)}',
+            tone: (p.marginPct ?? 1) <= 0 ? Palette.bad : null),
+      ]),
+      const SizedBox(height: 14),
+      Row(children: [
+        if (onEdit != null) OutlinedButton.icon(onPressed: onEdit, icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
+        const SizedBox(width: 8),
+        if (canAdjust && batches.isNotEmpty)
+          OutlinedButton.icon(
+              onPressed: () => showAdjust(context, ref, p.id), icon: const Icon(Icons.tune), label: const Text('Adjust stock')),
+      ]),
+      const SizedBox(height: 16),
+      const Text('Batches', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      if (batches.isEmpty) const Text('No stock. Receive a delivery to add a batch.', style: quietCell),
+      for (final b in batches)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            SizedBox(width: 110, child: cellText(b.batchNo.isEmpty ? 'No number' : b.batchNo)),
+            Expanded(
+              child: cellText(b.expiry == null ? 'No expiry' : 'Expires ${_month(b.expiry!)}',
+                  style: TextStyle(fontSize: 15.5, color: b.expiry != null && b.expiry!.compareTo(today) < 0 ? Palette.bad : Palette.ink)),
+            ),
+            SizedBox(width: 70, child: cellText('${b.qty}', right: true, style: strongCell)),
+            SizedBox(width: 90, child: cellText('@ ${shillings(b.cost)}', right: true, style: quietCell)),
+          ]),
+        ),
+      const SizedBox(height: 16),
+      const Text('Stock card', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      Expanded(
+        child: ListView(children: [
+          for (final l in card)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+              child: Row(children: [
+                SizedBox(width: 100, child: cellText(date.format(l.at), style: quietCell)),
+                Expanded(child: cellText(l.document.isEmpty ? l.kindLabel : '${l.kindLabel} ${l.document}')),
+                SizedBox(
+                    width: 60,
+                    child: cellText(l.qty > 0 ? '+${l.qty}' : '${l.qty}', right: true,
+                        style: TextStyle(fontSize: 15.5, color: l.qty > 0 ? Palette.good : Palette.ink))),
+                SizedBox(width: 60, child: cellText('${l.balance}', right: true, style: strongCell)),
+              ]),
+            ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// Adds or edits a medicine. Returns its id when saved.
+Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p) async {
+  final name = TextEditingController(text: p?.name ?? '');
+  final generic = TextEditingController(text: p?.generic ?? '');
+  final pack = TextEditingController(text: p?.pack ?? '');
+  final unit = TextEditingController(text: p?.unit ?? 'strip');
+  final barcode = TextEditingController(text: p?.barcode ?? '');
+  final price = TextEditingController(text: p == null ? '' : '${p.retailPrice}');
+  final wholesale = TextEditingController(text: p?.wholesalePrice == null ? '' : '${p!.wholesalePrice}');
+  final vat = TextEditingController(text: p == null ? '0' : (p.vatRateBp / 100).toStringAsFixed(p.vatRateBp % 100 == 0 ? 0 : 2));
+  final reorder = TextEditingController(text: p == null ? '10' : '${p.reorderLevel}');
+  final shelf = TextEditingController(text: p?.shelf ?? '');
+  final category = TextEditingController(text: p?.category ?? '');
+  var form = p?.form ?? 'Tablets';
+  var rxOnly = p?.rxOnly ?? false;
+  var controlled = p?.controlled ?? false;
+  var active = p?.active ?? true;
+  String? id;
+  await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => SaveDialog(
+        title: p == null ? 'Add a medicine' : 'Edit ${p.name}',
+        width: 640,
+        onSave: () {
+          final retail = amountOf(price.text);
+          if (retail == null) return 'Enter the price';
+          final ws = wholesale.text.trim().isEmpty ? null : amountOf(wholesale.text);
+          if (wholesale.text.trim().isNotEmpty && ws == null) return 'The wholesale price is not a number';
+          final v = double.tryParse(vat.text.trim().isEmpty ? '0' : vat.text.trim());
+          if (v == null) return 'VAT is not a number';
+          final level = int.tryParse(reorder.text.trim().isEmpty ? '0' : reorder.text.trim());
+          if (level == null) return 'The reorder level is not a number';
+          try {
+            id = Medicines(ref.read(databaseProvider)).save(
+                ref.read(sessionProvider),
+                ProductInput(
+                    id: p?.id, name: name.text, generic: generic.text, form: form, pack: pack.text, unit: unit.text,
+                    barcode: barcode.text, retailPrice: retail, wholesalePrice: ws, vatRateBp: (v * 100).round(), reorderLevel: level,
+                    shelf: shelf.text, category: category.text, rxOnly: rxOnly || controlled, controlled: controlled, active: active),
+                now: ref.read(clockProvider)());
+            ref.read(dataVersionProvider.notifier).bump();
+            return null;
+          } on StockRefused catch (e) {
+            return e.message;
+          }
+        },
+        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Field('Name, with strength', name, autofocus: p == null),
+          Row(children: [
+            Expanded(child: Field('Generic name', generic)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: DropdownButtonFormField<String>(
+                  initialValue: productForms.contains(form) ? form : 'Other',
+                  decoration: InputDecoration(labelText: 'Form', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                  items: [for (final f in productForms) DropdownMenuItem(value: f, child: Text(f))],
+                  onChanged: (v) => set(() => form = v ?? form),
+                ),
+              ),
+            ),
+          ]),
+          Row(children: [
+            Expanded(child: Field('Pack, e.g. strip of 10', pack)),
+            const SizedBox(width: 12),
+            SizedBox(width: 140, child: Field('Sold by', unit)),
+            const SizedBox(width: 12),
+            Expanded(child: Field('Barcode', barcode)),
+          ]),
+          Row(children: [
+            Expanded(child: Field('Price, UGX', price, digits: true)),
+            const SizedBox(width: 12),
+            Expanded(child: Field('Wholesale price, UGX', wholesale, digits: true, hint: 'Leave empty for none')),
+            const SizedBox(width: 12),
+            SizedBox(width: 110, child: Field('VAT %', vat, digits: true)),
+          ]),
+          Row(children: [
+            SizedBox(width: 160, child: Field('Reorder at', reorder, digits: true)),
+            const SizedBox(width: 12),
+            SizedBox(width: 140, child: Field('Shelf', shelf)),
+            const SizedBox(width: 12),
+            Expanded(child: Field('Category', category)),
+          ]),
+          Wrap(spacing: 18, children: [
+            _Tick('Prescription only', rxOnly || controlled, controlled ? null : (v) => set(() => rxOnly = v)),
+            _Tick('Controlled drug', controlled, (v) => set(() => controlled = v)),
+            _Tick('On sale', active, (v) => set(() => active = v)),
+          ]),
+        ]),
+      ),
+    ),
+  );
+  for (final t in [name, generic, pack, unit, barcode, price, wholesale, vat, reorder, shelf, category]) {
+    t.dispose();
+  }
+  return id;
+}
+
+class _Tick extends StatelessWidget {
+  const _Tick(this.label, this.value, this.onChanged);
+  final String label;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Checkbox(value: value, onChanged: onChanged == null ? null : (v) => onChanged!(v ?? false)),
+        Text(label, style: TextStyle(fontSize: 15.5, color: onChanged == null ? Palette.faint : Palette.ink)),
+      ]);
+}

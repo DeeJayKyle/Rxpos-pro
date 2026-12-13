@@ -10,7 +10,6 @@ import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/data/shifts.dart';
 import 'package:rxpos_pro/data/stock.dart';
-import 'package:rxpos_pro/print/receipt.dart';
 import 'package:rxpos_pro/state/cart.dart';
 
 void main() {

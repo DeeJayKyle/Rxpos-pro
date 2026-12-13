@@ -4,7 +4,8 @@ import '../data/sales.dart' show Session;
 
 /// One page of the app. Each page is in exactly one section, so nothing appears twice.
 class NavPage {
-  const NavPage(this.id, this.title, {required this.needs, this.key, this.built = false, this.holds = '', this.phase = ''});
+  const NavPage(this.id, this.title,
+      {required this.needs, this.key, this.built = false, this.holds = '', this.phase = '', this.optional = false, this.about = ''});
   final String id;
   final String needs; // the permission a person needs to see this page
   final String title;
@@ -12,6 +13,8 @@ class NavPage {
   final bool built; // working in this build
   final String holds; // what the page will hold, shown until it is built
   final String phase;
+  final bool optional; // the administrator may turn it off
+  final String about; // one line on what it is for, shown on the modules page
 }
 
 class NavSection {
@@ -27,42 +30,36 @@ class NavSection {
 const sections = <NavSection>[
   NavSection('sell', 'Sell', Icons.point_of_sale_outlined, [
     NavPage('sell.till', 'Till', needs: 'sell', key: 'F1', built: true),
-    NavPage('sell.held', 'Held sales', needs: 'sell', built: true),
+    NavPage('sell.held', 'Held sales', needs: 'sell', built: true, optional: true, about: 'Park a sale (F2) and finish it later.'),
     NavPage('sell.returns', 'Returns and refunds', needs: 'refund', built: true),
-    NavPage('sell.quotes', 'Quotations', needs: 'quotes', built: true),
+    NavPage('sell.quotes', 'Quotations', needs: 'quotes', built: true, optional: true, about: 'Price quotations that can be sold later.'),
   ]),
   NavSection('sales', 'Sales and customers', Icons.receipt_long_outlined, short: 'Sales', [
     NavPage('sales.history', 'Sales history', needs: 'sales_view', built: true),
-    NavPage('sales.customers', 'Customers and credit', needs: 'customers',
-        holds: 'Customers, what they owe, payments against credit and statements.', phase: 'Phase 4'),
-    NavPage('sales.prescriptions', 'Prescriptions', needs: 'prescriptions',
-        holds: 'Prescriptions linked to sales, with the prescriber and refills.', phase: 'Phase 4'),
-    NavPage('sales.controlled', 'Controlled-drug register', needs: 'prescriptions',
-        holds: 'The register of controlled medicines sold and received, ready for inspection.', phase: 'Phase 4'),
+    NavPage('sales.customers', 'Customers and credit', needs: 'customers', built: true, optional: true,
+        about: 'Named customers, selling on credit, payments and statements.'),
+    NavPage('sales.prescriptions', 'Prescriptions', needs: 'prescriptions', built: true, optional: true,
+        about: 'The prescription behind each sale of a prescription-only medicine.'),
+    NavPage('sales.controlled', 'Controlled-drug register', needs: 'prescriptions', built: true, optional: true,
+        about: 'The register of controlled medicines, ready for an inspector.'),
   ]),
   NavSection('stock', 'Stock', Icons.inventory_2_outlined, [
-    NavPage('stock.medicines', 'Medicines and prices', needs: 'stock_view',
-        holds: 'Every medicine with its batches, prices, barcode and reorder level.', phase: 'Phase 4'),
-    NavPage('stock.receive', 'Receive a delivery', needs: 'receive',
-        holds: 'Enter a supplier delivery by batch and expiry, so stock goes up the moment it is saved.', phase: 'Phase 4'),
-    NavPage('stock.count', 'Stock count', needs: 'count',
-        holds: 'Count shelves while selling goes on: only the difference is posted.', phase: 'Phase 4'),
-    NavPage('stock.reorder', 'Reorder list', needs: 'stock_view', holds: 'What is running low, ready to send to a supplier.', phase: 'Phase 4'),
-    NavPage('stock.expiry', 'Expiry and labels', needs: 'stock_view',
-        holds: 'What expires soon, taking expired stock off the shelf, and shelf labels.', phase: 'Phase 4'),
+    NavPage('stock.medicines', 'Medicines and prices', needs: 'stock_view', built: true),
+    NavPage('stock.receive', 'Receive a delivery', needs: 'receive', built: true),
+    NavPage('stock.count', 'Stock count', needs: 'count', built: true, optional: true, about: 'Count shelves while selling goes on.'),
+    NavPage('stock.reorder', 'Reorder list', needs: 'stock_view', built: true, optional: true, about: 'What to order, from the rate of sale.'),
+    NavPage('stock.expiry', 'Expiry and adjustments', needs: 'stock_view', built: true),
   ]),
   NavSection('money', 'Money', Icons.payments_outlined, [
     NavPage('money.shifts', 'Shifts and day close', needs: 'shifts', built: true),
-    NavPage('money.expenses', 'Expenses', needs: 'money', holds: 'Money paid out of the drawer or the bank, by category.', phase: 'Phase 4'),
-    NavPage('money.suppliers', 'Suppliers and payments', needs: 'money',
-        holds: 'Suppliers, what is owed to them and the payments made.', phase: 'Phase 4'),
+    NavPage('money.expenses', 'Expenses', needs: 'money', built: true, optional: true, about: 'Money paid out of the drawer or the bank.'),
+    NavPage('money.suppliers', 'Suppliers and payments', needs: 'money', built: true, optional: true,
+        about: 'What is owed to suppliers and the payments made.'),
   ]),
   NavSection('reports', 'Reports', Icons.insert_chart_outlined, [
-    NavPage('reports.dashboard', 'Dashboard', needs: 'reports',
-        holds: "Today's sales, cash, stock warnings and expiring medicines at a glance.", phase: 'Phase 4'),
-    NavPage('reports.sales', 'Sales and profit', needs: 'reports', holds: 'Sales and profit by day, medicine, cashier and payment.', phase: 'Phase 4'),
-    NavPage('reports.stock', 'Stock value and movements', needs: 'reports',
-        holds: 'What the stock is worth and every movement behind each figure.', phase: 'Phase 4'),
+    NavPage('reports.dashboard', 'Dashboard', needs: 'reports', built: true),
+    NavPage('reports.sales', 'Sales and profit', needs: 'reports', built: true),
+    NavPage('reports.stock', 'Stock value and movements', needs: 'reports', built: true),
     NavPage('reports.audit', 'Audit log', needs: 'audit', built: true),
   ]),
   NavSection('settings', 'Settings', Icons.settings_outlined, [
@@ -70,23 +67,27 @@ const sections = <NavSection>[
     NavPage('settings.tills', 'Tills and printers', needs: 'settings', built: true),
     NavPage('settings.receipt', 'Receipt, tax and payments', needs: 'settings', built: true),
     NavPage('settings.cloud', 'Cloud and backups', needs: 'settings', built: true),
-    NavPage('settings.modules', 'Modules on or off', needs: 'settings',
-        holds: 'Turn whole parts of the app on or off, so staff see only what this pharmacy uses.', phase: 'Phase 4'),
+    NavPage('settings.modules', 'Modules on or off', needs: 'settings', built: true),
   ]),
 ];
 
 /// The sections and pages [session] may see. A section with no page left for them is not shown.
 List<NavSection> visibleSections(Session session) => [
       for (final s in sections)
-        if (s.pages.any((p) => session.can(p.needs)))
-          NavSection(s.id, s.title, s.icon, [for (final p in s.pages) if (session.can(p.needs)) p], short: s.short),
+        if (s.pages.any((p) => _shows(session, p)))
+          NavSection(s.id, s.title, s.icon, [for (final p in s.pages) if (_shows(session, p)) p], short: s.short),
     ];
 
-bool mayOpen(Session session, String pageId) => session.can(pageOf(pageId).needs);
+bool _shows(Session session, NavPage p) => session.can(p.needs) && !(p.optional && session.modulesOff.contains(p.id));
+
+bool mayOpen(Session session, String pageId) => _shows(session, pageOf(pageId));
+
+/// The pages an administrator may turn off for the whole pharmacy.
+List<NavPage> get optionalPages => [for (final s in sections) ...s.pages.where((p) => p.optional)];
 
 /// Where a person lands after signing in: the dashboard for those who see reports, the till for everyone else.
 String homePageFor(Session session) {
-  if (session.can('reports')) return 'reports.dashboard';
+  if (mayOpen(session, 'reports.dashboard')) return 'reports.dashboard';
   if (session.can('sell')) return 'sell.till';
   final v = visibleSections(session);
   return v.isEmpty ? 'sell.till' : v.first.pages.first.id;
