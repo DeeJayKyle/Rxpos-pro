@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/app.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/seed.dart';
+import 'package:rxpos_pro/print/printer.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/ui/shell.dart';
 
@@ -23,7 +24,11 @@ void main() {
     addTearDown(db.close);
 
     await tester.pumpWidget(ProviderScope(
-      overrides: [databaseProvider.overrideWithValue(db), clockProvider.overrideWithValue(() => now)],
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => now),
+        printerServiceProvider.overrideWithValue(RecordingPrinterService()),
+      ],
       child: const RxPosApp(),
     ));
     await tester.pump();

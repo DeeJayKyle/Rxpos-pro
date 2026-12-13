@@ -1,0 +1,74 @@
+import '../data/database.dart';
+import 'printer.dart';
+import 'receipt.dart';
+
+/// What happened when the till tried to print or open the drawer, shown on the sale-done screen.
+class PrintOutcome {
+  const PrintOutcome._(this.ok, this.message, {this.noPrinter = false});
+  const PrintOutcome.done(String message) : this._(true, message);
+  const PrintOutcome.failed(String message) : this._(false, message);
+  const PrintOutcome.skipped(String message) : this._(true, message);
+
+  /// Not a fault: this PC simply has no receipt printer yet.
+  static const none = PrintOutcome._(false, 'No receipt printer set up yet', noPrinter: true);
+
+  final bool ok;
+  final String message;
+  final bool noPrinter;
+
+  bool get failed => !ok && !noPrinter;
+}
+
+/// Receipts, reprints, test pages and the cash drawer, all through one printer setup.
+class PrintJobs {
+  PrintJobs(this.db, this.service);
+  final AppDatabase db;
+  final PrinterService service;
+
+  PrinterSetup get setup => PrinterSetup.read(db);
+
+  /// Prints a saved sale. The drawer opens with it when [drawer] is true and the sale took cash.
+  Future<PrintOutcome> sale(String saleId, {bool copy = false, bool print = true, bool drawer = false}) async {
+    final s = setup;
+    final r = ReceiptData.load(db, saleId);
+    if (r == null) return const PrintOutcome.failed('That sale was not found');
+    final cash = r.payments.any((p) => p.method.code == 'cash');
+    final kick = drawer && cash;
+    if (!print && !kick) return const PrintOutcome.skipped('Receipt not printed');
+    if (!s.ready) return PrintOutcome.none;
+    try {
+      if (print) {
+        final lines = layoutReceipt(r, readReceiptStyle(db, width: s.width), copy: copy);
+        for (var i = 0; i < (copy ? 1 : s.copies); i++) {
+          await service.send(s, receiptBytes(lines, cut: s.cut, drawer: kick && i == 0));
+        }
+        return PrintOutcome.done(kick ? 'Receipt printed and drawer opened' : 'Receipt printed on ${s.where}');
+      }
+      await service.send(s, drawerOnlyBytes());
+      return const PrintOutcome.done('Drawer opened');
+    } on PrintFailed catch (e) {
+      return PrintOutcome.failed(e.message);
+    }
+  }
+
+  Future<PrintOutcome> drawer() async {
+    final s = setup;
+    if (!s.ready) return const PrintOutcome.failed('The drawer opens through the receipt printer, which is not set up yet');
+    try {
+      await service.send(s, drawerOnlyBytes());
+      return const PrintOutcome.done('Drawer opened');
+    } on PrintFailed catch (e) {
+      return PrintOutcome.failed(e.message);
+    }
+  }
+
+  Future<PrintOutcome> test(PrinterSetup s) async {
+    if (!s.ready) return const PrintOutcome.failed('Choose a printer first');
+    try {
+      await service.send(s, testPageBytes(s.where, s.width, cut: s.cut));
+      return PrintOutcome.done('Test page sent to ${s.where}');
+    } on PrintFailed catch (e) {
+      return PrintOutcome.failed(e.message);
+    }
+  }
+}

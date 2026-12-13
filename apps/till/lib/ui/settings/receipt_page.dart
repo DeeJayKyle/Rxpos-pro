@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/money.dart';
+import '../../print/receipt.dart';
+import '../../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/forms.dart';
+import '../widgets/page_frame.dart';
+
+/// Settings > Receipt, tax and payments: what the receipt says, with a live preview, and which payments the till takes.
+class ReceiptSettingsPage extends ConsumerStatefulWidget {
+  const ReceiptSettingsPage({super.key});
+  @override
+  ConsumerState<ReceiptSettingsPage> createState() => _ReceiptSettingsPageState();
+}
+
+class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
+  late ReceiptStyle style = readReceiptStyle(ref.read(databaseProvider), width: ref.read(printerSetupProvider).width);
+  late final address = TextEditingController(text: style.address);
+  late final phone = TextEditingController(text: style.phone);
+  late final tin = TextEditingController(text: style.tin);
+  late final footer = TextEditingController(text: style.footer);
+  late bool showCashier = style.showCashier;
+  late Set<String> methods = ref.read(settingsProvider).payMethods.toSet();
+  bool dirty = false;
+
+  @override
+  void dispose() {
+    for (final c in [address, phone, tin, footer]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  ReceiptStyle get _style => ReceiptStyle(
+        width: style.width,
+        address: address.text.trim(),
+        phone: phone.text.trim(),
+        tin: tin.text.trim(),
+        footer: footer.text.trim(),
+        showCashier: showCashier,
+      );
+
+  void _touch() => setState(() => dirty = true);
+
+  void _save() {
+    final db = ref.read(databaseProvider);
+    db.transaction(() {
+      saveReceiptStyle(db, _style);
+      db.setSetting('pay.methods', [for (final m in PayMethod.values) if (methods.contains(m.code)) m.code]);
+    });
+    ref.read(dataVersionProvider.notifier).bump();
+    setState(() => dirty = false);
+    notify(context, 'Saved');
+  }
+
+  ReceiptData _sample() {
+    final s = ref.read(sessionProvider);
+    return ReceiptData(
+      pharmacy: s.pharmacy,
+      branch: s.branch,
+      number: '${s.tillCode}-000123',
+      at: ref.read(clockProvider)(),
+      cashier: s.userName,
+      customer: null,
+      lines: const [
+        ReceiptItem(name: 'Paracetamol 500 mg', unit: 'strip', qty: 2, unitPrice: 1000, discount: 0, total: 2000),
+        ReceiptItem(name: 'Amoxicillin 500 mg', unit: 'strip', qty: 1, unitPrice: 3000, discount: 300, total: 2700),
+      ],
+      subtotal: 4700,
+      discount: 0,
+      vat: 0,
+      total: 4700,
+      payments: const [ReceiptPayment(PayMethod.cash, 4700, 10000, '')],
+      voided: false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = _style;
+    final preview = plainText(layoutReceipt(_sample(), st), st.width);
+    return PageFrame(
+      title: 'Receipt, tax and payments',
+      trailing: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: ListView(children: [
+            FormSection(
+              title: 'On every receipt',
+              note: 'The pharmacy and branch names come from Branches, users and roles.',
+              children: [
+                FormRow(label: 'Address', child: FormText(controller: address, hint: 'Plot 12, Kampala Road', onChanged: (_) => _touch())),
+                FormRow(label: 'Phone', child: FormText(controller: phone, hint: '0772 123456', onChanged: (_) => _touch())),
+                FormRow(label: 'TIN', help: 'Your URA tax number, if you want it shown', child: FormText(controller: tin, onChanged: (_) => _touch())),
+                FormRow(
+                  label: 'Message at the bottom',
+                  child: FormText(controller: footer, maxLines: 3, onChanged: (_) => _touch()),
+                ),
+                FormSwitch(
+                  label: 'Show who served the customer',
+                  value: showCashier,
+                  onChanged: (v) {
+                    showCashier = v;
+                    _touch();
+                  },
+                ),
+              ],
+            ),
+            FormSection(
+              title: 'Payments the till takes',
+              note: 'Cash is always on. Credit needs a customer picked on the sale.',
+              children: [
+                for (final m in PayMethod.values)
+                  FormSwitch(
+                    label: m.label,
+                    value: m == PayMethod.cash || methods.contains(m.code),
+                    onChanged: m == PayMethod.cash
+                        ? null
+                        : (v) {
+                            v ? methods.add(m.code) : methods.remove(m.code);
+                            _touch();
+                          },
+                  ),
+              ],
+            ),
+            const FormSection(
+              title: 'VAT',
+              note: 'Each medicine carries its own VAT rate (most medicines are exempt). Prices already include VAT; '
+                  'the receipt shows how much of the total is VAT.',
+              children: [],
+            ),
+          ]),
+        ),
+        const SizedBox(width: 24),
+        Container(
+          width: st.width == 32 ? 300 : 430,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Palette.rail,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Preview · ${st.width == 32 ? '58 mm' : '80 mm'} paper', style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(14),
+              color: Colors.white,
+              child: Text(preview,
+                  style: const TextStyle(fontFamily: 'Consolas', fontFamilyFallback: ['Courier New', 'monospace'], fontSize: 12.5, height: 1.35)),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}

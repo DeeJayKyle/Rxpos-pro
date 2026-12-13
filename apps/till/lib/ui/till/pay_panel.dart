@@ -59,6 +59,9 @@ class _PayPanelState extends State<PayPanel> {
     super.dispose();
   }
 
+  List<PayMethod> get _methods =>
+      [for (final m in PayMethod.values) if (m == PayMethod.cash || widget.settings.payMethods.contains(m.code)) m];
+
   List<int> get _quick => [_left, ...widget.settings.quickCash].take(5).toList();
 
   int get _committed => parts.fold(0, (a, p) => a + p.tendered);
@@ -102,6 +105,7 @@ class _PayPanelState extends State<PayPanel> {
   }
 
   void _choose(PayMethod m) {
+    if (!_methods.contains(m)) return;
     setState(() {
       method = m;
       amount.text = m == PayMethod.cash ? '' : shillings(_left);
@@ -127,7 +131,7 @@ class _PayPanelState extends State<PayPanel> {
     setState(() {
       parts.add(_current);
       final used = parts.map((p) => p.method).toSet();
-      method = PayMethod.values.firstWhere((m) => !used.contains(m), orElse: () => PayMethod.cash);
+      method = _methods.firstWhere((m) => !used.contains(m), orElse: () => PayMethod.cash);
       amount.text = method == PayMethod.cash ? '' : shillings(_left);
       reference.clear();
     });
@@ -167,9 +171,9 @@ class _PayPanelState extends State<PayPanel> {
         Text('UGX ${shillings(widget.total)}', style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
         const SizedBox(height: 12),
         Row(children: [
-          for (final m in PayMethod.values) ...[
+          for (final m in _methods) ...[
             Expanded(child: TillButton(label: m.label, selected: m == method, height: 48, onPressed: () => _choose(m))),
-            if (m != PayMethod.values.last) const SizedBox(width: 6),
+            if (m != _methods.last) const SizedBox(width: 6),
           ],
         ]),
         const SizedBox(height: 14),

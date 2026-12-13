@@ -132,7 +132,7 @@ EncodableList ListWindowsPrinters() {
 
 // Sends the bytes as they are ("RAW") through the printer's Windows driver. Returns an error a cashier can act on.
 std::string PrintToWindowsPrinter(const std::string& printer, const std::vector<uint8_t>& data) {
-  if (printer.empty()) return "Choose the printer in This device > Receipt printer";
+  if (printer.empty()) return "Choose the printer in Settings > Tills and printers";
   std::wstring name = Wide(printer);
   HANDLE handle = nullptr;
   if (!::OpenPrinterW(name.data(), &handle, nullptr)) {
@@ -166,7 +166,7 @@ std::string PrintToWindowsPrinter(const std::string& printer, const std::vector<
 
 // Sends the bytes to a network receipt printer (usually port 9100), waiting at most a few seconds.
 std::string PrintToNetworkPrinter(const std::string& host, int port, const std::vector<uint8_t>& data) {
-  if (host.empty()) return "Set the printer's IP address in This device > Receipt printer";
+  if (host.empty()) return "Set the printer's IP address in Settings > Tills and printers";
   static std::once_flag started;
   std::call_once(started, [] {
     WSADATA wsa;

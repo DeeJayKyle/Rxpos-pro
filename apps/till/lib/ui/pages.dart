@@ -8,33 +8,14 @@ import '../state/app_state.dart';
 import 'nav.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
-
-class _PageFrame extends StatelessWidget {
-  const _PageFrame({required this.title, required this.child, this.trailing});
-  final String title;
-  final Widget child;
-  final Widget? trailing;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(32, 24, 32, 24),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
-            const Spacer(),
-            ?trailing,
-          ]),
-          const SizedBox(height: 18),
-          Expanded(child: child),
-        ]),
-      );
-}
+import 'widgets/page_frame.dart';
 
 /// A page that is planned but not built yet: says what it will hold and when.
 class PlannedPage extends StatelessWidget {
   const PlannedPage({super.key, required this.page});
   final NavPage page;
   @override
-  Widget build(BuildContext context) => _PageFrame(
+  Widget build(BuildContext context) => PageFrame(
         title: page.title,
         child: Container(
           alignment: Alignment.center,
@@ -59,7 +40,7 @@ class HeldSalesPage extends ConsumerWidget {
     ref.watch(dataVersionProvider);
     final held = ref.watch(salesProvider).held();
     final time = DateFormat('HH:mm');
-    return _PageFrame(
+    return PageFrame(
       title: 'Held sales',
       child: held.isEmpty
           ? const Center(child: Text('No held sales. F2 on the till holds a sale.', style: TextStyle(fontSize: 16, color: Palette.quiet)))
@@ -102,7 +83,7 @@ class SalesHistoryPage extends ConsumerWidget {
     final total = sales.where((s) => !s.voided).fold(0, (a, s) => a + s.total);
     final time = DateFormat('HH:mm');
     const head = TextStyle(fontSize: 15, color: Palette.quiet);
-    return _PageFrame(
+    return PageFrame(
       title: 'Sales history',
       trailing: Text('Today: ${sales.length} ${sales.length == 1 ? 'sale' : 'sales'} · UGX ${shillings(total)}', style: const TextStyle(fontSize: 17)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

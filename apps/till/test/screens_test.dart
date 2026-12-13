@@ -12,6 +12,7 @@ import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/ui/shell.dart';
+import 'package:rxpos_pro/print/printer.dart';
 import 'package:rxpos_pro/ui/till/pay_panel.dart';
 
 import 'support/fonts.dart';
@@ -36,8 +37,17 @@ void main() {
     SampleData.install(db, now: now);
     addTearDown(db.close);
 
+    const PrinterSetup(mode: PrinterMode.windows, name: 'EPSON TM-T20III Receipt').save(db);
+    final printer = RecordingPrinterService(printers: const [
+      InstalledPrinter('EPSON TM-T20III Receipt', likely: true, isDefault: true),
+      InstalledPrinter('Microsoft Print to PDF'),
+    ]);
     await tester.pumpWidget(ProviderScope(
-      overrides: [databaseProvider.overrideWithValue(db), clockProvider.overrideWithValue(() => now)],
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => now),
+        printerServiceProvider.overrideWithValue(printer),
+      ],
       child: const RxPosApp(),
     ));
     await _settle(tester);
@@ -78,6 +88,8 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await _settle(tester);
     expect(find.text('Sale complete'), findsOneWidget);
+    expect(printer.sent, hasLength(1)); // the receipt, with the drawer kick in front
+    expect(find.text('Receipt printed and drawer opened'), findsOneWidget);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/4-sale-done.png'));
 
     // 5. Sales history shows it
@@ -98,5 +110,17 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'cet');
     await _settle(tester);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/6-search.png'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _settle(tester);
+
+    // 7 and 8. Settings, as the owner: printers, then the receipt with its preview
+    final owner = db.select("SELECT id FROM app_user WHERE role = 'owner'").first['id'] as String;
+    container.read(sessionProvider.notifier).switchTo(owner);
+    container.read(pageProvider.notifier).open('settings.tills');
+    await _settle(tester);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/7-printers.png'));
+    container.read(pageProvider.notifier).open('settings.receipt');
+    await _settle(tester);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/8-receipt-settings.png'));
   });
 }

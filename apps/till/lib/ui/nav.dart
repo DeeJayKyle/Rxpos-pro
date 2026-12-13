@@ -69,10 +69,8 @@ const sections = <NavSection>[
   NavSection('settings', 'Settings', Icons.settings_outlined, adminOnly: true, [
     NavPage('settings.people', 'Branches, users and roles',
         holds: 'Branches, staff, PINs, roles and what each role may see and do.', phase: 'Phase 4'),
-    NavPage('settings.tills', 'Tills and printers',
-        holds: 'Till codes, receipt printers, cash drawers and barcode scanners.', phase: 'Phase 2, next part'),
-    NavPage('settings.receipt', 'Receipt, tax and payments',
-        holds: 'What the receipt shows, VAT rates, payment methods and quick cash amounts.', phase: 'Phase 4'),
+    NavPage('settings.tills', 'Tills and printers', built: true),
+    NavPage('settings.receipt', 'Receipt, tax and payments', built: true),
     NavPage('settings.modules', 'Modules on or off',
         holds: 'Turn whole parts of the app on or off, so staff see only what this pharmacy uses.', phase: 'Phase 4'),
   ]),

@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
 import '../../data/sales.dart';
+import '../../print/print_jobs.dart';
+import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'share_receipt.dart';
 
 /// After a sale: the change to give, receipt and drawer, and straight on to the next customer.
-class SaleDonePanel extends StatefulWidget {
+class SaleDonePanel extends ConsumerStatefulWidget {
   const SaleDonePanel({
     super.key,
     required this.sale,
@@ -24,11 +28,14 @@ class SaleDonePanel extends StatefulWidget {
   final void Function([String firstKey]) onNewSale;
 
   @override
-  State<SaleDonePanel> createState() => _SaleDonePanelState();
+  ConsumerState<SaleDonePanel> createState() => _SaleDonePanelState();
 }
 
-class _SaleDonePanelState extends State<SaleDonePanel> {
+class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
   late final FocusNode focus = FocusNode(onKeyEvent: _onKey);
+  bool busy = false;
+  PrintOutcome? outcome;
+  bool copy = false;
 
   @override
   void initState() {
@@ -36,6 +43,42 @@ class _SaleDonePanelState extends State<SaleDonePanel> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) focus.requestFocus();
     });
+    if (widget.print || widget.drawer) _print(print: widget.print, drawer: widget.drawer);
+  }
+
+  Future<void> _print({required bool print, required bool drawer, bool asCopy = false}) async {
+    if (busy) return;
+    setState(() => busy = true);
+    final r = await ref.read(printJobsProvider).sale(widget.sale.id, print: print, drawer: drawer, copy: asCopy);
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      outcome = r;
+      copy = asCopy;
+    });
+  }
+
+  void _reprint() => _print(print: true, drawer: false, asCopy: true);
+
+  void _retry() => _print(print: widget.print, drawer: widget.drawer);
+
+  String get _receiptText {
+    if (busy) return copy ? 'Printing a copy...' : 'Printing the receipt...';
+    final o = outcome;
+    if (o == null) return widget.print ? 'Receipt waiting' : 'No receipt asked for';
+    return o.message;
+  }
+
+  bool get _cash => widget.sale.methods.contains(PayMethod.cash);
+
+  String get _drawerText {
+    if (!widget.drawer) return 'Cash drawer stays closed';
+    if (!_cash) return 'No cash taken, so the drawer stays closed';
+    if (busy && !copy) return 'Opening the drawer...';
+    final o = outcome;
+    if (o != null && o.noPrinter) return 'Cash drawer opens once the printer is set up';
+    if (o == null || copy) return 'Drawer opened with the receipt';
+    return o.ok ? 'Drawer opened' : 'Drawer did not open';
   }
 
   @override
@@ -44,7 +87,10 @@ class _SaleDonePanelState extends State<SaleDonePanel> {
     super.dispose();
   }
 
-  void _later(String what) => notify(context, '$what comes with receipt printers and sharing, in the next part of phase 2.');
+  Future<void> _share(ShareWay way) async {
+    final error = await shareReceipt(ref.read(databaseProvider), widget.sale.id, way);
+    if (error != null && mounted) notify(context, error);
+  }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
@@ -57,15 +103,19 @@ class _SaleDonePanelState extends State<SaleDonePanel> {
     final label = k.keyLabel;
     final ch = e.character ?? (label.length == 1 ? label.toLowerCase() : null);
     if (ch == 'p' || ch == 'P') {
-      _later('Reprinting');
+      _reprint();
       return KeyEventResult.handled;
     }
     if (ch == 'e' || ch == 'E') {
-      _later('Email receipts');
+      _share(ShareWay.email);
       return KeyEventResult.handled;
     }
     if (ch == 'w' || ch == 'W') {
-      _later('WhatsApp receipts');
+      _share(ShareWay.whatsapp);
+      return KeyEventResult.handled;
+    }
+    if ((ch == 'r' || ch == 'R') && outcome != null && outcome!.failed) {
+      _retry();
       return KeyEventResult.handled;
     }
     // Scanning or typing the next item starts the next sale with it.
@@ -145,14 +195,17 @@ class _SaleDonePanelState extends State<SaleDonePanel> {
                 Expanded(
                   child: _StatusCard(
                     icon: Icons.receipt_outlined,
-                    text: widget.print ? 'No receipt printer set up yet' : 'No receipt asked for',
+                    text: _receiptText,
+                    failed: !busy && outcome != null && outcome!.failed && !copy,
+                    action: !busy && outcome != null && outcome!.failed ? ('Retry (R)', _retry) : null,
                   ),
                 ),
                 const SizedBox(width: 24),
                 Expanded(
                   child: _StatusCard(
                     icon: Icons.point_of_sale_outlined,
-                    text: widget.drawer ? 'Cash drawer opens once the printer is set up' : 'Cash drawer stays closed',
+                    text: _drawerText,
+                    failed: _drawerText == 'Drawer did not open',
                   ),
                 ),
               ]),
@@ -160,12 +213,12 @@ class _SaleDonePanelState extends State<SaleDonePanel> {
               const Text('Send the receipt again', style: TextStyle(fontSize: 16, color: Palette.quiet)),
               const SizedBox(height: 10),
               Row(children: [
-                Expanded(child: TillButton(label: 'Reprint (P)', height: 56, fontSize: 17, onPressed: () => _later('Reprinting'))),
+                Expanded(child: TillButton(label: 'Reprint (P)', height: 56, fontSize: 17, onPressed: busy ? null : _reprint)),
                 const SizedBox(width: 24),
-                Expanded(child: TillButton(label: 'Email (E)', height: 56, fontSize: 17, onPressed: () => _later('Email receipts'))),
+                Expanded(child: TillButton(label: 'Email (E)', height: 56, fontSize: 17, onPressed: () => _share(ShareWay.email))),
                 const SizedBox(width: 24),
                 Expanded(
-                    child: TillButton(label: 'WhatsApp (W)', height: 56, fontSize: 17, onPressed: () => _later('WhatsApp receipts'))),
+                    child: TillButton(label: 'WhatsApp (W)', height: 56, fontSize: 17, onPressed: () => _share(ShareWay.whatsapp))),
               ]),
               const SizedBox(height: 22),
               TillButton(label: 'New sale (Enter)', primary: true, height: 66, fontSize: 23, onPressed: widget.onNewSale),
@@ -181,17 +234,26 @@ class _SaleDonePanelState extends State<SaleDonePanel> {
 }
 
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.icon, required this.text});
+  const _StatusCard({required this.icon, required this.text, this.failed = false, this.action});
   final IconData icon;
   final String text;
+  final bool failed;
+  final (String, VoidCallback)? action;
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
-        decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(12)),
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: Motion.normal,
+        constraints: const BoxConstraints(minHeight: 62),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+        decoration: BoxDecoration(
+          color: failed ? Palette.badSoft : null,
+          border: Border.all(color: failed ? Palette.bad : Palette.line),
+          borderRadius: BorderRadius.circular(12),
+        ),
         child: Row(children: [
-          Icon(icon, color: Palette.quiet),
+          Icon(icon, color: failed ? Palette.bad : Palette.quiet),
           const SizedBox(width: 14),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 16.5))),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 16.5, color: failed ? Palette.bad : Palette.ink))),
+          if (action != null) TextButton(onPressed: action!.$2, child: Text(action!.$1, style: const TextStyle(fontSize: 16))),
         ]),
       );
 }

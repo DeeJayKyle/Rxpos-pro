@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/app_state.dart';
 import 'nav.dart';
 import 'pages.dart';
+import 'settings/printers_page.dart';
+import 'settings/receipt_page.dart';
 import 'search_palette.dart';
 import 'theme.dart';
 import 'till/till_page.dart';
@@ -80,6 +82,8 @@ class _ShellState extends ConsumerState<Shell> {
         'sell.till' => const TillPage(),
         'sell.held' => const HeldSalesPage(),
         'sales.history' => const SalesHistoryPage(),
+        'settings.tills' => const PrintersPage(),
+        'settings.receipt' => const ReceiptSettingsPage(),
         _ => PlannedPage(page: pageOf(id)),
       };
 }

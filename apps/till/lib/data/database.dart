@@ -87,6 +87,7 @@ class Settings {
     this.quickCash = const [5000, 10000, 20000, 50000],
     this.printReceipt = true,
     this.openDrawer = true,
+    this.payMethods = const ['cash', 'mobile_money', 'card', 'credit'],
   });
 
   final bool allowNegativeStock;
@@ -95,6 +96,9 @@ class Settings {
   final List<int> quickCash;
   final bool printReceipt;
   final bool openDrawer;
+
+  /// Payment methods the till offers. Cash is always offered.
+  final List<String> payMethods;
 
   factory Settings.read(AppDatabase db) {
     const d = Settings();
@@ -111,6 +115,10 @@ class Settings {
       quickCash: quick is List ? [for (final q in quick) if (q is int && q > 0) q] : d.quickCash,
       printReceipt: pick('till.print_receipt', d.printReceipt),
       openDrawer: pick('till.open_drawer', d.openDrawer),
+      payMethods: switch (db.setting('pay.methods')) {
+        final List<Object?> l => ['cash', for (final m in l) if (m is String && m != 'cash') m],
+        _ => d.payMethods,
+      },
     );
   }
 }

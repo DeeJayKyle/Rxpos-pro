@@ -152,7 +152,6 @@ class _TotalRow extends StatelessWidget {
 
 class _LineRow extends StatelessWidget {
   const _LineRow({
-    super.key,
     required this.line,
     required this.figures,
     required this.price,

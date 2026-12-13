@@ -5,6 +5,8 @@ import '../data/catalog.dart';
 import '../data/database.dart';
 import '../data/sales.dart';
 import '../data/seed.dart';
+import '../print/print_jobs.dart';
+import '../print/printer.dart';
 import 'cart.dart';
 
 /// The open database. Set once at start-up (and in tests) with an override.
@@ -31,6 +33,14 @@ final settingsProvider = Provider<Settings>((ref) {
 
 final catalogProvider = Provider<Catalog>((ref) => Catalog(ref.watch(databaseProvider)));
 final salesProvider = Provider<Sales>((ref) => Sales(ref.watch(databaseProvider)));
+
+/// The receipt printer link. Tests swap in a RecordingPrinterService.
+final printerServiceProvider = Provider<PrinterService>((ref) => ChannelPrinterService());
+final printJobsProvider = Provider<PrintJobs>((ref) => PrintJobs(ref.watch(databaseProvider), ref.watch(printerServiceProvider)));
+final printerSetupProvider = Provider<PrinterSetup>((ref) {
+  ref.watch(dataVersionProvider);
+  return PrinterSetup.read(ref.watch(databaseProvider));
+});
 
 class SessionNotifier extends Notifier<Session> {
   @override
