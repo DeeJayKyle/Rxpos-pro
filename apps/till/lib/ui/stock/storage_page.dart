@@ -243,13 +243,14 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     return PageFrame(
       title: 'Cold chain and weather',
       trailing: Row(children: [
-        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
+        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p),
+            options: const [Period.today, Period.week, Period.month, Period.lastMonth]),
         const SizedBox(width: 8),
         IconButton(tooltip: 'Save as CSV', onPressed: rows.isEmpty ? null : () => _csv(log, rows, from), icon: const Icon(Icons.download_outlined)),
         if (session.can('settings'))
           IconButton(tooltip: 'Safe ranges and weather place', onPressed: _limits, icon: const Icon(Icons.tune)),
         const SizedBox(width: 4),
-        FilledButton.icon(onPressed: _record, icon: const Icon(Icons.thermostat), label: const Text('Record a temperature')),
+        FilledButton.icon(onPressed: _record, icon: const Icon(Icons.thermostat), label: const Text('Record')),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
