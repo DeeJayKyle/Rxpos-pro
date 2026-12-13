@@ -186,7 +186,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
                 SizedBox(
-                  width: 320,
+                  width: 280,
                   child: DropdownButtonFormField<String>(
                     initialValue: suppliers.any((s) => s.id == _supplier) ? _supplier : null,
                     hint: const Text('Supplier'),
@@ -205,9 +205,9 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                   label: const Text('New supplier'),
                 ),
                 const SizedBox(width: 16),
-                SizedBox(width: 200, child: Field('Invoice number', _invoice)),
+                Flexible(child: SizedBox(width: 200, child: Field('Invoice number', _invoice))),
                 const SizedBox(width: 12),
-                SizedBox(width: 170, child: Field('Invoice date', _date, hint: 'YYYY-MM-DD')),
+                SizedBox(width: 150, child: Field('Invoice date', _date, hint: 'YYYY-MM-DD')),
               ]),
               const SizedBox(height: 6),
               _AddMedicine(key: ValueKey(_addKey), onPick: (p) => setState(() {
@@ -233,10 +233,17 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
               ),
               const Divider(),
               Row(children: [
-                Text('${_lines.length} lines · ${_lines.fold(0, (a, l) => a + l.qty)} units', style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
-                const SizedBox(width: 24),
-                Text('Total UGX ${shillings(total)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
-                const Spacer(),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: 'Total UGX ${shillings(total)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+                      TextSpan(text: '   ${_lines.length} lines · ${_lines.fold(0, (a, l) => a + l.qty)} units',
+                          style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 SizedBox(width: 150, child: Field('Paid now, UGX', _paid, digits: true)),
                 const SizedBox(width: 10),
                 SizedBox(
