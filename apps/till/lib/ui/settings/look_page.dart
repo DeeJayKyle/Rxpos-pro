@@ -113,6 +113,24 @@ class _LookCard extends StatelessWidget {
               child: Text('New computers', style: TextStyle(fontSize: 12.5, color: Palette.accent, fontWeight: FontWeight.w600)),
             ),
         ]),
+        if (family.core.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(children: [
+              for (final (i, c) in family.core.indexed) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Tooltip(
+                  message: const ['Main', 'Secondary', 'Accent'][i],
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(width: 14, height: 14, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: Palette.line))),
+                    const SizedBox(width: 5),
+                    Text(hex(c), style: TextStyle(fontSize: 12.5, color: Palette.quiet, fontFeatures: const [FontFeature.tabularFigures()])),
+                  ]),
+                ),
+              ],
+            ]),
+          ),
         // The buttons go under the tick box when the card is too narrow for them beside it.
         Wrap(crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
@@ -139,11 +157,11 @@ class _Mini extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: look.page, borderRadius: BorderRadius.circular(8), border: Border.all(color: look.line)),
         child: Row(children: [
-          Container(width: 26, color: look.rail, child: Column(children: [
+          Container(width: 26, color: look.menu, child: Column(children: [
             const SizedBox(height: 8),
             for (var i = 0; i < 4; i++)
               Container(margin: const EdgeInsets.symmetric(vertical: 3), width: 12, height: 4,
-                  decoration: BoxDecoration(color: i == 1 ? look.accent : look.faint, borderRadius: BorderRadius.circular(2))),
+                  decoration: BoxDecoration(color: i == 1 ? look.menuMark : look.menuQuiet, borderRadius: BorderRadius.circular(2))),
           ])),
           Expanded(
             child: Padding(
@@ -161,3 +179,6 @@ class _Mini extends StatelessWidget {
         ]),
       );
 }
+
+/// A colour as #RRGGBB, as the theme specification writes it.
+String hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';

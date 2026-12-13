@@ -639,6 +639,19 @@ void main() {
     await _settle(tester);
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/79-terracotta-till.png'));
+    // 80 to 89. The colour collection: the dashboard in each look, light then dark
+    container.read(pageProvider.notifier).open('reports.dashboard');
+    var shot = 80;
+    for (final mode in [LookMode.light, LookMode.dark]) {
+      container.read(lookChoiceProvider.notifier).setMode(mode);
+      for (final id in ['midnight-luxe', 'cobalt-horizon', 'botanical-atelier', 'violet-current', 'bordeaux-studio']) {
+        container.read(lookChoiceProvider.notifier).pick(id);
+        await _settle(tester);
+        expect(tester.takeException(), isNull, reason: id);
+        await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/${shot++}-$id-${mode.name}.png'));
+      }
+    }
+    container.read(lookChoiceProvider.notifier).setMode(LookMode.light);
     container.read(lookChoiceProvider.notifier).pick('blue');
 
     // 60. The till in the dark look

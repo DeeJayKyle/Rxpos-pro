@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/state/look.dart';
+import 'package:rxpos_pro/ui/settings/look_page.dart' show hex;
 import 'package:rxpos_pro/ui/theme.dart';
 
 // Looks: every light and dark twin is readable, and the pharmacy's choices hold.
@@ -18,6 +19,29 @@ void main() {
       }
     }
     expect({for (final f in Looks.families) f.id}, hasLength(Looks.families.length));
+  });
+
+  test('the colour collection keeps its exact core colours, a branded side menu and readable status text', () {
+    final collection = [for (final f in Looks.families) if (f.core.isNotEmpty) f];
+    expect([for (final f in collection) f.id], ['midnight-luxe', 'cobalt-horizon', 'botanical-atelier', 'violet-current', 'bordeaux-studio']);
+    expect([for (final c in Looks.family('midnight-luxe').core) hex(c)], ['#142544', '#14B8A6', '#E8B86D']);
+    expect([for (final c in Looks.family('bordeaux-studio').core) hex(c)], ['#60283F', '#E8A8B4', '#9DC8D7']);
+    for (final f in collection) {
+      for (final l in [f.light, f.dark]) {
+        final name = '${f.name} ${l.dark ? 'dark' : 'light'}';
+        expect(l.swatches, f.core, reason: '$name keeps its three colours unchanged');
+        expect(contrast(l.menuInk, l.menu), greaterThanOrEqualTo(7), reason: '$name menu text');
+        expect(contrast(l.menuQuiet, l.menu), greaterThanOrEqualTo(4.5), reason: '$name quiet menu text');
+        expect(contrast(l.menuSelInk, l.menuSel), greaterThanOrEqualTo(4.5), reason: '$name chosen page');
+        expect(contrast(l.menuMark, l.menu), greaterThanOrEqualTo(3), reason: '$name menu marker');
+        expect(contrast(l.ink, l.accentSoft), greaterThanOrEqualTo(4.5), reason: '$name text on a chosen row');
+        for (final (c, soft, what) in [(l.good, l.goodSoft, 'good'), (l.amber, l.amberSoft, 'attention'), (l.bad, l.badSoft, 'danger')]) {
+          expect(contrast(c, soft), greaterThanOrEqualTo(4.5), reason: '$name $what text on its fill');
+          expect(contrast(c, l.page), greaterThanOrEqualTo(4.5), reason: '$name $what text on the page');
+        }
+        expect(contrast(l.line, l.page), greaterThan(1.1), reason: '$name lines show');
+      }
+    }
   });
 
   test('the pharmacy chooses which looks are allowed and where new computers start', () {

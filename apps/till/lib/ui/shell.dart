@@ -448,7 +448,7 @@ class SideMenu extends ConsumerWidget {
       duration: Motion.normal,
       curve: Motion.curve,
       width: folded ? 100 : 300,
-      color: Palette.rail,
+      color: Palette.menu,
       child: ClipRect(
         child: OverflowBox(
           alignment: Alignment.topLeft,
@@ -459,7 +459,7 @@ class SideMenu extends ConsumerWidget {
                   const SizedBox(height: 6),
                   IconButton(
                     tooltip: 'Open the menu',
-                    icon: Icon(Icons.menu, color: Palette.quiet),
+                    icon: Icon(Icons.menu, color: Palette.menuQuiet),
                     onPressed: () => ref.read(menuOpenProvider.notifier).toggle(),
                   ),
                   for (final s in visible)
@@ -476,6 +476,7 @@ class SideMenu extends ConsumerWidget {
                         Align(
                           alignment: Alignment.centerLeft,
                           child: TextButton.icon(
+                            style: TextButton.styleFrom(foregroundColor: Palette.menuQuiet),
                             onPressed: () => ref.read(menuOpenProvider.notifier).toggle(),
                             icon: const Icon(Icons.chevron_left),
                             label: const Text('Fold the menu'),
@@ -500,7 +501,7 @@ class SideMenu extends ConsumerWidget {
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(28, 8, 16, 18),
-                    child: Text('RxPos Pro $appVersion · Windows', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                    child: Text('RxPos Pro $appVersion · Windows', style: TextStyle(fontSize: 14, color: Palette.menuQuiet)),
                   ),
                 ]),
         ),
@@ -529,18 +530,20 @@ class _RailItem extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: selected ? Palette.accentSoft : Colors.transparent,
-                  border: Border.all(color: selected ? Palette.accent : Palette.line, width: selected ? 2 : 1.2),
+                  color: selected ? Palette.menuSel : Colors.transparent,
+                  border: Border.all(
+                      color: selected ? Palette.menuMark : Color.alphaBlend(Palette.menuQuiet.withValues(alpha: 0.35), Palette.menu),
+                      width: selected ? 2 : 1.2),
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(section.icon, size: 22, color: selected ? Palette.accent : Palette.quiet),
+                child: Icon(section.icon, size: 22, color: selected ? Palette.menuMark : Palette.menuQuiet),
               ),
               const SizedBox(height: 7),
               Text(section.railLabel,
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                    color: selected ? Palette.ink : Palette.quiet,
+                    color: selected ? Palette.menuInk : Palette.menuQuiet,
                   )),
             ]),
           ),
@@ -561,11 +564,11 @@ class _SectionRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           child: Row(children: [
-            Icon(section.icon, size: 22, color: open ? Palette.accent : Palette.quiet),
+            Icon(section.icon, size: 22, color: open ? Palette.menuMark : Palette.menuQuiet),
             const SizedBox(width: 14),
             Expanded(
               child: Text(section.title,
-                  style: TextStyle(fontSize: 17, fontWeight: open ? FontWeight.w600 : FontWeight.w400)),
+                  style: TextStyle(fontSize: 17, color: Palette.menuInk, fontWeight: open ? FontWeight.w600 : FontWeight.w400)),
             ),
           ]),
         ),
@@ -583,10 +586,10 @@ class _PageRow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(left: 36, bottom: 4),
         child: Material(
-          color: selected ? Palette.accentSoft : Colors.transparent,
+          color: selected ? Palette.menuSel : Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
-            side: selected ? BorderSide(color: Palette.accent, width: 1.5) : BorderSide.none,
+            side: selected ? BorderSide(color: Palette.menuMark, width: 1.5) : BorderSide.none,
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
@@ -599,16 +602,16 @@ class _PageRow extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                        color: page.built ? Palette.ink : Palette.quiet,
+                        color: !page.built ? Palette.menuQuiet : selected ? Palette.menuSelInk : Palette.menuInk,
                       )),
                 ),
                 if (badge != null)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-                    decoration: BoxDecoration(color: Palette.accentSoft, borderRadius: BorderRadius.circular(10)),
-                    child: Text(badge!, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                    decoration: BoxDecoration(color: Palette.menuSel, borderRadius: BorderRadius.circular(10)),
+                    child: Text(badge!, style: TextStyle(fontSize: 13.5, color: Palette.menuSelInk, fontWeight: FontWeight.w500)),
                   ),
-                if (page.key != null) Text(page.key!, style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+                if (page.key != null) Text(page.key!, style: TextStyle(fontSize: 13.5, color: Palette.menuQuiet)),
               ]),
             ),
           ),
