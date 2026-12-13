@@ -48,14 +48,12 @@ void main() {
     expect(container.read(cartProvider).isEmpty, isTrue);
 
     // typing the next item starts the next sale with it
-    debugPrint('FOCUS before next item: ${FocusManager.instance.primaryFocus}');
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(); // the fade-out ends on this frame and the old screen leaves
-    debugPrint('FOCUS after next item: ${FocusManager.instance.primaryFocus} selling ${find.byKey(const ValueKey('selling')).evaluate().length} done ${find.byKey(const ValueKey('done')).evaluate().length} query ${tester.widget<TextField>(find.byType(TextField).first).controller?.text}');
+    // the fade starts on the next frame, so let it run and end before looking
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
-    debugPrint('FOCUS 1s later: selling ${find.byKey(const ValueKey('selling')).evaluate().length} done ${find.byKey(const ValueKey('done')).evaluate().length}');
+    expect(tester.widget<TextField>(find.byType(TextField).first).controller?.text, 'a');
     expect(container.read(pageProvider), 'sell.till');
     expect(find.text('Sale complete'), findsNothing);
   });
