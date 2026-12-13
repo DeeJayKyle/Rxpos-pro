@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Where a claim file goes: saved in Documents and opened, so it can be checked and emailed. Tests swap it.
 final claimOutputProvider = Provider<Future<String> Function(String name, String csv)>((ref) => (name, csv) async {
@@ -63,7 +64,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
     ];
     if (schemes.isEmpty) schemes.add(_SchemeFields(null, 'Standard', '10', 0, 0));
     String? id;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => SaveDialog(
@@ -147,7 +148,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
     final amount = TextEditingController(text: '${i.owed}');
     final reference = TextEditingController();
     var method = 'bank';
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => SaveDialog(

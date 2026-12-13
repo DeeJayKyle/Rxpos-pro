@@ -64,7 +64,7 @@ class _Box extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-        decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(12)),
+        decoration: Palette.softBox(radius: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
@@ -87,12 +87,12 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = Palette.inkOn(fill);
     final band = Color.alphaBlend(Colors.black.withValues(alpha: 0.12), fill);
-    return Material(
-      color: fill,
-      elevation: 1.5,
-      shadowColor: Colors.black26,
+    return DecoratedBox(
+      decoration: Palette.softBox(fill: fill, border: contrast(fill, Palette.page) < 1.6 ? Palette.line : fill),
+      child: Material(
+      type: MaterialType.transparency,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: contrast(fill, Palette.page) < 1.6 ? Palette.line : fill)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
         onTap: onTap,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -125,6 +125,7 @@ class _Tile extends StatelessWidget {
           ),
         ]),
       ),
+      ),
     );
   }
 }
@@ -139,11 +140,7 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         height: height,
-        decoration: BoxDecoration(
-          color: Palette.rail,
-          border: Border.all(color: Palette.line),
-          borderRadius: BorderRadius.circular(10),
-        ),
+        decoration: Palette.softBox(),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
@@ -218,11 +215,12 @@ class DashboardPage extends ConsumerWidget {
           Expanded(child: b),
         ]);
 
-    Widget total(String label, String value, Color colour, String page) => Material(
-          color: Palette.rail,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: Palette.line)),
+    Widget total(String label, String value, Color colour, String page) => DecoratedBox(
+        decoration: Palette.softBox(),
+        child: Material(
+          type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             onTap: link(page),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
@@ -237,7 +235,8 @@ class DashboardPage extends ConsumerWidget {
               ),
             ),
           ),
-        );
+        ),
+      );
 
     final head = Palette.menu;
     final headInk = Palette.menuInk;

@@ -13,6 +13,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'receive_page.dart' show orderToReceiveProvider;
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 Color statusColour(String status) => switch (status) {
       'requested' => Palette.amber,
@@ -217,7 +218,7 @@ class _Detail extends ConsumerWidget {
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Palette.bad),
             onPressed: () async {
-              final yes = await showDialog<bool>(
+              final yes = await showGlass<bool>(
                 context: context,
                 builder: (c) => AlertDialog(
                   title: Text('Delete order ${o.number}?'),
@@ -269,7 +270,7 @@ Future<String?> editOrder(BuildContext context, WidgetRef ref, String? id) async
   String? supplier = existing?.supplierId;
   String? saved;
   final suppliers = Purchasing(db).suppliers();
-  await showDialog<bool>(
+  await showGlass<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, set) => SaveDialog(

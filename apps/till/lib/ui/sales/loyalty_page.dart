@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/glass.dart';
 
 String _day(String? day) => day == null ? 'No end' : DateFormat('d MMM yyyy').format(DateTime.parse(day));
 
@@ -35,7 +36,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
     final spend = TextEditingController(text: shillings(st.loyaltySpend));
     final worth = TextEditingController(text: shillings(st.loyaltyWorth));
     final min = TextEditingController(text: '${st.loyaltyMin}');
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) {
@@ -87,7 +88,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
     CustomerRow? client;
     final clients = Customers(db).list();
     List<String> codes = const [];
-    final saved = await showDialog<bool>(
+    final saved = await showGlass<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => SaveDialog(
@@ -154,7 +155,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
       ),
     );
     if (saved == true && mounted) {
-      await showDialog<void>(
+      await showGlass<void>(
         context: context,
         builder: (d) => AlertDialog(
           title: Text(codes.length == 1 ? 'Voucher issued' : '${codes.length} vouchers issued'),
@@ -175,7 +176,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
   }
 
   Future<void> _cancel(VoucherRow v) async {
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
       builder: (d) => AlertDialog(
         title: Text('Cancel ${v.code}?'),
@@ -220,7 +221,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(12)),
+              decoration: Palette.softBox(radius: 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   const Text('Points rules', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),

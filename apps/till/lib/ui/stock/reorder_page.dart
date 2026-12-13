@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/glass.dart';
 
 /// Stock > Reorder list: what will run out before the next delivery could arrive, from the rate of sale, and what is at
 /// or under its reorder level. Units already on open purchase orders are taken off. Each medicine is bought from its
@@ -190,7 +191,7 @@ extension on _ReorderPageState {
     }
     final session = ref.read(sessionProvider);
     final draft = session.can('approve');
-    final yes = await showDialog<bool>(
+    final yes = await showGlass<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(bySupplier.isEmpty ? 'Pick a supplier first' : 'Make ${counted(bySupplier.length, 'purchase order')}?'),

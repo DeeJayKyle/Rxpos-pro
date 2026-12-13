@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Records the prescription behind a sale. Returns true when it was saved.
 Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required String saleId, required String saleNumber, String items = ''}) async {
@@ -20,7 +21,7 @@ Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required S
   final issued = TextEditingController(text: dayOf(ref.read(clockProvider)()));
   final note = TextEditingController();
   final refill = TextEditingController();
-  final saved = await showDialog<bool>(
+  final saved = await showGlass<bool>(
     context: context,
     builder: (c) => SaveDialog(
       title: 'Prescription for $saleNumber',

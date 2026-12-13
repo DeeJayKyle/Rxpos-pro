@@ -11,6 +11,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'money_widgets.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Money > Banks and accounts: where the money sits and what each account holds now, the deposits, withdrawals and
 /// transfers between them, and loans with what is left to repay.
@@ -38,7 +39,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     final opening = TextEditingController(text: a == null ? '' : '${a.opening}');
     var kind = a?.kind ?? 'bank';
     var active = a?.active ?? true;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(
@@ -85,7 +86,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     var from = cashAccount;
     var to = accounts.firstWhere((a) => a.kind == 'bank').id;
     List<(String, String)> list(bool Function(AccountRow) keep) => [for (final a in accounts.where(keep)) (a.id, a.name)];
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(
@@ -154,7 +155,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     final purpose = TextEditingController();
     var account = bankAccount;
     String? due;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) {
@@ -204,7 +205,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     final amount = TextEditingController(text: '${loan.balance}');
     final reference = TextEditingController();
     var account = bankAccount;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(

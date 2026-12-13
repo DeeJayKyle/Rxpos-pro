@@ -12,6 +12,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'receive_page.dart' show readExpiry;
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Stock > Stock count: count shelves while selling goes on. Each batch keeps the system figure from the moment it was
 /// counted, so only the difference is posted, however much is sold meanwhile.
@@ -50,7 +51,7 @@ class _CountPageState extends ConsumerState<CountPage> {
     var zero = false;
     final changed = lines.where((l) => l.diff != 0).toList();
     final value = changed.fold(0, (a, l) => a + l.diff * l.cost);
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
@@ -250,7 +251,7 @@ class _Counting extends ConsumerWidget {
     final batch = TextEditingController();
     final expiry = TextEditingController();
     final qty = TextEditingController();
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (c) => SaveDialog(
         title: 'A batch of ${p.name} not on the system',

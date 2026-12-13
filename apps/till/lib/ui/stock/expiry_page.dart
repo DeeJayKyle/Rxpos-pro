@@ -12,6 +12,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
 import 'expiry_calendar.dart';
+import '../widgets/glass.dart';
 import 'medicines_page.dart' show medicineToOpenProvider;
 import 'supplier_returns_page.dart' show batchToReturnProvider;
 
@@ -29,7 +30,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
 
   Future<void> _writeOff(List<ExpiryRow> expired) async {
     final value = expired.fold(0, (a, r) => a + r.value);
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Take expired stock off?'),

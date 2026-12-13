@@ -62,6 +62,8 @@ void main() {
 
   testWidgets('screens', (tester) async {
     await loadFonts();
+    // Real soft shadows in the pictures, as Windows draws them (tests draw hard bands by default).
+    debugDisableShadows = false;
     tester.view.physicalSize = const Size(1366, 768);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -675,6 +677,7 @@ void main() {
     await tester.tap(find.text('3'));
     await _settle(tester);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/13-sign-in.png'));
+    debugDisableShadows = true; // as the test framework expects to find it
   });
 }
 

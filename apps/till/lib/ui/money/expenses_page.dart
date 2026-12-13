@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Money > Expenses: money paid out of the drawer or the bank, by what it was for. Cash from the drawer is taken off
 /// what the cash-up expects.
@@ -34,7 +35,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     var category = categories.first;
     var method = 'cash';
     String? account;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(
@@ -118,7 +119,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
         const SizedBox(width: 8),
         IconButton(
           tooltip: 'Expense categories',
-          onPressed: () => showDialog<void>(context: context, builder: (_) => const _CategoriesDialog()),
+          onPressed: () => showGlass<void>(context: context, builder: (_) => const _CategoriesDialog()),
           icon: const Icon(Icons.category_outlined),
         ),
         const SizedBox(width: 4),

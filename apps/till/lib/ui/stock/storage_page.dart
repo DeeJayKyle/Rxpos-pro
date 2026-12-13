@@ -12,6 +12,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'supplier_returns_page.dart' show returnsOutputProvider;
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// How the weather is read; tests give a fixed answer.
 final weatherFetchProvider = Provider<TextFetch>((ref) => fetchText);
@@ -63,7 +64,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final note = TextEditingController();
     var place = 'fridge';
     StorageSaved? saved;
-    await showDialog<void>(
+    await showGlass<void>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(
@@ -108,7 +109,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
 
   Future<void> _strike(StorageReading r) async {
     final why = TextEditingController();
-    await showDialog<void>(
+    await showGlass<void>(
       context: context,
       builder: (c) => SaveDialog(
         title: 'Strike out this reading',
@@ -143,7 +144,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final place = TextEditingController(text: WeatherPlace.read(db).name);
     var picked = WeatherPlace.read(db);
     var found = <WeatherPlace>[];
-    await showDialog<void>(
+    await showGlass<void>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(
@@ -330,7 +331,7 @@ class _WeatherCard extends StatelessWidget {
     final advice = w?.advice(limits) ?? const <String>[];
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-      decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(10)),
+      decoration: Palette.softBox(radius: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(

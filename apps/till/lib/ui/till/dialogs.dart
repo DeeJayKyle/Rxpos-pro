@@ -7,11 +7,12 @@ import '../../data/insurers.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 
 /// F3: pick a customer, or walk-in. Returns a customer with an empty id for walk-in, or null when closed.
 Future<Customer?> showCustomerPicker(BuildContext context, WidgetRef ref) {
   final db = ref.read(databaseProvider);
-  return showDialog<Customer>(
+  return showGlass<Customer>(
     context: context,
     builder: (context) {
       var typed = '';
@@ -61,7 +62,7 @@ Future<Cart?> showDiscountDialog(BuildContext context, Cart cart, int maxPct) {
   final pct = TextEditingController();
   final amount = TextEditingController();
   final line = cart.lastAdded ?? (cart.lines.length - 1);
-  return showDialog<Cart>(
+  return showGlass<Cart>(
     context: context,
     builder: (context) {
       String? error;
@@ -145,7 +146,7 @@ Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart
   var picked = cart.insurance == null ? null : schemes.indexWhere((s) => s.schemeId == cart.insurance!.schemeId);
   if (picked != null && picked < 0) picked = null;
   String? error;
-  return showDialog<Cart>(
+  return showGlass<Cart>(
     context: context,
     builder: (context) => StatefulBuilder(builder: (context, setState) {
       final total = cart.figures.total;

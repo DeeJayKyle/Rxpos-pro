@@ -142,10 +142,7 @@ class Figure extends StatelessWidget {
     final quiet = hero ? Color.alphaBlend(Palette.onHero.withValues(alpha: 0.78), Palette.hero) : Palette.quiet;
     return Container(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-        decoration: BoxDecoration(
-            color: hero ? Palette.hero : null,
-            border: Border.all(color: hero ? Palette.hero : Palette.line),
-            borderRadius: BorderRadius.circular(12)),
+        decoration: Palette.softBox(fill: hero ? Palette.hero : null, border: hero ? Palette.hero : null),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: quiet)),
           const SizedBox(height: 4),
@@ -199,7 +196,7 @@ class SidePanel extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(left: 20),
               child: Container(
-                decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(14)),
+                decoration: Palette.softBox(radius: 14),
                 padding: const EdgeInsets.all(20),
                 child: open ? child : const SizedBox(),
               ),

@@ -9,12 +9,12 @@ import '../../state/app_state.dart';
 import '../../state/commands.dart';
 import '../theme.dart';
 import 'till_page.dart';
+import '../widgets/glass.dart';
 
 /// The command bar: type short commands for the sale, or a medicine's name to add it. The keyboard stays in it.
 Future<void> showCommandBar(BuildContext context, TillPageState till) async {
-  final action = await showDialog<CommandAction>(
+  final action = await showGlass<CommandAction>(
     context: context,
-    barrierColor: Colors.black26,
     builder: (_) => const _CommandBar(),
   );
   if (action == CommandAction.hold) till.hold();

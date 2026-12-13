@@ -12,10 +12,11 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import 'return_sheet.dart';
 import 'void_dialog.dart';
+import '../widgets/glass.dart';
 
 /// One saved sale: what was sold, how it was paid, what came back, with a reprint and a return.
 Future<void> showSaleDetail(BuildContext context, String saleId) =>
-    showDialog<void>(context: context, builder: (_) => SaleDetail(saleId: saleId));
+    showGlass<void>(context: context, builder: (_) => SaleDetail(saleId: saleId));
 
 class SaleDetail extends ConsumerWidget {
   const SaleDetail({super.key, required this.saleId});

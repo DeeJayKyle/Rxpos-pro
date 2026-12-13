@@ -32,6 +32,7 @@ import 'pay_panel.dart';
 import 'results.dart';
 import 'sale_done.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 enum TillMode { selling, paying, done }
 
@@ -143,7 +144,7 @@ class TillPageState extends ConsumerState<TillPage> {
   Future<void> enterVoucher() async {
     final code = TextEditingController();
     String? error;
-    final picked = await showDialog<CartVoucher>(
+    final picked = await showGlass<CartVoucher>(
       context: context,
       builder: (d) => StatefulBuilder(builder: (d, set) {
         void check() {
@@ -187,7 +188,7 @@ class TillPageState extends ConsumerState<TillPage> {
     if (_safetyReason != null && _reasonFor == _majorKey) return true;
     final reason = TextEditingController();
     String? error;
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
       builder: (d) => StatefulBuilder(
         builder: (d, set) => AlertDialog(
@@ -299,7 +300,7 @@ class TillPageState extends ConsumerState<TillPage> {
     final missed = MissedSales(ref.read(databaseProvider));
     final others = missed.alternatives(p.id, _today);
     final anyway = ref.read(settingsProvider).allowNegativeStock;
-    final pick = await showDialog<Object>(
+    final pick = await showGlass<Object>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('${p.name} is out of stock'),
@@ -368,7 +369,7 @@ class TillPageState extends ConsumerState<TillPage> {
     query.clear();
     final already = cart.lines.any((l) => l.productId == p.id);
     if (!already && kit.warning.trim().isNotEmpty) {
-      final go = await showDialog<bool>(
+      final go = await showGlass<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('${p.name}: before you sell it'),
@@ -426,7 +427,7 @@ class TillPageState extends ConsumerState<TillPage> {
     final inKit = {for (final p in kit.parts) if (p.productId != null) p.productId!};
     final choices = ref.read(kitsProvider).swapChoices(originalId, inKit, _today);
     final catalog = ref.read(catalogProvider);
-    final picked = await showDialog<ProductHit>(
+    final picked = await showGlass<ProductHit>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Swap $originalName in ${line.name}'),
@@ -717,7 +718,7 @@ class TillPageState extends ConsumerState<TillPage> {
       notify(context, 'This sale came from a quotation. Take payment to sell it, or Esc to clear it.');
       return;
     }
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
       builder: (d) => AlertDialog(
         title: const Text('Save as a quotation?'),
@@ -1047,7 +1048,7 @@ class TillOptions extends ConsumerWidget {
 /// The last practice sales kept on this till.
 Future<void> showPracticeReceipts(BuildContext context, WidgetRef ref) async {
   final list = Training(ref.read(databaseProvider)).recent();
-  await showDialog<void>(
+  await showGlass<void>(
     context: context,
     builder: (d) => AlertDialog(
       title: const Text('Practice receipts'),

@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Takes stock off, or puts it back, for the batches of one medicine, with a reason.
 Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) async {
@@ -19,7 +20,7 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
   final note = TextEditingController();
   var reason = 'Damaged';
   var takeOff = true;
-  final saved = await showDialog<bool>(
+  final saved = await showGlass<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, set) => SaveDialog(

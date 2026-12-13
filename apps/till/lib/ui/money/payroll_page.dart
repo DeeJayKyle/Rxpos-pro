@@ -13,6 +13,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'money_widgets.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Money > Staff pay: the people on the payroll, who came in each day, salary advances, and each month's pay with
 /// PAYE and NSSF worked out. A paid month is locked.
@@ -61,7 +62,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
     var nssf = s?.nssf ?? true;
     var paidBy = s?.paidBy ?? 'cash';
     var active = s?.active ?? true;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(
@@ -149,7 +150,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
     var who = people.first.id;
     var method = 'cash';
     String? account;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (c) => StatefulBuilder(builder: (c, set) {
         final kind = accountForMethod(method);
@@ -191,7 +192,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
   Future<void> _prepare(String month, PayrollRun? old) async {
     final days = TextEditingController(text: '${old?.workingDays ?? 26}');
     var deduct = old?.deductAbsence ?? false;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(
@@ -225,7 +226,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
     var method = 'bank';
     String? account;
     final t = r.totals;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (c) => StatefulBuilder(builder: (c, set) {
         final choices = [for (final a in money.accounts()) if (a.kind == (method == 'bank' ? 'bank' : 'mobile_money')) a];

@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/glass.dart';
 
 /// Stock > Tidy names: names in the house style, and medicines that are on the list twice. Nothing is ticked at first,
 /// and nothing changes until a person ticks it and presses the button.
@@ -196,7 +197,7 @@ class _DuplicatesState extends ConsumerState<_Duplicates> {
     final kept = g.items.firstWhere((p) => p.id == keep);
     final names = [for (final p in g.items) if (gone.contains(p.id)) p.name];
     final units = g.items.where((p) => gone.contains(p.id)).fold<int>(0, (a, p) => a + p.stock);
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Merge into ${kept.name}?'),

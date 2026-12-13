@@ -122,6 +122,15 @@ Herbert asked that everything else be finished and polished before the cloud con
 - The main button (Pay, Complete sale) is solid in the look's colour. Lists too narrow for their columns (a detail
   panel open beside them) now scroll sideways instead of overflowing: the walk now also taps rows, cards and the
   till's own buttons (325 presses, no problems).
+- Three styles, each where it fits (all in `theme.dart`, so pages pick them up without their own code):
+  - Soft UI for cards and buttons: `Palette.softBox()` (the surface colour, a clear 1 px border, two faint shadows
+    tinted with the look's main colour) on figure cards, dashboard cards and tiles, help, quiz, calendar, weekly and
+    side panels; filled and outlined buttons rise a little and settle when pressed.
+  - Light glass for pop-ups only: every dialog opens through `showGlass` (`widgets/glass.dart`) over a frosted,
+    tinted page, on a see-through panel with a bright edge. The blur is skipped when Windows turns animations off.
+  - Flat for tables, forms and the till: lists, form boxes (one clear edge, the accent when typing) and the sale
+    screen have no shadows.
+  The picture tests draw real shadows (`debugDisableShadows = false`) so they show what Windows shows.
 
 ## Still to do
 

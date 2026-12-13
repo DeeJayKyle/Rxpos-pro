@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/glass.dart';
 
 String whenText(DateTime? t) {
   if (t == null) return 'Never';
@@ -113,7 +114,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     final path = ref.read(databasePathProvider);
     final backups = ref.read(backupsProvider);
     if (path == null || backups == null) return;
-    final yes = await showDialog<bool>(
+    final yes = await showGlass<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Go back to this backup?'),

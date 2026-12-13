@@ -36,6 +36,8 @@ void main() {
 
   testWidgets('the dashboard with a year of sales', (tester) async {
     await loadFonts();
+    // Real soft shadows in the pictures, as Windows draws them (tests draw hard bands by default).
+    debugDisableShadows = false;
     tester.view.physicalSize = const Size(1366, 1480);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -108,5 +110,6 @@ void main() {
     }
     container.read(lookChoiceProvider.notifier).setMode(LookMode.light);
     container.read(lookChoiceProvider.notifier).pick('midnight-luxe');
+    debugDisableShadows = true; // as the test framework expects to find it
   });
 }

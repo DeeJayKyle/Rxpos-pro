@@ -8,6 +8,7 @@ import '../../data/quotes.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/glass.dart';
 
 /// Sell > Quotations: every quotation, with print, sell and cancel.
 class QuotesPage extends ConsumerStatefulWidget {
@@ -47,7 +48,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
   }
 
   Future<void> _cancel(QuoteSummary q) async {
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Cancel ${q.number}?'),

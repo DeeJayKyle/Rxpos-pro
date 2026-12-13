@@ -93,6 +93,20 @@ class Look {
     );
   }
 
+  /// Soft UI: cards and buttons sit on the plain white (or deep) surface, lifted by two faint shadows.
+  Color get card => keyCap;
+  List<BoxShadow> get softShadow => dark
+      ? const [BoxShadow(color: Color(0x59000000), blurRadius: 14, offset: Offset(0, 5)), BoxShadow(color: Color(0x33000000), blurRadius: 2, offset: Offset(0, 1))]
+      : [
+          BoxShadow(color: swatches[0].withValues(alpha: 0.07), blurRadius: 16, offset: const Offset(0, 6)),
+          BoxShadow(color: swatches[0].withValues(alpha: 0.05), blurRadius: 3, offset: const Offset(0, 1)),
+        ];
+
+  /// Light glass, for pop-ups only: the veil over the page, the frosted panel and its bright edge.
+  Color get glassVeil => dark ? const Color(0x66000000) : swatches[0].withValues(alpha: 0.20);
+  Color get glassFill => dark ? Color.alphaBlend(Colors.white.withValues(alpha: 0.07), page).withValues(alpha: 0.88) : Colors.white.withValues(alpha: 0.84);
+  Color get glassEdge => dark ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.85);
+
   /// Text that sits on the accent (a filled button): white, or near-black when white would not read.
   Color get onAccent => contrast(Colors.white, accent) >= 4.5 ? Colors.white : const Color(0xFF111111);
 }
@@ -201,6 +215,20 @@ abstract final class Palette {
   static Color get onHero => _now.onHero;
   static Color get onAccent => _now.onAccent;
 
+  static Color get card => _now.card;
+  static List<BoxShadow> get softShadow => _now.softShadow;
+  static Color get glassVeil => _now.glassVeil;
+  static Color get glassFill => _now.glassFill;
+  static Color get glassEdge => _now.glassEdge;
+
+  /// A soft card: the surface colour, a clear border and a faint shadow.
+  static BoxDecoration softBox({double radius = 12, Color? fill, Color? border}) => BoxDecoration(
+        color: fill ?? card,
+        border: Border.all(color: border ?? line),
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: softShadow,
+      );
+
   /// The look's three core colours: main, secondary and accent.
   static List<Color> get core => _now.swatches;
 
@@ -231,12 +259,60 @@ ThemeData buildTheme([Look? look]) {
     splashFactory: NoSplash.splashFactory, // no ripples: the till answers at once, without slow ink
     visualDensity: VisualDensity.compact,
   );
+  // Soft UI buttons: raised a little off the page, with a clear edge; they settle back when pressed.
+  WidgetStateProperty<double> lift(double rest) => WidgetStateProperty.resolveWith((s) =>
+      s.contains(WidgetState.disabled) || s.contains(WidgetState.pressed) ? 0 : s.contains(WidgetState.hovered) ? rest + 2 : rest);
+  final shadow = WidgetStatePropertyAll(l.dark ? Colors.black : l.swatches[0].withValues(alpha: 0.45));
+  final round = WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)));
+  OutlineInputBorder edge(Color c, [double w = 1]) =>
+      OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c, width: w));
   return base.copyWith(
     textTheme: base.textTheme.apply(bodyColor: l.ink, displayColor: l.ink),
     dividerTheme: DividerThemeData(color: l.line, space: 1, thickness: 1),
     tooltipTheme: const TooltipThemeData(waitDuration: Duration(milliseconds: 400)),
-    popupMenuTheme: PopupMenuThemeData(color: l.dark ? Color.alphaBlend(Colors.white.withValues(alpha: 0.06), l.page) : null),
-    dialogTheme: DialogThemeData(backgroundColor: l.dark ? Color.alphaBlend(Colors.white.withValues(alpha: 0.05), l.page) : null),
+    // Light glass for what floats over a page: pop-ups and menus.
+    popupMenuTheme: PopupMenuThemeData(
+      color: l.card,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shadowColor: Colors.black38,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: l.line)),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: l.glassFill,
+      surfaceTintColor: Colors.transparent,
+      // No drawn shadow: through a see-through panel it shows as a grey ring. The frosted veil sets the box apart.
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: l.glassEdge, width: 1.2)),
+    ),
+    // Soft UI cards and buttons.
+    cardTheme: CardThemeData(
+      color: l.card,
+      surfaceTintColor: Colors.transparent,
+      elevation: 1.5,
+      shadowColor: l.dark ? Colors.black : l.swatches[0].withValues(alpha: 0.35),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: l.line)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(style: ButtonStyle(elevation: lift(1.5), shadowColor: shadow, shape: round)),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: ButtonStyle(elevation: lift(1.5), shadowColor: shadow, shape: round)),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: ButtonStyle(
+        elevation: lift(1),
+        shadowColor: shadow,
+        shape: round,
+        backgroundColor: WidgetStatePropertyAll(l.card),
+        side: WidgetStateProperty.resolveWith((s) => BorderSide(color: s.contains(WidgetState.disabled) ? l.line.withValues(alpha: 0.5) : l.line)),
+      ),
+    ),
+    // Flat forms: a clear edge, no shadow, the accent when a box has the cursor.
+    inputDecorationTheme: InputDecorationTheme(
+      border: edge(l.line),
+      enabledBorder: edge(l.line),
+      focusedBorder: edge(l.accent, 1.6),
+      errorBorder: edge(l.bad),
+      focusedErrorBorder: edge(l.bad, 1.6),
+      disabledBorder: edge(l.line.withValues(alpha: 0.5)),
+    ),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
       TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
     }),

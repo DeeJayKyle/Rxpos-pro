@@ -12,6 +12,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/glass.dart';
 
 /// How drug labels are fetched. Tests swap in their own.
 final drugInfoFetchProvider = Provider<DrugInfoFetch>((ref) => fetchOpenFda);
@@ -88,7 +89,7 @@ class _DrugInfoPageState extends ConsumerState<DrugInfoPage> {
 }
 
 /// Opens the small drug information window at the till.
-Future<void> showDrugInfo(BuildContext context, {required String name, required String generic}) => showDialog<void>(
+Future<void> showDrugInfo(BuildContext context, {required String name, required String generic}) => showGlass<void>(
       context: context,
       builder: (d) => AlertDialog(
         title: Text(name),

@@ -12,6 +12,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'reminders_page.dart' show linkOpenerProvider;
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 Color kindColour(CalendarKind k) => switch (k) {
       CalendarKind.event => const Color(0xFF0E8C7F),
@@ -53,7 +54,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     String? on = e?.day ?? day ?? _day;
     var repeat = e?.repeat ?? 'none';
     String? until = e?.until;
-    await showDialog<void>(
+    await showGlass<void>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(
@@ -101,7 +102,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   }
 
   Future<void> _delete(String id) async {
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Delete this event?'),
@@ -225,7 +226,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   Widget _agenda(List<CalendarItem> list, Map<String, CalendarEvent> events, TeamCalendar cal) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(12)),
+      decoration: Palette.softBox(radius: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(DateFormat('EEEE d MMMM').format(DateTime.parse(_day)), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),

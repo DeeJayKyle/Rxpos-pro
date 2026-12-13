@@ -7,11 +7,12 @@ import '../../data/people.dart';
 import '../../data/returns.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 
 /// Voids a sale made today: everything back on the shelf and back the way it was paid, with a reason, and a manager's
 /// PIN for someone who may not approve. Returns the credit note's number when it was saved.
 Future<String?> showVoidDialog(BuildContext context, String saleId) =>
-    showDialog<String>(context: context, builder: (_) => _VoidDialog(saleId: saleId));
+    showGlass<String>(context: context, builder: (_) => _VoidDialog(saleId: saleId));
 
 class _VoidDialog extends ConsumerStatefulWidget {
   const _VoidDialog({required this.saleId});

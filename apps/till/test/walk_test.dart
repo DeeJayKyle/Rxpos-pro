@@ -86,6 +86,8 @@ void main() {
 
   testWidgets('every button on every page', (tester) async {
     await loadFonts();
+    // Real soft shadows in the pictures, as Windows draws them (tests draw hard bands by default).
+    debugDisableShadows = false;
     tester.view.physicalSize = const Size(1366, 768);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -211,6 +213,7 @@ void main() {
       ..writeAsStringSync('${pressed.join('\n')}\n\nProblems:\n${problems.join('\n')}\n');
     // ignore: avoid_print
     print('Pressed ${pressed.length} buttons and tap targets on ${sections.expand((s) => s.pages).length} pages; ${problems.length} problems');
+    debugDisableShadows = true; // as the test framework expects to find it
     expect(problems, isEmpty, reason: problems.join('\n'));
   }, timeout: const Timeout(Duration(minutes: 20)));
 }

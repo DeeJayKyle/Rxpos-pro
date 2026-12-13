@@ -253,7 +253,7 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(14)),
+        decoration: Palette.softBox(radius: 14),
         child: SingleChildScrollView(child: child),
       );
 }

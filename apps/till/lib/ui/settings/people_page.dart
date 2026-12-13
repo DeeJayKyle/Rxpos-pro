@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/glass.dart';
 
 /// Settings > Branches, users and roles: the pharmacy's name, staff and their PINs, and what each role may do.
 class PeoplePage extends ConsumerStatefulWidget {
@@ -109,7 +110,7 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
   }
 
   Future<void> _editPerson(Person? p) async {
-    await showDialog<void>(context: context, builder: (_) => _PersonDialog(person: p));
+    await showGlass<void>(context: context, builder: (_) => _PersonDialog(person: p));
   }
 }
 
@@ -315,7 +316,7 @@ class _RoleMatrix extends ConsumerWidget {
 
 /// Lets the person signed in change their own PIN, after typing the one they have.
 Future<void> showChangePin(BuildContext context, WidgetRef ref) =>
-    showDialog<void>(context: context, builder: (_) => const _ChangePinDialog());
+    showGlass<void>(context: context, builder: (_) => const _ChangePinDialog());
 
 class _ChangePinDialog extends ConsumerStatefulWidget {
   const _ChangePinDialog();

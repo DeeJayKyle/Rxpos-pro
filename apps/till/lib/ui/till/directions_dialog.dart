@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/directions.dart';
 import '../../print/label_pdf.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 
 /// What the directions window gave back: the new directions, or null when they were cleared.
 class DirectionsResult {
@@ -24,7 +25,7 @@ Future<DirectionsResult?> editDirections(
   required DateTime now,
   required Future<String?> Function(LabelInfo label) onPrint,
 }) {
-  return showDialog<DirectionsResult>(
+  return showGlass<DirectionsResult>(
     context: context,
     builder: (_) => _DirectionsDialog(
         medicine: medicine, qty: qty, unit: unit, current: current, patient: patient, pharmacy: pharmacy, phone: phone,

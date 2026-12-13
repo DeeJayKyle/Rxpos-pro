@@ -10,6 +10,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'receive_page.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Adds or edits a supplier. Returns its id when saved.
 Future<String?> editSupplier(BuildContext context, WidgetRef ref, SupplierRow? s) async {
@@ -19,7 +20,7 @@ Future<String?> editSupplier(BuildContext context, WidgetRef ref, SupplierRow? s
   final address = TextEditingController(text: s?.address ?? '');
   var active = s?.active ?? true;
   String? id;
-  await showDialog<bool>(
+  await showGlass<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, set) => SaveDialog(
@@ -81,7 +82,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
     final amount = TextEditingController(text: '${s.owed}');
     final reference = TextEditingController();
     var method = 'bank';
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(

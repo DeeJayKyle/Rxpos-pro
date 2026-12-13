@@ -132,7 +132,7 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
 
   Widget _block(String title, List<StatementLine> lines, int total) => Container(
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: Palette.page, border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(12)),
+        decoration: Palette.softBox(radius: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Palette.ink)),
           const SizedBox(height: 10),

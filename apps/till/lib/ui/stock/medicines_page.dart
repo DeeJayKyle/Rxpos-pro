@@ -13,6 +13,7 @@ import '../widgets/table.dart';
 import 'adjust_dialog.dart';
 import 'labels_page.dart' show labelsToPrintProvider;
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Stock > Medicines and prices: every medicine with its stock, prices and batches. One click shows its batches and
 /// stock card; editing is a dialog, so the list never moves under the person.
@@ -252,7 +253,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
     for (final k in (p == null ? const <Pack>[] : packsOf(db, [p.id])[p.id] ?? const <Pack>[])) _PackRow.of(k),
   ];
   String? id;
-  await showDialog<bool>(
+  await showGlass<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, set) => SaveDialog(

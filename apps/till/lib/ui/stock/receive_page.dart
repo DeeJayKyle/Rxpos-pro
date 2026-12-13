@@ -12,6 +12,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'delivery_detail.dart';
 import 'suppliers.dart';
+import '../widgets/glass.dart';
 
 /// Turns what was typed as an expiry into YYYY-MM-DD. Takes 2028-06-30, 30/06/2028, 06/2028 or 6/28 (the end of
 /// that month). Null when it cannot be read.
@@ -202,7 +203,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final buying = Purchasing(ref.read(databaseProvider));
     final warn = _lines.isEmpty ? <String>[] : buying.warnings(d, now: now);
     if (warn.isNotEmpty) {
-      final go = await showDialog<bool>(
+      final go = await showGlass<bool>(
         context: context,
         builder: (c) => AlertDialog(
           title: const Text('Look at these before saving'),

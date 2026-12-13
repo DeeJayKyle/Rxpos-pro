@@ -127,7 +127,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
           width: 340,
           child: Container(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(14)),
+            decoration: Palette.softBox(radius: 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Text('Credit notes today', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),

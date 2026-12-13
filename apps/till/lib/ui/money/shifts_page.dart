@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
 import 'shift_dialogs.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 const _methodNames = {'cash': 'Cash', 'mobile_money': 'Mobile money', 'card': 'Card', 'credit': 'On credit', 'insurance': 'Billed to insurers'};
 
@@ -255,7 +256,7 @@ class _Days extends ConsumerWidget {
 
   Future<void> _close(BuildContext context, WidgetRef ref, DayState d) async {
     final s = d.snapshot;
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Close ${_dayName(d.day)}?'),
@@ -292,7 +293,7 @@ class _Days extends ConsumerWidget {
   Future<void> _reopen(BuildContext context, WidgetRef ref, DayState d) async {
     final reason = TextEditingController();
     String? problem;
-    await showDialog<void>(
+    await showGlass<void>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(

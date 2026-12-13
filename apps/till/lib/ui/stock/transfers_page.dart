@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import '../widgets/medicine_finder.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/glass.dart';
 
 final _when = DateFormat('d MMM yyyy, HH:mm');
 
@@ -50,7 +51,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
           Tooltip(
             message: branches.isEmpty ? 'The pharmacy\'s other branches show here once this till is connected to the shared cloud' : '',
             child: FilledButton.icon(
-              onPressed: branches.isEmpty ? null : () => showDialog<void>(context: context, builder: (_) => const _NewTransfer()),
+              onPressed: branches.isEmpty ? null : () => showGlass<void>(context: context, builder: (_) => const _NewTransfer()),
               icon: const Icon(Icons.local_shipping_outlined),
               label: const Text('New transfer'),
             ),
@@ -70,7 +71,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
         empty: _sent
             ? (branches.isEmpty ? 'No transfers sent. Other branches show once this till is connected to the shared cloud.' : 'No transfers sent yet')
             : 'Nothing has been sent to this branch',
-        onTap: (r) => showDialog<void>(context: context, builder: (_) => _TransferView(transferId: r.id, canReceive: canMove && !_sent)),
+        onTap: (r) => showGlass<void>(context: context, builder: (_) => _TransferView(transferId: r.id, canReceive: canMove && !_sent)),
         cells: (r) => [
           cellText(r.number, style: strongCell),
           cellText(_when.format(r.at), style: quietCell),
@@ -87,7 +88,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
           ),
           if (!_sent && r.state == TransferState.inTransit && canMove)
             TextButton(
-                onPressed: () => showDialog<void>(context: context, builder: (_) => _TransferView(transferId: r.id, canReceive: true)),
+                onPressed: () => showGlass<void>(context: context, builder: (_) => _TransferView(transferId: r.id, canReceive: true)),
                 child: const Text('Receive'))
           else
             const SizedBox.shrink(),

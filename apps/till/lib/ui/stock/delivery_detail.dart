@@ -12,10 +12,11 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/medicine_finder.dart';
 import '../widgets/table.dart';
+import '../widgets/glass.dart';
 
 /// One past delivery, as it stands after any corrections, with the way to correct it.
 Future<void> showDelivery(BuildContext context, String purchaseId) =>
-    showDialog<void>(context: context, builder: (_) => DeliveryDialog(purchaseId: purchaseId));
+    showGlass<void>(context: context, builder: (_) => DeliveryDialog(purchaseId: purchaseId));
 
 class DeliveryDialog extends ConsumerStatefulWidget {
   const DeliveryDialog({super.key, required this.purchaseId});
@@ -88,7 +89,7 @@ class _DeliveryDialogState extends ConsumerState<DeliveryDialog> {
       });
 
   Future<void> _pick(_Edit e) async {
-    final picked = await showDialog<ProductRow>(
+    final picked = await showGlass<ProductRow>(
       context: context,
       builder: (c) => Dialog(
         child: Padding(

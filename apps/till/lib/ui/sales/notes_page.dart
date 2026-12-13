@@ -12,6 +12,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/glass.dart';
 
 IconData pageIcon(String name) => switch (name) {
       'checklist' => Icons.checklist,
@@ -99,7 +100,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
   Future<void> _delete(NotePage p) async {
     final notes = NotePages(ref.read(databaseProvider));
     final n = notes.withChildren(p.id).length;
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Delete "${p.shownTitle}"?'),

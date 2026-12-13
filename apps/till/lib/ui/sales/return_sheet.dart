@@ -8,10 +8,11 @@ import '../../data/people.dart';
 import '../../data/returns.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 
 /// Opens the return sheet for a sale. Returns the saved credit note's number, or null when nothing was saved.
 Future<String?> showReturnSheet(BuildContext context, String saleId) =>
-    showDialog<String>(context: context, builder: (_) => ReturnSheet(saleId: saleId));
+    showGlass<String>(context: context, builder: (_) => ReturnSheet(saleId: saleId));
 
 class ReturnSheet extends ConsumerStatefulWidget {
   const ReturnSheet({super.key, required this.saleId});

@@ -8,6 +8,7 @@ import '../data/catalog.dart';
 import '../state/app_state.dart';
 import 'nav.dart';
 import 'theme.dart';
+import 'widgets/glass.dart';
 
 /// Ctrl+K: one search for every page and medicine. Enter opens the page, or adds the medicine to the sale.
 Future<void> showSearchPalette(BuildContext context, WidgetRef ref) {
@@ -16,9 +17,8 @@ Future<void> showSearchPalette(BuildContext context, WidgetRef ref) {
     for (final s in visibleSections(session))
       for (final p in s.pages) (s, p),
   ];
-  return showDialog<void>(
+  return showGlass<void>(
     context: context,
-    barrierColor: Colors.black26,
     builder: (dialogContext) {
       var typed = '';
       var pick = 0;

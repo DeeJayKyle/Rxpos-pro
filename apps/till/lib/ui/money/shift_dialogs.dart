@@ -6,6 +6,7 @@ import '../../core/money.dart';
 import '../../data/shifts.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 
 /// "50,000" or "50000" -> 50000. Null when it is not a whole number of shillings.
 int? readShillings(String text) {
@@ -18,7 +19,7 @@ final _digits = FilteringTextInputFormatter.allow(RegExp(r'[\d,]'));
 
 /// Asks for the opening float and opens a shift on this till. True when a shift was opened.
 Future<bool> showStartShift(BuildContext context, WidgetRef ref) async {
-  final ok = await showDialog<bool>(context: context, builder: (_) => const _StartShift());
+  final ok = await showGlass<bool>(context: context, builder: (_) => const _StartShift());
   return ok == true;
 }
 
@@ -83,7 +84,7 @@ class _StartShiftState extends ConsumerState<_StartShift> {
 
 /// Pay cash into ([paidIn]) or out of the drawer during the open shift.
 Future<bool> showCashMove(BuildContext context, {required bool paidIn}) async {
-  final ok = await showDialog<bool>(context: context, builder: (_) => _CashMove(paidIn: paidIn));
+  final ok = await showGlass<bool>(context: context, builder: (_) => _CashMove(paidIn: paidIn));
   return ok == true;
 }
 
@@ -171,7 +172,7 @@ class _CashMoveState extends ConsumerState<_CashMove> {
 
 /// Count the drawer and close the shift. Returns the closed shift, or null if it stayed open.
 Future<ShiftInfo?> showCloseShift(BuildContext context, ShiftInfo shift, {required bool blind}) =>
-    showDialog<ShiftInfo>(context: context, builder: (_) => _CloseShift(shift: shift, blind: blind));
+    showGlass<ShiftInfo>(context: context, builder: (_) => _CloseShift(shift: shift, blind: blind));
 
 class _CloseShift extends ConsumerStatefulWidget {
   const _CloseShift({required this.shift, required this.blind});

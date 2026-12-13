@@ -65,6 +65,7 @@ import 'stock/transfers_page.dart';
 import 'sign_in.dart';
 import 'theme.dart';
 import 'till/till_page.dart';
+import 'widgets/glass.dart';
 
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '3.0');
 
@@ -121,7 +122,7 @@ class _ShellState extends ConsumerState<Shell> {
     final week = Weekly(db).week(monday);
     setDevicePref(db, 'weeklyGlance', monday);
     if (week.empty) return;
-    showDialog<void>(
+    showGlass<void>(
       context: context,
       builder: (_) => WeeklyGlance(week: week, onOpen: () => ref.read(pageProvider.notifier).open('reports.weekly')),
     );

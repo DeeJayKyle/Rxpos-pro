@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Sales > Customers and credit: named customers, what each owes, payments against it and a statement.
 class CustomersPage extends ConsumerStatefulWidget {
@@ -38,7 +39,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     final allergies = TextEditingController(text: c?.allergies ?? '');
     var active = c?.active ?? true;
     String? id;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => SaveDialog(
@@ -78,7 +79,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     final amount = TextEditingController(text: '${c.owed}');
     final reference = TextEditingController();
     var method = 'cash';
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => SaveDialog(

@@ -15,6 +15,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// A batch to start a new return with, set by the Expiry page's Return button.
 class BatchToReturn extends Notifier<String?> {
@@ -90,7 +91,7 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
       }
     }
     String? number;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final matches = find.text.trim().isEmpty ? const <ReturnableBatch>[] : book.batches(query: find.text, limit: 8);

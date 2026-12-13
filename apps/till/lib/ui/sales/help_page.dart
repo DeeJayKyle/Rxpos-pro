@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/glass.dart';
 import 'reminders_page.dart' show linkOpenerProvider;
 
 /// Get help: common questions with a search, how to reach support, remote help, the keys, and problems this device
@@ -42,7 +43,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
     final email = TextEditingController(text: d.email);
     final hours = TextEditingController(text: d.hours);
     var remote = d.remoteHelp;
-    await showDialog<void>(
+    await showGlass<void>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(
@@ -66,7 +67,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
 
   Future<void> _sendReport() async {
     final note = TextEditingController();
-    await showDialog<void>(
+    await showGlass<void>(
       context: context,
       builder: (c) => SaveDialog(
         title: 'Send a problem report',
@@ -210,8 +211,9 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-        decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(14)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        decoration: Palette.softBox(radius: 14),
+        // Its own ink layer, so the answers' rows still show their hover on the card's colour.
+        child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           SizedBox(
             height: 36,
             child: Row(children: [
@@ -222,7 +224,7 @@ class _Panel extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           child,
-        ]),
+        ])),
       );
 }
 

@@ -12,6 +12,7 @@ import '../widgets/medicine_finder.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Stock > Kits: sets of medicines (and services) sold as one item from their medicines' stock.
 class KitsPage extends ConsumerStatefulWidget {
@@ -47,7 +48,7 @@ class _KitsPageState extends ConsumerState<KitsPage> {
     final services = <_ServiceLine>[for (final p in k?.info.services ?? const <KitPart>[]) _ServiceLine(p.name, p.price)];
     String? id;
     var belowCostOk = false;
-    await showDialog<bool>(
+    await showGlass<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => SaveDialog(
@@ -185,7 +186,7 @@ class _KitsPageState extends ConsumerState<KitsPage> {
 
   Future<void> _fromTemplate() async {
     final choices = ref.read(kitsProvider).templates();
-    final picked = await showDialog<(KitTemplate, List<KitPart>)>(
+    final picked = await showGlass<(KitTemplate, List<KitPart>)>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Start from a ready-made kit'),

@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
+import '../widgets/glass.dart';
 
 /// Opens an outside address (WhatsApp, Google Calendar) in its own app; tests replace it.
 final linkOpenerProvider = Provider<Future<bool> Function(Uri)>((ref) => (uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
@@ -55,7 +56,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
     final now = ReminderTexts.read(db);
     final refill = TextEditingController(text: now.refill);
     final debt = TextEditingController(text: now.debt);
-    await showDialog<void>(
+    await showGlass<void>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SaveDialog(
