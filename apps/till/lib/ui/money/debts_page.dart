@@ -6,7 +6,6 @@ import '../../core/money.dart';
 import '../../data/money.dart';
 import '../../state/app_state.dart';
 import '../stock/supplier_returns_page.dart' show returnsOutputProvider;
-import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
 import '../widgets/table.dart';
