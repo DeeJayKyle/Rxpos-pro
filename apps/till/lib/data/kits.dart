@@ -183,7 +183,7 @@ class Kits {
       final id = k.id ?? newId();
       if (k.id == null) {
         db.execute(
-            "INSERT INTO product (id, name, form, pack, unit, barcode, retail_price, wholesale_price, vat_rate_bp, active, is_kit, updated_at) "
+            'INSERT INTO product (id, name, form, pack, unit, barcode, retail_price, wholesale_price, vat_rate_bp, active, is_kit, updated_at) '
             "VALUES (?, ?, 'Kit', '', 'kit', ?, ?, ?, ?, ?, 1, ?)",
             [id, name, barcode, price, k.fixedWholesale, k.vatRateBp, k.active ? 1 : 0, at]);
         db.execute('INSERT INTO kit (product_id, color, warning, ack, fixed_price, fixed_wholesale, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',

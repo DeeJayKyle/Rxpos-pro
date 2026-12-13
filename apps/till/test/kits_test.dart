@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/core/clock.dart';
+import 'package:rxpos_pro/core/money.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/kits.dart';
@@ -7,7 +8,7 @@ import 'package:rxpos_pro/data/reports.dart';
 import 'package:rxpos_pro/data/returns.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
-import 'package:rxpos_pro/data/stock.dart' show StockRefused;
+import 'package:rxpos_pro/data/stock.dart';
 import 'package:rxpos_pro/print/receipt.dart';
 import 'package:rxpos_pro/state/cart.dart';
 
