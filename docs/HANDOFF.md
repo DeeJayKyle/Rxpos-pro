@@ -185,6 +185,21 @@ from the next one without asking.
   - Lists over 20 rows are lightly striped.
   - `recall()`/`keep()` remember each page's period, tab and filters while the app is open (nine report and money
     pages, the customers and debtors tabs, the sales lines filters).
+- Batch 4 (25–33):
+  - Till: once a sale takes a medicine to its reorder level or under, an amber "only 3 inhalers left after this sale"
+    (once a medicine a sale; `notify(..., warn: true)`).
+  - Text size (Normal, Large, Larger) is each person's, on this computer, in the look menu (`textSizeProvider`
+    in `state/look.dart`; rows in lists grow with it).
+  - Only the open menu group shows its pages, folding smoothly. Pages show counts from today's alerts (reorder
+    list, expiry, held sales; `menuCountsProvider` in `shell.dart`), and a folded group shows the sum.
+  - Customer, supplier and insurer names are links (`widgets/record_link.dart`) that open their page with the
+    record in its side panel (sales history, sales lines, debtors, deliveries).
+  - Drag the menu's edge to resize it (220 to 400 px); double-click the edge to keep it folded to icons. Kept per
+    computer (`menuShapeProvider`).
+  - Lists come back where they were scrolled, and medicines, customers, suppliers, insurers and kits keep the
+    row that was open.
+  - The dashboard or the till is still the usual first page; each person can pick "Start on this page after
+    signing in" from their name menu (kept on this computer).
 
 ## Still to do
 

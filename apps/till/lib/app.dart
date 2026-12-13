@@ -49,6 +49,7 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
       Palette.use(look);
       WidgetsBinding.instance.addPostFrameCallback((_) => _repaintAll());
     }
+    final scale = ref.watch(textSizeProvider).scale;
     return MaterialApp(
       title: 'RxPos Pro',
       debugShowCheckedModeBanner: false,
@@ -56,6 +57,11 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
       theme: buildTheme(look),
       themeAnimationDuration: Motion.normal,
       localizationsDelegates: const [UgandaMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate],
+      // Each person's text size (Normal, Large, Larger) scales every word on the screen.
+      builder: (context, child) {
+        if (scale == 1.0) return child!;
+        return MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!);
+      },
       home: const Shell(),
     );
   }

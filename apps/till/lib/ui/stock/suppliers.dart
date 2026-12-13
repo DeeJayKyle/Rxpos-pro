@@ -7,6 +7,7 @@ import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/record_link.dart';
 import '../widgets/table.dart';
 import 'receive_page.dart';
 import '../widgets/dispose_later.dart';
@@ -71,7 +72,8 @@ class SuppliersPage extends ConsumerStatefulWidget {
 
 class _SuppliersPageState extends ConsumerState<SuppliersPage> {
   final _search = TextEditingController();
-  String? _picked;
+  // A link on another page may have opened this one for a record.
+  String? _picked = takeRecord('money.suppliers') ?? recall<String?>('suppliers.picked', null);
 
   @override
   void dispose() {
@@ -128,6 +130,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
 
   @override
   Widget build(BuildContext context) {
+    keep('suppliers.picked', _picked); // the row chosen is still chosen when the page is opened again
     ref.watch(dataVersionProvider);
     final buying = Purchasing(ref.watch(databaseProvider));
     final rows = buying.suppliers(query: _search.text, withInactive: true);

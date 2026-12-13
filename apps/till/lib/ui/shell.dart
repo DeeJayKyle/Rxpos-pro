@@ -183,7 +183,9 @@ class _ShellState extends ConsumerState<Shell> {
     ref.listen(settingsProvider, (_, _) => _resetIdle());
     // a notice belongs to the page it came from: changing page clears it
     ref.listen(pageProvider, (_, _) => appMessenger.currentState?.clearSnackBars());
-    final folded = page == 'sell.till' && !ref.watch(menuOpenProvider);
+    final shape = ref.watch(menuShapeProvider);
+    // The till folds the menu to give the sale room; so does a menu folded on purpose. The ☰ button opens either.
+    final folded = (page == 'sell.till' || shape.folded) && !ref.watch(menuOpenProvider);
     return Listener(
       onPointerDown: (_) => _resetIdle(),
       onPointerSignal: (_) => _resetIdle(),
@@ -198,8 +200,22 @@ class _ShellState extends ConsumerState<Shell> {
                   const Divider(),
                   Expanded(
                     child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      SideMenu(folded: folded),
-                      VerticalDivider(width: 1, color: Palette.line),
+                      SideMenu(folded: folded, width: shape.width),
+                      // Drag the edge to make the menu wider or narrower; double-click it to fold it to icons or back.
+                      Tooltip(
+                        message: 'Drag to resize the menu · double-click to fold it',
+                        waitDuration: const Duration(seconds: 1),
+                        child: MouseRegion(
+                          cursor: folded ? SystemMouseCursors.basic : SystemMouseCursors.resizeColumn,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onHorizontalDragUpdate: folded ? null : (d) => ref.read(menuShapeProvider.notifier).drag(d.delta.dx),
+                            onHorizontalDragEnd: folded ? null : (_) => ref.read(menuShapeProvider.notifier).save(),
+                            onDoubleTap: () => ref.read(menuShapeProvider.notifier).toggleFolded(),
+                            child: SizedBox(width: 5, child: Center(child: VerticalDivider(width: 1, color: Palette.line))),
+                          ),
+                        ),
+                      ),
                       Expanded(
                         child: AnimatedSwitcher(
                           // the new page fades in and rises 8 px; the old one simply fades
@@ -420,11 +436,22 @@ class _UserMenu extends ConsumerWidget {
         if (v == 'lock') ref.read(lockedProvider.notifier).lock();
         if (v == 'pin') showChangePin(context, ref);
         if (v == 'help') ref.read(pageProvider.notifier).open('team.help');
+        if (v == 'home') {
+          final page = ref.read(pageProvider);
+          setDevicePref(ref.read(databaseProvider), 'home.${s.userId}', page);
+          notify(context, '${pageOf(page).title} is now where you start after signing in');
+        }
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'lock', child: Text('Lock or switch person  ·  Ctrl+L')),
-        PopupMenuItem(value: 'pin', child: Text('Change my PIN')),
-        PopupMenuItem(value: 'help', child: Text('Get help')),
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: 'lock', child: Text('Lock or switch person  ·  Ctrl+L')),
+        const PopupMenuItem(value: 'pin', child: Text('Change my PIN')),
+        // Each person picks the page they start on; the usual one is the dashboard or the till.
+        PopupMenuItem(
+          value: 'home',
+          enabled: devicePref(ref.read(databaseProvider), 'home.${s.userId}') != ref.read(pageProvider),
+          child: Text('Start on this page after signing in'),
+        ),
+        const PopupMenuItem(value: 'help', child: Text('Get help')),
       ],
       child: Row(children: [
         Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -450,27 +477,41 @@ class _UserMenu extends ConsumerWidget {
 }
 
 /// The menu: six sections. Folded to icons on the till, so the till gets the room; open everywhere else.
+/// The counts beside menu pages: medicines to reorder, batches expired or expiring, and so on, from today's alerts.
+final menuCountsProvider = Provider<Map<String, int>>((ref) {
+  ref.watch(dataVersionProvider);
+  final alerts = Alerts(ref.watch(databaseProvider))
+      .today(ref.watch(sessionProvider), now: ref.read(clockProvider)(), settings: ref.watch(settingsProvider));
+  final counts = <String, int>{};
+  for (final a in alerts) {
+    if (a.count > 0) counts[a.page] = (counts[a.page] ?? 0) + a.count;
+  }
+  return counts;
+});
+
 class SideMenu extends ConsumerWidget {
-  const SideMenu({super.key, required this.folded});
+  const SideMenu({super.key, required this.folded, this.width = 300});
   final bool folded;
+  final double width;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final page = ref.watch(pageProvider);
     final session = ref.watch(sessionProvider);
     final held = ref.watch(heldCountProvider);
+    final counts = {...ref.watch(menuCountsProvider), if (held > 0) 'sell.held': held};
     final visible = visibleSections(session);
     final current = sectionOf(page);
     return AnimatedContainer(
       duration: Motion.normal,
       curve: Motion.curve,
-      width: folded ? 100 : 300,
+      width: folded ? 100 : width,
       color: Palette.menu,
       child: ClipRect(
         child: OverflowBox(
           alignment: Alignment.topLeft,
-          minWidth: folded ? 100 : 300,
-          maxWidth: folded ? 100 : 300,
+          minWidth: folded ? 100 : width,
+          maxWidth: folded ? 100 : width,
           child: folded
               ? SingleChildScrollView(child: Column(children: [
                   const SizedBox(height: 6),
@@ -513,16 +554,25 @@ class SideMenu extends ConsumerWidget {
                         _SectionRow(
                           section: s,
                           open: s.id == current.id,
+                          count: s.pages.fold<int>(0, (n, p) => n + (counts[p.id] ?? 0)),
                           onTap: () => ref.read(pageProvider.notifier).open(s.pages.first.id),
                         ),
-                        if (s.id == current.id)
-                          for (final p in s.pages)
-                            _PageRow(
-                              page: p,
-                              selected: p.id == page,
-                              badge: p.id == 'sell.held' && held > 0 ? '$held' : null,
-                              onTap: () => ref.read(pageProvider.notifier).open(p.id),
-                            ),
+                        // Only the open group shows its pages; opening another folds this one away.
+                        AnimatedSize(
+                          duration: Motion.of(context, Motion.normal),
+                          curve: Motion.curve,
+                          alignment: Alignment.topCenter,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            if (s.id == current.id)
+                              for (final p in s.pages)
+                                _PageRow(
+                                  page: p,
+                                  selected: p.id == page,
+                                  badge: counts[p.id] == null ? null : countWord(counts[p.id]!),
+                                  onTap: () => ref.read(pageProvider.notifier).open(p.id),
+                                ),
+                          ]),
+                        ),
                       ],
                     ]),
                     ),
@@ -580,10 +630,13 @@ class _RailItem extends StatelessWidget {
 }
 
 class _SectionRow extends StatelessWidget {
-  const _SectionRow({required this.section, required this.open, required this.onTap});
+  const _SectionRow({required this.section, required this.open, required this.onTap, this.count = 0});
   final NavSection section;
   final bool open;
   final VoidCallback onTap;
+
+  /// What its pages count between them, shown while the group is folded.
+  final int count;
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -598,6 +651,12 @@ class _SectionRow extends StatelessWidget {
               child: Text(section.title,
                   style: TextStyle(fontSize: 17, color: Palette.menuInk, fontWeight: open ? FontWeight.w600 : FontWeight.w400)),
             ),
+            if (!open && count > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                decoration: BoxDecoration(color: Palette.menuSel, borderRadius: BorderRadius.circular(10)),
+                child: Text(countWord(count), style: TextStyle(fontSize: 13.5, color: Palette.menuSelInk, fontWeight: FontWeight.w500)),
+              ),
           ]),
         ),
       );
@@ -669,6 +728,8 @@ class LookMenu extends ConsumerWidget {
           notifier.setMode(LookMode.values.byName(v.substring(5)));
         } else if (v.startsWith('look:')) {
           notifier.pick(v.substring(5));
+        } else if (v.startsWith('text:')) {
+          ref.read(textSizeProvider.notifier).set(TextSize.values.byName(v.substring(5)));
         } else if (v == 'settings') {
           ref.read(pageProvider.notifier).open('settings.look');
         }
@@ -683,6 +744,24 @@ class LookMenu extends ConsumerWidget {
                   color: m == choice.mode ? Palette.accent : Palette.quiet),
               const SizedBox(width: 10),
               Text(m.label),
+            ]),
+          ),
+        const PopupMenuDivider(),
+        // Text size is each person's own.
+        PopupMenuItem(
+          enabled: false,
+          height: 30,
+          child: Text('My text size', style: TextStyle(fontSize: 13, color: Palette.quiet)),
+        ),
+        for (final t in TextSize.values)
+          PopupMenuItem(
+            value: 'text:${t.name}',
+            height: 38,
+            child: Row(children: [
+              Icon(t == ref.read(textSizeProvider) ? Icons.radio_button_checked : Icons.radio_button_off, size: 18,
+                  color: t == ref.read(textSizeProvider) ? Palette.accent : Palette.quiet),
+              const SizedBox(width: 10),
+              Text(t.label, style: TextStyle(fontSize: 14 * t.scale)),
             ]),
           ),
         const PopupMenuDivider(),

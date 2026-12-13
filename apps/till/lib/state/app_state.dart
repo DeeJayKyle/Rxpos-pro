@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/clock.dart';
 import '../data/catalog.dart';
 import '../data/database.dart';
+import '../data/device_prefs.dart';
 import '../data/kits.dart';
 import '../data/sales.dart';
 import '../data/seed.dart';
@@ -108,7 +109,10 @@ final cartProvider = NotifierProvider<CartNotifier, Cart>(CartNotifier.new);
 /// The page on show, by its id in nav.dart.
 class PageNotifier extends Notifier<String> {
   @override
-  String build() => homePageFor(ref.read(sessionProvider));
+  String build() {
+    final s = ref.read(sessionProvider);
+    return homePageFor(s, chosen: devicePref(ref.read(databaseProvider), 'home.${s.userId}'));
+  }
   void open(String id) => state = id;
 }
 
@@ -136,3 +140,38 @@ class MenuOpen extends Notifier<bool> {
 }
 
 final menuOpenProvider = NotifierProvider<MenuOpen, bool>(MenuOpen.new);
+
+
+/// The side menu on this computer: how wide it is (dragged at its edge) and whether it stays folded to icons
+/// (a double-click on the edge).
+class MenuShape {
+  const MenuShape(this.width, this.folded);
+  final double width;
+  final bool folded;
+  static const least = 220.0, most = 400.0;
+}
+
+class MenuShapeNotifier extends Notifier<MenuShape> {
+  @override
+  MenuShape build() {
+    final db = ref.watch(databaseProvider);
+    final w = double.tryParse(devicePref(db, 'menu.width') ?? '') ?? 300;
+    return MenuShape(w.clamp(MenuShape.least, MenuShape.most), devicePref(db, 'menu.folded') == '1');
+  }
+
+  /// While dragging: the width changes at once and is saved when the drag ends.
+  void drag(double dx) => state = MenuShape((state.width + dx).clamp(MenuShape.least, MenuShape.most), false);
+
+  void save() {
+    final db = ref.read(databaseProvider);
+    setDevicePref(db, 'menu.width', state.width.round().toString());
+    setDevicePref(db, 'menu.folded', state.folded ? '1' : '0');
+  }
+
+  void toggleFolded() {
+    state = MenuShape(state.width, !state.folded);
+    save();
+  }
+}
+
+final menuShapeProvider = NotifierProvider<MenuShapeNotifier, MenuShape>(MenuShapeNotifier.new);

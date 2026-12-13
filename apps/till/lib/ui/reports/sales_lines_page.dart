@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../sales/sale_detail.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
+import '../widgets/record_link.dart';
 import '../widgets/table.dart';
 import '../widgets/common.dart';
 
@@ -179,7 +180,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
                 ]),
               ),
               Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                cellText(r.customer.isEmpty ? 'Walk-in' : r.customer, style: r.customer.isEmpty ? quietCell : cellStyle),
+                r.customer.isEmpty ? cellText('Walk-in', style: quietCell) : RecordLink(r.customer, onTap: () => openCustomerNamed(ref, r.customer)),
                 cellText('by ${r.cashier}', style: quietCell),
               ]),
               cellText('${r.qty}', right: true),

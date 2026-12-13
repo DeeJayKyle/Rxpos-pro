@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../stock/supplier_returns_page.dart' show returnsOutputProvider;
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
+import '../widgets/record_link.dart';
 import '../widgets/table.dart';
 import 'money_widgets.dart';
 import '../widgets/common.dart';
@@ -111,7 +112,9 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
             empty: _owedToUs ? 'Nobody owes the pharmacy' : 'The pharmacy owes nobody',
             onTap: (d) => ref.read(pageProvider.notifier).open(_pages[d.kind]!),
             cells: (d) => [
-              cellText(d.name, style: strongCell),
+              RecordLink(d.name,
+                  style: strongCell,
+                  onTap: () => openRecord(ref, switch (d.kind) { 'supplier' => 'money.suppliers', 'insurer' => 'sales.insurers', _ => 'sales.customers' }, d.id)),
               cellText(d.kind == 'customer' && d.amount < 0 ? 'Credit held' : _kinds[d.kind]!, style: quietCell),
               d.phone.isEmpty ? cellText('–', style: quietCell) : cellText(d.phone),
               moneyText(d.amount.abs(), strong: true),

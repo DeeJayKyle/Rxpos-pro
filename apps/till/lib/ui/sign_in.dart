@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../data/audit.dart';
+import '../data/device_prefs.dart';
 import '../data/people.dart';
 import '../data/seed.dart';
 import '../state/app_state.dart';
@@ -73,7 +74,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         ref.read(sessionProvider.notifier).switchTo(id);
         final s = ref.read(sessionProvider);
         // The same person comes back to where they were; someone else starts on their own first page.
-        if (before != id || !mayOpen(s, ref.read(pageProvider))) ref.read(pageProvider.notifier).open(homePageFor(s));
+        if (before != id || !mayOpen(s, ref.read(pageProvider))) ref.read(pageProvider.notifier).open(homePageFor(s, chosen: devicePref(ref.read(databaseProvider), 'home.${s.userId}')));
         ref.read(lockedProvider.notifier).unlock();
         ref.read(dataVersionProvider.notifier).bump();
       case PinWrong(:final triesLeft):

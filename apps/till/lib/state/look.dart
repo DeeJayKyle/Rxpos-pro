@@ -102,3 +102,34 @@ final lookProvider = Provider<Look>((ref) {
   final f = Looks.family(c.preview ?? c.family);
   return dark ? f.dark : f.light;
 });
+
+
+/// How big each person reads the text: their own choice, kept on this computer.
+enum TextSize {
+  normal('Normal', 1.0),
+  large('Large', 1.1),
+  larger('Larger', 1.22);
+
+  const TextSize(this.label, this.scale);
+  final String label;
+  final double scale;
+}
+
+class TextSizeNotifier extends Notifier<TextSize> {
+  String get _key => 'text.${ref.read(sessionProvider).userId}';
+
+  @override
+  TextSize build() {
+    final db = ref.watch(databaseProvider);
+    final who = ref.watch(sessionProvider.select((s) => s.userId));
+    final saved = devicePref(db, 'text.$who');
+    return TextSize.values.firstWhere((t) => t.name == saved, orElse: () => TextSize.normal);
+  }
+
+  void set(TextSize size) {
+    setDevicePref(ref.read(databaseProvider), _key, size.name);
+    state = size;
+  }
+}
+
+final textSizeProvider = NotifierProvider<TextSizeNotifier, TextSize>(TextSizeNotifier.new);

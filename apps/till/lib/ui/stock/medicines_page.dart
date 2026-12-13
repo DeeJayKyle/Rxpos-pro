@@ -40,7 +40,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
   @override
   void initState() {
     super.initState();
-    _picked = ref.read(medicineToOpenProvider);
+    _picked = ref.read(medicineToOpenProvider) ?? recall<String?>('medicines.picked', null);
     if (_picked != null) Future.microtask(() => ref.read(medicineToOpenProvider.notifier).set(null));
   }
 
@@ -57,6 +57,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
 
   @override
   Widget build(BuildContext context) {
+    keep('medicines.picked', _picked); // the row chosen is still chosen when the page is opened again
     ref.watch(dataVersionProvider);
     final meds = Medicines(ref.watch(databaseProvider));
     final session = ref.watch(sessionProvider);

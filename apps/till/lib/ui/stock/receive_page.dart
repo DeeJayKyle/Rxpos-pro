@@ -9,6 +9,7 @@ import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/record_link.dart';
 import '../widgets/table.dart';
 import 'delivery_detail.dart';
 import 'suppliers.dart';
@@ -617,7 +618,7 @@ class _DeliveriesListState extends ConsumerState<DeliveriesList> {
                 cells: (d) => [
                   cellText(d.number, style: strongCell),
                   cellText(date.format(d.at)),
-                  cellText(d.supplier),
+                  RecordLink(d.supplier, onTap: () => openSupplierNamed(ref, d.supplier)),
                   cellText(d.invoiceNo.isEmpty ? '–' : d.invoiceNo),
                   cellText('${d.lines}', right: true),
                   cellText(shillings(d.total), right: true),

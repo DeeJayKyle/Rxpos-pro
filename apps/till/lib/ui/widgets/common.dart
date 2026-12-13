@@ -95,18 +95,20 @@ class Panel extends StatelessWidget {
 
 /// A short message at the bottom of the window, on a glass panel with a tone icon: a green tick when something was
 /// done, a red mark for a problem. A new notice replaces the last; changing page clears it.
-void notify(BuildContext context, String message, {bool problem = false, SnackBarAction? action, Duration? duration}) {
+void notify(BuildContext context, String message, {bool problem = false, bool warn = false, SnackBarAction? action, Duration? duration}) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(noticeBar(message, problem: problem, action: action, duration: duration));
+    ..showSnackBar(noticeBar(message, problem: problem, warn: warn, action: action, duration: duration));
 }
 
 /// The notice itself, for code that holds a messenger rather than a context.
-SnackBar noticeBar(String message, {bool problem = false, SnackBarAction? action, Duration? duration}) => SnackBar(
+/// [warn] is for a heads-up that needs no fixing (stock running low): amber.
+SnackBar noticeBar(String message, {bool problem = false, bool warn = false, SnackBarAction? action, Duration? duration}) => SnackBar(
       content: Row(children: [
-        Icon(problem ? Icons.error_outline : Icons.check_circle_outline, size: 20, color: problem ? Palette.bad : Palette.good),
+        Icon(problem ? Icons.error_outline : (warn ? Icons.warning_amber_rounded : Icons.check_circle_outline),
+            size: 20, color: problem ? Palette.bad : (warn ? Palette.amber : Palette.good)),
         const SizedBox(width: 12),
         Expanded(child: Text(message, style: TextStyle(fontSize: 15, color: Palette.ink))),
       ]),

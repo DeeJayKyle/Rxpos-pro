@@ -291,7 +291,23 @@ class TillPageState extends ConsumerState<TillPage> {
     setCart(cart.add(p, qty, pack: pack));
     query.clear();
     focusSearch();
+    _lowStockHint(p);
   }
+
+  /// Once this sale takes a medicine to its reorder level or under, an amber "only 4 strips left" (once a medicine
+  /// a sale, so adding more does not repeat it).
+  void _lowStockHint(ProductHit p) {
+    if (training || !_hinted.add(p.id)) return;
+    final level = ref.read(databaseProvider).select('SELECT reorder_level FROM product WHERE id = ?', [p.id]).firstOrNull?['reorder_level'] as int? ?? 0;
+    final inSale = cart.lines.where((l) => l.productId == p.id).fold<int>(0, (s, l) => s + l.qty * l.packSize);
+    final left = p.stock - inSale;
+    if (level <= 0 || left > level) return;
+    notify(context, left <= 0 ? '${p.name}: this sale takes the last ${p.unit}' : '${p.name}: only ${units(left, p.unit)} left after this sale',
+        warn: true);
+  }
+
+  /// Medicines this sale has already warned about.
+  final _hinted = <String>{};
 
   /// None on the shelf: offer medicines with the same active ingredient, a note that the client asked, and (when the
   /// pharmacy sells below zero) selling it anyway.
@@ -790,6 +806,10 @@ class TillPageState extends ConsumerState<TillPage> {
 
   @override
   Widget build(BuildContext context) {
+    // A new sale may warn about low stock again.
+    ref.listen(cartProvider, (_, next) {
+      if (next.isEmpty) _hinted.clear();
+    });
     ref.listen(cartProvider, (_, _) => showOnDisplay());
     final c = ref.watch(cartProvider);
     ref.watch(dataVersionProvider);

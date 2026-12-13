@@ -137,8 +137,10 @@ bool mayOpen(Session session, String pageId) => _shows(session, pageOf(pageId));
 /// The pages an administrator may turn off for the whole pharmacy.
 List<NavPage> get optionalPages => [for (final s in sections) ...s.pages.where((p) => p.optional)];
 
-/// Where a person lands after signing in: the dashboard for those who see reports, the till for everyone else.
-String homePageFor(Session session) {
+/// Where a person lands after signing in: the page they chose ([chosen], if they may still open it), else the
+/// dashboard for those who see reports and the till for everyone else.
+String homePageFor(Session session, {String? chosen}) {
+  if (chosen != null && sections.any((s) => s.pages.any((p) => p.id == chosen)) && mayOpen(session, chosen)) return chosen;
   if (mayOpen(session, 'reports.dashboard')) return 'reports.dashboard';
   if (session.can('sell')) return 'sell.till';
   final v = visibleSections(session);

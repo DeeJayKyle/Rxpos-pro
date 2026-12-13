@@ -8,6 +8,7 @@ import '../../data/stock.dart' show StockRefused;
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/record_link.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
@@ -23,7 +24,8 @@ class CustomersPage extends ConsumerStatefulWidget {
 class _CustomersPageState extends ConsumerState<CustomersPage> {
   final _search = TextEditingController();
   bool _owing = recall('customers.owing', false);
-  String? _picked;
+  // A link on another page may have opened this one for a record.
+  String? _picked = takeRecord('sales.customers') ?? recall<String?>('customers.picked', null);
 
   @override
   void dispose() {
@@ -126,6 +128,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
 
   @override
   Widget build(BuildContext context) {
+    keep('customers.picked', _picked); // the row chosen is still chosen when the page is opened again
     ref.watch(dataVersionProvider);
     final customers = Customers(ref.watch(databaseProvider));
     final rows = customers.list(query: _search.text, owing: _owing, withInactive: true);

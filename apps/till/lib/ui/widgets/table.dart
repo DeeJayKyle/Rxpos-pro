@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/clock.dart';
 import '../theme.dart';
 import 'count_up.dart';
+import 'record_link.dart';
 
 /// One column of a list: a fixed width, or a share of what is left.
 class Col {
@@ -110,13 +111,20 @@ class _RowListState<T> extends State<RowList<T>> {
   bool _up = true;
   int? _cursor;
   final _focus = FocusNode(debugLabel: 'list');
-  final _vertical = ScrollController();
-  final _frozen = ScrollController();
+  late final ScrollController _vertical;
+  late final ScrollController _frozen;
+
+  /// Where this list's scroll place is kept, so coming back to the page finds the list where it was left.
+  late final String _placeKey = 'rows:${widget.cols.map((c) => c.label).join('|')}';
   bool _linking = false;
 
   @override
   void initState() {
     super.initState();
+    final at = recall<double>(_placeKey, 0);
+    _vertical = ScrollController(initialScrollOffset: at);
+    _frozen = ScrollController(initialScrollOffset: at);
+    _vertical.addListener(() => keep(_placeKey, _vertical.offset));
     _focus.addListener(() => setState(() {}));
     // The held first column and the rest scroll up and down together.
     _vertical.addListener(() => _link(_vertical, _frozen));
@@ -186,15 +194,19 @@ class _RowListState<T> extends State<RowList<T>> {
     return KeyEventResult.ignored;
   }
 
+  /// Rows grow with the person's text size, so two-line rows are never cut.
+  double get _rowHeight => widget.rowHeight * MediaQuery.textScalerOf(context).scale(16) / 16;
+
   void _reveal(int i) {
     if (!_vertical.hasClients) return;
-    final top = i * widget.rowHeight;
+    final rowHeight = _rowHeight;
+    final top = i * rowHeight;
     final view = _vertical.position.viewportDimension;
     final at = _vertical.offset;
     if (top < at) {
       _vertical.jumpTo(top);
-    } else if (top + widget.rowHeight > at + view) {
-      _vertical.jumpTo((top + widget.rowHeight - view).clamp(0, _vertical.position.maxScrollExtent));
+    } else if (top + rowHeight > at + view) {
+      _vertical.jumpTo((top + rowHeight - view).clamp(0, _vertical.position.maxScrollExtent));
     }
   }
 
@@ -320,7 +332,7 @@ class _RowListState<T> extends State<RowList<T>> {
           child: ListView.builder(
             controller: controller,
             itemCount: shown.length,
-            itemExtent: widget.rowHeight,
+            itemExtent: _rowHeight,
             itemBuilder: (_, i) => _row(shown[i], i, shown.length, from, to, fixedFirst),
           ),
         ),
@@ -430,6 +442,7 @@ String? cellWords(Widget? w) {
   if (w is Text) return w.data ?? w.textSpan?.toPlainText();
   if (w is RichText) return w.text.toPlainText();
   if (w is CountUp) return w.text;
+  if (w is RecordLink) return w.text;
   if (w is Tooltip) return cellWords(w.child);
   if (w is Flex) {
     for (final c in w.children) {

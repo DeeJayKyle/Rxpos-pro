@@ -12,6 +12,7 @@ import 'sales/sale_detail.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/page_frame.dart';
+import 'widgets/record_link.dart';
 import 'widgets/table.dart';
 import 'widgets/day_picker.dart';
 
@@ -189,7 +190,7 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
                 s.voided ? '${s.methods} · voided' : (s.returned > 0 ? '${s.methods} · ${s.fullyReturned ? 'all returned' : 'part returned'}' : s.methods),
                 style: TextStyle(fontSize: 15.5, color: s.voided || s.returned > 0 ? Palette.bad : Palette.ink),
               ),
-              cellText(s.customer ?? 'Walk-in', style: s.customer == null ? quietCell : cellStyle),
+              s.customer == null ? cellText('Walk-in', style: quietCell) : RecordLink(s.customer!, onTap: () => openCustomerNamed(ref, s.customer!)),
               cellText(s.userName),
               cellText(shillings(s.total),
                   right: true,

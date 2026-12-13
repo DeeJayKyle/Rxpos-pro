@@ -23,7 +23,7 @@ class KitsPage extends ConsumerStatefulWidget {
 
 class _KitsPageState extends ConsumerState<KitsPage> {
   final _search = TextEditingController();
-  String? _picked;
+  String? _picked = recall<String?>('kits.picked', null);
 
   @override
   void dispose() {
@@ -211,6 +211,7 @@ class _KitsPageState extends ConsumerState<KitsPage> {
 
   @override
   Widget build(BuildContext context) {
+    keep('kits.picked', _picked); // the row chosen is still chosen when the page is opened again
     ref.watch(dataVersionProvider);
     final session = ref.watch(sessionProvider);
     final today = dayOf(ref.watch(clockProvider)());

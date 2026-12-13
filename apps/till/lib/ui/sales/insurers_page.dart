@@ -12,6 +12,7 @@ import '../../data/stock.dart' show StockRefused;
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/record_link.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
@@ -47,7 +48,8 @@ class InsurersPage extends ConsumerStatefulWidget {
 
 class _InsurersPageState extends ConsumerState<InsurersPage> {
   final _search = TextEditingController();
-  String? _picked;
+  // A link on another page may have opened this one for a record.
+  String? _picked = takeRecord('sales.insurers') ?? recall<String?>('insurers.picked', null);
 
   @override
   void dispose() {
@@ -207,6 +209,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
 
   @override
   Widget build(BuildContext context) {
+    keep('insurers.picked', _picked); // the row chosen is still chosen when the page is opened again
     ref.watch(dataVersionProvider);
     final session = ref.watch(sessionProvider);
     final insurers = Insurers(ref.watch(databaseProvider));
