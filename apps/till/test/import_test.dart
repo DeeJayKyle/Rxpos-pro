@@ -261,7 +261,7 @@ void main() {
     test('is refused on a till with sales of its own, for a cashier, and for a file that is not a backup', () {
       expect(() => RxposImport.parse('not json'), throwsA(isA<ImportRefused>()));
       expect(() => RxposImport.parse('{"sales": []}'), throwsA(isA<ImportRefused>()));
-      expect(RxposImport.parse(jsonEncode(backup()))['products'], isA<List>());
+      expect(RxposImport.parse(jsonEncode(backup()))['products'], isA<List<Object?>>());
       final cashier = SampleData.firstSession(current);
       expect(
           () => RxposImport.build(current: current, target: target, data: backup(), session: cashier, fileName: 'f', fileHash: 'h', now: now),
