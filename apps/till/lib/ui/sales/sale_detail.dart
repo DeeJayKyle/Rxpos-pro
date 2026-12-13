@@ -5,8 +5,10 @@ import 'package:intl/intl.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/returns.dart';
+import '../../print/a4.dart';
 import '../../print/invoice_pdf.dart';
-import '../../print/pdf_output.dart';
+import '../../print/papers_pdf.dart';
+import '../widgets/a4_out.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -42,13 +44,16 @@ class SaleDetail extends ConsumerWidget {
     Future<void> invoice() async {
       final data = InvoiceData.load(db, saleId);
       if (data == null) return;
-      try {
-        final pdf = await invoicePdf(data, readReceiptStyle(db, width: 48));
-        final path = await ref.read(pdfOutputProvider)('invoices', 'invoice-${r.number}.pdf', pdf);
-        if (context.mounted) notify(context, 'Invoice ${r.number} opened to print. Saved at $path');
-      } catch (e) {
-        if (context.mounted) notify(context, 'The invoice could not be made: $e', problem: true);
-      }
+      await openA4(context, ref, folder: 'invoices', file: 'invoice-${r.number}.pdf', what: 'Invoice ${r.number}',
+          make: () => invoicePdf(data, readA4Style(db)));
+    }
+
+    Future<void> deliveryNote() async {
+      final st = readA4Style(db);
+      final note = DeliveryNote.sale(db, saleId, pharmacy: r.pharmacy, branch: r.branch);
+      if (note == null) return;
+      await openA4(context, ref, folder: 'delivery notes', file: 'delivery-${r.number}.pdf', what: 'Delivery note ${note.number}',
+          make: () => deliveryNotePdf(note, st));
     }
 
     return AlertDialog(
@@ -125,6 +130,8 @@ class SaleDetail extends ConsumerWidget {
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
         BusyButton(onPressed: reprint, icon: Icons.print_outlined, label: 'Print a copy', busyLabel: 'Printing…'),
         BusyButton(onPressed: invoice, icon: Icons.description_outlined, label: 'A4 invoice', busyLabel: 'Saving…'),
+        if (r.customer != null || r.insurer != null)
+          BusyButton(onPressed: deliveryNote, icon: Icons.local_shipping_outlined, label: 'Delivery note', busyLabel: 'Saving…'),
         if (session.can('refund') && Returns.whyNoVoid(sale, dayOf(ref.read(clockProvider)())) == null)
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: Palette.bad),

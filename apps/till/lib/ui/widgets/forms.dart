@@ -152,16 +152,25 @@ class FormRow extends StatelessWidget {
         id: label,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: const TextStyle(fontSize: 16)),
-                if (help != null) Text(help!, style: TextStyle(fontSize: 14, color: Palette.quiet)),
-              ]),
-            ),
-            const SizedBox(width: 20),
-            SizedBox(width: controlWidth, child: Align(alignment: Alignment.centerRight, child: child)),
-          ]),
+          child: LayoutBuilder(builder: (context, box) {
+            final words = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(fontSize: 16)),
+              if (help != null) Text(help!, style: TextStyle(fontSize: 14, color: Palette.quiet)),
+            ]);
+            // Too narrow for the words beside the control: the words go above it, so they are never squeezed.
+            if (box.maxWidth < controlWidth + 220) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                words,
+                const SizedBox(height: 6),
+                Align(alignment: Alignment.centerLeft, child: SizedBox(width: box.maxWidth.clamp(0, controlWidth + 120), child: child)),
+              ]);
+            }
+            return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(child: words),
+              const SizedBox(width: 20),
+              SizedBox(width: controlWidth, child: Align(alignment: Alignment.centerRight, child: child)),
+            ]);
+          }),
         ),
       );
 }

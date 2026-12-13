@@ -271,6 +271,24 @@ from the next one without asking.
   - Opening and closing checklists in the start and close shift dialogs (`ShiftChecklist`). Unticked items do not
     block; they are written to the audit as `checklist_open` / `checklist_close` with `{'missed': [...]}`.
   - Tests: two new in `shifts_test.dart`. Full suite 346 pass; walk 495 presses, 0 problems.
+- Batch 10 (79, 80, 85, 86), A4 papers. 81 to 84 moved to batch 11.
+  - `print/a4.dart` is the shared layout: `A4Style` (pharmacy, the receipt's address, phone, TIN, footer and logo, plus
+    `a4.bank`, `a4.momo` and `a4.terms` settings), `a4Head` (logo, pharmacy, paper name and facts), `a4Parties`,
+    `a4Table` (dark head row, light bands), `a4Totals`, `a4HowToPay`, `a4Signatures` and `a4Document` (footer with page
+    numbers). Dates on paper read "13 Dec 2026".
+  - Invoice (`invoice_pdf.dart`) rebuilt on it, with how-to-pay details when there is a balance due.
+  - `print/papers_pdf.dart`: `DeliveryNote.transfer` / `.sale` with `deliveryNotePdf` (no prices; a Received column to
+    write in, filled once a transfer is received); `QuoteDoc` with `quotationPdf` ("Valid until" up top, the terms
+    note); `statementPdf` with an ageing table.
+  - `ageing()` in `data/backoffice.dart`: payments and returns clear the oldest credit first; what is left goes into
+    0 to 30, 31 to 60, 61 to 90 and over 90 days.
+  - Buttons: Delivery note in a sale's detail (when it has a customer or insurer) and in a transfer; an A4 icon on each
+    quotation; "A4 statement" and a debt-age strip in a customer's panel. All go through `widgets/a4_out.dart`
+    (`openA4`), which saves under Documents and opens the PDF.
+  - Settings > Receipt, tax and payments has an "On A4 papers" section, also in the settings search.
+  - `FormRow` now puts the words above the box when the row is too narrow for both side by side.
+  - Tests: `invoice_test.dart` grew to 6 tests. Full suite 351 pass; walk 495 presses, 0 problems.
+  - The PDFs were checked as pictures (pdftoppm). Printing them on a real A4 printer is still to be checked.
 
 ## Still to do
 

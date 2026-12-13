@@ -13,6 +13,9 @@ import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
+import '../widgets/a4_out.dart';
+import '../../print/a4.dart';
+import '../../print/papers_pdf.dart';
 
 /// Sales > Customers and credit: named customers, what each owes, payments against it and a statement.
 class CustomersPage extends ConsumerStatefulWidget {
@@ -204,7 +207,10 @@ class _Detail extends ConsumerWidget {
   final VoidCallback onClose;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lines = Customers(ref.watch(databaseProvider)).statement(c.id).reversed.toList();
+    final oldest = Customers(ref.watch(databaseProvider)).statement(c.id);
+    final lines = oldest.reversed.toList();
+    final now = ref.watch(clockProvider)();
+    final aged = ageing(oldest, now);
     final date = DateFormat('d MMM yy');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
@@ -223,7 +229,21 @@ class _Detail extends ConsumerWidget {
         FilledButton(onPressed: c.owed > 0 ? onPay : null, child: const Text('Take a payment')),
         const SizedBox(width: 8),
         OutlinedButton(onPressed: onEdit, child: const Text('Edit')),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.description_outlined, size: 18),
+          label: const Text('A4 statement'),
+          onPressed: () {
+            final db = ref.read(databaseProvider);
+            openA4(context, ref, folder: 'statements', file: 'statement-${c.name}-${DateFormat('yyyy-MM-dd').format(now)}.pdf',
+                what: 'The statement for ${c.name}', make: () => statementPdf(c, oldest, readA4Style(db), asOf: now));
+          },
+        ),
       ]),
+      if (c.owed > 0) ...[
+        const SizedBox(height: 12),
+        _Ageing(aged),
+      ],
       const SizedBox(height: 16),
       const Text('Statement', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
@@ -247,6 +267,35 @@ class _Detail extends ConsumerWidget {
                   ),
               ]),
       ),
+    ]);
+  }
+}
+
+/// What the customer owes by age: four small figures, the older ones in amber and red when there is something in them.
+class _Ageing extends StatelessWidget {
+  const _Ageing(this.aged);
+  final List<int> aged;
+  @override
+  Widget build(BuildContext context) {
+    final tones = [Palette.ink, Palette.ink, Palette.amber, Palette.bad];
+    return Row(children: [
+      for (var i = 0; i < 4; i++) ...[
+        if (i > 0) const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: aged[i] > 0 && i >= 2 ? tones[i].withValues(alpha: 0.1) : Palette.page,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(const ['0 to 30 days', '31 to 60', '61 to 90', 'Over 90'][i], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Palette.quiet)),
+              Text(shillings(aged[i]),
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: aged[i] > 0 ? tones[i] : Palette.quiet)),
+            ]),
+          ),
+        ),
+      ],
     ]);
   }
 }

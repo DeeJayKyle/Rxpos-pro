@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../print/a4.dart';
+import '../../print/papers_pdf.dart';
+import '../widgets/a4_out.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/quotes.dart';
@@ -107,7 +110,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
             SizedBox(width: 60, child: Text('Items', style: head)),
             SizedBox(width: 180, child: Text('Status', style: head)),
             SizedBox(width: 110, child: Text('UGX', textAlign: TextAlign.right, style: head)),
-            SizedBox(width: 230),
+            SizedBox(width: 280),
           ]),
         ),
         const Divider(),
@@ -137,7 +140,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
                         SizedBox(width: 180, child: Text(status, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: colour))),
                         SizedBox(width: 110, child: Text(shillings(q.total), textAlign: TextAlign.right, style: const TextStyle(fontSize: 16))),
                         SizedBox(
-                          width: 230,
+                          width: 280,
                           child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                             IconButton(
                               tooltip: 'Print',
@@ -145,6 +148,17 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
                               onPressed: () async {
                                 final o = await ref.read(printJobsProvider).quote(q.id);
                                 _say(o.message);
+                              },
+                            ),
+                            IconButton(
+                              tooltip: 'A4 quotation',
+                              icon: const Icon(Icons.description_outlined),
+                              onPressed: () {
+                                final db = ref.read(databaseProvider);
+                                final doc = QuoteDoc.load(db, q.id);
+                                if (doc == null) return;
+                                openA4(context, ref, folder: 'quotations', file: 'quotation-${q.number}.pdf', what: 'Quotation ${q.number}',
+                                    make: () => quotationPdf(doc, readA4Style(db)));
                               },
                             ),
                             if (q.status == 'open') ...[

@@ -126,6 +126,41 @@ class StatementLine {
   final int balance;
 }
 
+/// What a customer still owes, by how old it is on [asOf]: up to 30 days, 31 to 60, 61 to 90, and over 90.
+/// Payments and returns clear the oldest sales first; anything paid ahead clears the next sale on credit.
+List<int> ageing(List<StatementLine> oldestFirst, DateTime asOf) {
+  final open = <(DateTime, int)>[];
+  var ahead = 0;
+  for (final l in oldestFirst) {
+    if (l.debit > 0) {
+      final used = l.debit < ahead ? l.debit : ahead;
+      ahead -= used;
+      if (l.debit > used) open.add((l.at, l.debit - used));
+    }
+    var c = l.credit;
+    while (c > 0 && open.isNotEmpty) {
+      final (at, left) = open.first;
+      if (left <= c) {
+        c -= left;
+        open.removeAt(0);
+      } else {
+        open[0] = (at, left - c);
+        c = 0;
+      }
+    }
+    ahead += c;
+  }
+  final day = DateTime(asOf.year, asOf.month, asOf.day);
+  final out = [0, 0, 0, 0];
+  for (final (at, left) in open) {
+    final days = day.difference(DateTime(at.year, at.month, at.day)).inDays;
+    out[days <= 30 ? 0 : days <= 60 ? 1 : days <= 90 ? 2 : 3] += left;
+  }
+  return out;
+}
+
+const ageingLabels = ['Up to 30 days', '31 to 60 days', '61 to 90 days', 'Over 90 days'];
+
 class Customers {
   Customers(this.db);
   final AppDatabase db;

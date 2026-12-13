@@ -7,6 +7,9 @@ import '../../core/money.dart';
 import '../../data/stock.dart';
 import '../../data/transfers.dart';
 import '../../state/app_state.dart';
+import '../../print/a4.dart';
+import '../../print/papers_pdf.dart';
+import '../widgets/a4_out.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/medicine_finder.dart';
@@ -309,6 +312,18 @@ class _TransferViewState extends ConsumerState<_TransferView> {
         ]),
       ),
       actions: [
+        BusyButton(
+          icon: Icons.local_shipping_outlined,
+          label: 'Delivery note',
+          busyLabel: 'Saving…',
+          onPressed: () async {
+            final db = ref.read(databaseProvider);
+            final note = DeliveryNote.transfer(db, widget.transferId);
+            if (note == null) return;
+            await openA4(context, ref, folder: 'delivery notes', file: 'delivery-${note.number}.pdf', what: 'Delivery note ${note.number}',
+                make: () => deliveryNotePdf(note, readA4Style(db)));
+          },
+        ),
         TextButton(onPressed: () => Navigator.pop(context), child: Text(open ? 'Not now' : 'Close')),
         if (open) FilledButton(onPressed: _receive, child: const Text('Receive')),
       ],

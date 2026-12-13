@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/directions.dart';
 import '../../core/money.dart';
 import '../../data/database.dart';
+import '../../print/a4.dart';
 import '../../print/logo.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
@@ -27,6 +28,10 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late final tin = TextEditingController(text: style.tin);
   late final footer = TextEditingController(text: style.footer);
   late final hours = TextEditingController(text: (ref.read(databaseProvider).setting('display.hours') as String?) ?? '');
+  late final A4Style a4 = readA4Style(ref.read(databaseProvider));
+  late final bank = TextEditingController(text: a4.bank);
+  late final momo = TextEditingController(text: a4.momo);
+  late final terms = TextEditingController(text: a4.terms);
   late bool showCashier = style.showCashier;
   late bool qr = style.qr;
   late ReceiptLogo? logo = style.logo;
@@ -36,7 +41,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
 
   @override
   void dispose() {
-    for (final c in [address, phone, tin, footer, hours]) {
+    for (final c in [address, phone, tin, footer, hours, bank, momo, terms]) {
       c.dispose();
     }
     super.dispose();
@@ -64,7 +69,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     _touch();
   }
 
-  static const _onReceipt = 'On every receipt', _client = 'Client screen', _payments = 'Payments the till takes';
+  static const _onReceipt = 'On every receipt', _client = 'Client screen', _payments = 'Payments the till takes', _a4 = 'On A4 papers';
 
   void _touch([String section = _onReceipt]) => setState(() => _unsaved.add(section));
 
@@ -85,6 +90,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     db.transaction(() {
       saveReceiptStyle(db, _style);
       db.setSetting('display.hours', hours.text.trim());
+      saveA4Extras(db, bank: bank.text.trim(), momo: momo.text.trim(), terms: terms.text.trim().isEmpty ? A4Style.usualTerms : terms.text.trim());
       db.setSetting('pay.methods', [for (final m in PayMethod.values) if (methods.contains(m.code)) m.code]);
     });
     ref.read(dataVersionProvider.notifier).bump();
@@ -186,6 +192,35 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 FormRow(
                   label: 'Opening hours',
                   child: FormText(controller: hours, hint: 'Mon to Sat 8:00 to 21:00 · Sun 10:00 to 18:00', onChanged: (_) => _touch(_client)),
+                ),
+              ],
+            ),
+            FormSection(
+              title: _a4,
+              note: 'Invoices, quotations, statements and delivery notes use the logo, address, phone and TIN above, '
+                  'and these details. Bank and mobile money show on invoices with a balance, quotations and statements; '
+                  'put the bank, account name and number on separate lines. Leave a box empty to keep it off the paper.',
+              unsaved: _unsaved.contains(_a4),
+              onReset: () {
+                bank.clear();
+                momo.clear();
+                terms.text = A4Style.usualTerms;
+                _touch(_a4);
+              },
+              children: [
+                FormRow(
+                  label: 'Pay by bank',
+                  child: FormText(controller: bank, maxLines: 3, hint: 'Stanbic Bank, Kampala Road\nSample Pharmacy Ltd\n9030012345678',
+                      onChanged: (_) => _touch(_a4)),
+                ),
+                FormRow(
+                  label: 'Pay by mobile money',
+                  child: FormText(controller: momo, maxLines: 2, hint: 'MTN MoMo merchant code 123456\nSample Pharmacy',
+                      onChanged: (_) => _touch(_a4)),
+                ),
+                FormRow(
+                  label: 'Quotation terms',
+                  child: FormText(controller: terms, maxLines: 3, onChanged: (_) => _touch(_a4)),
                 ),
               ],
             ),
