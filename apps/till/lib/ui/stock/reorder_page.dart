@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
+import '../../data/missed.dart';
 import '../../data/orders.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
@@ -55,6 +56,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
     final source = {for (final r in all) r.productId: _source(orders, r, names)};
     final suppliers = {for (final r in all) source[r.productId]!.name ?? 'No supplier yet'}.toList()..sort();
     final rows = _supplier == null ? all : all.where((r) => (source[r.productId]!.name ?? 'No supplier yet') == _supplier).toList();
+    final asked = MissedSales(db).asked(from: dayOf(DateTime.parse(today).subtract(const Duration(days: 30))), to: today, notStockedOnly: true);
     final value = rows.fold(0, (a, r) => a + r.qty * (source[r.productId]!.cost ?? r.cost));
     final session = ref.watch(sessionProvider);
     final pharmacy = session.pharmacy;
@@ -138,10 +140,22 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
               Col('Buy from', flex: 2)],
             rows: rows,
             empty: 'Nothing needs ordering',
+            footer: asked.isEmpty
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 12, 6, 4),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Asked for but not stocked, last 30 days', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      Wrap(spacing: 8, runSpacing: 6, children: [
+                        for (final a in asked) Tag(a.times > 1 ? '${a.name} · ${a.times} times' : a.name, colour: Palette.amber),
+                      ]),
+                    ]),
+                  ),
             cells: (r) => [
               cellText(r.name, style: strongCell),
               cellText('${r.stock}', right: true, style: TextStyle(fontSize: 15.5, color: r.stock <= 0 ? Palette.bad : Palette.ink)),
-              cellText('${r.sold}', right: true),
+              cellText(r.missed > 0 ? '${r.sold} · ${r.missed} asked' : '${r.sold}', right: true),
               cellText(r.daysLeft == null ? '-' : (r.daysLeft == 0 ? 'Out now' : '${r.daysLeft} days'), right: true,
                   style: TextStyle(fontSize: 15.5, color: (r.daysLeft ?? 99) <= _lead ? Palette.bad : Palette.ink)),
               cellText(r.onOrder > 0 ? '${r.onOrder}' : '-', right: true, style: r.onOrder > 0 ? cellStyle : quietCell),

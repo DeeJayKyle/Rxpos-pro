@@ -3,7 +3,7 @@ import '../core/money.dart';
 import 'audit.dart';
 import 'database.dart';
 import 'docs.dart';
-import 'sales.dart' show newId;
+import 'sales.dart' show Session, newId;
 import 'stock.dart';
 
 const supplierReturnReasons = ['Expired', 'Short expiry', 'Damaged', 'Wrong item delivered', 'Recall', 'Other'];

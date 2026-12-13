@@ -956,17 +956,20 @@ class StockControl {
         (SELECT s.name FROM purchase_line l JOIN purchase pu ON pu.id = l.purchase_id JOIN supplier s ON s.id = pu.supplier_id
            WHERE l.product_id = p.id ORDER BY pu.at DESC LIMIT 1) AS supplier,
         (SELECT COALESCE(SUM(l.qty), 0) FROM purchase_order_line l JOIN purchase_order o ON o.id = l.order_id
-           WHERE l.product_id = p.id AND o.status IN ('requested', 'draft', 'sent')) AS on_order
-      FROM product p WHERE p.active = 1 AND p.is_kit = 0''', [today, from, today]);
+           WHERE l.product_id = p.id AND o.status IN ('requested', 'draft', 'sent')) AS on_order,
+        (SELECT COALESCE(SUM(qty), 0) FROM missed_sale WHERE product_id = p.id AND day >= ? AND day <= ?) AS missed
+      FROM product p WHERE p.active = 1 AND p.is_kit = 0''', [today, from, today, from, today]);
     final out = <ReorderRow>[];
     for (final r in rows) {
       final stock = r['stock']! as int;
       final sold = r['sold']! as int;
       final level = r['reorder_level']! as int;
-      final perDay = sold / days;
+      // Clients turned away count as demand too.
+      final missed = r['missed']! as int;
+      final perDay = (sold + missed) / days;
       final target = (perDay * (leadDays + coverDays)).ceil();
       final daysLeft = perDay > 0 ? stock / perDay : double.infinity;
-      final listed = (perDay > 0 && daysLeft <= leadDays + coverDays) || (level > 0 && stock <= level);
+      final listed = (perDay > 0 && daysLeft <= leadDays + coverDays) || (level > 0 && stock <= level) || (missed > 0 && stock <= 0);
       if (!listed) continue;
       var qty = perDay > 0 ? target - stock : 2 * level - stock;
       if (qty < 1) qty = level > stock ? level - stock : 1;
@@ -975,7 +978,7 @@ class StockControl {
       qty = qty > onOrder ? qty - onOrder : 0;
       out.add(ReorderRow(r['id']! as String, r['name']! as String, r['unit']! as String, stock, sold, perDay,
           daysLeft.isFinite ? daysLeft.floor() : null, qty, r['cost']! as int, r['supplier'] as String?,
-          supplierId: r['supplier_id'] as String?, onOrder: onOrder));
+          supplierId: r['supplier_id'] as String?, onOrder: onOrder, missed: missed));
     }
     out.sort((a, b) => (a.daysLeft ?? 99999).compareTo(b.daysLeft ?? 99999));
     return out;
@@ -1025,7 +1028,7 @@ class CountLine {
 
 class ReorderRow {
   const ReorderRow(this.productId, this.name, this.unit, this.stock, this.sold, this.perDay, this.daysLeft, this.qty, this.cost, this.supplier,
-      {this.supplierId, this.onOrder = 0});
+      {this.supplierId, this.onOrder = 0, this.missed = 0});
   final String productId;
   final String name;
   final String unit;
@@ -1038,4 +1041,5 @@ class ReorderRow {
   final String? supplier;
   final String? supplierId; // who it was last bought from
   final int onOrder; // units on open purchase orders already
+  final int missed; // times clients asked when there was none, in the same window
 }

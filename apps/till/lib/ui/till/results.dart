@@ -72,7 +72,7 @@ class SearchArea extends ConsumerWidget {
       const _ResultsHeader(),
       Expanded(
         child: results.isEmpty
-            ? _EmptyResults(typed: state.query.text)
+            ? _EmptyResults(typed: state.query.text, onAsked: () => state.noteAsked(name: state.query.text))
             : ListView.builder(
                 itemCount: results.length,
                 itemExtent: 78,
@@ -229,8 +229,9 @@ class _ResultRow extends StatelessWidget {
 }
 
 class _EmptyResults extends StatelessWidget {
-  const _EmptyResults({required this.typed});
+  const _EmptyResults({required this.typed, required this.onAsked});
   final String typed;
+  final VoidCallback onAsked;
   @override
   Widget build(BuildContext context) {
     final t = typed.trim();
@@ -239,6 +240,15 @@ class _EmptyResults extends StatelessWidget {
         : RegExp(r'^\d{1,4}$').hasMatch(t)
             ? 'Enter sets the quantity of the last item to $t'
             : 'Nothing matches "$t"';
-    return Center(child: Text(message, style: const TextStyle(fontSize: 16, color: Palette.quiet)));
+    final canNote = t.length > 2 && !RegExp(r'^\d+$').hasMatch(t);
+    return Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(message, style: const TextStyle(fontSize: 16, color: Palette.quiet)),
+        if (canNote) ...[
+          const SizedBox(height: 8),
+          TextButton(onPressed: onAsked, child: const Text('Customer asked for it? Note it')),
+        ],
+      ]),
+    );
   }
 }

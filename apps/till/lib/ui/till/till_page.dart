@@ -6,6 +6,7 @@ import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/catalog.dart';
 import '../../data/insurers.dart';
+import '../../data/missed.dart';
 import '../../data/quotes.dart';
 import '../../data/sales.dart';
 import '../../data/shifts.dart';
@@ -74,14 +75,83 @@ class TillPageState extends ConsumerState<TillPage> {
   Cart get cart => ref.read(cartProvider);
   void setCart(Cart c) => ref.read(cartProvider.notifier).set(c);
 
-  void addProduct(ProductHit p, [int qty = 1]) {
+  void addProduct(ProductHit p, [int qty = 1, bool checked = false]) {
     if (p.kit != null) {
       _addKit(p, qty);
+      return;
+    }
+    if (!checked && p.stock <= 0) {
+      _outOfStock(p, qty);
       return;
     }
     final pack = p.startPack(preferPacks: cart.priceList == PriceList.wholesale);
     setCart(cart.add(p, qty, pack: pack));
     query.clear();
+    focusSearch();
+  }
+
+  /// None on the shelf: offer medicines with the same active ingredient, a note that the client asked, and (when the
+  /// pharmacy sells below zero) selling it anyway.
+  Future<void> _outOfStock(ProductHit p, int qty) async {
+    query.clear();
+    final missed = MissedSales(ref.read(databaseProvider));
+    final others = missed.alternatives(p.id, _today);
+    final anyway = ref.read(settingsProvider).allowNegativeStock;
+    final pick = await showDialog<Object>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${p.name} is out of stock'),
+        content: SizedBox(
+          width: 520,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (others.isEmpty)
+              const Text('Nothing else on the shelf has the same active ingredient.', style: TextStyle(fontSize: 16))
+            else ...[
+              const Text('In stock with the same active ingredient', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+              const SizedBox(height: 6),
+              for (final o in others)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(o.name, style: const TextStyle(fontSize: 16)),
+                  subtitle: Text('${o.stock} ${o.unit} in stock'),
+                  trailing: Text('UGX ${shillings(o.price(cart.priceList))}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  onTap: () => Navigator.pop(ctx, o),
+                ),
+            ],
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          if (anyway) TextButton(onPressed: () => Navigator.pop(ctx, 'anyway'), child: const Text('Sell it anyway')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'note'),
+            child: Text(others.isEmpty ? 'Note that the customer asked' : 'None of these: note it'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (pick is ProductHit) {
+      addProduct(pick, qty);
+    } else if (pick == 'anyway') {
+      addProduct(p, qty, true);
+    } else if (pick == 'note') {
+      noteAsked(productId: p.id);
+    } else {
+      focusSearch();
+    }
+  }
+
+  /// Notes that a client asked for a medicine: one on the list (out of stock) or a name as typed.
+  void noteAsked({String? productId, String name = ''}) {
+    try {
+      _say(MissedSales(ref.read(databaseProvider)).note(ref.read(sessionProvider), productId: productId, name: name, now: ref.read(clockProvider)()));
+      if (productId == null) query.clear();
+      ref.read(dataVersionProvider.notifier).bump();
+    } on SaleRefused catch (e) {
+      _say(e.message);
+    }
     focusSearch();
   }
 
