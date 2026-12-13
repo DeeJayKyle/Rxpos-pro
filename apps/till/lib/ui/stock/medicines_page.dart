@@ -88,7 +88,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
             onSelectionChanged: (s) => setState(() => _filter = s.first),
           ),
           const Spacer(),
-          Text('${rows.length} medicines', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+          Text(counted(rows.length, 'medicine'), style: TextStyle(fontSize: 15, color: Palette.quiet)),
         ]),
         const SizedBox(height: 12),
         Expanded(
@@ -166,7 +166,7 @@ class _Detail extends ConsumerWidget {
       FigureRow([
         Figure('In stock', '${p.stock}', note: p.unit),
         Figure('Price', shillings(p.retailPrice), note: p.wholesalePrice == null ? 'no wholesale' : 'wholesale ${shillings(p.wholesalePrice!)}'),
-        Figure('Margin', p.marginPct == null ? '-' : '${p.marginPct}%', note: p.cost == 0 ? 'no cost yet' : 'cost ${shillings(p.cost)}',
+        Figure('Margin', p.marginPct == null ? '–' : '${p.marginPct}%', note: p.cost == 0 ? 'no cost yet' : 'cost ${shillings(p.cost)}',
             tone: (p.marginPct ?? 1) <= 0 ? Palette.bad : null),
       ]),
       const SizedBox(height: 14),

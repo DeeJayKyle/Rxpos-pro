@@ -157,9 +157,9 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
               cellText(r.name, style: strongCell),
               cellText('${r.stock}', right: true, style: TextStyle(fontSize: 15.5, color: r.stock <= 0 ? Palette.bad : Palette.ink)),
               cellText(r.missed > 0 ? '${r.sold} · ${r.missed} asked' : '${r.sold}', right: true),
-              cellText(r.daysLeft == null ? '-' : (r.daysLeft == 0 ? 'Out now' : '${r.daysLeft} days'), right: true,
+              cellText(switch (r.daysLeft) { null => '–', 0 => 'Out now', 1 => '1 day', final d when d > 365 => 'Over a year', final d => '$d days' }, right: true,
                   style: TextStyle(fontSize: 15.5, color: (r.daysLeft ?? 99) <= _lead ? Palette.bad : Palette.ink)),
-              cellText(r.onOrder > 0 ? '${r.onOrder}' : '-', right: true, style: r.onOrder > 0 ? cellStyle : quietCell),
+              cellText(r.onOrder > 0 ? '${r.onOrder}' : '–', right: true, style: r.onOrder > 0 ? cellStyle : quietCell),
               cellText(r.qty > 0 ? units(r.qty, r.unit) : 'Covered', right: true, style: r.qty > 0 ? strongCell : quietCell),
               _BuyFrom(
                 choice: source[r.productId]!,

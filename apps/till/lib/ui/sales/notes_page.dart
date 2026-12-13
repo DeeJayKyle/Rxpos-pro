@@ -599,7 +599,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
         ),
       Padding(
         padding: EdgeInsets.fromLTRB(8, 0, 8, 6),
-        child: Text('Type / for a block, or start a line with # , [] , - , 1. or > . Saved as you type.',
+        child: Text('Type / for a block, or start a line with #, [], -, 1. or > to change it. Saved as you type.',
             style: TextStyle(fontSize: 12.5, color: Palette.faint)),
       ),
       Expanded(

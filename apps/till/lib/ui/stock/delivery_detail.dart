@@ -220,7 +220,7 @@ class _DeliveryDialogState extends ConsumerState<DeliveryDialog> {
             Flexible(child: cellText(l.name, style: l.removed ? TextStyle(fontSize: 14.5, color: Palette.faint, decoration: TextDecoration.lineThrough) : cellStyle)),
             if (l.corrected) ...[const SizedBox(width: 6), Tag(l.removed ? 'Taken off' : 'Corrected', colour: Palette.amber)],
           ]),
-          cellText(l.batchNo.isEmpty ? '-' : l.batchNo, style: quietCell),
+          cellText(l.batchNo.isEmpty ? '–' : l.batchNo, style: quietCell),
           cellText(l.expiry ?? '', style: quietCell),
           cellText(l.removed ? '0' : (l.packSize > 1 ? '${l.packs} × ${l.packSize}' : '${l.qty}'), right: true),
           cellText(shillings(l.total), right: true),
@@ -288,7 +288,7 @@ class _DeliveryDialogState extends ConsumerState<DeliveryDialog> {
       const SizedBox(height: 6),
       Text(
         'Only the difference moves stock. Units already sold are never taken back, so a line can only come down by what its batch '
-        'still holds. Today is ${dayOf(ref.read(clockProvider)())}.',
+        'still holds. Today is ${dayShown(dayOf(ref.read(clockProvider)()))}.',
         style: TextStyle(fontSize: 13, color: Palette.quiet),
       ),
     ]);

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../core/clock.dart';
 import '../core/money.dart';
@@ -1015,8 +1016,11 @@ class StockControl {
       final daysLeft = perDay > 0 ? stock / perDay : double.infinity;
       final listed = (perDay > 0 && daysLeft <= leadDays + coverDays) || (level > 0 && stock <= level) || (missed > 0 && stock <= 0);
       if (!listed) continue;
-      var qty = perDay > 0 ? target - stock : 2 * level - stock;
-      if (qty < 1) qty = level > stock ? level - stock : 1;
+      // Enough for the lead time and cover; and when the reorder level is what listed it, enough to lift the stock
+      // well clear of that level (to twice it), so a slow seller does not come straight back onto tomorrow's list.
+      var qty = perDay > 0 ? target - stock : 0;
+      if (level > 0 && stock <= level) qty = max(qty, 2 * level - stock);
+      if (qty < 1) qty = 1;
       // Units already on open purchase orders are on their way; order only the rest.
       final onOrder = r['on_order']! as int;
       qty = qty > onOrder ? qty - onOrder : 0;

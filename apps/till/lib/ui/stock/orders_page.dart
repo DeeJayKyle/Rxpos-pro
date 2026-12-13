@@ -54,7 +54,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     return PageFrame(
       title: 'Purchase orders',
       trailing: Row(children: [
-        SearchBox(controller: search, hint: 'Order number or supplier', width: 260, onChanged: (v) => setState(() => query = v)),
+        SearchBox(controller: search, hint: 'Number or supplier', width: 260, onChanged: (v) => setState(() => query = v)),
         const SizedBox(width: 12),
         SegmentedButton<String>(
           segments: const [
@@ -157,7 +157,7 @@ class _Detail extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: 9),
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
               child: Row(children: [
-                SizedBox(width: 90, child: Text(units(l.qty, l.unit), style: const TextStyle(fontSize: 15.5))),
+                SizedBox(width: 110, child: Text(units(l.qty, l.unit), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5))),
                 Expanded(child: Text(l.name, style: const TextStyle(fontSize: 15.5))),
                 l.total == null
                     ? Tag('No price', colour: Palette.amber)

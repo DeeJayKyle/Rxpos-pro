@@ -79,7 +79,7 @@ class CartPanel extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(26, compact ? 14 : 18, 26, compact ? 14 : 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text('Sale $number', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
+          Expanded(child: Text(number == 'Practice' ? 'Practice sale' : 'Sale $number', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
           OutlinedButton(
             onPressed: onCustomer,
             style: OutlinedButton.styleFrom(
@@ -137,11 +137,13 @@ class CartPanel extends StatelessWidget {
               padding: EdgeInsets.symmetric(vertical: compact ? 2 : 3),
               child: Row(children: [
                 Text('Insurance', style: TextStyle(fontSize: 16, color: Palette.quiet)),
-                const Spacer(),
-                Flexible(
+                const SizedBox(width: 12),
+                // All the room left goes to the insurer and scheme (a Spacer beside it would take half).
+                Expanded(
                   child: Text(
                     cart.insurance == null ? 'Not insured · F6' : '${cart.insurance!.insurerName} · ${cart.insurance!.schemeName} · F6',
                     overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
                     style: TextStyle(fontSize: 16, color: cart.insurance == null ? Palette.quiet : Palette.accent),
                   ),
                 ),
@@ -224,14 +226,17 @@ class _RewardRow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(children: [
-          Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: Palette.accent))),
+          Expanded(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: Palette.accent))),
           if (onRemove != null)
-            TextButton(
+            IconButton(
               onPressed: onRemove,
-              style: TextButton.styleFrom(minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 8)),
-              child: const Text('remove', style: TextStyle(fontSize: 14)),
+              tooltip: 'Take it off this sale',
+              icon: const Icon(Icons.close, size: 18),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 30),
+              padding: EdgeInsets.zero,
             ),
-          const Spacer(),
+          const SizedBox(width: 6),
           Text(shillings(-amount), style: TextStyle(fontSize: 16, color: Palette.accent)),
         ]),
       );
@@ -269,7 +274,7 @@ class _LoyaltyStrip extends StatelessWidget {
         if (info.canUse > 0 && cart.pointsUsed == 0) ...[
           Tooltip(
             message: 'Use ${shillings(info.canUse)} points: UGX ${shillings(info.useWorth)} off',
-            child: OutlinedButton(onPressed: onUse, style: small, child: Text('− ${shillings(info.useWorth)}')),
+            child: OutlinedButton(onPressed: onUse, style: small, child: const Text('Use points')),
           ),
           const SizedBox(width: 6),
         ],
@@ -391,7 +396,7 @@ class _LineRow extends StatelessWidget {
                     if (line.kit == null && line.directions != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Text(line.directions!.lines.join(' · '),
+                        child: Text(line.directions!.lines.map((x) => x.endsWith('.') ? x.substring(0, x.length - 1) : x).join(' · '),
                             maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Palette.good)),
                       ),
                     if (line.kit == null && selected && (onDirections != null || onDrugInfo != null))

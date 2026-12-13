@@ -324,7 +324,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       empty: 'No money moved between accounts in this time',
       cells: (m) => [
         cellText(m.number, style: strongCell),
-        cellText(m.day),
+        cellText(dayShown(m.day)),
         cellText(upFirst(m.kind)),
         cellText(m.fromName),
         cellText(m.toName),
@@ -356,7 +356,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
             final late = l.balance > 0 && l.dueDay != null && l.dueDay!.compareTo(dayOf(today)) < 0;
             return [
               cellText([l.lender, if (l.purpose.isNotEmpty) l.purpose].join(' · '), style: strongCell),
-              cellText(l.day),
+              cellText(dayShown(l.day)),
               Row(children: [cellText(l.dueDay ?? '—'), if (late) ...[const SizedBox(width: 6), Tag('late', colour: Palette.bad)]]),
               cellText(l.accountName),
               cellText(shillings(l.total), right: true),

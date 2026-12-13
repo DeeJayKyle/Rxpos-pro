@@ -140,7 +140,7 @@ void main() {
       final humid = log.add(cashier, place: 'room', tempTenths: 230, humidity: 80, now: now);
       final outside = log.add(cashier, place: 'outside', tempTenths: 340, now: now);
       expect((ok.inRange, cold.inRange, humid.inRange, outside.inRange), (true, false, false, true));
-      expect(cold.safeRange, '2 to 8 C');
+      expect(cold.safeRange, '2 to 8 °C');
       expect(db.select("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'storage.out_of_range'").first['n'], 2);
       expect(log.latest()['fridge']!.tempTenths, 12);
       expect(log.lastOutOfRange(), isTrue);

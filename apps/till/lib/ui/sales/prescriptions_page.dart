@@ -176,7 +176,7 @@ class _ControlledPageState extends ConsumerState<ControlledPage> {
       trailing: PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p),
           options: const [Period.week, Period.month, Period.lastMonth, Period.quarter]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('$medicines controlled medicines moved between ${DateFormat('d MMM yyyy').format(DateTime.parse(from))} and '
+        Text('${medicines == 0 ? 'No' : '$medicines'} controlled ${medicines == 1 ? 'medicine' : 'medicines'} moved between ${DateFormat('d MMM yyyy').format(DateTime.parse(from))} and '
             '${DateFormat('d MMM yyyy').format(DateTime.parse(to))}. Mark a medicine as a controlled drug in Medicines and prices.',
             style: quietCell),
         const SizedBox(height: 12),

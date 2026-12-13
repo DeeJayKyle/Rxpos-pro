@@ -265,7 +265,7 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          SearchBox(controller: _search, hint: 'Return, supplier, medicine or credit note', autofocus: true, onChanged: (_) => setState(() {})),
+          SearchBox(controller: _search, hint: 'Return, supplier or medicine', autofocus: true, onChanged: (_) => setState(() {})),
           const SizedBox(width: 16),
           Text('${counted(rows.length, 'return')} · UGX ${shillings(credited)} credited or refunded', style: quietCell),
         ]),

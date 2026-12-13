@@ -472,7 +472,17 @@ class SideMenu extends ConsumerWidget {
                 ]))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Expanded(
-                    child: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 8), children: [
+                    // The list fades out above the version line rather than cutting a row in half, so a longer
+                    // section reads as "scroll for more".
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (r) => const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.white, Colors.white, Colors.transparent],
+                        stops: [0, 0.94, 1],
+                      ).createShader(r),
+                      child: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 28), children: [
                       if (page == 'sell.till')
                         Align(
                           alignment: Alignment.centerLeft,
@@ -499,6 +509,7 @@ class SideMenu extends ConsumerWidget {
                             ),
                       ],
                     ]),
+                    ),
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(28, 8, 16, 18),

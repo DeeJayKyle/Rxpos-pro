@@ -318,6 +318,7 @@ void main() {
     final cet = rows.where((r) => r.name == 'Cetirizine 10 mg').single;
     expect(cet.stock, 48);
     expect(cet.qty, greaterThanOrEqualTo(52));
+    expect(cet.stock + cet.qty, greaterThan(100), reason: 'the order lifts it clear of its level, or it is listed again at once');
     expect(rows.where((r) => r.name == 'Syringe 5 ml'), isEmpty, reason: '400 in stock, no level, no sales');
   });
 

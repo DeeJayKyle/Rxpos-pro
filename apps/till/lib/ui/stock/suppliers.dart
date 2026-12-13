@@ -162,8 +162,8 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
                 cells: (s) => [
                   cellText(s.active ? s.name : '${s.name} (not supplying)', style: s.active ? strongCell : quietCell),
                   cellText(s.phone),
-                  cellText(s.lastDelivery == null ? '-' : date.format(s.lastDelivery!)),
-                  cellText(s.owed == 0 ? '-' : s.owed < 0 ? 'Credit ${shillings(-s.owed)}' : shillings(s.owed), right: true, style: s.owed > 0 ? strongCell : quietCell),
+                  cellText(s.lastDelivery == null ? '–' : date.format(s.lastDelivery!)),
+                  cellText(s.owed == 0 ? '–' : s.owed < 0 ? 'Credit ${shillings(-s.owed)}' : shillings(s.owed), right: true, style: s.owed > 0 ? strongCell : quietCell),
                 ],
               ),
             ),

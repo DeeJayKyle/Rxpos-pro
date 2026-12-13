@@ -8,8 +8,8 @@ import '../theme.dart';
 String compact(num v) {
   final a = v.abs();
   String one(double x) => x >= 10 || x == x.roundToDouble() ? x.toStringAsFixed(0) : x.toStringAsFixed(1);
-  if (a >= 1e6) return '${v < 0 ? '-' : ''}${one(a / 1e6)}M';
-  if (a >= 1e3) return '${v < 0 ? '-' : ''}${one(a / 1e3)}K';
+  if (a >= 1e6) return '${v < 0 ? '−' : ''}${one(a / 1e6)}M';
+  if (a >= 1e3) return '${v < 0 ? '−' : ''}${one(a / 1e3)}K';
   return v.round().toString();
 }
 

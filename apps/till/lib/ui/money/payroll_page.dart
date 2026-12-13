@@ -434,7 +434,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
           empty: 'No salary advances given',
           cells: (a) => [
             cellText(a.number, style: strongCell),
-            cellText(a.day),
+            cellText(dayShown(a.day)),
             cellText(a.name),
             cellText(a.note, style: quietCell),
             a.takenBackIn == null ? Align(alignment: Alignment.centerLeft, child: Tag('open', colour: Palette.amber)) : cellText('in ${a.takenBackIn}'),

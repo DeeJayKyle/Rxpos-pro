@@ -85,7 +85,7 @@ class StorageLimits {
   String safeRange(String place) {
     final b = band(place);
     if (b == null) return 'any temperature';
-    final t = '${tenths(b.$1)} to ${tenths(b.$2)} C';
+    final t = '${tenths(b.$1)} to ${tenths(b.$2)} °C';
     return place == 'fridge' ? t : '$t, humidity up to $humidityMax%';
   }
 }
@@ -151,7 +151,7 @@ class StorageLog {
         audit(db,
             userId: session.userId,
             action: 'storage.out_of_range',
-            summary: 'Storage temperature out of range: ${placeName(place)} ${tenths(tempTenths)} C'
+            summary: 'Storage temperature out of range: ${placeName(place)} ${tenths(tempTenths)} °C'
                 '${humidity == null ? '' : ', $humidity% humidity'} (safe: ${limits.safeRange(place)})',
             entity: 'storage_reading',
             entityId: id,

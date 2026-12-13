@@ -10,7 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 
-String _ugx(int v) => v < 0 ? '-${shillings(-v)}' : shillings(v);
+String _ugx(int v) => shillings(v); // negatives with a true minus sign
 
 /// Reports > Daily stock sheet: one line a day with sales, stock at the start and end, what was added and sold at
 /// cost, profit and expenses. The same figures save as CSV for a spreadsheet.
@@ -46,10 +46,10 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FigureRow([
           Figure('Sales', 'UGX ${_ugx(sum((d) => d.sales))}', note: '${sum((d) => d.count)} sales'),
-          Figure('Profit', 'UGX ${_ugx(sum((d) => d.profit))}', note: 'after the cost of what sold'),
+          Figure('Profit', 'UGX ${_ugx(sum((d) => d.profit))}', note: 'after cost'),
           Figure('Expenses', 'UGX ${_ugx(sum((d) => d.expenses))}'),
           Figure('Stock added', 'UGX ${_ugx(sum((d) => d.purchases))}', note: 'at cost'),
-          Figure('Other changes', 'UGX ${_ugx(sum((d) => d.other))}', note: 'write-offs, counts, expiry',
+          Figure('Other changes', 'UGX ${_ugx(sum((d) => d.other))}', note: 'counts and write-offs',
               tone: sum((d) => d.other) < 0 ? Palette.bad : null),
         ]),
         const SizedBox(height: 14),

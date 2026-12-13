@@ -4,6 +4,14 @@ String dayOf(DateTime t) {
   return '${l.year.toString().padLeft(4, '0')}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
 }
 
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// A YYYY-MM-DD day as people read it: 2026-12-13 -> "13 Dec 2026". Anything else comes back as it was.
+String dayShown(String day) {
+  final d = DateTime.tryParse(day);
+  return d == null ? day : '${d.day} ${_months[d.month - 1]} ${d.year}';
+}
+
 /// 2027-03-01 -> 03/2027
 String expiryLabel(String? expiry) {
   if (expiry == null || expiry.length < 7) return '—';

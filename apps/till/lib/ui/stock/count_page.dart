@@ -226,7 +226,7 @@ class _Counting extends ConsumerWidget {
               empty: 'Nothing counted yet',
               cells: (l) => [
                 cellText(l.name, style: strongCell),
-                cellText(l.batchNo.isEmpty ? '-' : l.batchNo),
+                cellText(l.batchNo.isEmpty ? '–' : l.batchNo),
                 cellText('${l.counted}', right: true, style: strongCell),
                 cellText(count.blind ? '?' : '${l.systemQty}', right: true, style: quietCell),
                 cellText(count.blind ? '' : (l.diff > 0 ? '+${l.diff}' : '${l.diff}'), right: true,

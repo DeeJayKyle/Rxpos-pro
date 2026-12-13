@@ -91,7 +91,7 @@ void main() {
           directions: amox, date: now);
       expect(labelLines(l), [
         'Sample Pharmacy · 0700 000000',
-        'Amoxicillin 500 mg × 2 strip',
+        'Amoxicillin 500 mg × 2 strips',
         'Take 1 capsule 3 times a day for 5 days.',
         'Take after meals',
         'Complete the full course',

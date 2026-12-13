@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/money.dart';
 import '../../state/app_state.dart';
@@ -45,7 +46,7 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
         PdfButton(
           onPressed: () => exportReportPdf(context, ref,
               title: 'Cash book · ${book.account.name}',
-              subtitle: '$from to $to',
+              subtitle: '${dayShown(from)} to ${dayShown(to)}',
               figures: [
                 ('Opening', 'UGX ${shillings(book.opening)}'),
                 ('Money in', 'UGX ${shillings(book.moneyIn)}'),
@@ -78,21 +79,21 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
         ),
         const SizedBox(height: 14),
         FigureRow([
-          Figure('Opening', 'UGX ${shillings(book.opening)}', note: 'before $from'),
+          Figure('Opening', 'UGX ${shillings(book.opening)}', note: 'before ${dayShown(from)}'),
           Figure('Money in', 'UGX ${shillings(book.moneyIn)}', tone: Palette.good),
           Figure('Money out', 'UGX ${shillings(book.moneyOut)}'),
-          Figure('Closing', 'UGX ${shillings(book.closing)}', note: 'at the end of $to', tone: book.closing < 0 ? Palette.bad : null),
+          Figure('Closing', 'UGX ${shillings(book.closing)}', note: 'at the end of ${dayShown(to)}', tone: book.closing < 0 ? Palette.bad : null),
         ]),
         const SizedBox(height: 16),
         Expanded(
           child: RowList<BookLine>(
-            cols: const [Col('Day', width: 110), Col('What', flex: 4), Col('Kind', width: 150), Col('In', width: 120, right: true),
+            cols: const [Col('Day', width: 120), Col('What', flex: 4), Col('Kind', width: 150), Col('In', width: 120, right: true),
               Col('Out', width: 120, right: true), Col('Balance', width: 130, right: true)],
             rows: lines,
             empty: 'Nothing went in or out of ${book.account.name} in this time',
             cells: (l) => [
-              cellText(l.entry.day),
-              cellText(l.entry.description),
+              cellText(dayShown(l.entry.day), style: quietCell),
+              Tooltip(message: l.entry.description, waitDuration: const Duration(milliseconds: 500), child: cellText(l.entry.description)),
               cellText(l.entry.kind, style: quietCell),
               cellText(l.entry.moneyIn == 0 ? '' : shillings(l.entry.moneyIn), right: true, style: strongCell),
               cellText(l.entry.moneyOut == 0 ? '' : shillings(l.entry.moneyOut), right: true),

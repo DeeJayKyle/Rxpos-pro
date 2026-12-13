@@ -132,6 +132,31 @@ Herbert asked that everything else be finished and polished before the cloud con
     screen have no shadows.
   The picture tests draw real shadows (`debugDisableShadows = false`) so they show what Windows shows.
 
+## Deep page walk (13 Dec 2026, third session)
+
+Every page was looked at, light and dark, in every look, for cut-off text, wrong words and wrong numbers.
+
+- Real fixes, not just looks:
+  - Reorder list: a medicine at or under its reorder level is now ordered back up to twice that level, even when it
+    has not sold lately (`stock.dart`, tested in `stock_test.dart`).
+  - Dashboard "Medicines on record" left out kits, so it agrees with the Medicines page (32, not 34).
+  - The drug quiz no longer offers "Kit" as a formulation.
+  - Tidy names no longer turns a written-out word into a plural ("ORS sachet" stays; only short forms such as "sach"
+    are written out).
+  - Medicine labels say "2 strips", not "2 strip".
+- Sales history: step through days or pick one, and search every day by sale number or customer. The day's total
+  leaves out voided sales and money given back.
+- Sales lines: two-line rows (sale and time, medicine and generic name, customer and who served), so nothing is cut;
+  a row opens that sale.
+- Dates people read are "13 Dec 2026" (`dayShown` in `core/clock.dart`): cash book, banks, staff pay, debtors,
+  statements and report PDFs. File names keep 2026-12-13. Temperatures show °C. Counts read right in the singular
+  ("1 batch", "1 expense", "2 customers · 1 insurer"). Unit counts read "3 boxes", "2 strips" (`units()`).
+- Cold chain cards sit two by two so their notes fit; the calendar marks today with a circle and lets a lone event
+  use the cell's room; loyalty vouchers show the note under the code; insurer sales and delivery lines no longer cut
+  off; weekly summary names the week as "Last week · 30 Nov to 6 Dec"; reminders say "2 days late".
+- On a dark look the dashboard's first tile is lifted a little so it stands out; on Bordeaux dark, expenses are drawn
+  in amber so they can be told from sales.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

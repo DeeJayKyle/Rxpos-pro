@@ -87,7 +87,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             pickField<String>('Where', place, [for (final p in storagePlaces) (p, placeName(p))], (v) => set(() => place = v)),
             Row(children: [
-              Expanded(child: Field('Temperature, C', temp, autofocus: true, hint: '5.5')),
+              Expanded(child: Field('Temperature, °C', temp, autofocus: true, hint: '5.5')),
               const SizedBox(width: 12),
               Expanded(child: Field('Humidity, %', humidity, digits: true, hint: 'If you have a meter')),
             ]),
@@ -124,7 +124,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
           }
         },
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('${placeName(r.place)} ${tenths(r.tempTenths)} C. It stays on the record, marked struck out.', style: quietCell),
+          Text('${placeName(r.place)} ${tenths(r.tempTenths)} °C. It stays on the record, marked struck out.', style: quietCell),
           const SizedBox(height: 12),
           Field('Why is it wrong?', why, autofocus: true),
         ]),
@@ -165,16 +165,16 @@ class _StoragePageState extends ConsumerState<StoragePage> {
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: Field('Fridge lowest, C', fMin)),
+              Expanded(child: Field('Fridge lowest, °C', fMin)),
               const SizedBox(width: 12),
-              Expanded(child: Field('Fridge highest, C', fMax)),
+              Expanded(child: Field('Fridge highest, °C', fMax)),
             ]),
             Row(children: [
-              Expanded(child: Field('Room and store highest, C', room)),
+              Expanded(child: Field('Room and store highest, °C', room)),
               const SizedBox(width: 12),
               Expanded(child: Field('Humidity highest, %', hum, digits: true)),
             ]),
-            Field('Warn that it is hot outside from, C', hot),
+            Field('Warn that it is hot outside from, °C', hot),
             const SizedBox(height: 4),
             Row(children: [
               Expanded(child: Field('Weather for', place, hint: 'A town')),
@@ -233,11 +233,12 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final today = dayOf(ref.watch(clockProvider)());
     final todayCount = rows.where((r) => dayOf(r.at) == today && r.struckWhy == null).length;
     final outCount = rows.where((r) => !r.inRange && r.struckWhy == null).length;
+    final counted = rows.where((r) => r.struckWhy == null).length;
     final time = DateFormat('d MMM, HH:mm');
 
     Figure place(String p) {
       final r = latest[p];
-      return Figure(placeName(p), r == null ? 'None yet' : '${tenths(r.tempTenths)} C',
+      return Figure(placeName(p), r == null ? 'None yet' : '${tenths(r.tempTenths)} °C',
           note: r == null ? 'Safe: ${limits.safeRange(p)}' : '${time.format(r.at)}${r.humidity == null ? '' : ', ${r.humidity}%'}',
           tone: r == null ? null : (r.inRange ? Palette.good : Palette.bad));
     }
@@ -258,9 +259,16 @@ class _StoragePageState extends ConsumerState<StoragePage> {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             flex: 3,
-            child: FigureRow([place('fridge'), place('room'), place('store'),
-              Figure('This period', '$todayCount today', note: outCount == 0 ? 'None out of range' : '$outCount out of range',
-                  tone: outCount == 0 ? null : Palette.bad)]),
+            child: Column(children: [ // two by two, so each card has room for its note beside the weather
+              FigureRow([place('fridge'), place('room')]),
+              const SizedBox(height: 14),
+              FigureRow([
+                place('store'),
+                Figure('Readings this period', '$counted',
+                    note: '$todayCount today · ${outCount == 0 ? 'none' : '$outCount'} out of range',
+                    tone: outCount == 0 ? null : Palette.bad),
+              ]),
+            ]),
           ),
           const SizedBox(width: 16),
           SizedBox(width: 330, child: _WeatherCard(weather: _weather, problem: _weatherProblem, loading: _loading, limits: limits, onRefresh: _refresh)),
@@ -286,7 +294,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
         const SizedBox(height: 12),
         Expanded(
           child: RowList<StorageReading>(
-            cols: const [Col('When', width: 130), Col('Where', width: 90), Col('C', width: 70, right: true), Col('Humidity', width: 90, right: true),
+            cols: const [Col('When', width: 130), Col('Where', width: 90), Col('°C', width: 70, right: true), Col('Humidity', width: 90, right: true),
               Col('Recorded by', flex: 2), Col('Note', flex: 3), Col('', width: 120)],
             rows: rows,
             empty: 'No readings in this time. Record the fridge and the room at least twice a day.',
@@ -349,9 +357,9 @@ class _WeatherCard extends StatelessWidget {
         if (w == null)
           Text(problem ?? 'Reading the weather...', style: quietCell)
         else ...[
-          Text('${w.temp.round()} C, ${w.condition.toLowerCase()}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-          Text('Feels ${w.feelsLike.round()} C, humidity ${w.humidity}%, wind ${w.wind.round()} km/h', style: quietCell),
-          Text('Today ${w.todayMin.round()} to ${w.todayMax.round()} C, rain ${w.rainToday}%', style: quietCell),
+          Text('${w.temp.round()} °C, ${w.condition.toLowerCase()}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+          Text('Feels ${w.feelsLike.round()} °C, humidity ${w.humidity}%, wind ${w.wind.round()} km/h', style: quietCell),
+          Text('Today ${w.todayMin.round()} to ${w.todayMax.round()} °C, rain ${w.rainToday}%', style: quietCell),
           for (final a in advice)
             Padding(
               padding: const EdgeInsets.only(top: 4),

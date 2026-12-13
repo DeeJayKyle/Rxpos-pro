@@ -15,8 +15,9 @@ import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 
 Color kindColour(CalendarKind k) => switch (k) {
-      CalendarKind.event => const Color(0xFF0E8C7F),
-      CalendarKind.refill => const Color(0xFF7A4FD0),
+      // lighter tones on a dark look, so small event text stays readable
+      CalendarKind.event => Palette.now.dark ? const Color(0xFF4CC9B8) : const Color(0xFF0E8C7F),
+      CalendarKind.refill => Palette.now.dark ? const Color(0xFFB7A2F5) : const Color(0xFF7A4FD0),
       CalendarKind.expiry => Palette.amber,
     };
 
@@ -208,13 +209,30 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
           final room = ((box.maxHeight - 22) / 17).floor().clamp(0, 3);
           final shown = list.length > room ? (room > 0 ? room - 1 : 0) : list.length;
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${d.day}',
-                style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: key == today ? FontWeight.w700 : FontWeight.w500,
-                    color: key == today ? Palette.accent : (inMonth ? Palette.ink : Palette.faint))),
+            if (key == today) // today stands out as a filled circle
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: Palette.accent, shape: BoxShape.circle),
+                child: Text('${d.day}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Palette.onAccent)),
+              )
+            else
+              SizedBox(
+                height: 22,
+                child: Text('${d.day}',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: inMonth ? Palette.ink : Palette.faint)),
+              ),
             for (final i in list.take(shown))
-              Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.35, color: kindColour(i.kind))),
+              Tooltip(
+                message: i.title,
+                waitDuration: const Duration(milliseconds: 400),
+                child: Text(i.title,
+                    // a lone item may use the room the cell has, so "Staff meeting" is not cut to "Staff meeti..."
+                    maxLines: list.length == 1 ? room : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, height: 1.35, color: kindColour(i.kind))),
+              ),
             if (list.length > shown && room > 0)
               Text('+${list.length - shown} more', maxLines: 1, style: TextStyle(fontSize: 12, height: 1.35, color: Palette.quiet)),
           ]);

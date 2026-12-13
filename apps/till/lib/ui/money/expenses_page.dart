@@ -128,15 +128,19 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: RowList<ExpenseRow>(
-            cols: const [Col('Expense', width: 130), Col('When', width: 125), Col('What for', flex: 2), Col('Paid to', flex: 3),
-              Col('How', width: 125), Col('UGX', width: 100, right: true)],
+            cols: const [Col('Expense', width: 125), Col('When', width: 110), Col('What for, and to whom', flex: 3),
+              Col('How', width: 115), Col('UGX', width: 95, right: true)],
+            rowHeight: 58,
             rows: rows,
             empty: 'No expenses in this time',
             cells: (e) => [
               cellText(e.number, style: strongCell),
               cellText(date.format(e.at)),
-              cellText(e.category),
-              cellText([e.payee, e.note, 'by ${e.user}'].where((x) => x.isNotEmpty).join(' · ')),
+              // What it was for on top, who was paid (and the note, and who recorded it) under it.
+              Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                cellText(e.category),
+                cellText([e.payee, e.note, 'by ${e.user}'].where((x) => x.isNotEmpty).join(' · '), style: quietCell),
+              ]),
               cellText(upFirst(methodWords(e.method))),
               cellText(shillings(e.amount), right: true, style: strongCell),
             ],
@@ -146,7 +150,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
         SizedBox(
           width: 300,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Figure('Spent', 'UGX ${shillings(total)}', note: '${rows.length} expenses'),
+            Figure('Spent', 'UGX ${shillings(total)}', note: counted(rows.length, 'expense')),
             const SizedBox(height: 14),
             for (final c in byCategory)
               Padding(

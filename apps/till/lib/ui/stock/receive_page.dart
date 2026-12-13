@@ -439,8 +439,12 @@ class _LineRow extends StatelessWidget {
                   style: quietCell.copyWith(color: line.scanned >= (int.tryParse(line.packs.text) ?? 0) && line.scanned > 0 ? Palette.good : Palette.quiet))
             else if (line.scanned > 0)
               cellText('Not on the order · checked ${line.scanned}', style: quietCell.copyWith(color: Palette.amber)),
-            cellText('Sells at ${shillings(line.p.retailPrice)} a ${line.p.unit}${line.p.cost > 0 ? ' · last cost ${shillings(line.p.cost)}' : ''}',
-                style: quietCell),
+            Tooltip(
+              message: 'Sells at ${shillings(line.p.retailPrice)} a ${line.p.unit}'
+                  '${line.p.cost > 0 ? '; last cost ${shillings(line.p.cost)} a ${line.p.unit}' : ''}',
+              child: cellText('Sells ${shillings(line.p.retailPrice)}${line.p.cost > 0 ? ' · cost ${shillings(line.p.cost)}' : ''}',
+                  style: quietCell),
+            ),
           ]),
         ),
         _box(line.packs, _w.packs, digits: true),
@@ -452,7 +456,7 @@ class _LineRow extends StatelessWidget {
         SizedBox(
           width: _w.unit,
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(qty == 0 ? '-' : shillings(unitCost), style: TextStyle(fontSize: 15.5, color: unitCost > line.p.retailPrice ? Palette.bad : Palette.ink)),
+            Text(qty == 0 ? '–' : shillings(unitCost), style: TextStyle(fontSize: 15.5, color: unitCost > line.p.retailPrice ? Palette.bad : Palette.ink)),
             if (exp != null) Text(DateFormat('d MMM yy').format(DateTime.parse(exp)), style: quietCell),
           ]),
         ),
@@ -483,8 +487,8 @@ class _OrderPicker extends ConsumerWidget {
         Icon(Icons.assignment_outlined, color: Palette.accent),
         const SizedBox(width: 8),
         Flexible(
-          child: Text('Order $orderNumber · $checked of $ordered lines checked by scan',
-              overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
+          child: Tooltip(message: '$checked of the $ordered order lines checked by scanning', child: Text('$orderNumber · $checked of $ordered scanned',
+              overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15))),
         ),
         TextButton(onPressed: () => onPick(null), child: const Text('Not from an order')),
       ]);
@@ -613,10 +617,10 @@ class _DeliveriesListState extends ConsumerState<DeliveriesList> {
                   cellText(d.number, style: strongCell),
                   cellText(date.format(d.at)),
                   cellText(d.supplier),
-                  cellText(d.invoiceNo.isEmpty ? '-' : d.invoiceNo),
+                  cellText(d.invoiceNo.isEmpty ? '–' : d.invoiceNo),
                   cellText('${d.lines}', right: true),
                   cellText(shillings(d.total), right: true),
-                  cellText(d.paid == 0 ? '-' : shillings(d.paid), right: true, style: quietCell),
+                  cellText(d.paid == 0 ? '–' : shillings(d.paid), right: true, style: quietCell),
                 ],
               ),
       ),

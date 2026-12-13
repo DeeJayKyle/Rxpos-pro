@@ -150,7 +150,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
             child: _refills
                 ? RowList<RefillDue>(
                     key: const ValueKey('refills'),
-                    cols: const [Col('Customer', flex: 3), Col('Medicine', flex: 3), Col('Due', width: 150), Col('Last reminded', width: 120),
+                    cols: const [Col('Customer', flex: 3), Col('Medicine', flex: 3), Col('Due', width: 180), Col('Last reminded', width: 120),
                       Col('', width: 170)],
                     rows: refills,
                     empty: 'No refills due this week',
@@ -161,11 +161,11 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
                         cellText(when.format(DateTime.parse(r.due))),
                         const SizedBox(width: 8),
                         if (r.daysLate > 0)
-                          Tag('${r.daysLate} d late', colour: Palette.bad)
+                          Tag(r.daysLate == 1 ? '1 day late' : '${r.daysLate} days late', colour: Palette.bad)
                         else if (r.daysLate == 0)
                           Tag('Today', colour: Palette.amber)
                         else
-                          Tag('in ${-r.daysLate} d'),
+                          Tag(r.daysLate == -1 ? 'Tomorrow' : 'In ${-r.daysLate} days'),
                       ]),
                       cellText(last(r.lastReminded), style: quietCell),
                       whatsApp(normalisePhone(r.phone) == null

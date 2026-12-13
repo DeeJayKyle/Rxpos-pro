@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../core/directions.dart';
+import '../core/money.dart' show units;
 
 /// What goes on a medicine label.
 class LabelInfo {
@@ -21,7 +22,7 @@ class LabelInfo {
 /// The text of a label, top to bottom, for the preview and the PDF alike.
 List<String> labelLines(LabelInfo l) => [
       l.phone.isEmpty ? l.pharmacy : '${l.pharmacy} · ${l.phone}',
-      '${l.medicine} × ${l.qty} ${l.unit}',
+      '${l.medicine} × ${units(l.qty, l.unit).trim()}',
       ...l.directions.lines,
       if (l.directions.patient.isNotEmpty) 'Patient: ${l.directions.patient}',
       'Date: ${_two(l.date.day)}/${_two(l.date.month)}/${l.date.year}',
@@ -41,7 +42,7 @@ Future<Uint8List> labelPdf(List<LabelInfo> labels) async {
         pw.Text(l.pharmacy, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold), maxLines: 1),
         if (l.phone.isNotEmpty) pw.Text(l.phone, style: const pw.TextStyle(fontSize: 6.5)),
         pw.Divider(height: 4, thickness: 0.5),
-        pw.Text('${l.medicine} × ${l.qty} ${l.unit}', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold), maxLines: 2),
+        pw.Text('${l.medicine} × ${units(l.qty, l.unit).trim()}', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold), maxLines: 2),
         if (d.line.isNotEmpty) pw.Text(d.line, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold), maxLines: 2),
         for (final w in d.warningTexts) pw.Text(w, style: const pw.TextStyle(fontSize: 6.5), maxLines: 1),
         if (d.note.isNotEmpty) pw.Text(d.note, style: const pw.TextStyle(fontSize: 6.5), maxLines: 2),

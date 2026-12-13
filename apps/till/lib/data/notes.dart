@@ -112,9 +112,9 @@ const noteTemplates = [
   ]),
   NoteTemplate('Cold chain SOP', 'fridge', [
     ('h2', 'Keeping fridge medicines safe'),
-    ('text', 'Vaccines, insulin and other cold-chain medicines are kept between 2 and 8 C.'),
+    ('text', 'Vaccines, insulin and other cold-chain medicines are kept between 2 and 8 °C.'),
     ('number', 'Record the fridge temperature at opening, midday and closing.'),
-    ('number', 'If it is outside 2 to 8 C, check the door seal and the power, then record it again after 30 minutes.'),
+    ('number', 'If it is outside 2 to 8 °C, check the door seal and the power, then record it again after 30 minutes.'),
     ('number', 'If it is still outside the range, move the stock to the backup cool box and tell the pharmacist in charge.'),
     ('callout', 'Never put food or drinks in the medicine fridge.'),
   ]),

@@ -13,9 +13,9 @@ import 'stock.dart';
 /// SR and ORS stay in capitals), stray marks and double spaces go, and the first letter is a capital.
 
 const _forms = {
-  'tab': 'tablets', 'tabs': 'tablets', 'tb': 'tablets', 'tbs': 'tablets', 'tablet': 'tablets', 'cap': 'capsules', 'caps': 'capsules',
-  'capsule': 'capsules', 'syr': 'syrup', 'susp': 'suspension', 'inj': 'injection', 'oint': 'ointment', 'crm': 'cream', 'sol': 'solution',
-  'soln': 'solution', 'supp': 'suppositories', 'pess': 'pessaries', 'sach': 'sachets', 'sachet': 'sachets', 'amp': 'ampoules',
+  'tab': 'tablets', 'tabs': 'tablets', 'tb': 'tablets', 'tbs': 'tablets', 'cap': 'capsules', 'caps': 'capsules',
+  'syr': 'syrup', 'susp': 'suspension', 'inj': 'injection', 'oint': 'ointment', 'crm': 'cream', 'sol': 'solution',
+  'soln': 'solution', 'supp': 'suppositories', 'pess': 'pessaries', 'sach': 'sachets', 'amp': 'ampoules',
 };
 
 const _keepCaps = {

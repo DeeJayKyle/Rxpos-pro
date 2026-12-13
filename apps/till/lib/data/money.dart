@@ -276,7 +276,7 @@ class Money {
   // The ledger: every shilling into or out of an account, from the records that moved it
 
   static final _ledgerSql = '''
-    SELECT s.day, s.at, 'Sale ' || s.number || COALESCE(' – ' || c.name, '') AS what, 'Sales' AS kind, p.amount AS i, 0 AS o,
+    SELECT s.day, s.at, 'Sale ' || s.number || COALESCE(' · ' || c.name, '') AS what, 'Sales' AS kind, p.amount AS i, 0 AS o,
            ${_acct('p.method')} AS account
       FROM payment p JOIN sale s ON s.id = p.sale_id LEFT JOIN customer c ON c.id = s.customer_id WHERE p.method <> 'credit'
     UNION ALL
@@ -289,7 +289,7 @@ class Money {
     SELECT x.day, x.at, 'Payment from ' || i.name || ' (' || x.number || ')', 'Insurers paid', x.amount, 0, ${_acct('x.method', 'x.account_id')}
       FROM insurer_payment x JOIN insurer i ON i.id = x.insurer_id
     UNION ALL
-    SELECT x.day, x.at, 'Delivery ' || x.number || ' – ' || s.name, 'Deliveries', 0, x.paid, ${_acct('x.paid_with')}
+    SELECT x.day, x.at, 'Delivery ' || x.number || ' · ' || s.name, 'Deliveries', 0, x.paid, ${_acct('x.paid_with')}
       FROM purchase x JOIN supplier s ON s.id = x.supplier_id WHERE x.paid > 0
     UNION ALL
     SELECT x.day, x.at, 'Payment to ' || s.name || ' (' || x.number || ')', 'Supplier payments', 0, x.amount, ${_acct('x.method', 'x.account_id')}

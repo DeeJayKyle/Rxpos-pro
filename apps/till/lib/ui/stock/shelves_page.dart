@@ -71,7 +71,8 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
       ]),
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
-          width: 430,
+          // as wide as the shelves need, so the list beside it keeps the room for medicine names
+          width: (74 + map.columns * 62.0).clamp(300, 430),
           child: Panel(
             child: _MapView(
               map: map,
@@ -92,7 +93,7 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              SearchBox(controller: _search, hint: 'Medicine, other name, category or shelf', onChanged: (_) => setState(() {})),
+              SearchBox(controller: _search, hint: 'Medicine, category or shelf', onChanged: (_) => setState(() {})),
               const SizedBox(width: 12),
               if (_cell != null || _unshelved)
                 InputChip(
@@ -130,7 +131,7 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
                   if (canEdit)
                     Checkbox(value: _ticked.contains(r.id), onChanged: (v) => setState(() => v == true ? _ticked.add(r.id) : _ticked.remove(r.id))),
                   cellText(r.name, style: strongCell),
-                  r.shelf.isEmpty ? cellText('-', style: quietCell) : Align(alignment: Alignment.centerLeft, child: Tag(r.shelf)),
+                  r.shelf.isEmpty ? cellText('–', style: quietCell) : Align(alignment: Alignment.centerLeft, child: Tag(r.shelf)),
                   cellText(r.category, style: quietCell),
                   cellText(units(r.stock, r.unit), right: true),
                 ],

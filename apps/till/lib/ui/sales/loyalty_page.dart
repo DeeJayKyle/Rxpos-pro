@@ -274,29 +274,37 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
             const SizedBox(height: 12),
             Expanded(
               child: RowList<VoucherRow>(
+                rowHeight: 58,
                 cols: const [
-                  Col('Code', width: 112),
-                  Col('Worth', width: 88, right: true),
-                  Col('Valid until', width: 108),
+                  Col('Voucher', flex: 3),
+                  Col('Worth', width: 80, right: true),
+                  Col('Valid until', width: 104),
                   Col('Client', flex: 2),
-                  Col('Status', width: 124),
-                  Col('Note', flex: 2),
-                  Col('', width: 104),
+                  Col('Status', width: 112),
+                  Col('', width: 96),
                 ],
                 rows: vouchers,
                 empty: _only == VoucherState.active ? 'No vouchers can be used now. Issue some with the button above.' : 'No vouchers here',
                 cells: (v) => [
-                  cellText(v.code, style: strongCell),
+                  Tooltip(
+                    message: v.note.isEmpty ? v.code : '${v.code}: ${v.note}',
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      cellText(v.code, style: strongCell),
+                      if (v.note.isNotEmpty) cellText(v.note, style: quietCell),
+                    ]),
+                  ),
                   cellText(shillings(v.worth), right: true),
                   cellText(_day(v.expires), style: quietCell),
-                  cellText(v.customerName ?? 'Anyone', style: v.customerName == null ? quietCell : cellStyle),
+                  Tooltip(
+                    message: v.customerName ?? 'Any client may use it',
+                    child: cellText(v.customerName ?? 'Anyone', style: v.customerName == null ? quietCell : cellStyle),
+                  ),
                   switch (v.state) {
                     VoucherState.active => Tag('Active', colour: Palette.good),
-                    VoucherState.used => Tag('Used · ${v.saleNumber}', colour: Palette.accent),
+                    VoucherState.used => Tooltip(message: 'Used on sale ${v.saleNumber}', child: Tag('Used', colour: Palette.accent)),
                     VoucherState.expired => Tag('Expired', colour: Palette.amber),
                     VoucherState.cancelled => Tag('Cancelled', colour: Palette.bad),
                   },
-                  cellText(v.note, style: quietCell),
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(
                       tooltip: 'Copy code',

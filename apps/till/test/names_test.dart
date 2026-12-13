@@ -35,7 +35,8 @@ void main() {
       expect(tidyMedicineName('AMOXICILLIN 250MG/5ML SUSP'), 'Amoxicillin 250 mg/5 ml suspension');
       expect(tidyMedicineName('ARTEMETHER/LUMEFANTRINE 20/120MG'), 'Artemether/Lumefantrine 20/120 mg');
       expect(tidyMedicineName('SEPTRIN DS  960 MG'), 'Septrin DS 960 mg');
-      expect(tidyMedicineName('ORS SACHET'), 'ORS sachets');
+      expect(tidyMedicineName('ORS SACHET'), 'ORS sachet', reason: 'a word already written out stays as it is, one sachet or many');
+      expect(tidyMedicineName('ORS sach'), 'ORS sachets');
       expect(tidyMedicineName('Vitamin C 100mg *'), 'Vitamin C 100 mg');
       expect(tidyMedicineName('Insulin 100iu/ml'), 'Insulin 100 IU/ml');
       expect(tidyMedicineName('Amoxicillin 500 mg'), 'Amoxicillin 500 mg', reason: 'already in the house style');

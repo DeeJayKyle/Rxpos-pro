@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/sales_lines.dart';
 import '../../state/app_state.dart';
 import '../money/money_widgets.dart';
 import '../stock/supplier_returns_page.dart' show returnsOutputProvider;
 import '../theme.dart';
+import '../sales/sale_detail.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
 import '../widgets/table.dart';
@@ -47,7 +49,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
   String _pct(int? bp) => bp == null ? '' : '${(bp / 100).toStringAsFixed(1)}%';
 
   String _subtitle(String from, String to, List<(String, String)> people, List<(String, String)> clients) => [
-        '$from to $to',
+        '${dayShown(from)} to ${dayShown(to)}',
         if (_cashier.isNotEmpty) 'Dispenser: ${people.firstWhere((p) => p.$1 == _cashier).$2}',
         if (_type.isNotEmpty) upFirst(_type),
         if (_method.isNotEmpty) _methods.firstWhere((m) => m.$1 == _method).$2,
@@ -79,7 +81,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
       ('Amount', 'UGX ${shillings(amount)}', '${rows.length} lines · $receipts receipts'),
       ('Profit', 'UGX ${shillings(profit)}', margin == null ? '' : '${_pct(margin)} margin'),
       ('Quantity sold', '$qty', '$medicines medicines'),
-      ('Sold below cost', '$below', below == 0 ? 'none' : 'lines'),
+      ('Sold below cost', '$below', below == 0 ? 'every line at or above cost' : (below == 1 ? 'line' : 'lines')),
     ];
     return PageFrame(
       title: 'Sales lines',
@@ -120,7 +122,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
         ]),
         const SizedBox(height: 14),
         Row(children: [
-          SearchBox(controller: _medicine, hint: 'Medicine, trade or generic name', width: 260, onChanged: (_) => setState(() {})),
+          SearchBox(controller: _medicine, hint: 'Medicine or generic', width: 260, onChanged: (_) => setState(() {})),
           const SizedBox(width: 10),
           Expanded(child: pickField('Dispenser', _cashier, [('', 'Everyone'), ...people], (v) => setState(() => _cashier = v))),
           const SizedBox(width: 10),
@@ -132,18 +134,33 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
         ]),
         Expanded(
           child: RowList<SaleLineRow>(
-            cols: const [Col('Date', width: 112), Col('Customer', flex: 2), Col('Dispenser', width: 90), Col('Receipt', width: 108), Col('Medicine', flex: 3),
+            rowHeight: 58,
+            cols: const [Col('Sale', width: 136), Col('Medicine', flex: 4), Col('Customer', flex: 2),
               Col('Qty', width: 52, right: true), Col('Payment', width: 100), Col('Amount', width: 96, right: true), Col('Profit', width: 88, right: true),
               Col('Margin', width: 70, right: true)],
             rows: rows,
             empty: 'No lines sold in this time',
-            onTap: (r) => ref.read(pageProvider.notifier).open('sales.history'),
+            onTap: (r) => showSaleDetail(context, r.saleId),
             cells: (r) => [
-              cellText(date.format(r.at), style: quietCell),
-              cellText(r.customer.isEmpty ? 'Walk-in' : r.customer),
-              cellText(r.cashier),
-              Row(children: [Flexible(child: cellText(r.receipt)), if (r.isReturn) ...[const SizedBox(width: 6), Tag('return', colour: Palette.amber)]]),
-              cellText(r.generic.isEmpty ? r.name : '${r.name} · ${r.generic}', style: strongCell),
+              Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Flexible(child: cellText(r.receipt)),
+                  if (r.isReturn) ...[const SizedBox(width: 6), Tag('return', colour: Palette.amber)],
+                ]),
+                cellText(date.format(r.at), style: quietCell),
+              ]),
+              Tooltip(
+                message: r.generic.isEmpty ? r.name : '${r.name} · ${r.generic}',
+                waitDuration: const Duration(milliseconds: 500),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  cellText(r.name, style: strongCell),
+                  if (r.generic.isNotEmpty) cellText(r.generic, style: quietCell),
+                ]),
+              ),
+              Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                cellText(r.customer.isEmpty ? 'Walk-in' : r.customer, style: r.customer.isEmpty ? quietCell : cellStyle),
+                cellText('by ${r.cashier}', style: quietCell),
+              ]),
               cellText('${r.qty}', right: true),
               cellText(upFirst(r.payment)),
               cellText(shillings(r.amount), right: true, style: strongCell),

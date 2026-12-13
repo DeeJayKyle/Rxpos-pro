@@ -175,7 +175,7 @@ class _PayPanelState extends State<PayPanel> {
           child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text('Pay sale ${widget.number}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
+          Expanded(child: Text(widget.number == 'Practice' ? 'Pay the practice sale' : 'Pay sale ${widget.number}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
           TextButton(onPressed: widget.onBack, child: Text('Esc to go back', style: TextStyle(color: Palette.quiet))),
         ]),
         const SizedBox(height: 10),

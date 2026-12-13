@@ -17,7 +17,7 @@ import '../widgets/report_export.dart';
 import '../widgets/charts.dart';
 import '../widgets/table.dart';
 
-String _ugx(int v) => v < 0 ? '-${shillings(-v)}' : shillings(v);
+String _ugx(int v) => shillings(v); // a true minus sign for losses, as in every other figure
 
 /// Bars for a short series, drawn plainly: the tallest bar fills the height.
 class Bars extends StatelessWidget {
@@ -75,6 +75,18 @@ class _Box extends StatelessWidget {
       );
 }
 
+/// Column headings over a small table inside a box: a label for each column, null width for the one that stretches.
+Widget _heads(List<(String, double?)> cols) => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(children: [
+        for (final (label, width) in cols)
+          if (width == null)
+            Expanded(child: Text(label, style: TextStyle(fontSize: 13.5, color: Palette.quiet)))
+          else
+            SizedBox(width: width, child: Text(label, textAlign: TextAlign.right, style: TextStyle(fontSize: 13.5, color: Palette.quiet))),
+      ]),
+    );
+
 /// A solid tile at the top of the dashboard: a big figure, what it is, and "More info" to open the page behind it.
 class _Tile extends StatelessWidget {
   const _Tile({required this.value, required this.label, required this.fill, required this.icon, this.onTap});
@@ -85,10 +97,13 @@ class _Tile extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
+    // On a dark look the main colour can sit almost on the page colour: lift it a little, same hue, so the tile stands out.
+    final low = contrast(this.fill, Palette.page) < 1.6;
+    final fill = low && Palette.now.dark ? Color.alphaBlend(Colors.white.withValues(alpha: 0.07), this.fill) : this.fill;
     final ink = Palette.inkOn(fill);
     final band = Color.alphaBlend(Colors.black.withValues(alpha: 0.12), fill);
     return DecoratedBox(
-      decoration: Palette.softBox(fill: fill, border: contrast(fill, Palette.page) < 1.6 ? Palette.line : fill),
+      decoration: Palette.softBox(fill: fill, border: low ? Palette.line : fill),
       child: Material(
       type: MaterialType.transparency,
       clipBehavior: Clip.antiAlias,
@@ -182,7 +197,7 @@ class DashboardPage extends ConsumerWidget {
     final meds = Medicines(db);
     final low = meds.list(filter: 'low').length;
     final out = meds.list(filter: 'out').length;
-    final onRecord = db.select('SELECT COUNT(*) AS n FROM product WHERE active = 1').first['n']! as int;
+    final onRecord = db.select('SELECT COUNT(*) AS n FROM product WHERE active = 1 AND is_kit = 0').first['n']! as int;
     final (worth, _, inStock) = meds.stockValue();
     final expiring = StockControl(db).expiring(dayOf(DateTime(now.year, now.month + 3, now.day)));
     final expired = expiring.where((e) => e.expiry.compareTo(today) < 0).length;
@@ -304,7 +319,7 @@ class DashboardPage extends ConsumerWidget {
               labels: [for (final m in months) DateFormat('MMM').format(DateTime.parse('${m.month}-01'))],
               series: [
                 ChartSeries('Sales', Palette.accent, [for (final m in months) m.net]),
-                ChartSeries('Expenses', Palette.bad, [for (final m in months) m.expenses]),
+                ChartSeries('Expenses', _apart(Palette.bad, Palette.accent), [for (final m in months) m.expenses]),
                 ChartSeries('Deliveries', core[2], [for (final m in months) m.purchases]),
                 ChartSeries('Gross profit', Palette.now.dark ? Palette.ink : Palette.good, [for (final m in months) m.profit], dashed: true),
               ],
@@ -401,7 +416,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
         PdfButton(
           onPressed: () => exportReportPdf(context, ref,
               title: 'Sales and profit',
-              subtitle: '$from to $to',
+              subtitle: '${dayShown(from)} to ${dayShown(to)}',
               figures: [
                 ('Sales', 'UGX ${shillings(t.salesValue)}'),
                 ('Returns', 'UGX ${shillings(t.returnsValue)}'),
@@ -443,7 +458,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FigureRow([
-          Figure('Sales', 'UGX ${shillings(t.salesValue)}', note: '${counted(t.sales, 'sale')} · discounts ${shillings(t.discounts)}'),
+          Figure('Sales', 'UGX ${shillings(t.salesValue)}', note: t.discounts == 0 ? counted(t.sales, 'sale') : '${counted(t.sales, 'sale')} · ${shillings(t.discounts)} off'),
           Figure('Returns', 'UGX ${shillings(t.returnsValue)}', note: counted(t.returns, 'credit note')),
           Figure('Without VAT', 'UGX ${shillings(t.netWithoutVat)}', note: 'VAT ${shillings(t.salesVat - t.returnsVat)}'),
           Figure('Cost of goods', 'UGX ${shillings(t.cost)}', note: 'from the batches sold'),
@@ -563,7 +578,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
         PdfButton(
           onPressed: () => exportReportPdf(context, ref,
               title: 'Stock value and movements',
-              subtitle: '$from to $to',
+              subtitle: '${dayShown(from)} to ${dayShown(to)}',
               figures: [
                 ('Worth now at cost', 'UGX ${shillings(cost)}'),
                 ('Worth now at price', 'UGX ${shillings(retail)}'),
@@ -606,12 +621,13 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
             child: _Box(
               title: 'How the stock moved',
               child: Column(children: [
+                _heads(const [('', null), ('Units', 110.0), ('At cost, UGX', 140.0)]),
                 for (final m in moves)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     child: Row(children: [
                       Expanded(child: cellText(movementWords(m.kind))),
-                      SizedBox(width: 110, child: cellText(m.units > 0 ? '+${shillings(m.units)}' : '-${shillings(-m.units)}', right: true, style: quietCell)),
+                      SizedBox(width: 110, child: cellText(m.units > 0 ? '+${shillings(m.units)}' : shillings(m.units), right: true, style: quietCell)),
                       SizedBox(width: 140, child: cellText(_ugx(m.value), right: true, style: strongCell)),
                     ]),
                   ),
@@ -630,13 +646,15 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
             child: _Box(
               title: 'By category, now',
               child: Column(children: [
+                _heads(const [('Category', null), ('Items', 56.0), ('At cost', 110.0), ('At price', 110.0)]),
                 for (final (name, c, r, n) in categories)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     child: Row(children: [
-                      Expanded(child: cellText('$name ($n)')),
-                      SizedBox(width: 130, child: cellText(shillings(c), right: true, style: strongCell)),
-                      SizedBox(width: 130, child: cellText(shillings(r), right: true, style: quietCell)),
+                      Expanded(child: Tooltip(message: name, child: cellText(name))),
+                      SizedBox(width: 56, child: cellText('$n', right: true, style: quietCell)),
+                      SizedBox(width: 110, child: cellText(shillings(c), right: true, style: strongCell)),
+                      SizedBox(width: 110, child: cellText(shillings(r), right: true, style: quietCell)),
                     ]),
                   ),
               ]),
@@ -649,6 +667,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
           child: slow.isEmpty
               ? Text('Everything in stock has sold in the last 90 days', style: quietCell)
               : Column(children: [
+                  _heads(const [('Medicine', null), ('In stock', 90.0), ('Last sold', 170.0), ('At cost, UGX', 130.0)]),
                   for (final (name, qty, value, last) in slow.take(15))
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -665,4 +684,11 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
       ]),
     );
   }
+}
+
+/// [c], unless it is hard to tell from [other] on a chart (Bordeaux's pink against red, say): then amber.
+Color _apart(Color c, Color other) {
+  double d(double a, double b) => (a - b) * 255;
+  final r = d(c.r, other.r), g = d(c.g, other.g), b = d(c.b, other.b);
+  return r * r + g * g + b * b < 100 * 100 ? Palette.amber : c;
 }

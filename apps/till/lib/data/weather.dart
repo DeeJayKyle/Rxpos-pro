@@ -121,7 +121,7 @@ class WeatherNow {
       if (hottest * 10 >= l.hot)
         'Hot: keep the shop cool, the blinds down and the fridge door shut. Check the room temperature this afternoon.'
       else if (hottest * 10 >= l.roomMax)
-        'Warm outside: keep heat-sensitive medicines below ${tenths(l.roomMax)} C, away from windows.',
+        'Warm outside: keep heat-sensitive medicines below ${tenths(l.roomMax)} °C, away from windows.',
       if (humidity >= l.humidityMax) 'Humid: keep containers closed and tablets in their packs.',
       if (rainToday >= 60) 'Rain likely today ($rainToday%): keep stock off the floor near the door.'
       else if (rainTomorrow >= 60) 'Rain likely tomorrow ($rainTomorrow%).',

@@ -39,12 +39,12 @@ class DrugQuiz {
 
   static const length = 8;
 
-  /// Medicines with a generic name, those in stock when there are at least [length] of them, all of them otherwise.
+  /// Medicines (never kits) with a generic name, those in stock when there are at least [length] of them, all of them otherwise.
   (List<QuizMedicine> base, List<QuizMedicine> all) medicines() {
     QuizMedicine of(Map<String, Object?> r) => QuizMedicine(r['name'] as String, (r['generic'] as String).trim(), (r['form'] as String).trim());
-    final all = [for (final r in db.select('SELECT name, generic, form FROM product WHERE active = 1 ORDER BY name')) of(r)];
+    final all = [for (final r in db.select('SELECT name, generic, form FROM product WHERE active = 1 AND is_kit = 0 ORDER BY name')) of(r)];
     final stocked = [
-      for (final r in db.select('SELECT p.name, p.generic, p.form FROM product p WHERE p.active = 1 AND '
+      for (final r in db.select('SELECT p.name, p.generic, p.form FROM product p WHERE p.active = 1 AND p.is_kit = 0 AND '
           '(SELECT coalesce(sum(qty), 0) FROM batch b WHERE b.product_id = p.id) > 0 ORDER BY p.name'))
         of(r)
     ];

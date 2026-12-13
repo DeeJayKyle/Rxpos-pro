@@ -109,12 +109,6 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                   onSelectionChanged: (s) => setState(() => _months = s.first),
                 ),
                 const Spacer(),
-                if (!calendar)
-                  Flexible(
-                    child: Text('${rows.length} batches · UGX ${shillings(rows.fold(0, (a, r) => a + r.value))} at cost',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
-                  ),
-                const SizedBox(width: 16),
                 if (canEdit)
                   FilledButton.tonal(
                     onPressed: expired.isEmpty ? null : () => _writeOff(expired),
@@ -122,6 +116,12 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                   ),
               ]),
               const SizedBox(height: 12),
+              if (!calendar)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('${counted(rows.length, 'batch', 'batches')} · UGX ${shillings(rows.fold(0, (a, r) => a + r.value))} at cost',
+                      style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
+                ),
               if (calendar)
                 Expanded(
                   child: ExpiryCalendar(
@@ -147,10 +147,10 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                     return [
                       cellText(r.name, style: strongCell),
                       cellText(r.shelf),
-                      cellText(r.batchNo.isEmpty ? '-' : r.batchNo),
+                      cellText(r.batchNo.isEmpty ? '–' : r.batchNo),
                       Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                         cellText(month.format(DateTime.parse(r.expiry)), style: TextStyle(fontSize: 15.5, color: gone ? Palette.bad : Palette.ink)),
-                        cellText(gone ? 'expired' : 'in $days days', style: quietCell),
+                        cellText(switch (days) { < -1 => 'expired ${-days} days ago', -1 => 'expired yesterday', 0 => 'expires today', 1 => 'tomorrow', _ => 'in $days days' }, style: quietCell),
                       ]),
                       cellText(units(r.qty, r.unit), right: true),
                       cellText(shillings(r.value), right: true),

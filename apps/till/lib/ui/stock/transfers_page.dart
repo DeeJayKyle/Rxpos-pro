@@ -282,7 +282,7 @@ class _TransferViewState extends ConsumerState<_TransferView> {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(children: [
                     Expanded(child: cellText(l.name, style: strongCell)),
-                    SizedBox(width: 100, child: cellText(l.batchNo.isEmpty ? '-' : l.batchNo, style: quietCell)),
+                    SizedBox(width: 100, child: cellText(l.batchNo.isEmpty ? '–' : l.batchNo, style: quietCell)),
                     SizedBox(width: 90, child: cellText(l.expiry == null ? 'No expiry' : date.format(DateTime.parse(l.expiry!)), style: quietCell)),
                     SizedBox(width: 90, child: cellText('${l.qty} sent', right: true)),
                     const SizedBox(width: 12),

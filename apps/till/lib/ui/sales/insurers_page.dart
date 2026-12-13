@@ -240,7 +240,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
                   cellText(r.archived ? '${r.name} (archived)' : r.name, style: r.archived ? quietCell : strongCell),
                   if (picked == null) cellText(r.activeSchemes.map((s) => '${s.name}: ${s.terms}').join('; '), style: quietCell),
                   cellText('${r.billedSales}', right: true, style: quietCell),
-                  cellText(r.owed == 0 ? '-' : shillings(r.owed), right: true, style: strongCell),
+                  cellText(r.owed == 0 ? '–' : shillings(r.owed), right: true, style: strongCell),
                 ],
               ),
             ),
@@ -353,7 +353,8 @@ class _DetailState extends ConsumerState<_Detail> {
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             cellText('${b.number} · ${b.customer}'),
-                            cellText('${b.scheme} · member ${b.memberNo} · client paid ${shillings(b.clientPaid)}'
+                            cellText('${b.scheme} · member ${b.memberNo}', style: quietCell),
+                            cellText('Client paid ${shillings(b.clientPaid)}'
                                 '${b.takenOff > 0 ? ' · ${shillings(b.takenOff)} off by returns' : ''}', style: quietCell),
                           ]),
                         ),

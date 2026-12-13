@@ -45,7 +45,10 @@ class LookPage extends ConsumerWidget {
             style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
         const SizedBox(height: 8),
         Row(children: [
-          TextButton(onPressed: () => save([for (final f in Looks.families) f.id], pharmacy.defaultId), child: const Text('Allow every look')),
+          TextButton(
+            onPressed: allowed.length == Looks.families.length ? null : () => save([for (final f in Looks.families) f.id], pharmacy.defaultId),
+            child: Text(allowed.length == Looks.families.length ? 'Every look is allowed' : 'Allow every look'),
+          ),
         ]),
         for (final g in groups.entries) ...[
           Padding(

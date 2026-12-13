@@ -23,6 +23,16 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
   bool _owedToUs = true;
 
   static const _kinds = {'customer': 'Customer', 'insurer': 'Insurer', 'supplier': 'Supplier'};
+
+  /// "2 customers · 1 insurer", in the order customers, insurers, suppliers; "Nobody" when empty.
+  static String _who(List<DebtRow> rows) {
+    if (rows.isEmpty) return 'Nobody';
+    final parts = [
+      for (final (k, one, many) in const [('customer', 'customer', 'customers'), ('insurer', 'insurer', 'insurers'), ('supplier', 'supplier', 'suppliers')])
+        if (rows.where((d) => d.kind == k).length case final n when n > 0) counted(n, one, many),
+    ];
+    return parts.join(' · ');
+  }
   static const _pages = {'customer': 'sales.customers', 'insurer': 'sales.insurers', 'supplier': 'money.suppliers'};
 
   @override
@@ -55,7 +65,7 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
         PdfButton(
           onPressed: () => exportReportPdf(context, ref,
               title: 'Debtors and creditors',
-              subtitle: 'As at ${dayOf(ref.read(clockProvider)())}',
+              subtitle: 'As at ${dayShown(dayOf(ref.read(clockProvider)()))}',
               tables: [
                 ReportTable(
                   heading: 'Owe the pharmacy',
@@ -85,8 +95,8 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FigureRow([
-          Figure('Owed to the pharmacy', 'UGX ${shillings(owedToUs.fold(0, (a, d) => a + d.amount))}', note: '${owedToUs.length} customers and insurers'),
-          Figure('The pharmacy owes', 'UGX ${shillings(weOwe.fold(0, (a, d) => a - d.amount))}', note: 'suppliers, and credit held for customers'),
+          Figure('Owed to the pharmacy', 'UGX ${shillings(owedToUs.fold(0, (a, d) => a + d.amount))}', note: _who(owedToUs)),
+          Figure('The pharmacy owes', 'UGX ${shillings(weOwe.fold(0, (a, d) => a - d.amount))}', note: _who(weOwe)),
         ]),
         const SizedBox(height: 16),
         Expanded(
@@ -98,7 +108,7 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
             cells: (d) => [
               cellText(d.name, style: strongCell),
               cellText(d.kind == 'customer' && d.amount < 0 ? 'Credit held' : _kinds[d.kind]!, style: quietCell),
-              cellText(d.phone),
+              d.phone.isEmpty ? cellText('–', style: quietCell) : cellText(d.phone),
               moneyText(d.amount.abs(), strong: true),
             ],
           ),

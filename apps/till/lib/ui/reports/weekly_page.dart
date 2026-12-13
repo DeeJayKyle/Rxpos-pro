@@ -90,8 +90,9 @@ class _WeeklyPageState extends ConsumerState<WeeklyPage> {
       trailing: Row(children: [
         IconButton(tooltip: 'Earlier', onPressed: () => setState(() => _back++), icon: const Icon(Icons.chevron_left)),
         SizedBox(
-          width: 210,
-          child: Text(_back == 0 ? 'This week, from ${w.monday}' : _back == 1 ? 'Last week, ${w.monday}' : '${w.monday} to ${w.sunday}',
+          width: 250,
+          child: Text(
+              _back == 0 ? 'This week · ${_span(w.monday, w.sunday)}' : _back == 1 ? 'Last week · ${_span(w.monday, w.sunday)}' : _span(w.monday, w.sunday, year: true),
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         ),
         IconButton(tooltip: 'Later', onPressed: _back == 0 ? null : () => setState(() => _back--), icon: const Icon(Icons.chevron_right)),
@@ -108,7 +109,9 @@ class _WeeklyPageState extends ConsumerState<WeeklyPage> {
         const SizedBox(height: 16),
         _Card(
           title: best == null ? 'Day by day' : 'Day by day · best day ${weekdayNames[best]}',
-          child: _PairBars(now: [for (var i = 0; i < 7; i++) n.dayValue(i)], before: [for (var i = 0; i < 7; i++) b.dayValue(i)]),
+          child: n.sales == 0 && b.sales == 0
+              ? SizedBox(height: 160, child: Center(child: Text('No sales in this week or the week before', style: quietCell)))
+              : _PairBars(now: [for (var i = 0; i < 7; i++) n.dayValue(i)], before: [for (var i = 0; i < 7; i++) b.dayValue(i)]),
         ),
         const SizedBox(height: 16),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -253,4 +256,13 @@ class _Key extends StatelessWidget {
         const SizedBox(width: 6),
         Text(label, style: TextStyle(fontSize: 12.5, color: Palette.quiet)),
       ]);
+}
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// "30 Nov to 6 Dec", or "7 to 13 Dec" inside one month; with the year when asked.
+String _span(String from, String to, {bool year = false}) {
+  final a = DateTime.parse(from), b = DateTime.parse(to);
+  final end = '${b.day} ${_months[b.month - 1]}${year ? ' ${b.year}' : ''}';
+  return a.month == b.month ? '${a.day} to $end' : '${a.day} ${_months[a.month - 1]} to $end';
 }

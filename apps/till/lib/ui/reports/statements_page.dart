@@ -82,7 +82,7 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
       final f = money.cashFlow(from: from, to: to);
       exportReportPdf(context, ref,
           title: 'Cash flow',
-          subtitle: '$from to $to',
+          subtitle: '${dayShown(from)} to ${dayShown(to)}',
           figures: [('Cash at the start', 'UGX ${shillings(f.opening)}'), ('Cash at the end', 'UGX ${shillings(f.closing)}')],
           tables: [
             _table('From running the pharmacy', f.running, f.netRunning),

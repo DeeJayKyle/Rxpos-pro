@@ -81,7 +81,7 @@ const sections = <NavSection>[
         about: 'What is owed to suppliers and the payments made.'),
     NavPage('money.debts', 'Debtors and creditors', needs: 'money', built: true, optional: true,
         about: 'Who owes the pharmacy and whom it owes, on one page.'),
-    NavPage('money.accounts', 'Banks and loans', needs: 'money', built: true, optional: true,
+    NavPage('money.accounts', 'Banks and accounts', needs: 'money', built: true, optional: true,
         about: 'Bank and mobile money accounts, deposits, withdrawals, transfers and loans.'),
     NavPage('money.cashbook', 'Cash book', needs: 'money', built: true, optional: true,
         about: 'Every payment in and out of one account, with the balance after each.'),
