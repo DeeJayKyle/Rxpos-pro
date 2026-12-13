@@ -256,7 +256,7 @@ ReturnFigures figureReturn(SaleForReturn sale, Map<String, int> qty) {
   final methods = tenders.keys.toList();
   final caps = [for (final m in methods) tenders[m]! - (sale.refunded[m] ?? 0)];
   // Rounding can never leave the client owed more than they paid: any shilling over comes off the insurer's bill.
-  final clientRoom = creditLeft + caps.fold(0, (a, c) => a + c);
+  final clientRoom = creditLeft + caps.fold<int>(0, (a, c) => a + c);
   if (amount - insurer > clientRoom && insurer < insurerLeft) {
     final more = amount - insurer - clientRoom;
     insurer += more < insurerLeft - insurer ? more : insurerLeft - insurer;

@@ -133,7 +133,7 @@ class Insurers {
   bool anyOffered() => db.select('''
       SELECT 1 FROM insurer_scheme s JOIN insurer i ON i.id = s.insurer_id WHERE s.archived = 0 AND i.archived = 0 LIMIT 1''').isNotEmpty;
 
-  /// Every scheme the till can bill to, as "<Insurer> · <Scheme>", by insurer then scheme.
+  /// Every scheme the till can bill to, as "Insurer · Scheme", by insurer then scheme.
   List<CartInsurance> forTill() => [
         for (final r in db.select('''
           SELECT s.*, i.name AS insurer FROM insurer_scheme s JOIN insurer i ON i.id = s.insurer_id
