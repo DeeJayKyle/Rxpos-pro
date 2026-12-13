@@ -27,7 +27,7 @@ class StoragePage extends ConsumerStatefulWidget {
 }
 
 class _StoragePageState extends ConsumerState<StoragePage> {
-  Period _period = Period.week;
+  Period _period = recall('storage.period1', Period.week);
   String _chart = 'fridge';
   WeatherNow? _weather;
   String? _weatherProblem;
@@ -246,7 +246,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     return PageFrame(
       title: 'Cold chain and weather',
       trailing: Row(children: [
-        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p),
+        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('storage.period1', p)),
             options: const [Period.today, Period.week, Period.month, Period.lastMonth]),
         const SizedBox(width: 8),
         IconButton(tooltip: 'Save as CSV', onPressed: rows.isEmpty ? null : () => _csv(log, rows, from), icon: const Icon(Icons.download_outlined)),

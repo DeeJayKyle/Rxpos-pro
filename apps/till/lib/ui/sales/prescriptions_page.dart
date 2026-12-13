@@ -164,7 +164,7 @@ class ControlledPage extends ConsumerStatefulWidget {
 }
 
 class _ControlledPageState extends ConsumerState<ControlledPage> {
-  Period _period = Period.month;
+  Period _period = recall('prescriptions.period1', Period.month);
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +175,7 @@ class _ControlledPageState extends ConsumerState<ControlledPage> {
     final medicines = lines.map((l) => l.medicine).toSet().length;
     return PageFrame(
       title: 'Controlled-drug register',
-      trailing: PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p),
+      trailing: PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('prescriptions.period1', p)),
           options: const [Period.week, Period.month, Period.lastMonth, Period.quarter]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('${medicines == 0 ? 'No' : '$medicines'} controlled ${medicines == 1 ? 'medicine' : 'medicines'} moved between ${DateFormat('d MMM yyyy').format(DateTime.parse(from))} and '

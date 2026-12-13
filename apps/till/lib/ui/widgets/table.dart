@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:intl/intl.dart';
+
 import '../../core/clock.dart';
 import '../theme.dart';
 import 'count_up.dart';
@@ -31,8 +33,28 @@ TextStyle get quietCell => TextStyle(fontSize: 14.5, color: Palette.quiet);
 Widget cellText(String text, {TextStyle style = cellStyle, bool right = false}) =>
     Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: right ? TextAlign.right : TextAlign.left, style: style);
 
+/// Something to do with one row, offered on a right click.
+class RowAction<T> {
+  const RowAction(this.label, this.onPressed, {this.icon, this.danger = false});
+  final String label;
+  final void Function(T row) onPressed;
+  final IconData? icon;
+  final bool danger;
+}
+
+/// A filter in force, shown as a chip above the list; its ✕ takes it off.
+class ListFilter {
+  const ListFilter(this.label, this.onClear);
+  final String label;
+  final VoidCallback onClear;
+}
+
 /// A list with a header row, built lazily so thousands of rows scroll without a stutter.
-class RowList<T> extends StatelessWidget {
+///
+/// Click a heading to sort by it, again to reverse, a third time for the list's own order. Up and Down move through
+/// the rows and Enter opens one. Lists over 20 rows are lightly striped. A list squeezed narrower than its columns
+/// scrolls sideways with its first column held still.
+class RowList<T> extends StatefulWidget {
   const RowList({
     super.key,
     required this.cols,
@@ -45,6 +67,11 @@ class RowList<T> extends StatelessWidget {
     this.footer,
     this.emptyIcon,
     this.emptyAction,
+    this.totals,
+    this.total,
+    this.filters = const [],
+    this.menu,
+    this.sortable = true,
   });
   final List<Col> cols;
   final List<T> rows;
@@ -59,55 +86,363 @@ class RowList<T> extends StatelessWidget {
   final IconData? emptyIcon;
   final Widget? emptyAction;
 
-  /// The narrowest the list can be: its fixed columns, 90 px for each shared one, and the gaps.
-  double get _least => 12 + cols.fold<double>(0, (sum, c) => sum + (c.width ?? 90));
+  /// A totals row held at the foot of the list, one cell a column (leave a cell empty with SizedBox()).
+  final List<Widget>? totals;
+
+  /// How many rows there are before a search or filter, for "12 of 32 shown".
+  final int? total;
+
+  /// The filters in force, shown as chips.
+  final List<ListFilter> filters;
+
+  /// What a right click on a row offers.
+  final List<RowAction<T>> Function(T row)? menu;
+
+  /// False for a list whose order is the point (a count in shelf order, lines being typed in).
+  final bool sortable;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final list = _list();
-        // A list squeezed narrower than its columns (a detail panel open beside it, a small screen) scrolls sideways
-        // rather than cutting its columns off.
-        if (!box.hasBoundedWidth || box.maxWidth >= _least) return list;
-        return Scrollbar(
-          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SizedBox(width: _least, child: list)),
-        );
+  State<RowList<T>> createState() => _RowListState<T>();
+}
+
+class _RowListState<T> extends State<RowList<T>> {
+  int? _sortCol;
+  bool _up = true;
+  int? _cursor;
+  final _focus = FocusNode(debugLabel: 'list');
+  final _vertical = ScrollController();
+  final _frozen = ScrollController();
+  bool _linking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+    // The held first column and the rest scroll up and down together.
+    _vertical.addListener(() => _link(_vertical, _frozen));
+    _frozen.addListener(() => _link(_frozen, _vertical));
+  }
+
+  void _link(ScrollController from, ScrollController to) {
+    if (_linking || !to.hasClients || !from.hasClients) return;
+    _linking = true;
+    if (to.offset != from.offset) to.jumpTo(from.offset.clamp(0.0, to.position.maxScrollExtent));
+    _linking = false;
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _vertical.dispose();
+    _frozen.dispose();
+    super.dispose();
+  }
+
+  double get _least => 12 + widget.cols.fold<double>(0, (sum, c) => sum + (c.width ?? 90));
+
+  /// The rows in the order shown, each with its cells built once.
+  List<(T, List<Widget>)> _shown() {
+    final built = [for (final r in widget.rows) (r, widget.cells(r))];
+    final col = _sortCol;
+    if (col == null) return built;
+    final keys = [for (final b in built) sortKey(col < b.$2.length ? b.$2[col] : null)];
+    // Equal rows keep the list's own order.
+    final order = List.generate(built.length, (i) => i)
+      ..sort((a, b) {
+        final c = compareKeys(keys[a], keys[b]);
+        return c != 0 ? (_up ? c : -c) : a.compareTo(b);
+      });
+    return [for (final i in order) built[i]];
+  }
+
+  void _sortBy(int i) => setState(() {
+        if (_sortCol != i) {
+          _sortCol = i;
+          _up = true;
+        } else if (_up) {
+          _up = false;
+        } else {
+          _sortCol = null;
+        }
       });
 
-  Widget _list() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+  KeyEventResult _key(FocusNode node, KeyEvent e, List<(T, List<Widget>)> shown) {
+    if (e is KeyUpEvent || shown.isEmpty || !node.hasPrimaryFocus) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    int? next;
+    if (k == LogicalKeyboardKey.arrowDown) next = ((_cursor ?? -1) + 1).clamp(0, shown.length - 1);
+    if (k == LogicalKeyboardKey.arrowUp) next = ((_cursor ?? shown.length) - 1).clamp(0, shown.length - 1);
+    if (k == LogicalKeyboardKey.home) next = 0;
+    if (k == LogicalKeyboardKey.end) next = shown.length - 1;
+    if (next != null) {
+      setState(() => _cursor = next);
+      _reveal(next);
+      return KeyEventResult.handled;
+    }
+    if ((k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) && _cursor != null && _cursor! < shown.length) {
+      widget.onTap?.call(shown[_cursor!].$1);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _reveal(int i) {
+    if (!_vertical.hasClients) return;
+    final top = i * widget.rowHeight;
+    final view = _vertical.position.viewportDimension;
+    final at = _vertical.offset;
+    if (top < at) {
+      _vertical.jumpTo(top);
+    } else if (top + widget.rowHeight > at + view) {
+      _vertical.jumpTo((top + widget.rowHeight - view).clamp(0, _vertical.position.maxScrollExtent));
+    }
+  }
+
+  Future<void> _openMenu(T row, Offset at) async {
+    final actions = widget.menu!(row);
+    if (actions.isEmpty) return;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final picked = await showMenu<int>(
+      context: context,
+      position: RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & overlay.size),
+      items: [
+        for (var i = 0; i < actions.length; i++)
+          PopupMenuItem(
+            value: i,
+            height: 40,
+            child: Row(children: [
+              if (actions[i].icon != null) ...[
+                Icon(actions[i].icon, size: 18, color: actions[i].danger ? Palette.bad : Palette.quiet),
+                const SizedBox(width: 12),
+              ],
+              Text(actions[i].label, style: TextStyle(fontSize: 15, color: actions[i].danger ? Palette.bad : null)),
+            ]),
+          ),
+      ],
+    );
+    if (picked != null) actions[picked].onPressed(row);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = _shown();
+    if (_cursor != null && _cursor! >= shown.length) _cursor = null;
+    final body = LayoutBuilder(builder: (context, box) {
+      if (!box.hasBoundedWidth || box.maxWidth >= _least || widget.cols.length < 3) return _table(shown, 0, widget.cols.length, _vertical);
+      // Too narrow: the first column stays put and the rest scrolls sideways.
+      final first = widget.cols.first;
+      final firstWidth = 12.0 + (first.width ?? 160.0);
+      final restCols = widget.cols.skip(1);
+      final restWidth = restCols.fold<double>(0, (sum, c) => sum + (c.width ?? 90));
+      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(width: firstWidth, child: _table(shown, 0, 1, _frozen, fixedFirst: firstWidth - 12)),
+        Container(width: 1, color: Palette.line),
+        Expanded(
+          child: Scrollbar(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(width: restWidth + 12, child: _table(shown, 1, widget.cols.length, _vertical)),
+            ),
+          ),
+        ),
+      ]);
+    });
+    return Focus(
+      focusNode: _focus,
+      canRequestFocus: widget.onTap != null,
+      skipTraversal: widget.onTap == null,
+      onKeyEvent: (n, e) => _key(n, e, shown),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (widget.filters.isNotEmpty || (widget.total != null && widget.total != widget.rows.length)) _filterBar(),
+        Expanded(child: widget.rows.isEmpty ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _header(0, widget.cols.length),
+          Expanded(child: EmptyState(widget.empty, icon: widget.emptyIcon, action: widget.emptyAction)),
+        ]) : body),
+        ?widget.footer,
+      ]),
+    );
+  }
+
+  Widget _filterBar() => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (widget.total != null)
+            Text('${widget.rows.length} of ${widget.total} shown', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+          for (final f in widget.filters)
+            InputChip(
+              label: Text(f.label, style: const TextStyle(fontSize: 13.5)),
+              onDeleted: f.onClear,
+              deleteButtonTooltipMessage: 'Take this filter off',
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+        ]),
+      );
+
+  Widget _header(int from, int to, {double? fixedFirst}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+        child: Row(children: [
+          for (var j = from; j < to; j++) _place(_colFor(j, fixedFirst), _heading(j)),
+        ]),
+      );
+
+  Col _colFor(int j, double? fixedFirst) {
+    final c = widget.cols[j];
+    return j == 0 && fixedFirst != null ? Col(c.label, width: fixedFirst, right: c.right) : c;
+  }
+
+  Widget _heading(int j) {
+    final c = widget.cols[j];
+    final style = TextStyle(fontSize: 14.5, color: _sortCol == j ? Palette.ink : Palette.quiet, fontWeight: _sortCol == j ? FontWeight.w600 : null);
+    final label = Text(c.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    if (!widget.sortable || c.label.trim().isEmpty || widget.rows.length < 2) return label;
+    final arrow = _sortCol == j ? Icon(_up ? Icons.arrow_upward : Icons.arrow_downward, size: 14, color: Palette.ink) : null;
+    return Tooltip(
+      message: _sortCol != j ? 'Sort by ${c.label.toLowerCase()}' : (_up ? 'Reverse' : 'Back to the usual order'),
+      waitDuration: const Duration(milliseconds: 600),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(4),
+        onTap: () => _sortBy(j),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (c.right && arrow != null) ...[arrow, const SizedBox(width: 4)],
+          Flexible(child: label),
+          if (!c.right && arrow != null) ...[const SizedBox(width: 4), arrow],
+        ]),
+      ),
+    );
+  }
+
+  Widget _table(List<(T, List<Widget>)> shown, int from, int to, ScrollController controller, {double? fixedFirst}) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _header(from, to, fixedFirst: fixedFirst),
+        Expanded(
+          child: ListView.builder(
+            controller: controller,
+            itemCount: shown.length,
+            itemExtent: widget.rowHeight,
+            itemBuilder: (_, i) => _row(shown[i], i, shown.length, from, to, fixedFirst),
+          ),
+        ),
+        // The totals sit in each part of a split list, so they line up with, and scroll with, their columns.
+        if (widget.totals != null) _totals(from, to, fixedFirst),
+      ]);
+
+  Widget _row((T, List<Widget>) item, int i, int count, int from, int to, double? fixedFirst) {
+    final (r, cs) = item;
+    final on = widget.selected?.call(r) ?? false;
+    final cursor = _focus.hasFocus && _cursor == i;
+    // Lists over 20 rows are striped very lightly, so the eye can follow a row across.
+    final striped = count > 20 && i.isOdd;
+    final colour = on
+        ? Palette.accentWash
+        : cursor
+            ? Color.alphaBlend(Palette.accent.withValues(alpha: 0.07), Palette.page)
+            : striped
+                ? Color.alphaBlend(Palette.ink.withValues(alpha: 0.025), Palette.page)
+                : Palette.page;
+    Widget row = Material(
+      color: colour,
+      child: InkWell(
+        onTap: widget.onTap == null
+            ? null
+            : () {
+                setState(() => _cursor = i);
+                _focus.requestFocus();
+                widget.onTap!(r);
+              },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+          // The row Up and Down are on has a bar at its left edge, drawn over the row so nothing moves.
+          foregroundDecoration: cursor && from == 0 ? BoxDecoration(border: Border(left: BorderSide(color: Palette.accent, width: 3))) : null,
           child: Row(children: [
-            for (final c in cols)
-              _place(c, Text(c.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: Palette.quiet))),
+            for (var j = from; j < to; j++) _place(_colFor(j, fixedFirst), j < cs.length ? cs[j] : const SizedBox()),
           ]),
         ),
-        Expanded(
-          child: rows.isEmpty
-              ? EmptyState(empty, icon: emptyIcon, action: emptyAction)
-              : ListView.builder(
-                  itemCount: rows.length,
-                  itemExtent: rowHeight,
-                  itemBuilder: (_, i) {
-                    final r = rows[i];
-                    final on = selected?.call(r) ?? false;
-                    final cs = cells(r);
-                    return Material(
-                      color: on ? Palette.accentWash : Palette.page,
-                      child: InkWell(
-                        onTap: onTap == null ? null : () => onTap!(r),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
-                          child: Row(children: [for (var j = 0; j < cols.length; j++) _place(cols[j], j < cs.length ? cs[j] : const SizedBox())]),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+      ),
+    );
+    if (widget.menu != null) {
+      row = GestureDetector(onSecondaryTapDown: (d) => _openMenu(r, d.globalPosition), child: row);
+    }
+    return row;
+  }
+
+  Widget _totals(int from, int to, double? fixedFirst) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+        decoration: BoxDecoration(
+          color: Palette.accentWash,
+          border: Border(top: BorderSide(color: Palette.ink.withValues(alpha: 0.35), width: 1.5)),
         ),
-        ?footer,
-      ]);
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(fontWeight: FontWeight.w600),
+          child: Row(children: [
+            for (var j = from; j < to; j++) _place(_colFor(j, fixedFirst), j < widget.totals!.length ? widget.totals![j] : const SizedBox()),
+          ]),
+        ),
+      );
+}
+
+/// What a cell sorts by: the first words it shows, read as a number, a date or text.
+(int, Comparable<Object>) sortKey(Widget? cell) {
+  final text = cellWords(cell)?.trim();
+  if (text == null || text.isEmpty || text == '—' || text == '-') return (9, '');
+  final plain = text.replaceAll(RegExp(r'^UGX\s*'), '').replaceAll(',', '').replaceAll('−', '-').replaceAll('%', '').trim();
+  final n = double.tryParse(plain.split(' ').first);
+  if (n != null && RegExp(r'^-?[\d.]+(\s|$)').hasMatch(plain)) {
+    // "3 boxes" sorts as 3, but "13 Dec 2026" is a date, tried next.
+    final date = _dateOf(text);
+    if (date != null) return (1, date.millisecondsSinceEpoch);
+    return (0, n);
+  }
+  final date = _dateOf(text);
+  if (date != null) return (1, date.millisecondsSinceEpoch);
+  return (2, text.toLowerCase());
+}
+
+int compareKeys((int, Comparable<Object>) a, (int, Comparable<Object>) b) =>
+    a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2);
+
+final _dateForms = [
+  DateFormat('d MMM yyyy, HH:mm'),
+  DateFormat('d MMM yyyy'),
+  DateFormat('d MMM, HH:mm'),
+  DateFormat('d MMM'),
+  DateFormat('MMM yyyy'),
+  DateFormat('yyyy-MM-dd'),
+];
+
+DateTime? _dateOf(String text) {
+  final t = text.split(' · ').first.trim();
+  for (final f in _dateForms) {
+    try {
+      return f.parseStrict(t);
+    } on FormatException {
+      continue;
+    }
+  }
+  return null;
+}
+
+/// The first words a cell shows, found without building it.
+String? cellWords(Widget? w) {
+  if (w == null) return null;
+  if (w is Text) return w.data ?? w.textSpan?.toPlainText();
+  if (w is RichText) return w.text.toPlainText();
+  if (w is CountUp) return w.text;
+  if (w is Tooltip) return cellWords(w.child);
+  if (w is Flex) {
+    for (final c in w.children) {
+      final t = cellWords(c);
+      if (t != null && t.trim().isNotEmpty) return t;
+    }
+    return null;
+  }
+  if (w is ParentDataWidget) return cellWords(w.child);
+  if (w is SingleChildRenderObjectWidget) return cellWords(w.child);
+  if (w is ProxyWidget) return cellWords(w.child);
+  if (w is Tag) return w.text;
+  return null;
 }
 
 /// A search box for the top of a page.
@@ -518,3 +853,17 @@ class EmptyState extends StatelessWidget {
 
 /// Whole shillings from what was typed, ignoring commas and spaces. Null when it is not a number.
 int? amountOf(String text) => int.tryParse(text.replaceAll(RegExp(r'[,\s]'), ''));
+
+
+/// What each page was showing (its tab, period and filters), kept while the app is open so going back to a page
+/// finds it as it was left.
+final _pageMemory = <String, Object?>{};
+
+/// The value a page left under [key], or [fallback] the first time.
+T recall<T>(String key, T fallback) => _pageMemory[key] is T ? _pageMemory[key] as T : fallback;
+
+/// Keeps [value] under [key] and hands it back: `setState(() => _period = keep('expenses.period', p))`.
+T keep<T>(String key, T value) {
+  _pageMemory[key] = value;
+  return value;
+}

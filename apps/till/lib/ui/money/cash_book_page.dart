@@ -22,7 +22,7 @@ class CashBookPage extends ConsumerStatefulWidget {
 
 class _CashBookPageState extends ConsumerState<CashBookPage> {
   String _account = cashAccount;
-  Period _period = Period.month;
+  Period _period = recall('cash_book.period1', Period.month);
 
   Future<void> _save(Money money, CashBook book) async {
     final path = await ref.read(returnsOutputProvider)('Cash book ${book.account.name} ${_period.range(ref.read(clockProvider)()).$1}.csv',
@@ -42,7 +42,7 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
     return PageFrame(
       title: 'Cash book',
       trailing: Row(children: [
-        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
+        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('cash_book.period1', p))),
         const SizedBox(width: 12),
         PdfButton(
           onPressed: () => exportReportPdf(context, ref,
@@ -93,6 +93,16 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
             rows: lines,
             emptyIcon: Icons.menu_book_outlined,
             empty: 'Nothing went in or out of ${book.account.name} in this time',
+            // The balance runs down the page in date order, so this list keeps its order.
+            sortable: false,
+            totals: [
+              cellText('Total', style: strongCell),
+              const SizedBox(),
+              const SizedBox(),
+              cellText(shillings(lines.fold<int>(0, (s, l) => s + l.entry.moneyIn)), right: true, style: strongCell),
+              cellText(shillings(lines.fold<int>(0, (s, l) => s + l.entry.moneyOut)), right: true, style: strongCell),
+              moneyText(book.closing, strong: true),
+            ],
             cells: (l) => [
               cellText(dayShown(l.entry.day), style: quietCell),
               Tooltip(message: l.entry.description, waitDuration: const Duration(milliseconds: 500), child: cellText(l.entry.description)),

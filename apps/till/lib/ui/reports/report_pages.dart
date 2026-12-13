@@ -398,7 +398,7 @@ class SalesReportPage extends ConsumerStatefulWidget {
 }
 
 class _SalesReportPageState extends ConsumerState<SalesReportPage> {
-  Period _period = Period.week;
+  Period _period = recall('reports.period1', Period.week);
   String _view = 'medicine';
 
   @override
@@ -412,7 +412,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
     return PageFrame(
       title: 'Sales and profit',
       trailing: Row(children: [
-        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
+        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('reports.period1', p))),
         const SizedBox(width: 12),
         PdfButton(
           onPressed: () => exportReportPdf(context, ref,
@@ -555,7 +555,7 @@ class StockReportPage extends ConsumerStatefulWidget {
 }
 
 class _StockReportPageState extends ConsumerState<StockReportPage> {
-  Period _period = Period.month;
+  Period _period = recall('reports.period2', Period.month);
 
   @override
   Widget build(BuildContext context) {
@@ -573,7 +573,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
     return PageFrame(
       title: 'Stock value and movements',
       trailing: Row(children: [
-        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p),
+        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('reports.period2', p)),
             options: const [Period.today, Period.week, Period.month, Period.lastMonth, Period.quarter]),
         const SizedBox(width: 12),
         PdfButton(

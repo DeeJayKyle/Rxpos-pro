@@ -21,7 +21,7 @@ class StockSheetPage extends ConsumerStatefulWidget {
 }
 
 class _StockSheetPageState extends ConsumerState<StockSheetPage> {
-  Period _period = Period.month;
+  Period _period = recall('stock_sheet.period1', Period.month);
 
   Future<void> _save(String from, String to) async {
     final csv = StockSheet(ref.read(databaseProvider)).csv(from: from, to: to);
@@ -39,7 +39,7 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
     return PageFrame(
       title: 'Daily stock sheet',
       trailing: Row(children: [
-        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p), options: const [Period.week, Period.month, Period.lastMonth, Period.quarter]),
+        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('stock_sheet.period1', p)), options: const [Period.week, Period.month, Period.lastMonth, Period.quarter]),
         const SizedBox(width: 12),
         BusyButton(onPressed: () => _save(from, to), icon: Icons.download_outlined, label: 'Save as CSV', busyLabel: 'Saving…'),
       ]),
@@ -71,6 +71,25 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
             rows: newest,
             rowHeight: 44,
             empty: 'No days in this period',
+            totals: [
+              cellText('Total', style: strongCell),
+              for (final v in [
+                newest.fold<int>(0, (s, d) => s + d.sales),
+                newest.fold<int>(0, (s, d) => s + d.profit),
+                newest.fold<int>(0, (s, d) => s + d.expenses),
+              ])
+                cellText(_ugx(v), right: true, style: strongCell),
+              const SizedBox(),
+              cellText(_ugx(newest.fold<int>(0, (s, d) => s + d.purchases)), right: true, style: strongCell),
+              cellText(_ugx(newest.fold<int>(0, (s, d) => s + d.soldCost)), right: true, style: strongCell),
+              Builder(builder: (_) {
+                final other = newest.fold<int>(0, (s, d) => s + d.other);
+                return cellText(_ugx(other), right: true, style: strongCell.copyWith(color: other < 0 ? Palette.bad : null));
+              }),
+              const SizedBox(),
+              cellText(_ugx(newest.fold<int>(0, (s, d) => s + d.cash)), right: true, style: strongCell),
+              cellText(_ugx(newest.fold<int>(0, (s, d) => s + d.mobileMoney)), right: true, style: strongCell),
+            ],
             cells: (d) => [
               cellText(sheetDayName(d.day), style: strongCell),
               cellText(_ugx(d.sales), right: true),

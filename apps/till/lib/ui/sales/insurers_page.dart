@@ -233,6 +233,8 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
                   const Col('Sales', width: 80, right: true),
                   const Col('Owes', width: 130, right: true),
                 ],
+                total: _search.text.trim().isEmpty ? null : insurers.list().length,
+                filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
                 rows: rows,
                 selected: (r) => r.id == _picked,
                 onTap: (r) => setState(() => _picked = _picked == r.id ? null : r.id),

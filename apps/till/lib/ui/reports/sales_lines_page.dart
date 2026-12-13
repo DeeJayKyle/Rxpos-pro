@@ -24,11 +24,11 @@ class SalesLinesPage extends ConsumerStatefulWidget {
 
 class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
   final _medicine = TextEditingController();
-  Period _period = Period.week;
-  String _cashier = '';
-  String _type = '';
-  String _method = '';
-  String _customer = '';
+  Period _period = recall('sales_lines.period1', Period.week);
+  String _cashier = recall('sales_lines.cashier', '');
+  String _type = recall('sales_lines.type', '');
+  String _method = recall('sales_lines.method', '');
+  String _customer = recall('sales_lines.customer', '');
 
   static const _methods = [('', 'Any payment'), ('cash', 'Cash'), ('mobile_money', 'Mobile money'), ('card', 'Card'), ('credit', 'On credit')];
   static const _types = [('', 'Retail and wholesale'), ('retail', 'Retail'), ('wholesale', 'Wholesale')];
@@ -87,7 +87,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
     return PageFrame(
       title: 'Sales lines',
       trailing: Row(children: [
-        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
+        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('sales_lines.period1', p))),
         const SizedBox(width: 12),
         PdfButton(
           onPressed: () => exportReportPdf(context, ref,
@@ -108,13 +108,14 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
               ]),
         ),
         const SizedBox(width: 8),
-        OutlinedButton.icon(
+        BusyButton(
           onPressed: () async {
             final path = await ref.read(returnsOutputProvider)('Sales lines $from to $to.csv', book.csv(rows));
             if (context.mounted) notify(context, 'Saved $path');
           },
-          icon: const Icon(Icons.download_outlined, size: 18),
-          label: const Text('CSV'),
+          icon: Icons.download_outlined,
+          label: 'CSV',
+          busyLabel: 'Saving…',
         ),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -125,13 +126,13 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
         Row(children: [
           SearchBox(controller: _medicine, hint: 'Medicine or generic', width: 260, onChanged: (_) => setState(() {})),
           const SizedBox(width: 10),
-          Expanded(child: pickField('Dispenser', _cashier, [('', 'Everyone'), ...people], (v) => setState(() => _cashier = v))),
+          Expanded(child: pickField('Dispenser', _cashier, [('', 'Everyone'), ...people], (v) => setState(() => _cashier = keep('sales_lines.cashier', v)))),
           const SizedBox(width: 10),
-          Expanded(child: pickField('Sales type', _type, _types, (v) => setState(() => _type = v))),
+          Expanded(child: pickField('Sales type', _type, _types, (v) => setState(() => _type = keep('sales_lines.type', v)))),
           const SizedBox(width: 10),
-          Expanded(child: pickField('Payment', _method, _methods, (v) => setState(() => _method = v))),
+          Expanded(child: pickField('Payment', _method, _methods, (v) => setState(() => _method = keep('sales_lines.method', v)))),
           const SizedBox(width: 10),
-          Expanded(child: pickField('Customer', _customer, [('', 'Everyone'), ...clients], (v) => setState(() => _customer = v))),
+          Expanded(child: pickField('Customer', _customer, [('', 'Everyone'), ...clients], (v) => setState(() => _customer = keep('sales_lines.customer', v)))),
         ]),
         Expanded(
           child: RowList<SaleLineRow>(
@@ -142,6 +143,24 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
             rows: rows,
             emptyIcon: Icons.show_chart,
             empty: 'No lines sold in this time',
+            totals: [
+              cellText('Total', style: strongCell),
+              cellText(counted(rows.length, 'line'), style: quietCell),
+              const SizedBox(),
+              cellText('$qty', right: true, style: strongCell),
+              const SizedBox(),
+              cellText(shillings(amount), right: true, style: strongCell),
+              moneyText(profit, strong: true),
+              cellText(_pct(margin), right: true, style: strongCell),
+            ],
+            filters: [
+              if (_cashier.isNotEmpty) ListFilter('Dispenser: ${people.firstWhere((p) => p.$1 == _cashier, orElse: () => ('', '?')).$2}', () => setState(() => _cashier = keep('sales_lines.cashier', ''))),
+              if (_type.isNotEmpty) ListFilter(upFirst(_type), () => setState(() => _type = keep('sales_lines.type', ''))),
+              if (_method.isNotEmpty) ListFilter(_methods.firstWhere((m) => m.$1 == _method).$2, () => setState(() => _method = keep('sales_lines.method', ''))),
+              if (_customer.isNotEmpty)
+                ListFilter('Customer: ${clients.firstWhere((c) => c.$1 == _customer, orElse: () => ('', '?')).$2}', () => setState(() => _customer = keep('sales_lines.customer', ''))),
+              if (_medicine.text.trim().isNotEmpty) ListFilter('Medicine: ${_medicine.text.trim()}', () => setState(_medicine.clear)),
+            ],
             onTap: (r) => showSaleDetail(context, r.saleId),
             cells: (r) => [
               Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [

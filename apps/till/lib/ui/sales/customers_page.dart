@@ -22,7 +22,7 @@ class CustomersPage extends ConsumerStatefulWidget {
 
 class _CustomersPageState extends ConsumerState<CustomersPage> {
   final _search = TextEditingController();
-  bool _owing = false;
+  bool _owing = recall('customers.owing', false);
   String? _picked;
 
   @override
@@ -146,7 +146,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             segments: const [ButtonSegment(value: false, label: Text('Everyone')), ButtonSegment(value: true, label: Text('Owing'))],
             selected: {_owing},
             showSelectedIcon: false,
-            onSelectionChanged: (s) => setState(() => _owing = s.first),
+            onSelectionChanged: (s) => setState(() => _owing = keep('customers.owing', s.first)),
           ),
         ]),
         const SizedBox(height: 12),
@@ -156,9 +156,16 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
               child: RowList<CustomerRow>(
                 cols: const [Col('Customer', flex: 2), Col('Phone', width: 150), Col('Last sale', width: 130),
                   Col('Limit', width: 110, right: true), Col('Owes', width: 120, right: true)],
+                total: _search.text.trim().isEmpty ? null : customers.list(owing: _owing, withInactive: true).length,
+                filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
                 rows: rows,
                 selected: (c) => c.id == _picked,
                 onTap: (c) => setState(() => _picked = _picked == c.id ? null : c.id),
+                menu: (c) => [
+                  RowAction('Open', (c) => setState(() => _picked = c.id), icon: Icons.open_in_new),
+                  RowAction('Edit', (c) => _edit(c), icon: Icons.edit_outlined),
+                  if (c.owed > 0) RowAction('Take a payment', (c) => _pay(c), icon: Icons.payments_outlined),
+                ],
                 emptyIcon: Icons.people_outline,
                 emptyAction: _owing ? null : OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New customer')),
                 empty: _owing ? 'Nobody owes anything' : 'No customers yet',

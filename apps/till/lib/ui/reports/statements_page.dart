@@ -21,7 +21,7 @@ class StatementsPage extends ConsumerStatefulWidget {
 class _StatementsPageState extends ConsumerState<StatementsPage> {
   int _tab = 0;
   String? _day;
-  Period _period = Period.month;
+  Period _period = recall('statements.period1', Period.month);
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +45,7 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
           if (_tab == 0)
             SizedBox(width: 200, child: DayField(label: 'On', value: day, last: now, onChanged: (v) => setState(() => _day = v)))
           else
-            PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
+            PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('statements.period1', p))),
         ]),
         const SizedBox(height: 14),
         Expanded(

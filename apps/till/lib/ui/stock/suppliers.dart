@@ -156,6 +156,8 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
             Expanded(
               child: RowList<SupplierRow>(
                 cols: const [Col('Supplier', flex: 2), Col('Phone', width: 150), Col('Last delivery', width: 140), Col('Owed', width: 130, right: true)],
+                total: _search.text.trim().isEmpty ? null : buying.suppliers(withInactive: true).length,
+                filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
                 rows: rows,
                 selected: (s) => s.id == _picked,
                 onTap: (s) => setState(() => _picked = _picked == s.id ? null : s.id),

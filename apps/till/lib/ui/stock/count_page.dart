@@ -229,6 +229,7 @@ class _Counting extends ConsumerWidget {
           const SizedBox(height: 12),
           Expanded(
             child: RowList<CountLine>(
+              sortable: false,
               cols: const [Col('Medicine', flex: 2), Col('Batch', width: 120), Col('Counted', width: 90, right: true),
                 Col('System', width: 90, right: true), Col('Difference', width: 100, right: true), Col('', width: 48)],
               rows: lines,

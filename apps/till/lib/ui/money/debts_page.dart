@@ -21,7 +21,7 @@ class DebtsPage extends ConsumerStatefulWidget {
 
 class _DebtsPageState extends ConsumerState<DebtsPage> {
   final _search = TextEditingController();
-  bool _owedToUs = true;
+  bool _owedToUs = recall('debts.owedToUs', true);
 
   static const _kinds = {'customer': 'Customer', 'insurer': 'Insurer', 'supplier': 'Supplier'};
 
@@ -60,7 +60,7 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
           segments: const [ButtonSegment(value: true, label: Text('Owe the pharmacy')), ButtonSegment(value: false, label: Text('The pharmacy owes'))],
           selected: {_owedToUs},
           showSelectedIcon: false,
-          onSelectionChanged: (s) => setState(() => _owedToUs = s.first),
+          onSelectionChanged: (s) => setState(() => _owedToUs = keep('debts.owedToUs', s.first)),
         ),
         const SizedBox(width: 12),
         PdfButton(
@@ -104,6 +104,8 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
         Expanded(
           child: RowList<DebtRow>(
             cols: const [Col('Name', flex: 3), Col('Kind', width: 120), Col('Phone', width: 150), Col('UGX', width: 140, right: true)],
+            total: _search.text.trim().isEmpty ? null : (_owedToUs ? owedToUs : weOwe).length,
+            filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
             rows: rows,
             emptyIcon: Icons.handshake_outlined,
             empty: _owedToUs ? 'Nobody owes the pharmacy' : 'The pharmacy owes nobody',

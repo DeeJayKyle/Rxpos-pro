@@ -172,6 +172,19 @@ from the next one without asking.
   `confirmDanger()` and `dangerText()` for red actions with one question first; `EmptyState` with an icon and a next
   step on empty lists; money boxes (label names UGX) show commas as you type (`ShillingsFormatter`); one header
   height on every page; tooltips on every icon-only button.
+- Batch 3 (17–24), all in `RowList` (`widgets/table.dart`), so every list has them:
+  - Click a heading to sort, again to reverse, a third time for the usual order. `sortKey()` reads a cell's first
+    words as a number, money, a date or text (tested in `table_sort_test.dart`). `sortable: false` keeps a list's
+    order (the cash book's running balance, a count).
+  - Up/Down/Home/End move a bar through the rows once a row is clicked; Enter opens the row.
+  - Lists narrower than their columns hold the first column still and scroll the rest sideways.
+  - `totals:` gives a pinned totals row (expenses, cash book, sales lines, stock sheet).
+  - `total:` and `filters:` show "6 of 32 shown" and chips with ✕ (medicines, customers, suppliers, kits,
+    insurers, debtors, sales lines).
+  - `menu:` gives a right-click menu (medicines, customers, sales history).
+  - Lists over 20 rows are lightly striped.
+  - `recall()`/`keep()` remember each page's period, tab and filters while the app is open (nine report and money
+    pages, the customers and debtors tabs, the sales lines filters).
 
 ## Still to do
 

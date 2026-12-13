@@ -24,7 +24,7 @@ class AccountsPage extends ConsumerStatefulWidget {
 
 class _AccountsPageState extends ConsumerState<AccountsPage> {
   int _tab = 0;
-  Period _period = Period.month;
+  Period _period = recall('accounts.period1', Period.month);
 
   Money get _money => Money(ref.read(databaseProvider));
 
@@ -315,7 +315,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       Align(
         alignment: Alignment.centerLeft,
         child: PeriodPicker(value: _period, options: const [Period.week, Period.month, Period.lastMonth, Period.quarter],
-            onChanged: (p) => setState(() => _period = p)),
+            onChanged: (p) => setState(() => _period = keep('accounts.period1', p))),
       ),
       const SizedBox(height: 14),
       Expanded(child: RowList<BankMoveRow>(

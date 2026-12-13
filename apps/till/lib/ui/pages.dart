@@ -7,6 +7,7 @@ import '../core/money.dart';
 import '../data/sales.dart';
 import '../state/app_state.dart';
 import 'nav.dart';
+import 'sales/return_sheet.dart';
 import 'sales/sale_detail.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -176,6 +177,10 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
             emptyIcon: Icons.receipt_long_outlined,
             empty: searching ? 'No sale matches "${_query.trim()}"' : (day == today ? 'No sales yet today' : 'No sales on this day'),
             onTap: (s) => showSaleDetail(context, s.id),
+            menu: (s) => [
+              RowAction('Open', (s) => showSaleDetail(context, s.id), icon: Icons.open_in_new),
+              if (ref.read(sessionProvider).can('refund')) RowAction('Return items', (s) => showReturnSheet(context, s.id), icon: Icons.undo),
+            ],
             cells: (s) => [
               cellText(s.number, style: strongCell),
               cellText(time.format(s.at)),

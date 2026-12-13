@@ -23,7 +23,7 @@ class ExpensesPage extends ConsumerStatefulWidget {
 }
 
 class _ExpensesPageState extends ConsumerState<ExpensesPage> {
-  Period _period = Period.month;
+  Period _period = recall('expenses.period1', Period.month);
 
   Future<void> _add() async {
     final amount = TextEditingController();
@@ -116,7 +116,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     return PageFrame(
       title: 'Expenses',
       trailing: Row(children: [
-        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
+        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('expenses.period1', p))),
         const SizedBox(width: 8),
         IconButton(
           tooltip: 'Expense categories',
@@ -136,6 +136,13 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             emptyIcon: Icons.receipt_outlined,
             emptyAction: OutlinedButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: const Text('Record an expense')),
             empty: 'No expenses in this time',
+            totals: [
+              cellText('Total', style: strongCell),
+              const SizedBox(),
+              cellText(counted(rows.length, 'expense'), style: quietCell),
+              const SizedBox(),
+              cellText(shillings(total), right: true, style: strongCell),
+            ],
             cells: (e) => [
               cellText(e.number, style: strongCell),
               cellText(date.format(e.at)),

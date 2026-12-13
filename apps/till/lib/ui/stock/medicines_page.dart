@@ -104,9 +104,21 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                   Col('Next expiry', width: 120, right: true),
                   Col('', width: 120, right: true),
                 ],
+                total: _search.text.trim().isEmpty ? null : meds.list(filter: _filter).length,
+                filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
                 rows: rows,
                 selected: (p) => p.id == _picked,
                 onTap: (p) => setState(() => _picked = _picked == p.id ? null : p.id),
+                menu: (p) => [
+                  RowAction('Open', (p) => setState(() => _picked = p.id), icon: Icons.open_in_new),
+                  if (canEdit) RowAction('Edit', (p) => _edit(p), icon: Icons.edit_outlined),
+                  if (canEdit && p.stock > 0) RowAction('Adjust stock', (p) => showAdjust(context, ref, p.id), icon: Icons.tune),
+                  if (!session.modulesOff.contains('stock.labels'))
+                    RowAction('Shelf label', (p) {
+                      ref.read(labelsToPrintProvider.notifier).set([p.id]);
+                      ref.read(pageProvider.notifier).open('stock.labels');
+                    }, icon: Icons.qr_code_2),
+                ],
                 emptyIcon: Icons.medication_outlined,
                 emptyAction: canEdit && _search.text.isEmpty ? OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('Add a medicine')) : null,
                 empty: _search.text.isEmpty ? 'No medicines here' : 'No medicine matches "${_search.text}"',
