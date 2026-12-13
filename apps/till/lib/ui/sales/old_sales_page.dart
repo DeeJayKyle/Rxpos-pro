@@ -47,8 +47,9 @@ class _OldSalesPageState extends ConsumerState<OldSalesPage> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: RowList<OldSale>(
-            cols: const [Col('Sale', width: 120), Col('When', width: 150), Col('Customer', flex: 3), Col('Paid by', flex: 2),
-              Col('Served by', flex: 2), Col('UGX', width: 110, right: true)],
+            cols: [const Col('Sale', width: 110), const Col('When', width: 150), const Col('Customer', flex: 3),
+              if (open == null) ...const [Col('Paid by', flex: 2), Col('Served by', flex: 2)],
+              const Col('UGX', width: 100, right: true)],
             rows: rows,
             empty: old.any ? 'No sale matches that' : 'No sales have come over from RxPOS.\nSettings, then Bring over from RxPOS, brings them.',
             selected: (s) => s.id == openId,
@@ -57,9 +58,11 @@ class _OldSalesPageState extends ConsumerState<OldSalesPage> {
               cellText(s.number, style: strongCell),
               cellText(when.format(s.at)),
               cellText(s.customer.isEmpty ? 'Walk-in' : s.customer),
-              cellText(s.refunded ? 'Refunded' : (s.isReturn ? 'Return' : s.methods),
-                  style: s.refunded || s.isReturn ? cellStyle.copyWith(color: Palette.bad) : cellStyle),
-              cellText(s.cashier),
+              if (open == null) ...[
+                cellText(s.refunded ? 'Refunded' : (s.isReturn ? 'Return' : upFirst(s.methods)),
+                    style: s.refunded || s.isReturn ? cellStyle.copyWith(color: Palette.bad) : cellStyle),
+                cellText(s.cashier),
+              ],
               cellText(shillings(s.total), right: true, style: strongCell),
             ],
             footer: rows.length >= 500
@@ -71,7 +74,7 @@ class _OldSalesPageState extends ConsumerState<OldSalesPage> {
         ),
         SidePanel(
           open: open != null,
-          width: 420,
+          width: 400,
           child: open == null ? const SizedBox() : _Detail(sale: open, when: when.format(open.at)),
         ),
       ]),
@@ -97,11 +100,16 @@ class _Detail extends StatelessWidget {
         if (sale.isReturn) const Tag('Return', colour: Palette.bad),
       ]),
       const SizedBox(height: 4),
-      Text('$when · ${sale.customer.isEmpty ? 'Walk-in' : sale.customer} · served by ${sale.cashier}',
+      Text([when, sale.customer.isEmpty ? 'Walk-in' : sale.customer, if (sale.cashier.isNotEmpty) 'served by ${sale.cashier}'].join(' · '),
           style: const TextStyle(fontSize: 14.5, color: Palette.quiet)),
       const SizedBox(height: 14),
       Expanded(
         child: ListView(children: [
+          if (sale.lines.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('RxPOS kept no items for this sale.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+            ),
           for (final l in sale.lines)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 9),
