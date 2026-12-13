@@ -1,3 +1,4 @@
+import '../core/directions.dart';
 import '../core/money.dart';
 import '../data/catalog.dart';
 
@@ -19,6 +20,7 @@ class CartLine {
     this.loose = true,
     this.kit,
     this.told = false,
+    this.directions,
   })  : baseUnit = baseUnit ?? unit,
         unitRetail = unitRetail ?? retailPrice;
 
@@ -42,6 +44,7 @@ class CartLine {
 
   final KitInfo? kit; // set when the line is a kit: what goes in it, for this sale
   final bool told; // the cashier ticked that the client was given the kit's warning
+  final Directions? directions; // how to take it, for the receipt and a label
   final String productId;
   final String name;
   final String unit; // what qty counts: the pack's name, or the single unit
@@ -84,9 +87,10 @@ class CartLine {
         loose: loose,
         kit: kit,
         told: told,
+        directions: directions,
       );
 
-  CartLine copyWith({int? qty, int? pctOff, KitInfo? kit, bool? told}) => CartLine(
+  CartLine copyWith({int? qty, int? pctOff, KitInfo? kit, bool? told, Directions? directions, bool noDirections = false}) => CartLine(
         productId: productId,
         name: name,
         unit: unit,
@@ -103,6 +107,7 @@ class CartLine {
         loose: loose,
         kit: kit ?? this.kit,
         told: told ?? this.told,
+        directions: noDirections ? null : (directions ?? this.directions),
       );
 
   /// Units of [id] this line takes from stock: its own, or what its kits use of it.
@@ -129,6 +134,7 @@ class CartLine {
         'loose': loose,
         if (kit != null) 'kit': kit!.toJson(),
         if (told) 'told': true,
+        if (directions != null) 'directions': directions!.toJson(),
       };
 
   factory CartLine.fromJson(Map<String, Object?> j) => CartLine(
@@ -151,6 +157,7 @@ class CartLine {
         loose: (j['loose'] as bool?) ?? true,
         kit: KitInfo.fromJson(j['kit']),
         told: (j['told'] as bool?) ?? false,
+        directions: j['directions'] is Map ? Directions.fromJson((j['directions']! as Map<Object?, Object?>).cast<String, Object?>()) : null,
       );
 }
 
@@ -372,6 +379,13 @@ class Cart {
   Cart setTold(int index, bool told) {
     if (index < 0 || index >= lines.length) return this;
     final lines2 = [...lines]..[index] = lines[index].copyWith(told: told);
+    return copyWith(lines: lines2);
+  }
+
+  /// Sets (or with null, clears) how line [index] is to be taken. Kits take none.
+  Cart setDirections(int index, Directions? d) {
+    if (index < 0 || index >= lines.length || lines[index].kit != null) return this;
+    final lines2 = [...lines]..[index] = d == null ? lines[index].copyWith(noDirections: true) : lines[index].copyWith(directions: d);
     return copyWith(lines: lines2);
   }
 

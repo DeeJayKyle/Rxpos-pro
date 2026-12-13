@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../core/directions.dart';
 import '../core/money.dart';
 import '../data/database.dart';
 import '../data/shifts.dart';
@@ -73,7 +74,8 @@ class ReceiptData {
         'points_earned': pointsEarned, 'points_balance': pointsBalance,
         'lines': [
           for (final l in lines)
-            {'name': l.name, 'unit': l.unit, 'qty': l.qty, 'unit_price': l.unitPrice, 'discount': l.discount, 'total': l.total, 'contains': l.contains},
+            {'name': l.name, 'unit': l.unit, 'qty': l.qty, 'unit_price': l.unitPrice, 'discount': l.discount, 'total': l.total, 'contains': l.contains,
+              if (l.directions != null) 'directions': l.directions!.toJson()},
         ],
         'payments': [
           for (final p in payments) {'method': p.method.code, 'amount': p.amount, 'tendered': p.tendered, 'reference': p.reference},
@@ -106,7 +108,8 @@ class ReceiptData {
           for (final l in (j['lines']! as List<Object?>).cast<Map<String, Object?>>())
             ReceiptItem(
               name: l['name']! as String, unit: l['unit']! as String, qty: l['qty']! as int, unitPrice: l['unit_price']! as int,
-              discount: l['discount']! as int, total: l['total']! as int, contains: l['contains']! as String),
+              discount: l['discount']! as int, total: l['total']! as int, contains: l['contains']! as String,
+              directions: l['directions'] is Map ? Directions.fromJson((l['directions']! as Map<Object?, Object?>).cast<String, Object?>()) : null),
         ],
         payments: [
           for (final p in (j['payments']! as List<Object?>).cast<Map<String, Object?>>())
@@ -161,6 +164,7 @@ class ReceiptData {
             discount: l['discount'] as int,
             total: l['total'] as int,
             contains: kitContents(db, l['id'] as String),
+            directions: directionsOf(db, l['id'] as String),
           ),
       ],
       subtotal: r['subtotal'] as int,
@@ -190,6 +194,7 @@ class ReceiptItem {
     required this.discount,
     required this.total,
     this.contains = '',
+    this.directions,
   });
   final String name;
   final String unit;
@@ -198,6 +203,22 @@ class ReceiptItem {
   final int discount;
   final int total;
   final String contains; // a kit's contents, as sold: "2 x A, 1 x B · A instead of C"
+  final Directions? directions;
+}
+
+/// The directions written for a sale line, if any.
+Directions? directionsOf(AppDatabase db, String saleLineId) {
+  final r = db.select('SELECT * FROM sale_line_directions WHERE sale_line_id = ?', [saleLineId]);
+  if (r.isEmpty) return null;
+  final d = r.first;
+  return Directions(
+    dose: d['dose']! as String,
+    often: d['often']! as String,
+    days: d['days'] as int?,
+    patient: d['patient']! as String,
+    warnings: [for (final w in (d['warnings']! as String).split(';')) if (w.isNotEmpty) w],
+    note: d['note']! as String,
+  );
 }
 
 /// What a kit line was made of, as sold, for the receipt.
@@ -306,6 +327,11 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
     out.addAll([for (final t in wrap(l.contains.isEmpty ? l.name : 'KIT ${l.name}', w)) PrintLine(t)]);
     if (l.contains.isNotEmpty) out.addAll([for (final t in wrap(l.contains, w - 2)) PrintLine('  $t')]);
     out.add(PrintLine(spread('  ${l.qty} ${l.unit} x ${shillings(l.unitPrice)}', shillings(l.qty * l.unitPrice), w)));
+    if (l.directions case final d?) {
+      for (final t in [...d.lines, if (d.patient.isNotEmpty) 'For ${d.patient}']) {
+        out.addAll([for (final x in wrap(t, w - 4)) PrintLine('    $x')]);
+      }
+    }
   }
   out.add(rule);
   // Line discounts already include each line's share of a whole-sale discount, so the sum is the whole discount.

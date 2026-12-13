@@ -213,6 +213,15 @@ class Sales {
         lineJson.add({'id': lineId, 'lineNo': i + 1, 'productId': l.productId, 'name': l.name, 'unit': l.unit,
           'qty': l.qty, 'packSize': l.packSize, 'unitPrice': price, 'discount': f.discount, 'vatRateBp': l.vatRateBp, 'vat': f.vat,
           'total': f.total});
+        if (l.kit == null && l.directions != null) {
+          final (d, problem) = l.directions!.tidy();
+          if (problem != null) throw SaleRefused('${l.name}: $problem');
+          if (d != null) {
+            db.execute('INSERT INTO sale_line_directions (sale_line_id, dose, often, days, patient, warnings, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [lineId, d.dose, d.often, d.days, d.patient, d.warnings.join(';'), d.note]);
+            lineJson.last['directions'] = d.toJson();
+          }
+        }
 
         // A kit takes each of its medicines from that medicine's own batches; anything else takes its own.
         final kit = l.kit;

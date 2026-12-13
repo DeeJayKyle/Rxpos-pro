@@ -25,6 +25,7 @@ import 'settings/printers_page.dart';
 import 'settings/receipt_page.dart';
 import 'search_palette.dart';
 import 'stock/count_page.dart';
+import 'stock/drug_info_page.dart';
 import 'stock/expiry_page.dart';
 import 'stock/kits_page.dart';
 import 'stock/labels_page.dart';
@@ -183,6 +184,7 @@ class _ShellState extends ConsumerState<Shell> {
         'stock.reorder' => const ReorderPage(),
         'stock.orders' => const OrdersPage(),
         'stock.labels' => const LabelsPage(),
+        'stock.druginfo' => const DrugInfoPage(),
         'stock.expiry' => const ExpiryPage(),
         'money.expenses' => const ExpensesPage(),
         'money.suppliers' => const SuppliersPage(),

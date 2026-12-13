@@ -56,7 +56,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          SearchBox(controller: _search, hint: 'Name, generic or barcode', autofocus: true, onChanged: (_) => setState(() {})),
+          SearchBox(controller: _search, hint: 'Name, other name, generic or barcode', autofocus: true, onChanged: (_) => setState(() {})),
           const SizedBox(width: 16),
           SegmentedButton<String>(
             segments: const [
@@ -213,6 +213,7 @@ class _Detail extends ConsumerWidget {
 Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p) async {
   final name = TextEditingController(text: p?.name ?? '');
   final generic = TextEditingController(text: p?.generic ?? '');
+  final aliases = TextEditingController(text: p?.aliases.join(', ') ?? '');
   final pack = TextEditingController(text: p?.pack ?? '');
   final unit = TextEditingController(text: p?.unit ?? 'strip');
   final barcode = TextEditingController(text: p?.barcode ?? '');
@@ -267,7 +268,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
                     id: p?.id, name: name.text, generic: generic.text, form: form, pack: pack.text, unit: unit.text,
                     barcode: barcode.text, retailPrice: retail, wholesalePrice: ws, vatRateBp: (v * 100).round(), reorderLevel: level,
                     shelf: shelf.text, category: category.text, rxOnly: rxOnly || controlled, controlled: controlled, active: active,
-                    packs: packs, loose: loose, sellAs: sellAs),
+                    packs: packs, loose: loose, sellAs: sellAs, aliases: [aliases.text]),
                 now: ref.read(clockProvider)());
             ref.read(dataVersionProvider.notifier).bump();
             return null;
@@ -277,6 +278,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
         },
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Field('Name, with strength', name, autofocus: p == null),
+          Field('Also called', aliases, hint: 'Other names clients use, separated by commas'),
           Row(children: [
             Expanded(child: Field('Generic name', generic)),
             const SizedBox(width: 12),
@@ -374,7 +376,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
       ),
     ),
   );
-  for (final t in [name, generic, pack, unit, barcode, price, wholesale, vat, reorder, shelf, category]) {
+  for (final t in [name, generic, aliases, pack, unit, barcode, price, wholesale, vat, reorder, shelf, category]) {
     t.dispose();
   }
   for (final r in packRows) {

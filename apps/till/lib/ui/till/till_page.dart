@@ -14,16 +14,20 @@ import '../../data/quotes.dart';
 import '../../data/sales.dart';
 import '../../data/shifts.dart';
 import '../../data/training.dart';
+import '../../print/label_pdf.dart';
+import '../../print/pdf_output.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
 import '../../state/customer_display.dart';
 import '../money/shift_dialogs.dart';
+import '../stock/drug_info_page.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'cart_panel.dart';
 import 'command_bar.dart';
 import 'dialogs.dart';
+import 'directions_dialog.dart';
 import 'pay_panel.dart';
 import 'results.dart';
 import 'sale_done.dart';
@@ -97,6 +101,41 @@ class TillPageState extends ConsumerState<TillPage> {
     final info = loyalty;
     if (info == null || info.canUse <= 0) return;
     setCart(cart.withPoints(info.canUse, ref.read(settingsProvider).loyaltyWorth));
+    focusSearch();
+  }
+
+  /// Writes how line [i] is to be taken; it prints on the receipt and can print as a label now.
+  Future<void> writeDirections(int i) async {
+    final l = cart.lines[i];
+    final db = ref.read(databaseProvider);
+    final style = readReceiptStyle(db, width: 48);
+    final result = await editDirections(
+      context,
+      medicine: l.name,
+      qty: l.qty,
+      unit: l.unit,
+      current: l.directions,
+      patient: cart.customer?.name ?? '',
+      pharmacy: ref.read(sessionProvider).pharmacy,
+      phone: style.phone,
+      now: ref.read(clockProvider)(),
+      onPrint: (label) async {
+        try {
+          await ref.read(pdfOutputProvider)('labels', 'label-${DateTime.now().millisecondsSinceEpoch}.pdf', await labelPdf([label]));
+          return null;
+        } catch (e) {
+          return 'The label could not be made: $e';
+        }
+      },
+    );
+    if (result != null && mounted) setCart(cart.setDirections(i, result.value));
+    focusSearch();
+  }
+
+  Future<void> drugInfo(int i) async {
+    final l = cart.lines[i];
+    final r = ref.read(databaseProvider).select('SELECT generic FROM product WHERE id = ?', [l.productId]);
+    await showDrugInfo(context, name: l.name, generic: r.isEmpty ? '' : r.first['generic']! as String);
     focusSearch();
   }
 
@@ -792,6 +831,8 @@ class TillPageState extends ConsumerState<TillPage> {
                   focusSearch();
                 },
                 onTold: (i, v) => setCart(c.setTold(i, v)),
+                onDirections: writeDirections,
+                onDrugInfo: ref.read(sessionProvider).modulesOff.contains('stock.druginfo') ? null : drugInfo,
                 safety: safety,
                 loyalty: loyalty,
                 onUsePoints: usePoints,

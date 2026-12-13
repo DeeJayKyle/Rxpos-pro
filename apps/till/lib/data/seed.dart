@@ -61,6 +61,16 @@ class SampleData {
     ('Sundries', 'E1', false, ['Hand sanitiser 500 ml', 'Surgical gloves', 'Syringe 5 ml']),
   ];
 
+  /// Other names clients ask for, so the till finds the medicine either way.
+  static const _aliases = {
+    'Paracetamol 500 mg': 'Panadol; Acetaminophen',
+    'ORS sachet': 'Oral rehydration salts',
+    'Artemether/Lumefantrine 20/120 mg': 'Coartem; ALu',
+    'Cotrimoxazole 960 mg': 'Septrin; Bactrim',
+    'Salbutamol inhaler 100 mcg': 'Ventolin',
+    'Metronidazole 400 mg': 'Flagyl',
+  };
+
   static const _barcodes = <String, String>{
     'Paracetamol 500 mg': '6001234500011',
     'ORS sachet': '6001234500028',
@@ -90,6 +100,7 @@ class SampleData {
           'reorder_level, favourite_rank, cost, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [pid, p.$1, p.$2, p.$3, p.$4, p.$5, _barcodes[p.$1], p.$6, p.$7, p.$8, 10, p.$9, (p.$6 * 0.7).round(), at],
         );
+        if (_aliases[p.$1] case final a?) db.execute('UPDATE product SET aliases = ? WHERE id = ?', [a, pid]);
         for (final (months, qty) in p.$10) {
           final bid = newId();
           final e = DateTime(t.year, t.month + months, 1);

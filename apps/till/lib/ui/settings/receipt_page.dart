@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/directions.dart';
 import '../../core/money.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
@@ -67,7 +68,8 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
       customer: null,
       lines: const [
         ReceiptItem(name: 'Paracetamol 500 mg', unit: 'strip', qty: 2, unitPrice: 1000, discount: 0, total: 2000),
-        ReceiptItem(name: 'Amoxicillin 500 mg', unit: 'strip', qty: 1, unitPrice: 3000, discount: 300, total: 2700),
+        ReceiptItem(name: 'Amoxicillin 500 mg', unit: 'strip', qty: 1, unitPrice: 3000, discount: 300, total: 2700,
+            directions: Directions(dose: '1 capsule', often: '3 times a day', days: 5, warnings: ['full_course'])),
       ],
       subtotal: 4700,
       discount: 0,

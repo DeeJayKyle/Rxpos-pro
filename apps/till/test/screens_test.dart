@@ -2,6 +2,7 @@
 // without a Windows PC. CI uploads them with the build. They are pictures, not comparisons: this test never fails
 // because a screen looks different.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -31,6 +32,7 @@ import 'package:rxpos_pro/state/sync_state.dart';
 import 'package:rxpos_pro/sync/backup.dart';
 import 'package:rxpos_pro/sync/cloud.dart';
 import 'package:rxpos_pro/ui/shell.dart';
+import 'package:rxpos_pro/ui/stock/drug_info_page.dart' show drugInfoFetchProvider;
 import 'package:rxpos_pro/ui/stock/labels_page.dart' show labelsToPrintProvider;
 import 'package:rxpos_pro/ui/stock/receive_page.dart' show orderToReceiveProvider;
 import 'package:rxpos_pro/print/printer.dart';
@@ -72,6 +74,7 @@ void main() {
         clockProvider.overrideWithValue(() => now),
         printerServiceProvider.overrideWithValue(printer),
         backupFolderProvider.overrideWithValue(backupDir),
+        drugInfoFetchProvider.overrideWithValue((_) async => _sampleLabel),
       ],
       child: const RxPosApp(),
     ));
@@ -462,6 +465,43 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/50-loyalty.png'));
 
+    // 51. Directions for a line, with the label preview
+    container.read(cartProvider.notifier).set(const Cart()
+        .add(catalog.search('Amoxicillin', today).firstWhere((p) => p.name == 'Amoxicillin 500 mg'), 2)
+        .copyWith(customer: Customer(allergic, 'Grace Nansubuga')));
+    container.read(pageProvider.notifier).open('sell.till');
+    await _settle(tester);
+    await tester.tap(find.text('Directions / label'));
+    await _settle(tester);
+    await tester.tap(find.text('1 capsule'));
+    await tester.tap(find.text('3 times a day'));
+    final dirBoxes = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    await tester.enterText(dirBoxes.at(2), '5');
+    await tester.tap(find.text('Complete the full course'));
+    await tester.tap(find.text('Take after meals'));
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/51-directions.png'));
+
+    // 52. Back on the till: the line shows its directions
+    await tester.tap(find.text('Done'));
+    await _settle(tester);
+    expect(container.read(cartProvider).lines.single.directions?.days, 5);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/52-till-directions.png'));
+    container.read(cartProvider.notifier).set(const Cart());
+    await _settle(tester);
+
+    // 53. Drug information for a medicine picked from the list
+    container.read(pageProvider.notifier).open('stock.druginfo');
+    await _settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Medicine or generic name'), 'amox');
+    await _settle(tester);
+    await tester.tap(find.widgetWithText(ActionChip, 'Amoxicillin 500 mg'));
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/53-drug-info.png'));
+
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
@@ -476,3 +516,21 @@ void main() {
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/13-sign-in.png'));
   });
 }
+
+/// A short openFDA-style answer for the drug information screens.
+final _sampleLabel = jsonEncode({
+  'results': [
+    {
+      'openfda': {'generic_name': ['AMOXICILLIN'], 'brand_name': ['AMOXIL']},
+      'indications_and_usage': ['1 INDICATIONS AND USAGE Amoxicillin is a penicillin-class antibacterial used for infections of the ear, nose, '
+          'throat, urinary tract, skin and lower airways caused by susceptible bacteria.'],
+      'dosage_and_administration': ['2 DOSAGE AND ADMINISTRATION Adults: 500 mg every 8 hours, or 875 mg every 12 hours. Children over 3 months: '
+          '25 to 45 mg/kg/day in divided doses. Take at the start of a meal to lessen stomach upset.'],
+      'contraindications': ['4 CONTRAINDICATIONS A serious allergic reaction to amoxicillin or to other beta-lactams such as penicillins and cephalosporins.'],
+      'warnings_and_cautions': ['5 WARNINGS AND PRECAUTIONS Serious allergic reactions can happen. Diarrhoea caused by C. difficile has been reported.'],
+      'adverse_reactions': ['6 ADVERSE REACTIONS The most common are diarrhoea, nausea, vomiting and rash.'],
+      'drug_interactions': ['7 DRUG INTERACTIONS Probenecid raises amoxicillin levels. Amoxicillin may raise the effect of warfarin.'],
+      'storage_and_handling': ['Store below 25 °C in a dry place.'],
+    },
+  ],
+});

@@ -40,8 +40,12 @@ class CartPanel extends StatelessWidget {
     this.onRemovePoints,
     this.onVoucher,
     this.onRemoveVoucher,
+    this.onDirections,
+    this.onDrugInfo,
   });
 
+  final ValueChanged<int>? onDirections; // write how line i is to be taken
+  final ValueChanged<int>? onDrugInfo; // null: drug information switched off
   final LoyaltyInfo? loyalty;
   final VoidCallback? onUsePoints;
   final VoidCallback? onRemovePoints;
@@ -105,6 +109,8 @@ class CartPanel extends StatelessWidget {
                       onPack: onPack == null ? null : (k) => onPack!(i, k),
                       onSwap: onSwap == null ? null : (part) => onSwap!(i, part),
                       onTold: onTold == null ? null : (v) => onTold!(i, v),
+                      onDirections: onDirections == null ? null : () => onDirections!(i),
+                      onDrugInfo: onDrugInfo == null ? null : () => onDrugInfo!(i),
                     ),
                   ),
                 ),
@@ -290,8 +296,12 @@ class _LineRow extends StatelessWidget {
     this.onPack,
     this.onSwap,
     this.onTold,
+    this.onDirections,
+    this.onDrugInfo,
   });
 
+  final VoidCallback? onDirections;
+  final VoidCallback? onDrugInfo;
   final ValueChanged<Pack?>? onPack;
   final ValueChanged<int>? onSwap;
   final ValueChanged<bool>? onTold;
@@ -368,12 +378,62 @@ class _LineRow extends StatelessWidget {
                       ],
                     ]),
                     if (line.kit case final kit?) _KitDetail(kit: kit, told: line.told, onSwap: onSwap, onTold: onTold),
+                    if (line.kit == null && line.directions != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(line.directions!.lines.join(' · '),
+                            maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: Palette.good)),
+                      ),
+                    if (line.kit == null && selected && (onDirections != null || onDrugInfo != null))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Wrap(spacing: 6, children: [
+                          if (onDirections != null)
+                            _LineAction(
+                              icon: line.directions == null ? Icons.edit_note : Icons.check,
+                              label: line.directions == null ? 'Directions / label' : 'Directions',
+                              done: line.directions != null,
+                              onTap: onDirections!,
+                            ),
+                          if (onDrugInfo != null) _LineAction(icon: Icons.menu_book_outlined, label: 'Drug info', onTap: onDrugInfo!),
+                        ]),
+                      ),
                   ]),
                 ),
               ),
             ]),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _LineAction extends StatelessWidget {
+  const _LineAction({required this.icon, required this.label, required this.onTap, this.done = false});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool done;
+  @override
+  Widget build(BuildContext context) {
+    final colour = done ? Palette.good : Palette.quiet;
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: Motion.fast,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: done ? Palette.good.withValues(alpha: 0.08) : null,
+          border: Border.all(color: done ? Palette.good.withValues(alpha: 0.5) : Palette.line),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 15, color: colour),
+          const SizedBox(width: 5),
+          Text(label, style: TextStyle(fontSize: 13, color: colour, fontWeight: FontWeight.w500)),
+        ]),
       ),
     );
   }
