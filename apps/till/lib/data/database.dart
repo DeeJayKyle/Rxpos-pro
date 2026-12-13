@@ -32,6 +32,34 @@ class AppDatabase {
 
   int get userVersion => db.userVersion;
 
+  /// Checks that the file at [path] is a whole RxPos Pro database this app can open.
+  /// Returns why it can't be used, or null when it is fine.
+  static String? checkFile(String path) {
+    final Database raw;
+    try {
+      raw = sqlite3.open(path, mode: OpenMode.readOnly);
+    } on SqliteException {
+      return 'That file is not an RxPos Pro backup';
+    }
+    try {
+      final ok = raw.select('PRAGMA integrity_check').first.values.first;
+      if (ok != 'ok') return 'That backup is damaged, so it was not used';
+      final v = raw.userVersion;
+      if (v < 1) return 'That file is not an RxPos Pro backup';
+      if (v > schemaVersion) return 'That backup was made by a newer RxPos Pro. Update the app first.';
+      final tables = {for (final r in raw.select("SELECT name FROM sqlite_master WHERE type = 'table'")) r['name']! as String};
+      for (final t in const ['branch', 'product', 'batch', 'stock_movement', 'sale', 'change_record', 'setting']) {
+        if (!tables.contains(t)) return 'That file is not an RxPos Pro backup';
+      }
+      return null;
+    } on SqliteException {
+      return 'That file is not an RxPos Pro backup';
+    } finally {
+      raw.close();
+    }
+  }
+
+
   void _migrate() {
     final from = userVersion;
     if (from > schemaVersion) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +8,7 @@ import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/shifts.dart';
 import '../../state/app_state.dart';
+import '../../state/sync_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
@@ -273,6 +276,8 @@ class _Days extends ConsumerWidget {
       ref.read(dataVersionProvider.notifier).bump();
       final o = await ref.read(printJobsProvider).dayReport(DayClose(ref.read(databaseProvider)).state(d.day));
       if (context.mounted) notify(context, '${_dayName(d.day)} closed. ${o.ok ? 'Day report printed.' : o.message}');
+      // A closed day is a good moment for a full copy: made here, and sent to the cloud when connected.
+      unawaited(ref.read(syncProvider.notifier).backupNow());
     } on ShiftRefused catch (e) {
       if (context.mounted) notify(context, e.message, problem: true);
     }

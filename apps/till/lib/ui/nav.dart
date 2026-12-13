@@ -69,6 +69,7 @@ const sections = <NavSection>[
     NavPage('settings.people', 'Branches, users and roles', needs: 'settings', built: true),
     NavPage('settings.tills', 'Tills and printers', needs: 'settings', built: true),
     NavPage('settings.receipt', 'Receipt, tax and payments', needs: 'settings', built: true),
+    NavPage('settings.cloud', 'Cloud and backups', needs: 'settings', built: true),
     NavPage('settings.modules', 'Modules on or off', needs: 'settings',
         holds: 'Turn whole parts of the app on or off, so staff see only what this pharmacy uses.', phase: 'Phase 4'),
   ]),

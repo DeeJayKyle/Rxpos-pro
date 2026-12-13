@@ -2,6 +2,8 @@
 // without a Windows PC. CI uploads them with the build. They are pictures, not comparisons: this test never fails
 // because a screen looks different.
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +17,9 @@ import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/data/shifts.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/state/cart.dart';
+import 'package:rxpos_pro/state/sync_state.dart';
+import 'package:rxpos_pro/sync/backup.dart';
+import 'package:rxpos_pro/sync/cloud.dart';
 import 'package:rxpos_pro/ui/shell.dart';
 import 'package:rxpos_pro/print/printer.dart';
 import 'package:rxpos_pro/ui/till/pay_panel.dart';
@@ -37,6 +42,8 @@ void main() {
     addTearDown(tester.view.reset);
 
     final now = DateTime(2026, 12, 13, 10, 42);
+    final backupDir = Directory.systemTemp.createTempSync('rxpos-screens');
+    addTearDown(() => backupDir.deleteSync(recursive: true));
     final db = AppDatabase.memory();
     SampleData.install(db, now: now);
     addTearDown(db.close);
@@ -52,6 +59,7 @@ void main() {
         databaseProvider.overrideWithValue(db),
         clockProvider.overrideWithValue(() => now),
         printerServiceProvider.overrideWithValue(printer),
+        backupFolderProvider.overrideWithValue(backupDir),
       ],
       child: const RxPosApp(),
     ));
@@ -195,6 +203,21 @@ void main() {
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/17-close-shift.png'));
     await tester.tap(find.text('Keep the shift open'));
     await _settle(tester);
+
+    // 18. Cloud and backups, as the owner: connected, everything sent, two backups on this PC
+    container.read(sessionProvider.notifier).switchTo(owner);
+    const CloudSetup(url: 'https://rxpos-pro.example.workers.dev', pharmacy: 'kampala-road', token: 'tttttttttttttttttttttttttttttttt')
+        .save(db);
+    db.execute('UPDATE change_record SET sent_at = ? WHERE sent_at IS NULL', [now.millisecondsSinceEpoch]);
+    db.setSetting('cloud.last_sync', now.subtract(const Duration(minutes: 2)).millisecondsSinceEpoch);
+    final backups = Backups(db, backupDir);
+    backups.make(now: DateTime(2026, 12, 12, 21, 5));
+    backups.make(now: DateTime(2026, 12, 13, 8, 0));
+    db.setSetting('backup.last_cloud', DateTime(2026, 12, 13, 8, 0).millisecondsSinceEpoch);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('settings.cloud');
+    await _settle(tester);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/18-cloud.png'));
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

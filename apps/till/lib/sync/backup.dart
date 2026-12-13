@@ -1,0 +1,125 @@
+import 'dart:io';
+
+import '../data/database.dart';
+import 'cloud.dart';
+
+class BackupFile {
+  const BackupFile(this.file, this.at, this.size);
+  final File file;
+  final DateTime at;
+  final int size;
+  String get name => file.uri.pathSegments.last;
+}
+
+class RestoreRefused implements Exception {
+  RestoreRefused(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Copies of the till's database: made on this PC every day (the newest 14 kept), and sent to the cloud when connected.
+/// A copy is made with VACUUM INTO, so it is complete and consistent even while the till is selling.
+class Backups {
+  Backups(this.db, this.folder);
+  final AppDatabase db;
+  final Directory folder;
+  static const keep = 14;
+
+  static String stamp(DateTime t) =>
+      '${t.year}-${_2(t.month)}-${_2(t.day)}T${_2(t.hour)}-${_2(t.minute)}-${_2(t.second)}';
+  static String _2(int n) => n.toString().padLeft(2, '0');
+
+  List<BackupFile> local() {
+    if (!folder.existsSync()) return const [];
+    final out = <BackupFile>[];
+    for (final f in folder.listSync().whereType<File>()) {
+      final m = RegExp(r'^rxpos-pro-(\d{4})-(\d\d)-(\d\d)T(\d\d)-(\d\d)-(\d\d)\.sqlite\.gz$').firstMatch(f.uri.pathSegments.last);
+      if (m == null) continue;
+      final g = [for (var i = 1; i <= 6; i++) int.parse(m.group(i)!)];
+      out.add(BackupFile(f, DateTime(g[0], g[1], g[2], g[3], g[4], g[5]), f.lengthSync()));
+    }
+    out.sort((a, b) => b.at.compareTo(a.at));
+    return out;
+  }
+
+  /// Makes a compressed copy now and keeps the newest [keep].
+  BackupFile make({DateTime? now}) {
+    final t = now ?? DateTime.now();
+    folder.createSync(recursive: true);
+    final name = 'rxpos-pro-${stamp(t)}.sqlite.gz';
+    final raw = File('${folder.path}${Platform.pathSeparator}$name.tmp');
+    if (raw.existsSync()) raw.deleteSync();
+    db.execute('VACUUM INTO ?', [raw.path]);
+    final out = File('${folder.path}${Platform.pathSeparator}$name');
+    out.writeAsBytesSync(gzip.encode(raw.readAsBytesSync()), flush: true);
+    raw.deleteSync();
+    for (final old in local().skip(keep)) {
+      old.file.deleteSync();
+    }
+    db.setSetting('backup.last_local', t.millisecondsSinceEpoch);
+    return BackupFile(out, t, out.lengthSync());
+  }
+
+  /// A copy is due when none was made today.
+  bool dueToday(DateTime now) {
+    final v = db.setting('backup.last_local');
+    if (v is! int) return true;
+    final last = DateTime.fromMillisecondsSinceEpoch(v);
+    return last.year != now.year || last.month != now.month || last.day != now.day;
+  }
+
+  /// Sends [b] to the cloud. Returns the key the cloud keeps it under.
+  Future<String> upload(BackupFile b, CloudTransport transport) async {
+    final setup = CloudSetup.read(db);
+    if (!setup.ready) throw CloudOffline('This till is not connected to the cloud yet');
+    final reply = await transport.send('PUT', setup.endpoint('/backups'),
+        headers: {'authorization': 'Bearer ${setup.token}', 'content-type': 'application/gzip', 'x-schema-version': '${db.userVersion}'},
+        body: b.file.readAsBytesSync());
+    if (!reply.ok) throw CloudOffline(reply.error);
+    db.setSetting('backup.last_cloud', DateTime.now().millisecondsSinceEpoch);
+    return reply.json['key']! as String;
+  }
+
+  /// Checks a backup and puts it beside the database, to replace it the next time the app starts.
+  /// The database in use is kept as it is, next to it, before the swap.
+  void stageRestore(File gz, String dbPath) {
+    final List<int> bytes;
+    try {
+      bytes = gzip.decode(gz.readAsBytesSync());
+    } on FormatException {
+      throw RestoreRefused('That file is not an RxPos Pro backup');
+    }
+    final staged = File('$dbPath.restore');
+    staged.writeAsBytesSync(bytes, flush: true);
+    try {
+      final check = AppDatabase.checkFile(staged.path);
+      if (check != null) throw RestoreRefused(check);
+    } on RestoreRefused {
+      staged.deleteSync();
+      rethrow;
+    } catch (_) {
+      staged.deleteSync();
+      throw RestoreRefused('That file is not an RxPos Pro backup');
+    }
+  }
+
+  /// Called before the database is opened: swaps in a staged restore, keeping the old database beside it.
+  /// Returns the name the old database was kept under, or null when nothing was staged.
+  static String? applyStagedRestore(String dbPath, {DateTime? now}) {
+    final staged = File('$dbPath.restore');
+    if (!staged.existsSync()) return null;
+    final current = File(dbPath);
+    String? kept;
+    if (current.existsSync()) {
+      kept = '$dbPath.before-restore-${stamp(now ?? DateTime.now())}';
+      current.renameSync(kept);
+      for (final extra in ['-wal', '-shm']) {
+        final f = File('$dbPath$extra');
+        if (f.existsSync()) f.deleteSync();
+      }
+    }
+    staged.renameSync(dbPath);
+    return kept;
+  }
+}

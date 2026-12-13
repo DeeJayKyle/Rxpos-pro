@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_state.dart';
+import '../state/sync_state.dart';
 import 'money/shifts_page.dart';
 import 'nav.dart';
 import 'pages.dart';
 import 'reports/audit_page.dart';
 import 'sales/quotes_page.dart';
 import 'sales/returns_page.dart';
+import 'settings/cloud_page.dart';
 import 'settings/people_page.dart';
 import 'settings/printers_page.dart';
 import 'settings/receipt_page.dart';
@@ -32,18 +34,27 @@ class Shell extends ConsumerStatefulWidget {
 class _ShellState extends ConsumerState<Shell> {
   bool _paletteOpen = false;
   Timer? _idle;
+  Timer? _sync;
 
   @override
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
     _resetIdle();
+    if (ref.read(autoSyncProvider)) {
+      // Send to the cloud and make the day's backup every half minute; the first round soon after opening.
+      _sync = Timer.periodic(const Duration(seconds: 30), (_) => ref.read(syncProvider.notifier).tick());
+      Timer(const Duration(seconds: 3), () {
+        if (mounted) ref.read(syncProvider.notifier).tick();
+      });
+    }
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _idle?.cancel();
+    _sync?.cancel();
     super.dispose();
   }
 
@@ -127,6 +138,7 @@ class _ShellState extends ConsumerState<Shell> {
         'settings.people' => const PeoplePage(),
         'reports.audit' => const AuditPage(),
         'settings.tills' => const PrintersPage(),
+        'settings.cloud' => const CloudPage(),
         'settings.receipt' => const ReceiptSettingsPage(),
         _ => PlannedPage(page: pageOf(id)),
       };
@@ -202,17 +214,55 @@ class _Kbd extends StatelessWidget {
       );
 }
 
-class _SavedStatus extends StatelessWidget {
+/// Where the till's records stand: saved here, sending, sent, or waiting for the internet.
+class _SavedStatus extends ConsumerWidget {
   const _SavedStatus();
+
+  static String _ago(DateTime t, DateTime now) {
+    final m = now.difference(t).inMinutes;
+    if (m < 1) return 'just now';
+    if (m < 60) return '$m min ago';
+    final h = m ~/ 60;
+    return h < 24 ? '$h h ago' : 'on ${t.day}/${t.month}';
+  }
+
   @override
-  Widget build(BuildContext context) => const Tooltip(
-        message: 'Every sale is saved on this PC the moment it is completed. Sending to the cloud comes in phase 3.',
-        child: Row(children: [
-          Icon(Icons.circle, size: 11, color: Palette.good),
-          SizedBox(width: 8),
-          Text('Saved on this PC', style: TextStyle(fontSize: 15, color: Palette.quiet)),
-        ]),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final st = ref.watch(syncStatusProvider);
+    final now = ref.read(clockProvider)();
+    final (Color dot, String text, String tip) = !st.connected
+        ? (Palette.good, 'Saved on this PC', 'Every sale is saved on this PC the moment it is completed. This till is not connected to the cloud.')
+        : st.running
+            ? (Palette.accent, 'Sending…', 'Sending this till\'s records to the cloud.')
+            : st.error != null
+                ? (
+                    Palette.amber,
+                    st.waiting > 0 ? 'Offline · ${st.waiting} waiting' : 'Offline',
+                    'Everything is saved on this PC. ${st.error}. It sends by itself when the internet is back.'
+                  )
+                : st.waiting > 0
+                    ? (Palette.amber, '${st.waiting} waiting', 'Saved on this PC; sends to the cloud within half a minute.')
+                    : (
+                        Palette.good,
+                        st.lastSync == null ? 'Connected' : 'Synced ${_ago(st.lastSync!, now)}',
+                        'Everything from this till is in the cloud.'
+                      );
+    return Tooltip(
+      message: tip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: st.connected && !st.running ? () => ref.read(syncProvider.notifier).tick() : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: Row(children: [
+            Icon(Icons.circle, size: 11, color: dot),
+            const SizedBox(width: 8),
+            Text(text, style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 class _UserMenu extends ConsumerWidget {
