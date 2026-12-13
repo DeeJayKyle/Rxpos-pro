@@ -6,6 +6,7 @@ import '../core/allocate.dart';
 import '../core/clock.dart';
 import '../core/money.dart';
 import '../state/cart.dart';
+import 'audit.dart';
 import 'database.dart';
 import 'docs.dart' show owedSql, recordChange, rowOf;
 import 'people.dart' show permissionsOf;
@@ -208,31 +209,60 @@ class Sales {
           'qty': l.qty, 'packSize': l.packSize, 'unitPrice': price, 'discount': f.discount, 'vatRateBp': l.vatRateBp, 'vat': f.vat,
           'total': f.total});
 
-        final batches = [
-          for (final r in db.select('SELECT id, expiry, qty FROM batch WHERE product_id = ? ORDER BY created_at, id', [l.productId]))
-            BatchStock(id: r['id']! as String, expiry: r['expiry'] as String?, qty: r['qty']! as int),
-        ];
-        final result = allocate(
-          batches: batches,
-          want: l.units,
-          today: day,
-          allowNegative: settings.allowNegativeStock,
-          allowExpired: settings.allowExpiredSales,
-        );
-        if (!result.ok) {
-          throw SaleRefused(result.error == 'no_batch'
-              ? '${l.name} has no stock that can be sold'
-              : 'Only ${result.available} ${l.baseUnit} of ${l.name} in stock');
+        // A kit takes each of its medicines from that medicine's own batches; anything else takes its own.
+        final kit = l.kit;
+        final takes = <(String, String, int)>[]; // product, name, units
+        if (kit == null) {
+          takes.add((l.productId, l.name, l.units));
+        } else {
+          if (kit.ack && kit.warning.trim().isNotEmpty && !l.told) {
+            throw SaleRefused('${l.name}: tick that the client was given the warning before charging');
+          }
+          final parts = <Map<String, Object?>>[];
+          for (final part in kit.parts) {
+            db.execute('INSERT INTO sale_kit_part (id, sale_line_id, product_id, name, qty_per_kit, price, swapped_from) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [newId(), lineId, part.productId, part.name, part.isService ? 1 : part.qty, part.price, part.swappedFrom]);
+            parts.add(part.toJson());
+            if (!part.isService) takes.add((part.productId!, part.name, l.qty * part.qty));
+          }
+          lineJson.last['kit'] = parts;
+          if (kit.swapped) {
+            audit(db, userId: session.userId, action: 'kit_swap', entity: 'sale', entityId: id, now: t,
+                summary: '${l.name}: ${[for (final p in kit.parts) if (p.swappedFrom.isNotEmpty) '${p.name} instead of ${p.swappedFrom}'].join(', ')}');
+          }
+          if (kit.warning.trim().isNotEmpty && l.told) {
+            audit(db, userId: session.userId, action: 'kit_warning', entity: 'sale', entityId: id, now: t, summary: '${l.name}: warning given');
+          }
         }
-        if (result.short > 0) short.add(l.name);
-        for (final a in result.allocations) {
-          final mid = newId();
-          db.execute(
-            'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, line_id, user_id) '
-            "VALUES (?, ?, ?, ?, ?, ?, 'sale', 'sale', ?, ?, ?)",
-            [mid, at, day, a.batchId, l.productId, -a.qty, id, lineId, session.userId],
+        for (final (pid, pname, want) in takes) {
+          final batches = [
+            for (final r in db.select('SELECT id, expiry, qty FROM batch WHERE product_id = ? ORDER BY created_at, id', [pid]))
+              BatchStock(id: r['id']! as String, expiry: r['expiry'] as String?, qty: r['qty']! as int),
+          ];
+          final result = allocate(
+            batches: batches,
+            want: want,
+            today: day,
+            allowNegative: settings.allowNegativeStock,
+            allowExpired: kit == null && settings.allowExpiredSales,
           );
-          movementJson.add({'id': mid, 'batchId': a.batchId, 'productId': l.productId, 'qty': -a.qty, 'lineId': lineId});
+          if (!result.ok) {
+            throw SaleRefused(kit != null
+                ? '${l.name}: this sale needs $want of $pname (kits included) but only ${result.available} can be sold'
+                : result.error == 'no_batch'
+                    ? '${l.name} has no stock that can be sold'
+                    : 'Only ${result.available} ${l.baseUnit} of ${l.name} in stock');
+          }
+          if (result.short > 0) short.add(pname);
+          for (final a in result.allocations) {
+            final mid = newId();
+            db.execute(
+              'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, line_id, user_id) '
+              "VALUES (?, ?, ?, ?, ?, ?, 'sale', 'sale', ?, ?, ?)",
+              [mid, at, day, a.batchId, pid, -a.qty, id, lineId, session.userId],
+            );
+            movementJson.add({'id': mid, 'batchId': a.batchId, 'productId': pid, 'qty': -a.qty, 'lineId': lineId});
+          }
         }
       }
 

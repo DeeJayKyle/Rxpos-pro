@@ -75,10 +75,129 @@ class TillPageState extends ConsumerState<TillPage> {
   void setCart(Cart c) => ref.read(cartProvider.notifier).set(c);
 
   void addProduct(ProductHit p, [int qty = 1]) {
+    if (p.kit != null) {
+      _addKit(p, qty);
+      return;
+    }
     final pack = p.startPack(preferPacks: cart.priceList == PriceList.wholesale);
     setCart(cart.add(p, qty, pack: pack));
     query.clear();
     focusSearch();
+  }
+
+  void _say(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating, width: 560));
+
+  /// A kit: its warning first (once a sale), then a check that the stock left after the rest of the sale can make
+  /// another. Short of one medicine, the kit goes in and the swap opens for that medicine.
+  Future<void> _addKit(ProductHit p, int qty) async {
+    final kit = p.kit!;
+    query.clear();
+    final already = cart.lines.any((l) => l.productId == p.id);
+    if (!already && kit.warning.trim().isNotEmpty) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('${p.name}: before you sell it'),
+          content: SizedBox(
+            width: 460,
+            child: Text(kit.warning.trim() + (kit.ack ? '\n\nYou will tick that the client was told before charging.' : ''),
+                style: const TextStyle(fontSize: 16, height: 1.4)),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Add the kit')),
+          ],
+        ),
+      );
+      if (go != true || !mounted) {
+        focusSearch();
+        return;
+      }
+    }
+    final catalog = ref.read(catalogProvider);
+    final short = <int>[];
+    var canMore = 1 << 30;
+    for (var i = 0; i < kit.parts.length; i++) {
+      final part = kit.parts[i];
+      if (part.isService) continue;
+      final stock = catalog.byId(part.productId!, _today)?.stock ?? 0;
+      final left = stock - cart.unitsOf(part.productId!);
+      final can = left < 0 ? 0 : left ~/ part.qty;
+      if (can < canMore) canMore = can;
+      if (left < qty * part.qty) short.add(i);
+    }
+    if (short.length > 1 || (short.length == 1 && kit.medicines.length == 1)) {
+      _say(canMore <= 0 ? '${p.name}: none can be made' : '${p.name}: only $canMore can be made');
+      focusSearch();
+      return;
+    }
+    setCart(cart.add(p, qty));
+    if (short.length == 1) {
+      final part = kit.parts[short.first];
+      _say('${p.name}: ${part.name} is running low. Swap it for another medicine for this sale, or sell fewer kits.');
+      final index = cart.lines.indexWhere((l) => l.productId == p.id);
+      if (index >= 0) await swapKitPart(index, short.first);
+    }
+    focusSearch();
+  }
+
+  /// For this sale only: another medicine in place of one of a kit's medicines.
+  Future<void> swapKitPart(int index, int part) async {
+    final line = cart.lines[index];
+    final kit = line.kit;
+    if (kit == null) return;
+    final now = kit.parts[part];
+    final originalId = now.originalId ?? now.productId!;
+    final originalName = now.swappedFrom.isEmpty ? now.name : now.swappedFrom;
+    final inKit = {for (final p in kit.parts) if (p.productId != null) p.productId!};
+    final choices = ref.read(kitsProvider).swapChoices(originalId, inKit, _today);
+    final catalog = ref.read(catalogProvider);
+    final picked = await showDialog<ProductHit>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Swap $originalName in ${line.name}'),
+        content: SizedBox(
+          width: 520,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('For this sale only: the kit stays as it is.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+            const SizedBox(height: 10),
+            if (choices.isEmpty) const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text('No other medicine like it is in stock.', style: TextStyle(fontSize: 16)),
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 420),
+              child: ListView(shrinkWrap: true, children: [
+                if (now.swappedFrom.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.undo),
+                    title: Text('Back to $originalName'),
+                    onTap: () => Navigator.pop(ctx, catalog.byId(originalId, _today)),
+                  ),
+                for (final c in choices)
+                  ListTile(
+                    title: Text(c.name),
+                    subtitle: Text('${c.stock} in stock · UGX ${shillings(c.retailPrice)}'),
+                    onTap: () => Navigator.pop(ctx, c),
+                  ),
+              ]),
+            ),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final need = cart.lines[index].qty * now.qty;
+    final have = picked.stock - cart.unitsOf(picked.id) + (picked.id == now.productId ? need : 0);
+    if (have < need) {
+      _say('Still not enough: ${picked.name} has ${have < 0 ? 0 : have} left for this sale');
+      return;
+    }
+    setCart(cart.swapKitPart(index, part, picked));
+    _say(picked.id == originalId ? 'Back to $originalName in this ${line.name}' : '${picked.name} instead of $originalName in this ${line.name}');
   }
 
   /// The next way of selling line [i]: single units, then each pack, round again.
@@ -343,6 +462,11 @@ class TillPageState extends ConsumerState<TillPage> {
                   setCart(c.setPack(i, k));
                   focusSearch();
                 },
+                onSwap: (i, part) async {
+                  await swapKitPart(i, part);
+                  focusSearch();
+                },
+                onTold: (i, v) => setCart(c.setTold(i, v)),
               ),
             ),
           ],

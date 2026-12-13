@@ -17,6 +17,8 @@ class CartLine {
     this.unitWholesale,
     this.packs = const [],
     this.loose = true,
+    this.kit,
+    this.told = false,
   })  : baseUnit = baseUnit ?? unit,
         unitRetail = unitRetail ?? retailPrice;
 
@@ -35,8 +37,11 @@ class CartLine {
         unitWholesale: p.wholesalePrice,
         packs: p.packs,
         loose: p.loose,
+        kit: p.kit,
       );
 
+  final KitInfo? kit; // set when the line is a kit: what goes in it, for this sale
+  final bool told; // the cashier ticked that the client was given the kit's warning
   final String productId;
   final String name;
   final String unit; // what qty counts: the pack's name, or the single unit
@@ -77,9 +82,11 @@ class CartLine {
         unitWholesale: unitWholesale,
         packs: packs,
         loose: loose,
+        kit: kit,
+        told: told,
       );
 
-  CartLine copyWith({int? qty, int? pctOff}) => CartLine(
+  CartLine copyWith({int? qty, int? pctOff, KitInfo? kit, bool? told}) => CartLine(
         productId: productId,
         name: name,
         unit: unit,
@@ -94,7 +101,16 @@ class CartLine {
         unitWholesale: unitWholesale,
         packs: packs,
         loose: loose,
+        kit: kit ?? this.kit,
+        told: told ?? this.told,
       );
+
+  /// Units of [id] this line takes from stock: its own, or what its kits use of it.
+  int unitsOf(String id) {
+    final k = kit;
+    if (k == null) return productId == id ? units : 0;
+    return k.parts.where((p) => p.productId == id).fold(0, (a, p) => a + qty * p.qty);
+  }
 
   Map<String, Object?> toJson() => {
         'productId': productId,
@@ -111,6 +127,8 @@ class CartLine {
         'unitWholesale': unitWholesale,
         'packs': [for (final k in packs) k.toJson()],
         'loose': loose,
+        if (kit != null) 'kit': kit!.toJson(),
+        if (told) 'told': true,
       };
 
   factory CartLine.fromJson(Map<String, Object?> j) => CartLine(
@@ -131,6 +149,8 @@ class CartLine {
             Pack.fromJson((k! as Map<Object?, Object?>).cast<String, Object?>()),
         ],
         loose: (j['loose'] as bool?) ?? true,
+        kit: KitInfo.fromJson(j['kit']),
+        told: (j['told'] as bool?) ?? false,
       );
 }
 
@@ -271,8 +291,32 @@ class Cart {
     return _keepDiscountValid(copyWith(lines: next, lastAdded: index));
   }
 
-  /// Units of [productId] in the cart, all lines together.
-  int unitsOf(String productId) => lines.where((l) => l.productId == productId).fold(0, (a, l) => a + l.units);
+  /// Units of [productId] in the cart, all lines together, kits included.
+  int unitsOf(String productId) => lines.fold(0, (a, l) => a + l.unitsOf(productId));
+
+  /// For this sale only: [replacement] goes in kit line [index] in place of its part [part].
+  Cart swapKitPart(int index, int part, ProductHit replacement) {
+    if (index < 0 || index >= lines.length) return this;
+    final k = lines[index].kit;
+    if (k == null || part < 0 || part >= k.parts.length) return this;
+    final old = k.parts[part];
+    if (old.isService || replacement.kit != null) return this;
+    final originalName = old.swappedFrom.isEmpty ? old.name : old.swappedFrom;
+    final originalId = old.originalId ?? old.productId;
+    final back = replacement.id == originalId;
+    final next = [...k.parts]
+      ..[part] = KitPart(productId: replacement.id, name: replacement.name, qty: old.qty,
+          swappedFrom: back ? '' : originalName, originalId: back ? null : originalId);
+    final lines2 = [...lines]..[index] = lines[index].copyWith(kit: k.withParts(next));
+    return copyWith(lines: lines2, lastAdded: index);
+  }
+
+  /// Ticks (or unticks) that the client was given kit line [index]'s warning.
+  Cart setTold(int index, bool told) {
+    if (index < 0 || index >= lines.length) return this;
+    final lines2 = [...lines]..[index] = lines[index].copyWith(told: told);
+    return copyWith(lines: lines2);
+  }
 
   Cart setQty(int index, int qty) {
     if (index < 0 || index >= lines.length) return this;

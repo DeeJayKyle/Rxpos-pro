@@ -77,6 +77,7 @@ class ReceiptData {
             unitPrice: l['unit_price'] as int,
             discount: l['discount'] as int,
             total: l['total'] as int,
+            contains: kitContents(db, l['id'] as String),
           ),
       ],
       subtotal: r['subtotal'] as int,
@@ -105,6 +106,7 @@ class ReceiptItem {
     required this.unitPrice,
     required this.discount,
     required this.total,
+    this.contains = '',
   });
   final String name;
   final String unit;
@@ -112,6 +114,16 @@ class ReceiptItem {
   final int unitPrice;
   final int discount;
   final int total;
+  final String contains; // a kit's contents, as sold: "2 x A, 1 x B · A instead of C"
+}
+
+/// What a kit line was made of, as sold, for the receipt.
+String kitContents(AppDatabase db, String saleLineId) {
+  final parts = db.select('SELECT product_id, name, qty_per_kit, swapped_from FROM sale_kit_part WHERE sale_line_id = ? ORDER BY rowid', [saleLineId]);
+  if (parts.isEmpty) return '';
+  final items = [for (final p in parts) p['product_id'] == null ? p['name']! as String : '${p['qty_per_kit']} x ${p['name']}'];
+  final swaps = [for (final p in parts) if ((p['swapped_from']! as String).isNotEmpty) '${p['name']} instead of ${p['swapped_from']}'];
+  return 'Contains ${items.join(', ')}${swaps.isEmpty ? '' : ' · ${swaps.join(', ')}'}';
 }
 
 class ReceiptPayment {
@@ -207,7 +219,8 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
     rule,
   ];
   for (final l in r.lines) {
-    out.addAll([for (final t in wrap(l.name, w)) PrintLine(t)]);
+    out.addAll([for (final t in wrap(l.contains.isEmpty ? l.name : 'KIT ${l.name}', w)) PrintLine(t)]);
+    if (l.contains.isNotEmpty) out.addAll([for (final t in wrap(l.contains, w - 2)) PrintLine('  $t')]);
     out.add(PrintLine(spread('  ${l.qty} ${l.unit} x ${shillings(l.unitPrice)}', shillings(l.qty * l.unitPrice), w)));
   }
   out.add(rule);

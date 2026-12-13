@@ -19,8 +19,12 @@ class CartPanel extends StatelessWidget {
     required this.onQty,
     this.onPack,
     this.onInsurance,
+    this.onSwap,
+    this.onTold,
   });
 
+  final void Function(int index, int part)? onSwap; // swap one medicine of a kit, for this sale
+  final void Function(int index, bool told)? onTold; // tick that the client was given a kit's warning
   final VoidCallback? onInsurance; // null: no insurer schemes set up, so insurance is not offered
 
   final void Function(int index, Pack? pack)? onPack;
@@ -71,6 +75,8 @@ class CartPanel extends StatelessWidget {
                       onTap: () => onSelect(i),
                       onQty: (q) => onQty(i, q),
                       onPack: onPack == null ? null : (k) => onPack!(i, k),
+                      onSwap: onSwap == null ? null : (part) => onSwap!(i, part),
+                      onTold: onTold == null ? null : (v) => onTold!(i, v),
                     ),
                   ),
                 ),
@@ -189,9 +195,13 @@ class _LineRow extends StatelessWidget {
     required this.onTap,
     required this.onQty,
     this.onPack,
+    this.onSwap,
+    this.onTold,
   });
 
   final ValueChanged<Pack?>? onPack;
+  final ValueChanged<int>? onSwap;
+  final ValueChanged<bool>? onTold;
   final CartLine line;
   final LineFigures figures;
   final int price;
@@ -264,6 +274,7 @@ class _LineRow extends StatelessWidget {
                         _QtyButton(icon: Icons.close, tip: 'Remove (Delete)', onTap: () => onQty(0)),
                       ],
                     ]),
+                    if (line.kit case final kit?) _KitDetail(kit: kit, told: line.told, onSwap: onSwap, onTold: onTold),
                   ]),
                 ),
               ),
@@ -335,6 +346,74 @@ class _PackChooser extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+
+/// Under a kit line: what goes in it (with Swap for each medicine), its services and the warning to give.
+class _KitDetail extends StatelessWidget {
+  const _KitDetail({required this.kit, required this.told, this.onSwap, this.onTold});
+  final KitInfo kit;
+  final bool told;
+  final ValueChanged<int>? onSwap;
+  final ValueChanged<bool>? onTold;
+
+  @override
+  Widget build(BuildContext context) {
+    const small = TextStyle(fontSize: 14, color: Palette.quiet);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(kit.canMake == null ? 'Can make any' : 'Can make ${kit.canMake}', style: small),
+        for (var p = 0; p < kit.parts.length; p++)
+          if (!kit.parts[p].isService)
+            Row(children: [
+              Expanded(
+                child: Text(
+                  '${kit.parts[p].qty} × ${kit.parts[p].name}${kit.parts[p].swappedFrom.isEmpty ? '' : ' (for ${kit.parts[p].swappedFrom})'}',
+                  style: small.copyWith(color: kit.parts[p].swappedFrom.isEmpty ? Palette.quiet : Palette.accent),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (onSwap != null)
+                TextButton(
+                  onPressed: () => onSwap!(p),
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 28)),
+                  child: const Text('Swap', style: TextStyle(fontSize: 14)),
+                ),
+            ]),
+        if (kit.services.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Wrap(spacing: 6, runSpacing: 4, children: [
+              for (final sv in kit.services)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: Palette.rail, borderRadius: BorderRadius.circular(10)),
+                  child: Text(sv.name, style: const TextStyle(fontSize: 13)),
+                ),
+            ]),
+          ),
+        if (kit.warning.trim().isNotEmpty)
+          kit.ack
+              ? InkWell(
+                  onTap: onTold == null ? null : () => onTold!(!told),
+                  child: Row(children: [
+                    Checkbox(value: told, onChanged: onTold == null ? null : (v) => onTold!(v ?? false), visualDensity: VisualDensity.compact),
+                    Expanded(child: Text('I told the client: ${kit.warning.trim()}', style: const TextStyle(fontSize: 14, color: Palette.amber))),
+                  ]),
+                )
+              : Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(Icons.info_outline, size: 16, color: Palette.amber),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(kit.warning.trim(), style: const TextStyle(fontSize: 14, color: Palette.amber))),
+                  ]),
+                ),
+      ]),
     );
   }
 }

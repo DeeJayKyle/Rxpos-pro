@@ -47,6 +47,8 @@ const sections = <NavSection>[
   ]),
   NavSection('stock', 'Stock', Icons.inventory_2_outlined, [
     NavPage('stock.medicines', 'Medicines and prices', needs: 'stock_view', built: true),
+    NavPage('stock.kits', 'Kits', needs: 'stock_view', built: true, optional: true,
+        about: 'Several medicines and services sold as one item, from their own stock.'),
     NavPage('stock.receive', 'Receive a delivery', needs: 'receive', built: true),
     NavPage('stock.count', 'Stock count', needs: 'count', built: true, optional: true, about: 'Count shelves while selling goes on.'),
     NavPage('stock.reorder', 'Reorder list', needs: 'stock_view', built: true, optional: true, about: 'What to order, from the rate of sale.'),

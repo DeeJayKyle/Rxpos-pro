@@ -312,7 +312,8 @@ class Prescriptions {
   String? needs(String saleId) {
     final r = db.select('''
       SELECT GROUP_CONCAT(l.name, ', ') AS items FROM sale_line l JOIN product p ON p.id = l.product_id
-      WHERE l.sale_id = ? AND (p.rx_only = 1 OR p.controlled = 1)
+      WHERE l.sale_id = ? AND (p.rx_only = 1 OR p.controlled = 1 OR EXISTS (
+        SELECT 1 FROM sale_kit_part k JOIN product q ON q.id = k.product_id WHERE k.sale_line_id = l.id AND (q.rx_only = 1 OR q.controlled = 1)))
       AND NOT EXISTS (SELECT 1 FROM prescription WHERE sale_id = ?)''', [saleId, saleId]);
     return r.isEmpty ? null : r.first['items'] as String?;
   }
@@ -321,7 +322,8 @@ class Prescriptions {
   List<(String saleId, String number, DateTime at, String items)> missing({int limit = 100}) => [
         for (final r in db.select('''
           SELECT s.id, s.number, s.at, GROUP_CONCAT(l.name, ', ') AS items FROM sale s JOIN sale_line l ON l.sale_id = s.id
-          JOIN product p ON p.id = l.product_id WHERE (p.rx_only = 1 OR p.controlled = 1)
+          JOIN product p ON p.id = l.product_id WHERE (p.rx_only = 1 OR p.controlled = 1 OR EXISTS (
+            SELECT 1 FROM sale_kit_part k JOIN product q ON q.id = k.product_id WHERE k.sale_line_id = l.id AND (q.rx_only = 1 OR q.controlled = 1)))
           AND NOT EXISTS (SELECT 1 FROM prescription WHERE sale_id = s.id) GROUP BY s.id ORDER BY s.at DESC LIMIT ?''', [limit]))
           (r['id']! as String, r['number']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['items']! as String),
       ];

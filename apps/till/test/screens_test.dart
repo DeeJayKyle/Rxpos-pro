@@ -15,6 +15,7 @@ import 'package:rxpos_pro/data/backoffice.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/insurers.dart';
+import 'package:rxpos_pro/data/kits.dart';
 import 'package:rxpos_pro/data/orders.dart';
 import 'package:rxpos_pro/data/quotes.dart';
 import 'package:rxpos_pro/data/sales.dart';
@@ -340,6 +341,39 @@ void main() {
     await _settle(tester);
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/41-till-insured.png'));
+
+    // 42. Kits: two kits, the diarrhoea kit open with what it holds and how many can be made
+    container.read(cartProvider.notifier).set(const Cart());
+    final kitBook = Kits(db);
+    kitBook.save(
+        ownerSession,
+        KitInput(name: 'Diarrhoea kit', color: 1, warning: 'Mix each sachet in a litre of clean water', ack: true, parts: [
+          KitPart(productId: hit('ORS sachet').id, name: 'ORS sachet', qty: 3),
+          KitPart(productId: hit('Paracetamol 500 mg').id, name: 'Paracetamol 500 mg', qty: 1),
+          const KitPart(name: 'Consultation', price: 2000),
+        ]),
+        now: now);
+    kitBook.save(
+        ownerSession,
+        KitInput(name: 'Cold and flu kit', color: 3, parts: [
+          KitPart(productId: hit('Cetirizine 10 mg').id, name: 'Cetirizine 10 mg', qty: 1),
+          KitPart(productId: hit('Paracetamol 500 mg').id, name: 'Paracetamol 500 mg', qty: 2),
+        ]),
+        now: now);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('stock.kits');
+    await _settle(tester);
+    await tester.tap(find.text('Diarrhoea kit').first);
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/42-kits.png'));
+
+    // 43. The till with a kit: its medicines listed with Swap, and the warning the cashier ticks
+    container.read(cartProvider.notifier).set(const Cart().add(hit('Diarrhoea kit'), 1).add(hit('Paracetamol 500 mg'), 2));
+    container.read(pageProvider.notifier).open('sell.till');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/43-till-kit.png'));
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

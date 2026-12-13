@@ -113,8 +113,9 @@ class Reports {
         JOIN sale_return r ON r.id = rl.return_id JOIN sale_line l ON l.id = rl.sale_line_id
         WHERE r.day >= ?1 AND r.day <= ?2 GROUP BY l.product_id),
       cost AS (
-        SELECT m.product_id, SUM(-m.qty * b.cost) AS v FROM stock_movement m JOIN batch b ON b.id = m.batch_id
-        WHERE m.kind IN ('sale', 'sale_return') AND m.day >= ?1 AND m.day <= ?2 GROUP BY m.product_id),
+        SELECT COALESCE(l.product_id, m.product_id) AS product_id, SUM(-m.qty * b.cost) AS v
+        FROM stock_movement m JOIN batch b ON b.id = m.batch_id LEFT JOIN sale_line l ON l.id = m.line_id
+        WHERE m.kind IN ('sale', 'sale_return') AND m.day >= ?1 AND m.day <= ?2 GROUP BY 1),
       ids AS (SELECT product_id FROM sold UNION SELECT product_id FROM back)
       SELECT p.id, p.name, p.unit, COALESCE(sold.qty, 0) - COALESCE(back.qty, 0) AS qty,
         COALESCE(sold.v, 0) - COALESCE(back.v, 0) AS net, COALESCE(cost.v, 0) AS cost

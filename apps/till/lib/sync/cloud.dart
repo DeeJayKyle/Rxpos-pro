@@ -226,6 +226,23 @@ bool applyShared(AppDatabase db, Map<String, Object?> record) {
               Pack(k['name'] as String, k['size'] as int, retailPrice: k['retailPrice'] as int?, wholesalePrice: k['wholesalePrice'] as int?),
         ]);
       }
+      final kit = data['kit'];
+      if (kit is Map<String, Object?> && kit['product_id'] == data['id']) {
+        db.execute(
+            'INSERT INTO kit (product_id, color, warning, ack, fixed_price, fixed_wholesale, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) '
+            'ON CONFLICT (product_id) DO UPDATE SET color = excluded.color, warning = excluded.warning, ack = excluded.ack, '
+            'fixed_price = excluded.fixed_price, fixed_wholesale = excluded.fixed_wholesale, updated_at = excluded.updated_at '
+            'WHERE excluded.updated_at >= kit.updated_at',
+            [data['id'], kit['color'] ?? 0, kit['warning'] ?? '', kit['ack'] ?? 0, kit['fixed_price'], kit['fixed_wholesale'],
+              kit['updated_at'] ?? 0]);
+        final items = data['kitItems'];
+        if (items is List) {
+          db.execute('DELETE FROM kit_item WHERE kit_id = ?', [data['id']]);
+          for (final it in items) {
+            if (it is Map<String, Object?> && it['kit_id'] == data['id']) _upsert(db, 'kit_item', it, skip: const {});
+          }
+        }
+      }
       return true;
     case 'customer':
       return _upsert(db, 'customer', data, skip: const {});

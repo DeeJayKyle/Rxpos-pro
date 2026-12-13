@@ -181,17 +181,29 @@ class _ResultRow extends StatelessWidget {
             child: Row(children: [
               Expanded(
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(hit.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: out ? Palette.quiet : Palette.ink)),
+                  Row(children: [
+                    if (hit.kit != null) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(color: Palette.accentSoft, borderRadius: BorderRadius.circular(6)),
+                        child: const Text('KIT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Palette.accent)),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Text(hit.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: out ? Palette.quiet : Palette.ink)),
+                    ),
+                  ]),
                   const SizedBox(height: 3),
                   Text(hit.detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, color: Palette.quiet)),
                 ]),
               ),
               SizedBox(
                 width: _stockW,
-                child: Text(out ? 'Out' : '${hit.stock}',
+                child: Text(out ? (hit.kit != null ? 'None' : 'Out') : hit.kit != null && hit.kit!.canMake == null ? 'Any' : '${hit.stock}',
                     textAlign: TextAlign.right, style: TextStyle(fontSize: 17, color: out ? Palette.warn : Palette.ink)),
               ),
               const SizedBox(width: 20),

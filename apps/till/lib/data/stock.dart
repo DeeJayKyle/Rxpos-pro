@@ -178,6 +178,7 @@ class Medicines {
       args.addAll(['%$q%', '%$q%', q]);
     }
     where.add(filter == 'inactive' ? 'p.active = 0' : 'p.active = 1');
+    where.add('p.is_kit = 0'); // kits have their own page
     final having = switch (filter) {
       'low' => ' HAVING COALESCE(SUM(b.qty), 0) <= p.reorder_level',
       'out' => ' HAVING COALESCE(SUM(b.qty), 0) <= 0',
@@ -952,7 +953,7 @@ class StockControl {
            WHERE l.product_id = p.id ORDER BY pu.at DESC LIMIT 1) AS supplier,
         (SELECT COALESCE(SUM(l.qty), 0) FROM purchase_order_line l JOIN purchase_order o ON o.id = l.order_id
            WHERE l.product_id = p.id AND o.status IN ('requested', 'draft', 'sent')) AS on_order
-      FROM product p WHERE p.active = 1''', [today, from, today]);
+      FROM product p WHERE p.active = 1 AND p.is_kit = 0''', [today, from, today]);
     final out = <ReorderRow>[];
     for (final r in rows) {
       final stock = r['stock']! as int;

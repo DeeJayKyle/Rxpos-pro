@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/clock.dart';
 import '../data/catalog.dart';
 import '../data/database.dart';
+import '../data/kits.dart';
 import '../data/sales.dart';
 import '../data/seed.dart';
 import '../print/print_jobs.dart';
@@ -34,6 +35,7 @@ final settingsProvider = Provider<Settings>((ref) {
 
 final catalogProvider = Provider<Catalog>((ref) => Catalog(ref.watch(databaseProvider)));
 final salesProvider = Provider<Sales>((ref) => Sales(ref.watch(databaseProvider)));
+final kitsProvider = Provider<Kits>((ref) => Kits(ref.watch(databaseProvider)));
 
 /// The receipt printer link. Tests swap in a RecordingPrinterService.
 final printerServiceProvider = Provider<PrinterService>((ref) => ChannelPrinterService());

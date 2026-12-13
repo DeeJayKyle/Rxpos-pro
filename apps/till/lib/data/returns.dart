@@ -370,30 +370,38 @@ class Returns {
         db.execute('INSERT INTO return_line (id, return_id, sale_line_id, qty, amount, vat) VALUES (?, ?, ?, ?, ?, ?)',
             [rlId, id, l.saleLineId, q, amount, vat]);
         lineJson.add({'id': rlId, 'saleLineId': l.saleLineId, 'qty': q, 'amount': amount, 'vat': vat});
-        // Back to the batches this line took from: the last batch first, never more than each one gave.
-        final gave = db.select('''
-          SELECT m.batch_id,
-            -SUM(CASE WHEN m.kind = 'sale' THEN m.qty ELSE 0 END) AS out_qty,
-            SUM(CASE WHEN m.kind = 'sale_return' THEN m.qty ELSE 0 END) AS back_qty,
-            MAX(m.rowid) AS last
-          FROM stock_movement m WHERE m.line_id = ? AND m.kind IN ('sale', 'sale_return')
-          GROUP BY m.batch_id ORDER BY last DESC''', [l.saleLineId]);
-        var left = q * l.packSize; // units back on the shelf
-        for (final g in gave) {
-          if (left == 0) break;
-          final room = (g['out_qty'] as int) - (g['back_qty'] as int);
-          if (room <= 0) continue;
-          final put = room < left ? room : left;
-          final mid = newId();
-          db.execute(
-            'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, line_id, user_id, note) '
-            "VALUES (?, ?, ?, ?, ?, ?, 'sale_return', 'return', ?, ?, ?, ?)",
-            [mid, at, day, g['batch_id'], l.productId, put, id, l.saleLineId, session.userId, number],
-          );
-          movementJson.add({'id': mid, 'batchId': g['batch_id'], 'productId': l.productId, 'qty': put, 'lineId': l.saleLineId});
-          left -= put;
+        // Back to the batches this line took from: the last batch first, never more than each one gave. A kit puts back
+        // each medicine it was made of, as sold.
+        final parts = db.select('SELECT product_id, name, qty_per_kit FROM sale_kit_part WHERE sale_line_id = ? AND product_id IS NOT NULL',
+            [l.saleLineId]);
+        final puts = parts.isEmpty
+            ? [(l.productId, l.name, q * l.packSize)]
+            : [for (final r in parts) (r['product_id']! as String, r['name']! as String, q * (r['qty_per_kit']! as int))];
+        for (final (pid, pname, units) in puts) {
+          final gave = db.select('''
+            SELECT m.batch_id,
+              -SUM(CASE WHEN m.kind = 'sale' THEN m.qty ELSE 0 END) AS out_qty,
+              SUM(CASE WHEN m.kind = 'sale_return' THEN m.qty ELSE 0 END) AS back_qty,
+              MAX(m.rowid) AS last
+            FROM stock_movement m WHERE m.line_id = ? AND m.product_id = ? AND m.kind IN ('sale', 'sale_return')
+            GROUP BY m.batch_id ORDER BY last DESC''', [l.saleLineId, pid]);
+          var left = units; // units back on the shelf
+          for (final g in gave) {
+            if (left == 0) break;
+            final room = (g['out_qty'] as int) - (g['back_qty'] as int);
+            if (room <= 0) continue;
+            final put = room < left ? room : left;
+            final mid = newId();
+            db.execute(
+              'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, line_id, user_id, note) '
+              "VALUES (?, ?, ?, ?, ?, ?, 'sale_return', 'return', ?, ?, ?, ?)",
+              [mid, at, day, g['batch_id'], pid, put, id, l.saleLineId, session.userId, number],
+            );
+            movementJson.add({'id': mid, 'batchId': g['batch_id'], 'productId': pid, 'qty': put, 'lineId': l.saleLineId});
+            left -= put;
+          }
+          if (left != 0) throw ReturnRefused('The stock records for $pname do not add up, so nothing was changed');
         }
-        if (left != 0) throw ReturnRefused('The stock records for ${l.name} do not add up, so nothing was changed');
       }
       if (f.insurerOff + f.creditCancelled + f.moneyBack != f.amount) {
         throw ReturnRefused('The money on this return does not add up, so nothing was changed');
