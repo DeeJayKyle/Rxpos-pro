@@ -39,6 +39,7 @@ import 'stock/reorder_page.dart';
 import 'stock/shelves_page.dart';
 import 'stock/supplier_returns_page.dart';
 import 'stock/suppliers.dart';
+import 'stock/transfers_page.dart';
 import 'sign_in.dart';
 import 'theme.dart';
 import 'till/till_page.dart';
@@ -192,6 +193,7 @@ class _ShellState extends ConsumerState<Shell> {
         'stock.import' => const ImportPage(),
         'stock.names' => const NamesPage(),
         'stock.shelves' => const ShelvesPage(),
+        'stock.transfers' => const TransfersPage(),
         'stock.expiry' => const ExpiryPage(),
         'money.expenses' => const ExpensesPage(),
         'money.suppliers' => const SuppliersPage(),

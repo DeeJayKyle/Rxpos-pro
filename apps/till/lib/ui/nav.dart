@@ -61,6 +61,8 @@ const sections = <NavSection>[
     NavPage('stock.labels', 'Shelf labels', needs: 'stock_view', built: true, optional: true,
         about: 'Price and barcode labels for shelves and packs, on a label printer or A4 sheets.'),
     NavPage('stock.expiry', 'Expiry and adjustments', needs: 'stock_view', built: true),
+    NavPage('stock.transfers', 'Transfers between branches', needs: 'receive', built: true, optional: true,
+        about: 'Send stock to the pharmacy\'s other branches and receive what they send. Needs the shared cloud.'),
     NavPage('stock.shelves', 'Shelves', needs: 'stock_view', built: true, optional: true,
         about: 'A map of the shelves drawn from the codes on the medicines, and putting medicines on a shelf in bulk.'),
     NavPage('stock.names', 'Tidy names', needs: 'stock_edit', built: true, optional: true,
