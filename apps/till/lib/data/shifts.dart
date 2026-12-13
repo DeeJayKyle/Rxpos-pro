@@ -197,7 +197,7 @@ class Shifts {
     };
     final refunds = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS t FROM sale_return WHERE shift_id = ?',
         [shiftId]).first;
-    final cashBack = db.select("SELECT COALESCE(SUM(p.amount), 0) AS a FROM refund_payment p JOIN sale_return r ON r.id = p.return_id "
+    final cashBack = db.select('SELECT COALESCE(SUM(p.amount), 0) AS a FROM refund_payment p JOIN sale_return r ON r.id = p.return_id '
         "WHERE r.shift_id = ? AND p.method = 'cash'", [shiftId]).first['a']! as int;
     int moved(String kind) => db.select('SELECT COALESCE(SUM(amount), 0) AS a FROM cash_movement WHERE shift_id = ? AND kind = ?',
         [shiftId, kind]).first['a']! as int;
@@ -356,7 +356,7 @@ class DayClose {
         r['method']! as String: r['a']! as int,
     };
     final returns = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS t FROM sale_return WHERE day = ?', [day]).first;
-    final cashBack = db.select("SELECT COALESCE(SUM(p.amount), 0) AS a FROM refund_payment p JOIN sale_return r ON r.id = p.return_id "
+    final cashBack = db.select('SELECT COALESCE(SUM(p.amount), 0) AS a FROM refund_payment p JOIN sale_return r ON r.id = p.return_id '
         "WHERE r.day = ? AND p.method = 'cash'", [day]).first['a']! as int;
     int moved(String kind) =>
         db.select('SELECT COALESCE(SUM(amount), 0) AS a FROM cash_movement WHERE day = ? AND kind = ?', [day, kind]).first['a']! as int;

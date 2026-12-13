@@ -162,7 +162,7 @@ void main() {
     container.read(pageProvider.notifier).open('sell.till');
     container.read(cartProvider.notifier).set(const Cart().add(hit('Amoxicillin 500 mg'), 3).add(hit('Paracetamol 500 mg'), 2));
     await _settle(tester);
-    await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+    await tester.tap(find.text('Quote')); // the F10 key on the bar under the till
     await _settle(tester);
     expect(find.text('Save as a quotation?'), findsOneWidget);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/14-save-quote.png'));

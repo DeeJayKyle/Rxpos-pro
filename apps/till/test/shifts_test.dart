@@ -90,7 +90,7 @@ void main() {
     expect(() => shifts.cash(cashier, paidIn: true, amount: 5, reason: 'Float top-up', now: at(62)), throwsA(isA<ShiftRefused>()));
     // A sale saved against the closed shift is refused by the database itself.
     expect(() => db.execute(
-        "INSERT INTO sale (id, number, at, day, branch_id, user_id, price_list, subtotal, discount, vat, total, shift_id) "
+        'INSERT INTO sale (id, number, at, day, branch_id, user_id, price_list, subtotal, discount, vat, total, shift_id) '
         "VALUES (?, 'X1', 0, ?, (SELECT id FROM branch), ?, 'retail', 0, 0, 0, 0, ?)",
         [newId(), today, cashier.userId, s.id]), throwsA(anything));
     // With the shift closed, sales carry no shift.

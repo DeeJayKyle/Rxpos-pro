@@ -49,7 +49,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Start your shift, Amina'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, '20,000');
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     expect(db.select('SELECT opening_float FROM shift').single['opening_float'], 20000);
