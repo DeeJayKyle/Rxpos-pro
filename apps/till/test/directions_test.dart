@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/core/clock.dart';
 import 'package:rxpos_pro/core/directions.dart';
 import 'package:rxpos_pro/core/money.dart';
-import 'package:rxpos_pro/data/backoffice.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/drug_info.dart';
