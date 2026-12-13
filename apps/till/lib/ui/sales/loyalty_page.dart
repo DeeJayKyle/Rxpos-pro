@@ -274,13 +274,13 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
             Expanded(
               child: RowList<VoucherRow>(
                 cols: const [
-                  Col('Code', width: 130),
-                  Col('Worth', width: 100, right: true),
-                  Col('Valid until', width: 130),
+                  Col('Code', width: 112),
+                  Col('Worth', width: 88, right: true),
+                  Col('Valid until', width: 108),
                   Col('Client', flex: 2),
-                  Col('Status', width: 150),
+                  Col('Status', width: 124),
                   Col('Note', flex: 2),
-                  Col('', width: 96),
+                  Col('', width: 90),
                 ],
                 rows: vouchers,
                 empty: _only == VoucherState.active ? 'No vouchers can be used now. Issue some with the button above.' : 'No vouchers here',

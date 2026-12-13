@@ -182,7 +182,7 @@ class MedicineImport {
       'Amoxicillin 250 mg/5 ml,amoxicillin,Suspension,250 mg/5 ml,bottle,,4500,6500,5500,5,B2,Antibiotics,12,AX19,2027-06-30\n';
 
   static int? _amount(String s) {
-    final t = s.replaceAll(RegExp(r'(?i)ugx|ush|shs|/=|\s|,'), '');
+    final t = s.replaceAll(RegExp(r'ugx|ush|shs|/=|\s|,', caseSensitive: false), '');
     if (t.isEmpty) return null;
     final v = double.tryParse(t);
     return v == null || v < 0 ? -1 : v.round();

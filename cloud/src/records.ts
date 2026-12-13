@@ -2,7 +2,7 @@
 // carries no schema library.
 
 export const ENTITIES = [
-  'sale', 'sale_void', 'return', 'quote', 'shift', 'cash_movement', 'day_close', 'day_reopen', 'purchase', 'purchase_order', 'supplier_payment', 'supplier_return', 'missed_sale', 'stock_adjust', 'product_merge',
+  'sale', 'sale_void', 'return', 'quote', 'shift', 'cash_movement', 'day_close', 'day_reopen', 'purchase', 'purchase_correction', 'purchase_order', 'supplier_payment', 'supplier_return', 'missed_sale', 'stock_adjust', 'product_merge',
   'stock_count', 'expense', 'customer_payment', 'insurer_payment', 'prescription', 'product', 'customer', 'supplier', 'insurer', 'user', 'setting', 'voucher',
 ] as const;
 export type Entity = (typeof ENTITIES)[number];

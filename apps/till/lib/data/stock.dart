@@ -484,6 +484,7 @@ class Purchasing {
 
   static const _owed = '''
     (SELECT COALESCE(SUM(total - paid), 0) FROM purchase WHERE supplier_id = s.id)
+    + (SELECT COALESCE(SUM(total_change), 0) FROM purchase_correction WHERE supplier_id = s.id)
     - (SELECT COALESCE(SUM(amount), 0) FROM supplier_payment WHERE supplier_id = s.id)
     - (SELECT COALESCE(SUM(total), 0) FROM supplier_return WHERE supplier_id = s.id AND settled = 'credit')''';
 

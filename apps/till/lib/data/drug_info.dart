@@ -153,7 +153,10 @@ class DrugInfo {
   Future<DrugInfoResult> look(List<String> terms, {required DateTime now, bool refresh = false}) {
     if (terms.isEmpty) return Future.value(const DrugInfoResult(DrugInfoState.notFound));
     final key = terms.join('|');
-    return _running[key] ??= _look(terms, now, refresh).whenComplete(() => _running.remove(key));
+    // The block body matters: returning the removed future from whenComplete would make the lookup wait on itself.
+    return _running[key] ??= _look(terms, now, refresh).whenComplete(() {
+      _running.remove(key);
+    });
   }
 
   Future<DrugInfoResult> _look(List<String> terms, DateTime now, bool refresh) async {

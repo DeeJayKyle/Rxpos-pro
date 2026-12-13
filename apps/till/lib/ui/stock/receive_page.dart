@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import 'delivery_detail.dart';
 import 'suppliers.dart';
 
 /// Turns what was typed as an expiry into YYYY-MM-DD. Takes 2028-06-30, 30/06/2028, 06/2028 or 6/28 (the end of
@@ -85,7 +86,7 @@ class ReceivePage extends ConsumerStatefulWidget {
 }
 
 class _ReceivePageState extends ConsumerState<ReceivePage> {
-  bool _past = false;
+  int _tab = 0; // new delivery, past deliveries, supplier prices
   String? _supplier;
   final _invoice = TextEditingController();
   final _date = TextEditingController();
@@ -241,14 +242,20 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final total = _lines.fold(0, (a, l) => a + l.money);
     return PageFrame(
       title: 'Receive a delivery',
-      trailing: SegmentedButton<bool>(
-        segments: const [ButtonSegment(value: false, label: Text('New delivery')), ButtonSegment(value: true, label: Text('Past deliveries'))],
-        selected: {_past},
+      trailing: SegmentedButton<int>(
+        segments: const [
+          ButtonSegment(value: 0, label: Text('New delivery')),
+          ButtonSegment(value: 1, label: Text('Past deliveries')),
+          ButtonSegment(value: 2, label: Text('Supplier prices')),
+        ],
+        selected: {_tab},
         showSelectedIcon: false,
-        onSelectionChanged: (s) => setState(() => _past = s.first),
+        onSelectionChanged: (s) => setState(() => _tab = s.first),
       ),
-      child: _past
+      child: _tab == 1
           ? const DeliveriesList()
+          : _tab == 2
+          ? const SupplierPricesView()
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
                 SizedBox(
@@ -575,6 +582,7 @@ class _DeliveriesListState extends ConsumerState<DeliveriesList> {
                 rows: rows,
                 rowHeight: 44,
                 empty: 'No deliveries from them yet',
+                onTap: (d) => showDelivery(context, d.id),
                 cells: (d) => [cellText(d.number, style: strongCell), cellText(date.format(d.at)), cellText(shillings(d.total), right: true)],
               )
             : RowList<PurchaseRow>(
@@ -589,6 +597,7 @@ class _DeliveriesListState extends ConsumerState<DeliveriesList> {
                 ],
                 rows: rows,
                 empty: 'No deliveries yet',
+                onTap: (d) => showDelivery(context, d.id),
                 cells: (d) => [
                   cellText(d.number, style: strongCell),
                   cellText(date.format(d.at)),

@@ -68,11 +68,13 @@ class Directions {
       );
 
   @override
-  bool operator ==(Object other) =>
-      other is Directions && other.toJson().toString() == toJson().toString();
+  bool operator ==(Object other) => other is Directions && other._key == _key;
 
   @override
-  int get hashCode => toJson().toString().hashCode;
+  int get hashCode => _key.hashCode;
+
+  /// The same directions whatever order the warnings were ticked in.
+  String get _key => '${dose.trim()}|${often.trim()}|$days|${patient.trim()}|${([...warnings]..sort()).join(';')}|${note.trim()}';
 }
 
 /// The warnings a label can carry: a key that is stored, and the words that print.
