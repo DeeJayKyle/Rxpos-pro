@@ -245,7 +245,7 @@ class _LoyaltyStrip extends StatelessWidget {
       shape: const StadiumBorder(),
       side: const BorderSide(color: Palette.line),
       minimumSize: const Size(0, 34),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       textStyle: const TextStyle(fontSize: 14),
     );
     return Padding(
@@ -261,7 +261,10 @@ class _LoyaltyStrip extends StatelessWidget {
           ),
         ),
         if (info.canUse > 0 && cart.pointsUsed == 0) ...[
-          OutlinedButton(onPressed: onUse, style: small, child: Text('Use ${shillings(info.canUse)} points (− ${shillings(info.useWorth)})')),
+          Tooltip(
+            message: 'Use ${shillings(info.canUse)} points: UGX ${shillings(info.useWorth)} off',
+            child: OutlinedButton(onPressed: onUse, style: small, child: Text('− ${shillings(info.useWorth)}')),
+          ),
           const SizedBox(width: 6),
         ],
         if (info.vouchers && cart.voucher == null) OutlinedButton(onPressed: onVoucher, style: small, child: const Text('Voucher')),
