@@ -206,6 +206,7 @@ class Medicines {
     }
     where.add(filter == 'inactive' ? 'p.active = 0' : 'p.active = 1');
     where.add('p.is_kit = 0'); // kits have their own page
+    where.add('p.merged_into IS NULL'); // merged into another medicine: only its history remains
     final having = switch (filter) {
       'low' => ' HAVING COALESCE(SUM(b.qty), 0) <= p.reorder_level',
       'out' => ' HAVING COALESCE(SUM(b.qty), 0) <= 0',
@@ -240,6 +241,10 @@ class Medicines {
     if (!session.can('stock_edit')) throw StockRefused('Your role may not change medicines');
     final name = p.name.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (name.length < 2) throw StockRefused('Give the medicine a name');
+    if (p.id != null) {
+      final m = db.select('SELECT k.name FROM product p JOIN product k ON k.id = p.merged_into WHERE p.id = ?', [p.id]);
+      if (m.isNotEmpty) throw StockRefused('This medicine was merged into ${m.first['name']}. Change that one instead');
+    }
     if (name.length > 120) throw StockRefused('Keep the name to 120 characters');
     if (p.retailPrice < 0 || (p.wholesalePrice ?? 0) < 0) throw StockRefused('Prices cannot be less than zero');
     if (p.wholesalePrice != null && p.wholesalePrice! > p.retailPrice) throw StockRefused('The wholesale price cannot be more than the retail price');
