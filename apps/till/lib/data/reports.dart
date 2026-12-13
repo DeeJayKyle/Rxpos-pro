@@ -48,6 +48,17 @@ class ItemLine {
   double get marginPct => net == 0 ? 0 : profit * 100 / net;
 }
 
+/// One calendar month: its sales, what they made, and what went out on expenses and deliveries.
+class MonthLine {
+  const MonthLine(this.month, this.sales, this.net, this.profit, this.expenses, this.purchases);
+  final String month; // YYYY-MM
+  final int sales;
+  final int net; // without VAT, after returns
+  final int profit; // net less the cost of the batches sold
+  final int expenses;
+  final int purchases;
+}
+
 class PersonLine {
   const PersonLine(this.name, this.sales, this.net, this.discounts);
   final String name;
@@ -103,6 +114,36 @@ class Reports {
     return [
       for (final r in rows) DayLine(r['day']! as String, r['n']! as int, r['net']! as int, (r['net']! as int) - (r['cost']! as int)),
     ];
+  }
+
+  /// Every month from [from] to [to] (both YYYY-MM), oldest first, with nothing left out: a quiet month shows zeros.
+  List<MonthLine> byMonth({required String from, required String to}) {
+    final first = '$from-01', last = '$to-31';
+    final days = byDay(from: first, to: last);
+    Map<String, int> sumBy(String table) => {
+          for (final r in db.select('SELECT substr(day, 1, 7) AS m, SUM(total) AS v FROM (SELECT day, ${table == 'expense' ? 'amount' : 'total'} AS total '
+              'FROM $table WHERE day >= ? AND day <= ?) GROUP BY m', [first, last]))
+            r['m']! as String: r['v']! as int,
+        };
+    final spent = sumBy('expense');
+    final bought = sumBy('purchase');
+    final out = <MonthLine>[];
+    var y = int.parse(from.substring(0, 4)), m = int.parse(from.substring(5, 7));
+    while (true) {
+      final key = '$y-${m.toString().padLeft(2, '0')}';
+      if (key.compareTo(to) > 0) break;
+      final inMonth = days.where((d) => d.day.startsWith(key));
+      out.add(MonthLine(
+        key,
+        inMonth.fold(0, (a, d) => a + d.sales),
+        inMonth.fold(0, (a, d) => a + d.net),
+        inMonth.fold(0, (a, d) => a + d.profit),
+        spent[key] ?? 0,
+        bought[key] ?? 0,
+      ));
+      if (++m > 12) (y, m) = (y + 1, 1);
+    }
+    return out;
   }
 
   /// Medicines by what they brought in, after returns, with the cost of the batches they left.

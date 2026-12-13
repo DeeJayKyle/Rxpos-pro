@@ -69,6 +69,15 @@ void main() {
     for (final (from, to) in [('2026-12-11', '2026-12-11'), ('2026-12-12', '2026-12-13'), ('2026-12-11', '2026-12-13'), ('2026-12-01', '2026-12-31')]) {
       addsUp(r, from, to);
     }
+    // Months: every month in the range appears, quiet ones as zeros, and December holds what the days hold.
+    final months = r.byMonth(from: '2026-10', to: '2027-01');
+    expect([for (final m in months) m.month], ['2026-10', '2026-11', '2026-12', '2027-01']);
+    final dec = r.totals(from: '2026-12-01', to: '2026-12-31');
+    expect(months[2].sales, dec.sales);
+    expect(months[2].net, dec.netWithoutVat);
+    expect(months[2].profit, dec.profit);
+    expect(months[2].purchases, db.select("SELECT COALESCE(SUM(total), 0) AS v FROM purchase WHERE day LIKE '2026-12%'").first['v']);
+    expect(months[0].sales + months[1].sales + months[3].sales, 0);
     // One day alone shows only that day.
     expect(r.totals(from: '2026-12-12', to: '2026-12-12').sales, 1);
     expect(r.totals(from: '2026-12-13', to: '2026-12-13').returnsValue, 1000);

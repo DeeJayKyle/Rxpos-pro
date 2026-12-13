@@ -114,6 +114,14 @@ Herbert asked that everything else be finished and polished before the cloud con
   and headers that overflowed on Shelf labels, Banks (Moves) and Statements (Cash flow).
 - Unexpected problems now show a plain sentence at the bottom of the screen (`widgets/problem_note.dart`), e.g. "the
   file is open in another program, such as Excel".
+- Dashboard rebuilt after the layout of Herbert's current RxPOS dashboard, in the look's colours: four solid tiles
+  (today's sales in the main colour, today's expenses in the secondary, expiring soon in red, low stock in the accent),
+  each opening its page; medicines on record and stock worth; sales by month beside a sales, expenses, deliveries and
+  gross profit chart for the year; daily sales for 30 days beside the top 10 medicines; then "Needs attention".
+  `Reports.byMonth` feeds it (tested in `reports_test.dart`); `dashboard_test.dart` draws it with a year of sales.
+- The main button (Pay, Complete sale) is solid in the look's colour. Lists too narrow for their columns (a detail
+  panel open beside them) now scroll sideways instead of overflowing: the walk now also taps rows, cards and the
+  till's own buttons (325 presses, no problems).
 
 ## Still to do
 

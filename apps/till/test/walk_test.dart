@@ -64,6 +64,23 @@ bool _enabled(Widget w) => switch (w) {
       _ => false,
     };
 
+/// Tap targets that are not Material buttons: table rows, the till's own buttons, chips and cards. The ink inside a
+/// Material button is left out, since the button itself is pressed already.
+bool _tappable(Element e) {
+  final w = e.widget;
+  if (w is! InkWell || (w.onTap == null && w.onDoubleTap == null)) return false;
+  var inButton = false;
+  e.visitAncestorElements((a) {
+    final aw = a.widget;
+    if (aw is ButtonStyleButton || aw is IconButton || aw is PopupMenuButton || aw is PopupMenuItem) {
+      inButton = true;
+      return false;
+    }
+    return aw is! KeyedSubtree;
+  });
+  return !inButton;
+}
+
 void main() {
   autoUpdateGoldenFiles = true;
 
@@ -144,11 +161,14 @@ void main() {
       await _settle(tester);
     }
 
-    List<Element> buttons(String page) => find
-        .descendant(of: find.byKey(ValueKey(page)), matching: find.byWidgetPredicate(_enabled))
-        .evaluate()
-        .where((e) => e.renderObject is RenderBox && (e.renderObject! as RenderBox).hasSize)
-        .toList();
+    // Buttons first, then other tap targets; at most 40 of those a page, so long lists do not make the walk crawl.
+    List<Element> buttons(String page) {
+      bool shown(Element e) => e.renderObject is RenderBox && (e.renderObject! as RenderBox).hasSize;
+      final pageFinder = find.byKey(ValueKey(page));
+      final real = find.descendant(of: pageFinder, matching: find.byWidgetPredicate(_enabled)).evaluate().where(shown);
+      final other = find.descendant(of: pageFinder, matching: find.byElementPredicate(_tappable)).evaluate().where(shown);
+      return [...real, ...other.take(40)];
+    }
 
     for (final p in [for (final s in sections) ...s.pages]) {
       await open(p.id);
@@ -190,7 +210,7 @@ void main() {
       ..createSync(recursive: true)
       ..writeAsStringSync('${pressed.join('\n')}\n\nProblems:\n${problems.join('\n')}\n');
     // ignore: avoid_print
-    print('Pressed ${pressed.length} buttons on ${sections.expand((s) => s.pages).length} pages; ${problems.length} problems');
+    print('Pressed ${pressed.length} buttons and tap targets on ${sections.expand((s) => s.pages).length} pages; ${problems.length} problems');
     expect(problems, isEmpty, reason: problems.join('\n'));
   }, timeout: const Timeout(Duration(minutes: 20)));
 }

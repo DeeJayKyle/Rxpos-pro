@@ -200,6 +200,12 @@ abstract final class Palette {
   static Color get hero => _now.hero;
   static Color get onHero => _now.onHero;
   static Color get onAccent => _now.onAccent;
+
+  /// The look's three core colours: main, secondary and accent.
+  static List<Color> get core => _now.swatches;
+
+  /// Text that reads on a solid [fill]: white, or near-black.
+  static Color inkOn(Color fill) => contrast(Colors.white, fill) >= 4.5 ? Colors.white : const Color(0xFF0B1220);
 }
 
 /// Paper is always white with black ink, whatever the look: receipts, labels and statements shown on screen.
@@ -241,6 +247,9 @@ ThemeData buildTheme([Look? look]) {
 abstract final class Motion {
   static const fast = Duration(milliseconds: 120);
   static const normal = Duration(milliseconds: 180);
+
+  /// Charts growing into place: once, when a page opens.
+  static const slow = Duration(milliseconds: 420);
   static const curve = Curves.easeOutCubic;
 
   /// [d], or no motion at all when Windows is set not to show animations (Accessibility, Visual effects).

@@ -42,10 +42,12 @@ class TillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final on = onPressed != null;
     final strong = primary || selected;
+    // A ready main action (Pay, Complete sale) is a solid button in the look's accent.
+    final solid = primary && on;
     return SizedBox(
       height: height,
       child: Material(
-        color: strong ? Palette.accentSoft : Palette.page,
+        color: solid ? Palette.accent : (strong ? Palette.accentSoft : Palette.page),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(color: strong ? Palette.accent : Palette.line, width: primary ? 2 : (selected ? 1.5 : 1)),
@@ -59,7 +61,7 @@ class TillButton extends StatelessWidget {
               style: TextStyle(
                 fontSize: fontSize,
                 fontWeight: primary || selected ? FontWeight.w600 : FontWeight.w400,
-                color: on ? Palette.ink : Palette.faint,
+                color: solid ? Palette.onAccent : (on ? Palette.ink : Palette.faint),
               ),
             ),
           ),

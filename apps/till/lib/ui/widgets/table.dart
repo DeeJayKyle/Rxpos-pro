@@ -51,8 +51,21 @@ class RowList<T> extends StatelessWidget {
   final double rowHeight;
   final Widget? footer;
 
+  /// The narrowest the list can be: its fixed columns, 90 px for each shared one, and the gaps.
+  double get _least => 12 + cols.fold<double>(0, (sum, c) => sum + (c.width ?? 90));
+
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final list = _list();
+        // A list squeezed narrower than its columns (a detail panel open beside it, a small screen) scrolls sideways
+        // rather than cutting its columns off.
+        if (!box.hasBoundedWidth || box.maxWidth >= _least) return list;
+        return Scrollbar(
+          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SizedBox(width: _least, child: list)),
+        );
+      });
+
+  Widget _list() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),

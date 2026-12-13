@@ -14,6 +14,7 @@ import '../nav.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
+import '../widgets/charts.dart';
 import '../widgets/table.dart';
 
 String _ugx(int v) => v < 0 ? '-${shillings(-v)}' : shillings(v);
@@ -57,10 +58,9 @@ class Bars extends StatelessWidget {
 }
 
 class _Box extends StatelessWidget {
-  const _Box({required this.title, required this.child, this.action});
+  const _Box({required this.title, required this.child});
   final String title;
   final Widget child;
-  final Widget? action;
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
@@ -68,7 +68,6 @@ class _Box extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-            ?action,
           ]),
           const SizedBox(height: 10),
           child,
@@ -76,7 +75,94 @@ class _Box extends StatelessWidget {
       );
 }
 
-/// Reports > Dashboard: today at a glance, and what needs attention.
+/// A solid tile at the top of the dashboard: a big figure, what it is, and "More info" to open the page behind it.
+class _Tile extends StatelessWidget {
+  const _Tile({required this.value, required this.label, required this.fill, required this.icon, this.onTap});
+  final String value;
+  final String label;
+  final Color fill;
+  final IconData icon;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final ink = Palette.inkOn(fill);
+    final band = Color.alphaBlend(Colors.black.withValues(alpha: 0.12), fill);
+    return Material(
+      color: fill,
+      elevation: 1.5,
+      shadowColor: Colors.black26,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: contrast(fill, Palette.page) < 1.6 ? Palette.line : fill)),
+      child: InkWell(
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(value, maxLines: 1, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: ink)),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: ink)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Icon(icon, size: 30, color: ink.withValues(alpha: 0.35)),
+            ]),
+          ),
+          Container(
+            color: band,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+            child: Row(children: [
+              Text('More info', style: TextStyle(fontSize: 14.5, color: ink)),
+              const SizedBox(width: 6),
+              Icon(Icons.arrow_circle_right, size: 18, color: ink),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A white card with a title bar, as on the dashboard.
+class _Card extends StatelessWidget {
+  const _Card({required this.title, required this.child, this.action, this.height});
+  final String title;
+  final Widget child;
+  final Widget? action;
+  final double? height;
+  @override
+  Widget build(BuildContext context) => Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: Palette.rail,
+          border: Border.all(color: Palette.line),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+            child: Row(children: [
+              Expanded(child: Text(title, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w500))),
+              ?action,
+            ]),
+          ),
+          if (height == null)
+            Padding(padding: const EdgeInsets.all(16), child: child)
+          else
+            Expanded(child: Padding(padding: const EdgeInsets.all(16), child: child)),
+        ]),
+      );
+}
+
+/// Reports > Dashboard: today in four tiles, the year month by month, the last 30 days, the best sellers, and what
+/// needs attention.
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
 
@@ -89,92 +175,200 @@ class DashboardPage extends ConsumerWidget {
     final today = dayOf(now);
     final reports = Reports(db);
     final t = reports.totals(from: today, to: today);
-    final y = dayOf(now.subtract(const Duration(days: 1)));
-    final yt = reports.totals(from: y, to: y);
-    final from14 = dayOf(now.subtract(const Duration(days: 13)));
-    final days = {for (final d in reports.byDay(from: from14, to: today)) d.day: d};
-    final series = [for (var i = 13; i >= 0; i--) dayOf(now.subtract(Duration(days: i)))];
-    final top = reports.byItem(from: dayOf(now.subtract(const Duration(days: 6))), to: today, limit: 6);
+    final spentToday = Expenses(db).list(from: today, to: today).fold(0, (a, e) => a + e.amount);
+    final from30 = dayOf(now.subtract(const Duration(days: 29)));
+    final days = {for (final d in reports.byDay(from: from30, to: today)) d.day: d.net};
+    final series = [for (var i = 29; i >= 0; i--) dayOf(now.subtract(Duration(days: i)))];
+    final monthKey = DateFormat('yyyy-MM');
+    final months = reports.byMonth(from: monthKey.format(DateTime(now.year, now.month - 11)), to: monthKey.format(now));
+    final top = reports.byItem(from: from30, to: today, limit: 10);
     final meds = Medicines(db);
     final low = meds.list(filter: 'low').length;
     final out = meds.list(filter: 'out').length;
+    final onRecord = db.select('SELECT COUNT(*) AS n FROM product WHERE active = 1').first['n']! as int;
+    final (worth, _, inStock) = meds.stockValue();
     final expiring = StockControl(db).expiring(dayOf(DateTime(now.year, now.month + 3, now.day)));
     final expired = expiring.where((e) => e.expiry.compareTo(today) < 0).length;
     final owedIn = Customers(db).totalOwed();
-    final owedOut = Purchasing(db).suppliers().fold(0, (a, s) => a + s.owed);
     final waitingRx = Prescriptions(db).missing().length;
+    final core = Palette.core;
     void open(String page) {
       if (mayOpen(session, page)) ref.read(pageProvider.notifier).open(page);
     }
 
+    VoidCallback? link(String page) => mayOpen(session, page) ? () => open(page) : null;
+
     Widget warn(String text, int n, String page, {Color? colour}) => InkWell(
-          onTap: () => open(page),
+          onTap: link(page),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 7),
             child: Row(children: [
               Container(width: 8, height: 8, decoration: BoxDecoration(color: n == 0 ? Palette.good : colour ?? Palette.amber, shape: BoxShape.circle)),
               const SizedBox(width: 10),
-              Expanded(child: Text(text, style: const TextStyle(fontSize: 15.5))),
+              Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5))),
               Text('$n', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
               Icon(Icons.chevron_right, color: Palette.faint),
             ]),
           ),
         );
 
-    return PageFrame(
-      title: 'Dashboard',
-      trailing: Text(DateFormat('EEEE d MMMM').format(now), style: TextStyle(fontSize: 16, color: Palette.quiet)),
-      child: ListView(children: [
-        FigureRow([
-          Figure('Sales today', 'UGX ${shillings(t.net)}', note: '${counted(t.sales, 'sale')} · yesterday ${shillings(yt.net)}', hero: true),
-          Figure('Profit today', 'UGX ${_ugx(t.profit)}', note: t.netWithoutVat == 0 ? 'no sales yet' : '${t.marginPct.toStringAsFixed(0)}% margin'),
-          Figure('Average sale', 'UGX ${shillings(t.average)}', note: t.returns == 0 ? 'no returns' : counted(t.returns, 'return')),
-          Figure('Customers owe', 'UGX ${shillings(owedIn)}', note: 'owed to suppliers ${shillings(owedOut)}'),
-        ]),
-        const SizedBox(height: 16),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            flex: 3,
-            child: _Box(
-              title: 'Sales, last 14 days',
-              child: Bars(
-                values: [for (final d in series) days[d]?.net ?? 0],
-                labels: [for (final d in series) DateFormat('d').format(DateTime.parse(d))],
+    Widget pair(Widget a, Widget b) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: a),
+          const SizedBox(width: 16),
+          Expanded(child: b),
+        ]);
+
+    Widget total(String label, String value, Color colour, String page) => Material(
+          color: Palette.rail,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: Palette.line)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: link(page),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: '$label  '),
+                  TextSpan(text: value, style: TextStyle(color: colour, fontWeight: FontWeight.w600)),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16.5),
               ),
             ),
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            flex: 2,
-            child: _Box(
-              title: 'Needs attention',
+        );
+
+    final head = Palette.menu;
+    final headInk = Palette.menuInk;
+    final monthTable = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        decoration: BoxDecoration(color: head, borderRadius: const BorderRadius.vertical(top: Radius.circular(6))),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        child: Row(children: [
+          for (final (label, flex, right) in [('Month', 3, false), ('Sales', 2, true), ('Total', 4, true)])
+            Expanded(
+              flex: flex,
+              child: Text(label, textAlign: right ? TextAlign.right : TextAlign.left,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: headInk)),
+            ),
+        ]),
+      ),
+      Expanded(
+        child: ListView(children: [
+          for (final (i, m) in months.reversed.indexed)
+            Container(
+              color: i.isEven ? Palette.accentWash : null,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              child: Row(children: [
+                Expanded(flex: 3, child: cellText(DateFormat('MMMM yyyy').format(DateTime.parse('${m.month}-01')))),
+                Expanded(flex: 2, child: cellText('${m.sales}', right: true)),
+                Expanded(flex: 4, child: cellText('UGX ${_ugx(m.net)}', right: true, style: strongCell)),
+              ]),
+            ),
+        ]),
+      ),
+    ]);
+
+    return PageFrame(
+      title: 'Dashboard',
+      trailing: Text(DateFormat('EEEE d MMMM').format(now), style: TextStyle(fontSize: 16, color: Palette.quiet)),
+      child: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
+        Row(children: [
+          for (final (i, tile) in [
+            _Tile(value: 'UGX ${shillings(t.net)}', label: t.sales == 0 ? "Today's sales" : "Today's sales (${t.sales})", fill: core[0],
+                icon: Icons.point_of_sale, onTap: link('reports.sales')),
+            _Tile(value: 'UGX ${shillings(spentToday)}', label: "Today's expenses", fill: core[1],
+                icon: Icons.receipt_long, onTap: link('money.expenses')),
+            _Tile(value: '${expiring.length}', label: 'Expiring soon',
+                fill: Palette.bad, icon: Icons.event_busy, onTap: link('stock.expiry')),
+            _Tile(value: '${low + out}', label: out == 0 ? 'Low on stock' : 'Low or out of stock', fill: core[2],
+                icon: Icons.inventory_2, onTap: link('stock.reorder')),
+          ].indexed) ...[
+            if (i > 0) const SizedBox(width: 16),
+            Expanded(child: tile),
+          ],
+        ]),
+        const SizedBox(height: 16),
+        pair(
+          total('Medicines on record', '$onRecord', Palette.good, 'stock.medicines'),
+          total('Stock worth at cost', 'UGX ${shillings(worth)}', Palette.accent, 'reports.stock'),
+        ),
+        const SizedBox(height: 16),
+        pair(
+          _Card(title: 'Sales by month', height: 356, child: monthTable),
+          _Card(
+            title: 'Sales against expenses',
+            height: 356,
+            child: LineChart(
+              height: 238,
+              labels: [for (final m in months) DateFormat('MMM').format(DateTime.parse('${m.month}-01'))],
+              series: [
+                ChartSeries('Sales', Palette.accent, [for (final m in months) m.net]),
+                ChartSeries('Expenses', Palette.bad, [for (final m in months) m.expenses]),
+                ChartSeries('Deliveries', core[2], [for (final m in months) m.purchases]),
+                ChartSeries('Gross profit', Palette.now.dark ? Palette.ink : Palette.good, [for (final m in months) m.profit], dashed: true),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        pair(
+          _Card(
+            title: 'Daily sales, last 30 days',
+            height: 356,
+            child: LineChart(
+              height: 238,
+              labels: [for (final d in series) DateFormat('d MMM').format(DateTime.parse(d))],
+              series: [ChartSeries('Sales, UGX', core[1], [for (final d in series) days[d] ?? 0], fill: true)],
+            ),
+          ),
+          _Card(
+            title: 'Top 10 medicines, last 30 days',
+            height: 356,
+            action: TextButton(onPressed: link('reports.sales'), child: const Text('Sales and profit')),
+            child: top.isEmpty
+                ? Center(child: Text('No sales in the last 30 days', style: quietCell))
+                : SingleChildScrollView(
+                    child: SideBars(rows: [for (final i in top) (i.name, i.net)], colour: core[1], lead: core[2]),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _Card(
+          title: 'Needs attention',
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
               child: Column(children: [
                 warn('Out of stock', out, 'stock.medicines', colour: Palette.bad),
                 warn('Low, at or under the reorder level', low, 'stock.reorder'),
                 warn('Expired, still on the shelf', expired, 'stock.expiry', colour: Palette.bad),
-                warn('Expiring within 3 months', expiring.length - expired, 'stock.expiry'),
-                warn('Sales waiting for a prescription', waitingRx, 'sales.prescriptions'),
               ]),
             ),
-          ),
-        ]),
-        const SizedBox(height: 16),
-        _Box(
-          title: 'Best sellers, last 7 days',
-          action: TextButton(onPressed: () => open('reports.sales'), child: const Text('Sales and profit')),
-          child: top.isEmpty
-              ? Text('No sales in the last 7 days', style: quietCell)
-              : Column(children: [
-                  for (final i in top)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Row(children: [
-                        Expanded(child: cellText(i.name)),
-                        SizedBox(width: 120, child: cellText('${i.qty} ${i.unit}', right: true, style: quietCell)),
-                        SizedBox(width: 130, child: cellText('UGX ${shillings(i.net)}', right: true, style: strongCell)),
-                      ]),
-                    ),
-                ]),
+            const SizedBox(width: 32),
+            Expanded(
+              child: Column(children: [
+                warn('Expiring within 3 months', expiring.length - expired, 'stock.expiry'),
+                warn('Sales waiting for a prescription', waitingRx, 'sales.prescriptions'),
+                InkWell(
+                  onTap: link('sales.customers'),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(children: [
+                      const SizedBox(width: 18),
+                      const Expanded(child: Text('Customers owe', style: TextStyle(fontSize: 15.5))),
+                      Text('UGX ${shillings(owedIn)}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+                      Icon(Icons.chevron_right, color: Palette.faint),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text('$inStock of $onRecord medicines in stock', style: quietCell),
         ),
       ]),
     );
