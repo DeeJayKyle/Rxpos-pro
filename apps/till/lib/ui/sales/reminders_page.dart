@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/dispose_later.dart';
 
 /// Opens an outside address (WhatsApp, Google Calendar) in its own app; tests replace it.
 final linkOpenerProvider = Provider<Future<bool> Function(Uri)>((ref) => (uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
@@ -89,8 +90,8 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
         ),
       ),
     );
-    refill.dispose();
-    debt.dispose();
+    disposeLater(refill.dispose);
+    disposeLater(debt.dispose);
   }
 
   @override

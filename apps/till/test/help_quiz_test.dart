@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:rxpos_pro/data/help.dart';
 import 'package:rxpos_pro/data/quiz.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
+import 'package:rxpos_pro/ui/widgets/problem_note.dart';
 
 // Get help (questions, support details, problem reports) and the drug quiz.
 void main() {
@@ -68,6 +70,13 @@ void main() {
     }
     expect(log.waiting, CrashLog.keep);
     expect(log.list().first.message, 'Error number 29');
+  });
+
+  test('a problem nothing caught is told in plain words', () {
+    expect(problemWords(const FileSystemException('Cannot open file', r'C:\Users\Grace\Documents\RxPos Pro\Sales lines.csv')),
+        'Could not save Sales lines.csv. If it is open in Excel or another program, close it and try again.');
+    expect(problemWords(const SocketException('Failed host lookup')), startsWith('The internet did not answer'));
+    expect(problemWords(StateError('x')), contains('Get help'));
   });
 
   test('a quiz has up to 8 questions, each with 4 different options and the right one among them', () {

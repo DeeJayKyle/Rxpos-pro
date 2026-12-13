@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'receive_page.dart';
+import '../widgets/dispose_later.dart';
 
 /// Adds or edits a supplier. Returns its id when saved.
 Future<String?> editSupplier(BuildContext context, WidgetRef ref, SupplierRow? s) async {
@@ -54,7 +55,7 @@ Future<String?> editSupplier(BuildContext context, WidgetRef ref, SupplierRow? s
     ),
   );
   for (final t in [name, phone, email, address]) {
-    t.dispose();
+    disposeLater(t.dispose);
   }
   return id;
 }
@@ -118,8 +119,8 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
         ),
       ),
     );
-    amount.dispose();
-    reference.dispose();
+    disposeLater(amount.dispose);
+    disposeLater(reference.dispose);
     if (ok == true && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Payment to ${s.name} recorded')));
   }
 

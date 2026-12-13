@@ -13,6 +13,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/dispose_later.dart';
 
 /// Where a claim file goes: saved in Documents and opened, so it can be checked and emailed. Tests swap it.
 final claimOutputProvider = Provider<Future<String> Function(String name, String csv)>((ref) => (name, csv) async {
@@ -137,7 +138,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
       ),
     );
     for (final t in [name, phone, email]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
     if (id != null) setState(() => _picked = id);
   }
@@ -186,8 +187,8 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
         ),
       ),
     );
-    amount.dispose();
-    reference.dispose();
+    disposeLater(amount.dispose);
+    disposeLater(reference.dispose);
   }
 
   Future<void> _claim(InsurerRow i) async {

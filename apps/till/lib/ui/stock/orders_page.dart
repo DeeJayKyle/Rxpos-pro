@@ -12,6 +12,7 @@ import '../widgets/medicine_finder.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'receive_page.dart' show orderToReceiveProvider;
+import '../widgets/dispose_later.dart';
 
 Color statusColour(String status) => switch (status) {
       'requested' => Palette.amber,
@@ -363,8 +364,8 @@ Future<String?> editOrder(BuildContext context, WidgetRef ref, String? id) async
     ),
   );
   for (final l in [...lines, ...gone]) {
-    l.dispose();
+    disposeLater(l.dispose);
   }
-  note.dispose();
+  disposeLater(note.dispose);
   return saved;
 }

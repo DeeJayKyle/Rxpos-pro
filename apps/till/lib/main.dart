@@ -13,6 +13,7 @@ import 'state/sync_state.dart';
 import 'state/customer_display.dart';
 import 'sync/backup.dart';
 import 'ui/customer_display_app.dart';
+import 'ui/widgets/problem_note.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +44,7 @@ Future<void> main(List<String> args) async {
     try {
       crashes.record(error, stack);
     } catch (_) {}
+    tellUser(error); // and say so, rather than fail without a word
     return true;
   };
   final folder = db.setting('backup.folder');

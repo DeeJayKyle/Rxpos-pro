@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/dispose_later.dart';
 
 /// Records the prescription behind a sale. Returns true when it was saved.
 Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required String saleId, required String saleNumber, String items = ''}) async {
@@ -59,7 +60,7 @@ Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required S
     ),
   );
   for (final t in [patient, prescriber, reg, facility, issued, note, refill]) {
-    t.dispose();
+    disposeLater(t.dispose);
   }
   return saved == true;
 }

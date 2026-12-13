@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'supplier_returns_page.dart' show returnsOutputProvider;
+import '../widgets/dispose_later.dart';
 
 /// How the weather is read; tests give a fixed answer.
 final weatherFetchProvider = Provider<TextFetch>((ref) => fetchText);
@@ -95,7 +96,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       ),
     );
     for (final t in [temp, humidity, note]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
     final s = saved;
     if (s == null || !mounted) return;
@@ -128,7 +129,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
         ]),
       ),
     );
-    why.dispose();
+    disposeLater(why.dispose);
   }
 
   Future<void> _limits() async {
@@ -208,7 +209,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       ),
     );
     for (final t in [fMin, fMax, room, hum, hot, place]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
     if (mounted) _refresh();
   }

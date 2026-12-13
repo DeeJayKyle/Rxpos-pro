@@ -28,11 +28,11 @@ down to the small details. Windows first; Android and web later, doing the same.
   - `lib/data`: one file per area (sales, stock, shifts, insurers, loyalty, notes, alerts, quiz, crash_log, ...).
     Every change that must sync writes a `change_record` row through `recordChange()` in `docs.dart`.
   - `lib/ui`: pages by menu section; `ui/nav.dart` lists every page and the permission it needs; `ui/shell.dart`
-    routes them. `ui/theme.dart` holds the looks (18 colour families, light and dark); `Palette` colours are getters,
+    routes them. `ui/theme.dart` holds the five looks of the colour collection (light and dark each); `Palette` colours are getters,
     so they are never `const`.
   - `test/`: unit tests per area, and `screens_test.dart`, which walks through ~60 screens, fails on any overflow or
     exception, and saves screen pictures.
-- `packages/schema/migrations`: numbered SQL steps (001 to 021). After adding one, run `bash tool/sync_schema.sh`
+- `packages/schema/migrations`: numbered SQL steps (001 to 022). After adding one, run `bash tool/sync_schema.sh`
   from `apps/till`.
 - `cloud/`: the cloud side (has its own workflow).
 
@@ -99,6 +99,21 @@ Herbert asked that everything else be finished and polished before the cloud con
   the stock sheet and the alerts bell. It found Sales lines at 3.2 s for a month (now 16 ms, migration 022 adds the
   missing indexes) and the Daily stock sheet at 385 ms (now 14 ms: it rolls stock forward instead of re-reading every
   movement each day; the test checks every day against the old figure).
+
+## Five looks and the button walk (13 Dec 2026, third session)
+
+- Looks: Herbert asked for only the five looks of the colour collection, keeping each one's three colours. Midnight
+  Luxe (the default), Cobalt Horizon, Botanical Atelier, Violet Current and Bordeaux Studio. The 18 older looks and
+  High contrast were removed; a pharmacy that had one saved falls back to Midnight Luxe. Each look uses all three
+  colours: the main colour fills the side menu and the "Sales today" card, the second marks the chosen menu item and
+  the chart bars, the third is the menu marker and the latest bar. Status colours (ok, warning, danger) follow the
+  design spec. `look_test.dart` checks that the colours land where they should and that text passes WCAG contrast.
+- `test/walk_test.dart` opens every page as the owner and presses each button and menu on a fresh copy of the page,
+  saving a picture of each dialog to `test/walk` (not committed). It pressed 188 buttons on 51 pages. It found and
+  fixed: text boxes freed while their dialog was still closing (now `disposeLater` in `widgets/dispose_later.dart`),
+  and headers that overflowed on Shelf labels, Banks (Moves) and Statements (Cash flow).
+- Unexpected problems now show a plain sentence at the bottom of the screen (`widgets/problem_note.dart`), e.g. "the
+  file is open in another program, such as Excel".
 
 ## Still to do
 

@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/medicine_finder.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/dispose_later.dart';
 
 /// Stock > Kits: sets of medicines (and services) sold as one item from their medicines' stock.
 class KitsPage extends ConsumerStatefulWidget {
@@ -170,14 +171,14 @@ class _KitsPageState extends ConsumerState<KitsPage> {
       ),
     );
     for (final t in [name, barcode, warning, price, wholesale]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
     for (final m in meds) {
-      m.qty.dispose();
+      disposeLater(m.qty.dispose);
     }
     for (final sv in services) {
-      sv.name.dispose();
-      sv.price.dispose();
+      disposeLater(sv.name.dispose);
+      disposeLater(sv.price.dispose);
     }
     if (id != null) setState(() => _picked = id);
   }

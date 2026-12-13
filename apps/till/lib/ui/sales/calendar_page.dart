@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'reminders_page.dart' show linkOpenerProvider;
+import '../widgets/dispose_later.dart';
 
 Color kindColour(CalendarKind k) => switch (k) {
       CalendarKind.event => const Color(0xFF0E8C7F),
@@ -95,7 +96,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
       ),
     );
     for (final t in [title, start, end, notes]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
   }
 

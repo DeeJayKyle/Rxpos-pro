@@ -6,6 +6,7 @@ import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/table.dart';
+import '../widgets/dispose_later.dart';
 
 /// Takes stock off, or puts it back, for the batches of one medicine, with a reason.
 Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) async {
@@ -79,9 +80,9 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
     ),
   );
   for (final f in fields.values) {
-    f.dispose();
+    disposeLater(f.dispose);
   }
-  note.dispose();
+  disposeLater(note.dispose);
   if (saved == true && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Stock of ${p.name} adjusted')));
   }

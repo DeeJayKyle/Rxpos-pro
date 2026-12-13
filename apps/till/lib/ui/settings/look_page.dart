@@ -46,11 +46,6 @@ class LookPage extends ConsumerWidget {
         const SizedBox(height: 8),
         Row(children: [
           TextButton(onPressed: () => save([for (final f in Looks.families) f.id], pharmacy.defaultId), child: const Text('Allow every look')),
-          TextButton(
-            onPressed: () => save(['blue', 'teal', 'contrast', if (!['blue', 'teal', 'contrast'].contains(pharmacy.defaultId)) pharmacy.defaultId],
-                pharmacy.defaultId),
-            child: const Text('Only the clinic looks'),
-          ),
         ]),
         for (final g in groups.entries) ...[
           Padding(
@@ -170,7 +165,7 @@ class _Mini extends StatelessWidget {
                 Container(width: 46, height: 6, decoration: BoxDecoration(color: look.ink, borderRadius: BorderRadius.circular(3))),
                 const SizedBox(height: 6),
                 for (var i = 0; i < 3; i++)
-                  Container(margin: const EdgeInsets.only(bottom: 4), height: 4, decoration: BoxDecoration(color: look.line, borderRadius: BorderRadius.circular(2))),
+                  Container(margin: const EdgeInsets.only(bottom: 4), height: 4, decoration: BoxDecoration(color: [look.chart, look.line, look.chartHi][i], borderRadius: BorderRadius.circular(2))),
                 const Spacer(),
                 Container(width: 34, height: 12, decoration: BoxDecoration(color: look.accent, borderRadius: BorderRadius.circular(4))),
               ]),

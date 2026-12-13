@@ -31,25 +31,30 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
     final day = _day ?? dayOf(now);
     return PageFrame(
       title: 'Balance sheet and cash flow',
-      trailing: Row(children: [
-        if (_tab == 0)
-          SizedBox(width: 200, child: DayField(label: 'On', value: day, last: now, onChanged: (v) => setState(() => _day = v)))
-        else
-          PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
-        const SizedBox(width: 12),
-        PdfButton(onPressed: () => _pdf(money, day, now)),
-        const SizedBox(width: 12),
-        SegmentedButton<int>(
-          segments: const [ButtonSegment(value: 0, label: Text('Balance sheet')), ButtonSegment(value: 1, label: Text('Cash flow'))],
-          selected: {_tab},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => setState(() => _tab = s.first),
+      trailing: PdfButton(onPressed: () => _pdf(money, day, now)),
+      // The switch and its day or period sit above the page: the long title leaves the header room only for the PDF.
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          SegmentedButton<int>(
+            segments: const [ButtonSegment(value: 0, label: Text('Balance sheet')), ButtonSegment(value: 1, label: Text('Cash flow'))],
+            selected: {_tab},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+          const Spacer(),
+          if (_tab == 0)
+            SizedBox(width: 200, child: DayField(label: 'On', value: day, last: now, onChanged: (v) => setState(() => _day = v)))
+          else
+            PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
+        ]),
+        const SizedBox(height: 14),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: Motion.fast,
+            child: KeyedSubtree(key: ValueKey(_tab), child: _tab == 0 ? _sheet(money.balanceSheet(day)) : _flow(money, now)),
+          ),
         ),
       ]),
-      child: AnimatedSwitcher(
-        duration: Motion.fast,
-        child: KeyedSubtree(key: ValueKey(_tab), child: _tab == 0 ? _sheet(money.balanceSheet(day)) : _flow(money, now)),
-      ),
     );
   }
 

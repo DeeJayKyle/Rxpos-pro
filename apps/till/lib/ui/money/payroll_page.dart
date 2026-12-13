@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'money_widgets.dart';
+import '../widgets/dispose_later.dart';
 
 /// Money > Staff pay: the people on the payroll, who came in each day, salary advances, and each month's pay with
 /// PAYE and NSSF worked out. A paid month is locked.
@@ -132,7 +133,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
       ),
     );
     for (final t in [name, job, phone, basic, allowances, overtime, nssfNo, tin, payTo]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
   }
 
@@ -183,8 +184,8 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
         );
       }),
     );
-    amount.dispose();
-    note.dispose();
+    disposeLater(amount.dispose);
+    disposeLater(note.dispose);
   }
 
   Future<void> _prepare(String month, PayrollRun? old) async {
@@ -216,7 +217,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
         ),
       ),
     );
-    days.dispose();
+    disposeLater(days.dispose);
   }
 
   Future<void> _pay(PayrollRun r) async {

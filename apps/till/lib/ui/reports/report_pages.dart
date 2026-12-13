@@ -42,7 +42,7 @@ class Bars extends StatelessWidget {
                   height: top <= 0 ? 0 : max(0, values[i]) / top * height,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
-                    color: highlightLast && i == values.length - 1 ? Palette.accent : Palette.accentSoft,
+                    color: highlightLast && i == values.length - 1 ? Palette.chartHi : Palette.chart,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                   ),
                 ),
@@ -126,7 +126,7 @@ class DashboardPage extends ConsumerWidget {
       trailing: Text(DateFormat('EEEE d MMMM').format(now), style: TextStyle(fontSize: 16, color: Palette.quiet)),
       child: ListView(children: [
         FigureRow([
-          Figure('Sales today', 'UGX ${shillings(t.net)}', note: '${counted(t.sales, 'sale')} · yesterday ${shillings(yt.net)}'),
+          Figure('Sales today', 'UGX ${shillings(t.net)}', note: '${counted(t.sales, 'sale')} · yesterday ${shillings(yt.net)}', hero: true),
           Figure('Profit today', 'UGX ${_ugx(t.profit)}', note: t.netWithoutVat == 0 ? 'no sales yet' : '${t.marginPct.toStringAsFixed(0)}% margin'),
           Figure('Average sale', 'UGX ${shillings(t.average)}', note: t.returns == 0 ? 'no returns' : counted(t.returns, 'return')),
           Figure('Customers owe', 'UGX ${shillings(owedIn)}', note: 'owed to suppliers ${shillings(owedOut)}'),

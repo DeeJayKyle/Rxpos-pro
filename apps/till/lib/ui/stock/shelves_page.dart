@@ -146,7 +146,7 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
                 ),
                 const Spacer(),
                 SizedBox(
-                  width: 170,
+                  width: 140,
                   child: TextField(
                     controller: _shelf,
                     decoration: const InputDecoration(labelText: 'Shelf', hintText: 'A3, Fridge…', isDense: true, border: OutlineInputBorder()),

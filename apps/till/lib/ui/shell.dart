@@ -536,7 +536,7 @@ class _RailItem extends StatelessWidget {
                       width: selected ? 2 : 1.2),
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(section.icon, size: 22, color: selected ? Palette.menuMark : Palette.menuQuiet),
+                child: Icon(section.icon, size: 22, color: selected ? Palette.menuSelInk : Palette.menuQuiet),
               ),
               const SizedBox(height: 7),
               Text(section.railLabel,
@@ -686,16 +686,13 @@ class _Swatch extends StatelessWidget {
   final LookFamily family;
   @override
   Widget build(BuildContext context) {
-    final l = family.light, d = family.dark;
+    // The look's three colours side by side: main, secondary, accent.
     return Container(
-      width: 34,
+      width: 36,
       height: 20,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), border: Border.all(color: Palette.line)),
-      child: Row(children: [
-        Expanded(child: ColoredBox(color: l.page, child: Center(child: Container(width: 8, height: 8, color: l.accent)))),
-        Expanded(child: ColoredBox(color: d.page, child: Center(child: Container(width: 8, height: 8, color: d.accent)))),
-      ]),
+      child: Row(children: [for (final c in family.core) Expanded(child: ColoredBox(color: c))]),
     );
   }
 }

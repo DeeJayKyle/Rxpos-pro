@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
 import 'shift_dialogs.dart';
+import '../widgets/dispose_later.dart';
 
 const _methodNames = {'cash': 'Cash', 'mobile_money': 'Mobile money', 'card': 'Card', 'credit': 'On credit', 'insurance': 'Billed to insurers'};
 
@@ -336,7 +337,7 @@ class _Days extends ConsumerWidget {
         ),
       ),
     );
-    reason.dispose();
+    disposeLater(reason.dispose);
   }
 
   @override

@@ -31,6 +31,7 @@ import 'directions_dialog.dart';
 import 'pay_panel.dart';
 import 'results.dart';
 import 'sale_done.dart';
+import '../widgets/dispose_later.dart';
 
 enum TillMode { selling, paying, done }
 
@@ -172,7 +173,7 @@ class TillPageState extends ConsumerState<TillPage> {
         );
       }),
     );
-    code.dispose();
+    disposeLater(code.dispose);
     if (picked != null && mounted) setCart(cart.withVoucher(picked));
     focusSearch();
   }
@@ -233,7 +234,7 @@ class TillPageState extends ConsumerState<TillPage> {
       ),
     );
     final text = reason.text.trim();
-    reason.dispose();
+    disposeLater(reason.dispose);
     if (ok != true) return false;
     _safetyReason = text;
     _reasonFor = _majorKey;

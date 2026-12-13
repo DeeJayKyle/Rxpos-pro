@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'state/look.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/problem_note.dart';
 
 class RxPosApp extends ConsumerStatefulWidget {
   const RxPosApp({super.key});
@@ -50,6 +51,7 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
     return MaterialApp(
       title: 'RxPos Pro',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: appMessenger,
       theme: buildTheme(look),
       themeAnimationDuration: Motion.normal,
       home: const Shell(),

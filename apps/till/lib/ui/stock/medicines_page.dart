@@ -12,6 +12,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
 import 'labels_page.dart' show labelsToPrintProvider;
+import '../widgets/dispose_later.dart';
 
 /// Stock > Medicines and prices: every medicine with its stock, prices and batches. One click shows its batches and
 /// stock card; editing is a dialog, so the list never moves under the person.
@@ -398,10 +399,10 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
     ),
   );
   for (final t in [name, generic, aliases, pack, unit, barcode, price, wholesale, vat, reorder, shelf, category, refill]) {
-    t.dispose();
+    disposeLater(t.dispose);
   }
   for (final r in packRows) {
-    r.dispose();
+    disposeLater(r.dispose);
   }
   return id;
 }

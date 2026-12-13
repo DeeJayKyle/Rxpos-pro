@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/dispose_later.dart';
 
 /// Money > Expenses: money paid out of the drawer or the bank, by what it was for. Cash from the drawer is taken off
 /// what the cash-up expects.
@@ -97,7 +98,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       ),
     );
     for (final t in [amount, payee, reference, note]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
   }
 

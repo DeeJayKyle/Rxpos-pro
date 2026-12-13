@@ -14,6 +14,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/dispose_later.dart';
 
 /// A batch to start a new return with, set by the Expiry page's Return button.
 class BatchToReturn extends Notifier<String?> {
@@ -226,10 +227,10 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
       }),
     );
     for (final l in lines) {
-      l.dispose();
+      disposeLater(l.dispose);
     }
     for (final t in [creditNo, note, find]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
     if (number != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(book.doneWords(number!))));

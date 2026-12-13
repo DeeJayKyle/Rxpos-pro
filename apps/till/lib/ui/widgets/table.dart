@@ -116,30 +116,40 @@ class SearchBox extends StatelessWidget {
 
 /// A figure with its label, for the top of reports and detail panels.
 class Figure extends StatelessWidget {
-  const Figure(this.label, this.value, {super.key, this.note, this.tone});
+  const Figure(this.label, this.value, {super.key, this.note, this.tone, this.hero = false});
   final String label;
   final String value;
   final String? note;
   final Color? tone;
+
+  /// The one figure a page leads with, on a card filled with the look's main colour.
+  final bool hero;
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final quiet = hero ? Color.alphaBlend(Palette.onHero.withValues(alpha: 0.78), Palette.hero) : Palette.quiet;
+    return Container(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-        decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(
+            color: hero ? Palette.hero : null,
+            border: Border.all(color: hero ? Palette.hero : Palette.line),
+            borderRadius: BorderRadius.circular(12)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: quiet)),
           const SizedBox(height: 4),
           // A long figure shrinks to fit its card rather than lose its last digits.
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(value, maxLines: 1, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: tone ?? Palette.ink)),
+            child: Text(value, maxLines: 1,
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: hero ? Palette.onHero : tone ?? Palette.ink)),
           ),
           if (note != null) ...[
             const SizedBox(height: 2),
-            Text(note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+            Text(note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: quiet)),
           ],
         ]),
       );
+  }
 }
 
 /// A row of figures sharing the width equally.

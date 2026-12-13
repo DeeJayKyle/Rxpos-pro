@@ -224,7 +224,7 @@ class _PairBars extends StatelessWidget {
                 child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                   Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     bar(before[i], Palette.line, '${weekdayNames[i]} the week before: ${shillings(before[i])}'),
-                    bar(now[i], Palette.accent, '${weekdayNames[i]}: ${shillings(now[i])}'),
+                    bar(now[i], Palette.chart, '${weekdayNames[i]}: ${shillings(now[i])}'),
                   ]),
                   const SizedBox(height: 4),
                   Text(weekdayNames[i].substring(0, 3), style: TextStyle(fontSize: 12, color: Palette.quiet)),
@@ -235,7 +235,7 @@ class _PairBars extends StatelessWidget {
       ),
       const SizedBox(height: 6),
       Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-        _Key(Palette.accent, 'This week'),
+        _Key(Palette.chart, 'This week'),
         SizedBox(width: 14),
         _Key(Palette.line, 'Week before'),
       ]),

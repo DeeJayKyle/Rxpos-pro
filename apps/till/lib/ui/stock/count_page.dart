@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'receive_page.dart' show readExpiry;
+import '../widgets/dispose_later.dart';
 
 /// Stock > Stock count: count shelves while selling goes on. Each batch keeps the system figure from the moment it was
 /// counted, so only the difference is posted, however much is sold meanwhile.
@@ -276,7 +277,7 @@ class _Counting extends ConsumerWidget {
       ),
     );
     for (final t in [batch, expiry, qty]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
   }
 }

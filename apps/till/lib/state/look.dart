@@ -29,7 +29,7 @@ class PharmacyLooks {
     final a = db.setting('look.allowed');
     final d = db.setting('look.default');
     final allowed = a is List ? [for (final x in a) if (x is String && Looks.families.any((f) => f.id == x)) x] : <String>[];
-    final def = d is String && Looks.families.any((f) => f.id == d) ? d : 'blue';
+    final def = d is String && Looks.families.any((f) => f.id == d) ? d : Looks.defaultId;
     return PharmacyLooks(allowed, allowed.isEmpty || allowed.contains(def) ? def : allowed.first);
   }
 

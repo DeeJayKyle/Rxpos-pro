@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/dispose_later.dart';
 
 /// Sales > Customers and credit: named customers, what each owes, payments against it and a statement.
 class CustomersPage extends ConsumerStatefulWidget {
@@ -68,7 +69,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
       ),
     );
     for (final t in [name, phone, limit, note, insNo, allergies]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
     if (id != null) setState(() => _picked = id);
   }
@@ -117,8 +118,8 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         ),
       ),
     );
-    amount.dispose();
-    reference.dispose();
+    disposeLater(amount.dispose);
+    disposeLater(reference.dispose);
   }
 
   @override

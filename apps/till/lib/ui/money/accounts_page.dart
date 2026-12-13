@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'money_widgets.dart';
+import '../widgets/dispose_later.dart';
 
 /// Money > Banks and accounts: where the money sits and what each account holds now, the deposits, withdrawals and
 /// transfers between them, and loans with what is left to repay.
@@ -71,7 +72,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       ),
     );
     for (final t in [name, number, branch, opening]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
   }
 
@@ -141,7 +142,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       ),
     );
     for (final t in [amount, reference, note]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
   }
 
@@ -194,7 +195,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       ),
     );
     for (final t in [lender, amount, interest, purpose]) {
-      t.dispose();
+      disposeLater(t.dispose);
     }
   }
 
@@ -231,8 +232,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
         ),
       ),
     );
-    amount.dispose();
-    reference.dispose();
+    disposeLater(amount.dispose);
+    disposeLater(reference.dispose);
   }
 
   @override
@@ -253,8 +254,6 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     return PageFrame(
       title: 'Banks and accounts',
       trailing: Row(children: [
-        if (_tab == 1) ...[PeriodPicker(value: _period, options: const [Period.week, Period.month, Period.lastMonth, Period.quarter],
-            onChanged: (p) => setState(() => _period = p)), const SizedBox(width: 12)],
         tabs,
         const SizedBox(width: 12),
         if (mayEdit)
@@ -309,7 +308,15 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
   Widget _moves(Money money) {
     final (from, to) = _period.range(ref.watch(clockProvider)());
     final rows = money.moves(from: from, to: to);
-    return RowList<BankMoveRow>(
+    // The period sits above the moves: the header holds the tabs and the button.
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: PeriodPicker(value: _period, options: const [Period.week, Period.month, Period.lastMonth, Period.quarter],
+            onChanged: (p) => setState(() => _period = p)),
+      ),
+      const SizedBox(height: 14),
+      Expanded(child: RowList<BankMoveRow>(
       cols: const [Col('Number', width: 140), Col('Day', width: 110), Col('What', width: 110), Col('From', flex: 2), Col('To', flex: 2),
         Col('Slip, note', flex: 3), Col('UGX', width: 120, right: true)],
       rows: rows,
@@ -323,7 +330,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
         cellText([m.reference, m.note, 'by ${m.user}'].where((x) => x.isNotEmpty).join(' · ')),
         cellText(shillings(m.amount), right: true, style: strongCell),
       ],
-    );
+      )),
+    ]);
   }
 
   Widget _loans(Money money, bool mayEdit) {
