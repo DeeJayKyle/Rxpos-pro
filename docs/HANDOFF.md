@@ -306,6 +306,18 @@ from the next one without asking.
     after sign-in; "Got it" writes `handover_read`).
   - Tests: `test/day_checks_test.dart` (6). Full suite 357 pass; walk 499 presses on 52 pages, 0 problems.
     The walk skips "Load the statement".
+- Batch 12 (87–89), sounds and alerts.
+  - Scan sounds (`core/sounds.dart`, `state/sounds_state.dart`): Windows' own `Beep` from kernel32 through
+    `dart:ffi` on a short-lived isolate (no new package), a 1750 Hz blip when Enter adds a line and a 330 Hz low tone when
+    nothing matches or the match is out of stock. On unless turned off per computer (device pref `till.sounds`,
+    Settings > Tills and printers > At the till). Tests use `RecordingSounds`; elsewhere `SilentSounds`.
+    Needs checking on a real Windows till: how loud Beep is depends on the PC's sound driver.
+  - Alert centre: `Alert.group` and `groupAlerts` put alerts under Expiry, Stock, Cold chain and storage, Refills and
+    Today, the topic with the most pressing alert first. Opening the bell no longer marks everything read: opening
+    an alert marks it, and "Mark all read" marks the rest.
+  - New alerts slide in at the top right (`widgets/alert_toast.dart`, `showAlertToast`), stay 8 seconds (longer while
+    the pointer is on them) and stay in the bell. Still once a day per alert, and quiet from 9 pm to 7 am.
+  - Tests: sounds in `till_flow_test.dart`, grouping in `alerts_test.dart`. Full suite 359 pass; walk 499, 0 problems.
 
 ## Still to do
 

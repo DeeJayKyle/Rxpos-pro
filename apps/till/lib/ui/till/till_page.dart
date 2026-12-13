@@ -17,6 +17,7 @@ import '../../data/training.dart';
 import '../../print/label_pdf.dart';
 import '../../print/pdf_output.dart';
 import '../../print/receipt.dart';
+import '../../state/sounds_state.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
 import '../../state/customer_display.dart';
@@ -561,11 +562,15 @@ class TillPageState extends ConsumerState<TillPage> {
       return;
     }
     if (results.isEmpty) {
+      ref.read(scanSoundsProvider.notifier).notFound();
       notify(context, 'Nothing matches "$text"', problem: true);
       return;
     }
     final m = RegExp(r'^\s*(\d{1,4})\s*[*x]').firstMatch(text);
-    addProduct(results[highlight.clamp(0, results.length - 1)], m == null ? 1 : int.parse(m.group(1)!));
+    final hit = results[highlight.clamp(0, results.length - 1)];
+    final sounds = ref.read(scanSoundsProvider.notifier);
+    hit.kit != null || hit.stock > 0 ? sounds.found() : sounds.notFound();
+    addProduct(hit, m == null ? 1 : int.parse(m.group(1)!));
   }
 
   /// Takes line [i] off the sale, offering Undo for a few seconds.

@@ -61,4 +61,14 @@ void main() {
     expect(alerts.announced('2026-12-14'), isEmpty);
     expect((countWord(3), countWord(10), countWord(25)), ('3', '10+', '10+'));
   });
+
+  test('the bell groups alerts by topic, the most pressing topic first', () {
+    Alert a(String kind, AlertLevel l) => Alert(kind, l, kind, '', 'p', 1);
+    final g = groupAlerts([a('refills', AlertLevel.info), a('low', AlertLevel.info), a('storage', AlertLevel.urgent), a('expiring', AlertLevel.attention),
+      a('expired', AlertLevel.urgent), a('held', AlertLevel.info), a('hot', AlertLevel.info)]);
+    expect(g.map((x) => x.$1), [AlertGroup.expiry, AlertGroup.coldChain, AlertGroup.stock, AlertGroup.refills, AlertGroup.today]);
+    expect(g.first.$2.map((x) => x.kind), ['expired', 'expiring']);
+    expect(g[1].$2.map((x) => x.kind), ['storage', 'hot']);
+    expect(groupAlerts(const []), isEmpty);
+  });
 }

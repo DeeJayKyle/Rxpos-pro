@@ -26,6 +26,7 @@ const settingsIndex = <SettingEntry>[
   SettingEntry('Cut the paper after each receipt', 'settings.tills', 'Tills and printers · Receipt printer', 'cutter'),
   SettingEntry('Copies of each receipt', 'settings.tills', 'Tills and printers · Receipt printer', 'duplicate'),
   SettingEntry('Print a receipt for every sale', 'settings.tills', 'Tills and printers · At the till'),
+  SettingEntry('Sounds when scanning', 'settings.tills', 'Tills and printers · At the till', 'beep scanner noise sound tone'),
   SettingEntry('Open the cash drawer when cash is taken', 'settings.tills', 'Tills and printers · At the till', 'drawer kick'),
   SettingEntry('Quick cash amounts', 'settings.tills', 'Tills and printers · At the till', 'pay buttons notes'),
   SettingEntry('Client screen', 'settings.tills', 'Tills and printers', 'customer display second screen monitor test'),

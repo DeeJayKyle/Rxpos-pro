@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/app.dart';
+import 'package:rxpos_pro/core/sounds.dart';
+import 'package:rxpos_pro/state/sounds_state.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/print/printer.dart';
@@ -69,5 +71,43 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField).first).controller?.text, 'a');
     expect(container.read(pageProvider), 'sell.till');
     expect(find.text('Sale complete'), findsNothing);
+  });
+
+  testWidgets('a scan that adds a line beeps; one that matches nothing sounds low; sounds can be turned off', (tester) async {
+    tester.view.physicalSize = const Size(1366, 768);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final now = DateTime(2026, 12, 13, 9);
+    final db = AppDatabase.memory();
+    SampleData.install(db, now: now);
+    addTearDown(db.close);
+    final sounds = RecordingSounds();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => now),
+        printerServiceProvider.overrideWithValue(RecordingPrinterService()),
+        tillSoundsProvider.overrideWithValue(sounds),
+      ],
+      child: const RxPosApp(),
+    ));
+    await tester.pump();
+    Future<void> scan(String code) async {
+      await tester.enterText(find.byType(TextField).first, code);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+    }
+
+    final barcode = db.select("SELECT barcode FROM product WHERE barcode IS NOT NULL AND barcode <> '' LIMIT 1").first['barcode']! as String;
+    await scan(barcode);
+    await scan('zzqq9999');
+    expect(sounds.played, ['found', 'not found']);
+    final container = ProviderScope.containerOf(tester.element(find.byType(Shell)));
+    container.read(scanSoundsProvider.notifier).set(false);
+    await scan('zzqq9999');
+    expect(sounds.played, ['found', 'not found'], reason: 'turned off on this computer');
+    expect(container.read(scanSoundsProvider), isFalse);
+    await tester.pump(const Duration(seconds: 6)); // let notices go
   });
 }

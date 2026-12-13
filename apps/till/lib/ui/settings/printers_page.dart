@@ -5,6 +5,7 @@ import '../../core/money.dart';
 import '../../print/print_jobs.dart';
 import '../../print/printer.dart';
 import '../../data/database.dart';
+import '../../state/sounds_state.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_display.dart';
 import '../theme.dart';
@@ -288,6 +289,15 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
               label: 'Open the cash drawer when cash is taken',
               value: settings.openDrawer,
               onChanged: (v) => _setTill('till.open_drawer', v),
+            ),
+            FormSwitch(
+              label: 'Sounds when scanning',
+              help: 'A soft beep when a scan adds a line, a low tone when nothing matches. This computer only.',
+              value: ref.watch(scanSoundsProvider),
+              onChanged: (v) {
+                ref.read(scanSoundsProvider.notifier).set(v);
+                if (v) ref.read(tillSoundsProvider).found();
+              },
             ),
             FormRow(
               label: 'Quick cash amounts',

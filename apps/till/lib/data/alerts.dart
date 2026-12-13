@@ -30,6 +30,41 @@ class Alert {
 
   /// Changes when the alert grows, so a bigger one counts as new again.
   String get key => '$kind:$count';
+
+  /// The topic it belongs to in the bell: expiry, stock, cold chain and storage, refills, or today's other business.
+  AlertGroup get group => switch (kind) {
+        'expired' || 'expiring' => AlertGroup.expiry,
+        'low' || 'slow' => AlertGroup.stock,
+        'storage' || 'hot' || 'rain' => AlertGroup.coldChain,
+        'refills' => AlertGroup.refills,
+        _ => AlertGroup.today,
+      };
+}
+
+enum AlertGroup {
+  expiry('Expiry'),
+  stock('Stock'),
+  coldChain('Cold chain and storage'),
+  refills('Refills'),
+  today('Today');
+
+  const AlertGroup(this.label);
+  final String label;
+}
+
+/// Alerts by topic, the topic with the most pressing alert first; within a topic, most pressing first.
+List<(AlertGroup, List<Alert>)> groupAlerts(List<Alert> alerts) {
+  final by = <AlertGroup, List<Alert>>{};
+  for (final a in alerts) {
+    by.putIfAbsent(a.group, () => []).add(a);
+  }
+  int worst(List<Alert> l) => l.map((a) => a.level.index).reduce((x, y) => x < y ? x : y);
+  final out = [for (final e in by.entries) (e.key, e.value..sort((a, b) => a.level.index.compareTo(b.level.index)))];
+  out.sort((a, b) {
+    final w = worst(a.$2).compareTo(worst(b.$2));
+    return w != 0 ? w : a.$1.index.compareTo(b.$1.index);
+  });
+  return out;
 }
 
 String countWord(int n) => n >= 10 ? '10+' : '$n';
@@ -61,7 +96,7 @@ class Alerts {
       final out0 = low.where((p) => p.stock <= 0).length;
       if (low.isNotEmpty) {
         out.add(Alert('low', out0 > 0 ? AlertLevel.attention : AlertLevel.info,
-            out0 > 0 ? '${low.length} medicines low, $out0 run out' : '${low.length} medicines at or below their reorder level',
+            out0 > 0 ? '${low.length} medicine${low.length == 1 ? '' : 's'} low, $out0 run out' : '${low.length} medicines at or below their reorder level',
             'Order them before clients are turned away.', 'stock.reorder', low.length));
       }
       final reading = StorageLog(db).latest().values.where((r) => !r.inRange).toList();

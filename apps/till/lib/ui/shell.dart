@@ -71,6 +71,7 @@ import 'sign_in.dart';
 import 'theme.dart';
 import 'widgets/problem_note.dart';
 import 'till/till_page.dart';
+import 'widgets/alert_toast.dart';
 import 'widgets/glass.dart';
 import 'widgets/common.dart';
 import 'widgets/dimmable.dart';
@@ -927,8 +928,8 @@ class _Swatch extends StatelessWidget {
 /// Pop-ups for new alerts run in the app, not in tests, where they would change the pictures.
 final alertWatchProvider = Provider<bool>((ref) => !Platform.environment.containsKey('FLUTTER_TEST'));
 
-/// Today's alerts: urgent first, each saying why and opening its page. Opening the bell marks them read. A new or
-/// bigger urgent or needs-attention alert pops up once a day, outside 9 pm to 7 am; on the till only urgent ones do.
+/// Today's alerts by topic, each saying why and opening its page; opening one or "Mark all read" marks them read. A new or
+/// bigger urgent or needs-attention alert slides in at the top right once a day, outside 9 pm to 7 am; on the till only urgent ones do.
 class AlertBell extends ConsumerStatefulWidget {
   const AlertBell({super.key});
   @override
@@ -970,10 +971,10 @@ class _AlertBellState extends ConsumerState<AlertBell> {
       if (a.level == AlertLevel.info || (onTill && a.level != AlertLevel.urgent)) continue;
       if (seen.contains(a.key)) continue;
       alerts.markAnnounced(today, a.key);
-      notify(context, '${a.title}. ${a.why}',
-          problem: a.level == AlertLevel.urgent,
-          duration: const Duration(seconds: 8),
-          action: SnackBarAction(label: 'Open', onPressed: () => ref.read(pageProvider.notifier).open(a.page)));
+      showAlertToast(context, a, onOpen: () {
+        Alerts(ref.read(databaseProvider)).markRead(today, [a]);
+        ref.read(pageProvider.notifier).open(a.page);
+      });
       setState(() {});
       return; // one at a time
     }
@@ -988,16 +989,23 @@ class _AlertBellState extends ConsumerState<AlertBell> {
     final read = Alerts(ref.read(databaseProvider)).read(today);
     final unread = [for (final a in alerts) if (!read.contains(a.key)) a];
     final urgent = unread.any((a) => a.level == AlertLevel.urgent);
+    final groups = groupAlerts(alerts);
+    Color toneOf(AlertLevel l) => l == AlertLevel.urgent ? Palette.bad : l == AlertLevel.attention ? Palette.amber : Palette.accent;
     return PopupMenuButton<String>(
-      tooltip: alerts.isEmpty ? 'Alerts: all quiet' : 'Alerts: ${alerts.length} today',
+      tooltip: alerts.isEmpty ? 'Alerts: all quiet' : 'Alerts: ${alerts.length} today, ${unread.length} new',
       position: PopupMenuPosition.under,
-      onOpened: () {
-        Alerts(ref.read(databaseProvider)).markRead(today, alerts);
-        Future<void>.delayed(const Duration(milliseconds: 300), () {
-          if (mounted) setState(() {});
-        });
+      constraints: const BoxConstraints(maxHeight: 560),
+      onSelected: (key) {
+        final db = Alerts(ref.read(databaseProvider));
+        if (key == '*') {
+          db.markRead(today, alerts);
+          setState(() {});
+          return;
+        }
+        final a = alerts.firstWhere((a) => a.key == key);
+        db.markRead(today, [a]);
+        ref.read(pageProvider.notifier).open(a.page);
       },
-      onSelected: (page) => ref.read(pageProvider.notifier).open(page),
       icon: Badge(
         isLabelVisible: unread.isNotEmpty,
         backgroundColor: urgent ? Palette.bad : Palette.accent,
@@ -1006,11 +1014,33 @@ class _AlertBellState extends ConsumerState<AlertBell> {
         child: Icon(unread.isEmpty ? Icons.notifications_none : Icons.notifications_active_outlined, color: Palette.quiet),
       ),
       itemBuilder: (_) => [
+        PopupMenuItem<String>(
+          enabled: false,
+          height: 40,
+          child: SizedBox(
+            width: 400,
+            child: Row(children: [
+              Text('Alerts', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Palette.ink)),
+              const SizedBox(width: 8),
+              if (unread.isNotEmpty) Text('${unread.length} new', style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+            ]),
+          ),
+        ),
+        if (unread.isNotEmpty)
+          PopupMenuItem<String>(
+            value: '*',
+            height: 36,
+            child: Row(children: [
+              Icon(Icons.done_all, size: 18, color: Palette.accent),
+              const SizedBox(width: 8),
+              Text('Mark all read', style: TextStyle(fontSize: 14.5, color: Palette.accent, fontWeight: FontWeight.w600)),
+            ]),
+          ),
         if (alerts.isEmpty)
           PopupMenuItem<String>(
             enabled: false,
             child: SizedBox(
-              width: 380,
+              width: 400,
               child: Row(children: [
                 Icon(Icons.check_circle_outline, color: Palette.good),
                 const SizedBox(width: 10),
@@ -1018,42 +1048,53 @@ class _AlertBellState extends ConsumerState<AlertBell> {
               ]),
             ),
           ),
-        for (final level in AlertLevel.values)
-          if (alerts.any((a) => a.level == level)) ...[
+        for (final (group, items) in groups) ...[
+          PopupMenuItem<String>(
+            enabled: false,
+            height: 38,
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: Row(children: [
+              Icon(alertGroupIcon(group), size: 16, color: Palette.quiet),
+              const SizedBox(width: 8),
+              Text(group.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Palette.quiet, letterSpacing: 0.2)),
+            ]),
+          ),
+          for (final a in items)
             PopupMenuItem<String>(
-              enabled: false,
-              height: 30,
-              child: Text(level.label,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600,
-                      color: level == AlertLevel.urgent ? Palette.bad : level == AlertLevel.attention ? Palette.amber : Palette.quiet)),
-            ),
-            for (final a in alerts.where((a) => a.level == level))
-              PopupMenuItem<String>(
-                value: a.page,
-                height: 56,
-                child: SizedBox(
-                  width: 380,
-                  child: Row(children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: read.contains(a.key) ? Colors.transparent : (level == AlertLevel.urgent ? Palette.bad : Palette.accent),
-                      ),
+              value: a.key,
+              height: 62,
+              child: SizedBox(
+                width: 400,
+                child: Row(children: [
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: read.contains(a.key) ? Colors.transparent : toneOf(a.level),
+                      border: Border.all(color: toneOf(a.level), width: 1.4),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                        Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
-                        Text(a.why, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Palette.quiet)),
-                      ]),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(a.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 14.5, fontWeight: read.contains(a.key) ? FontWeight.w500 : FontWeight.w700)),
+                      Text(a.why, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Palette.quiet)),
+                    ]),
+                  ),
+                  if (a.level != AlertLevel.info)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Text(a.level == AlertLevel.urgent ? 'Urgent' : 'Soon', style: TextStyle(fontSize: 12, color: toneOf(a.level), fontWeight: FontWeight.w600)),
                     ),
-                    Icon(Icons.chevron_right, size: 18, color: Palette.faint),
-                  ]),
-                ),
+                  Icon(Icons.chevron_right, size: 18, color: Palette.faint),
+                ]),
               ),
-          ],
+            ),
+        ],
       ],
     );
   }
