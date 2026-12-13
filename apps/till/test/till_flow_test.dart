@@ -48,9 +48,11 @@ void main() {
     expect(container.read(cartProvider).isEmpty, isTrue);
 
     // typing the next item starts the next sale with it
+    debugPrint('FOCUS before next item: ${FocusManager.instance.primaryFocus}');
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(); // the fade-out ends on this frame and the old screen leaves
+    debugPrint('FOCUS after next item: ${FocusManager.instance.primaryFocus} page ${container.read(pageProvider)}');
     expect(container.read(pageProvider), 'sell.till');
     expect(find.text('Sale complete'), findsNothing);
   });
