@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'state/look.dart';
+import 'ui/widgets/day_picker.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/problem_note.dart';
@@ -54,6 +55,7 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
       scaffoldMessengerKey: appMessenger,
       theme: buildTheme(look),
       themeAnimationDuration: Motion.normal,
+      localizationsDelegates: const [UgandaMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate],
       home: const Shell(),
     );
   }

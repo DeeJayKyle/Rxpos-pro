@@ -11,6 +11,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Sales > Customers and credit: named customers, what each owes, payments against it and a statement.
 class CustomersPage extends ConsumerStatefulWidget {
@@ -92,7 +93,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
               final number = Customers(ref.read(databaseProvider)).pay(ref.read(sessionProvider),
                   customerId: c.id, amount: a, method: method, reference: reference.text, now: ref.read(clockProvider)());
               ref.read(dataVersionProvider.notifier).bump();
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Payment $number recorded')));
+              notify(context, 'Payment $number recorded');
               return null;
             } on StockRefused catch (e) {
               return e.message;

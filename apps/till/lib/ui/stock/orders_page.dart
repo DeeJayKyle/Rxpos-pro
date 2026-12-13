@@ -14,6 +14,7 @@ import '../widgets/table.dart';
 import 'receive_page.dart' show orderToReceiveProvider;
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 Color statusColour(String status) => switch (status) {
       'requested' => Palette.amber,
@@ -125,9 +126,9 @@ class _Detail extends ConsumerWidget {
     try {
       act();
       ref.read(dataVersionProvider.notifier).bump();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+      notify(context, done);
     } on StockRefused catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      notify(context, e.message, problem: true);
     }
   }
 
@@ -208,8 +209,7 @@ class _Detail extends ConsumerWidget {
           label: const Text('Copy'),
           onPressed: () {
             Clipboard.setData(ClipboardData(text: orders.text(o.id, pharmacy: session.pharmacy)));
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                content: Text('The order is copied. Paste it into WhatsApp or an email, then press Mark as sent once the supplier has it.')));
+            notify(context, 'The order is copied. Paste it into WhatsApp or an email, then press Mark as sent once the supplier has it.');
           },
         ),
         if (o.editable && session.can('receive'))

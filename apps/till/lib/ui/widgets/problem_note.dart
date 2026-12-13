@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'common.dart';
+
 /// The app's message bar, so a problem met outside any page (a file that would not save) can still be told.
 final appMessenger = GlobalKey<ScaffoldMessengerState>();
 
@@ -25,5 +27,5 @@ void tellUser(Object e) {
   if (m == null) return;
   m
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(problemWords(e)), duration: const Duration(seconds: 6)));
+    ..showSnackBar(noticeBar(problemWords(e), problem: true));
 }

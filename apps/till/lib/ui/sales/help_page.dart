@@ -13,6 +13,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/glass.dart';
 import 'reminders_page.dart' show linkOpenerProvider;
+import '../widgets/common.dart';
 
 /// Get help: common questions with a search, how to reach support, remote help, the keys, and problems this device
 /// met. Everyone may open it.
@@ -35,7 +36,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
   Future<void> _open(Uri uri, String failed) async {
     final messenger = ScaffoldMessenger.of(context);
     final ok = await ref.read(linkOpenerProvider)(uri);
-    if (!ok) messenger.showSnackBar(SnackBar(content: Text(failed)));
+    if (!ok) messenger.showSnackBar(noticeBar(failed));
   }
 
   Future<void> _editSupport(SupportDetails d) async {
@@ -86,8 +87,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
       ),
     );
     if (mounted && note.text.trim().isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Report kept on this computer. It goes to support when the cloud is connected.')));
+      notify(context, 'Report kept on this computer. It goes to support when the cloud is connected.');
     }
   }
 

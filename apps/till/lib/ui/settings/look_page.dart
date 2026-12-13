@@ -6,6 +6,7 @@ import '../../state/app_state.dart';
 import '../../state/look.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/common.dart';
 
 /// Settings > Look and colours: the looks this pharmacy's tills may use and the one a new computer starts on.
 /// Each person still picks light, dark or Windows' setting, and a look, on their own computer from the top bar.
@@ -23,7 +24,7 @@ class LookPage extends ConsumerWidget {
     void save(List<String> ids, String def) {
       final problem = PharmacyLooks.save(db, ids, def);
       if (problem != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+        notify(context, problem, problem: true);
         return;
       }
       final s = ref.read(sessionProvider);

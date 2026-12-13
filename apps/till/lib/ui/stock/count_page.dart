@@ -13,6 +13,7 @@ import '../widgets/table.dart';
 import 'receive_page.dart' show readExpiry;
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Stock > Stock count: count shelves while selling goes on. Each batch keeps the system figure from the moment it was
 /// counted, so only the difference is posted, however much is sold meanwhile.
@@ -34,7 +35,7 @@ class _CountPageState extends ConsumerState<CountPage> {
   }
 
   StockControl get _control => StockControl(ref.read(databaseProvider));
-  void _say(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  void _say(String t) => notify(context, t);
   void _done() => ref.read(dataVersionProvider.notifier).bump();
 
   void _start() {
@@ -150,7 +151,7 @@ class _Counting extends ConsumerWidget {
         control.enter(session, count.id, batchId, n, now: now());
         ref.read(dataVersionProvider.notifier).bump();
       } on StockRefused catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        notify(context, e.message, problem: true);
       }
     }
 

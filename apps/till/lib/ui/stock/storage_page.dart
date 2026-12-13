@@ -13,6 +13,7 @@ import '../widgets/table.dart';
 import 'supplier_returns_page.dart' show returnsOutputProvider;
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// How the weather is read; tests give a fixed answer.
 final weatherFetchProvider = Provider<TextFetch>((ref) => fetchText);
@@ -101,10 +102,8 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     }
     final s = saved;
     if (s == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      backgroundColor: s.inRange ? null : Palette.bad,
-      content: Text(s.inRange ? 'Recorded. It is within the safe range.' : 'Out of the safe range (${s.safeRange}). Move the stock if it stays this way.'),
-    ));
+    notify(context, s.inRange ? 'Recorded. It is within the safe range.' : 'Out of the safe range (${s.safeRange}). Move the stock if it stays this way.',
+        problem: !s.inRange);
   }
 
   Future<void> _strike(StorageReading r) async {
@@ -217,7 +216,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
 
   Future<void> _csv(StorageLog log, List<StorageReading> rows, String from) async {
     final path = await ref.read(returnsOutputProvider)('Cold chain from $from.csv', log.csv(rows));
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path')));
+    if (mounted) notify(context, 'Saved $path');
   }
 
   @override

@@ -12,6 +12,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Opens an outside address (WhatsApp, Google Calendar) in its own app; tests replace it.
 final linkOpenerProvider = Provider<Future<bool> Function(Uri)>((ref) => (uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
@@ -37,18 +38,18 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
     final number = normalisePhone(phone);
     final messenger = ScaffoldMessenger.of(context);
     if (number == null) {
-      messenger.showSnackBar(SnackBar(content: Text('$name has no phone number WhatsApp can reach. Add one on Customers and credit.')));
+      messenger.showSnackBar(noticeBar('$name has no phone number WhatsApp can reach. Add one on Customers and credit.', problem: true));
       return;
     }
     final opened = await ref.read(linkOpenerProvider)(whatsAppLink(number, text));
     if (!opened) {
-      messenger.showSnackBar(const SnackBar(content: Text('WhatsApp did not open. Is WhatsApp installed on this computer?')));
+      messenger.showSnackBar(noticeBar('WhatsApp did not open. Is WhatsApp installed on this computer?', problem: true));
       return;
     }
     Reminders(ref.read(databaseProvider))
         .record(ref.read(sessionProvider), customerId: customerId, kind: kind, channel: 'whatsapp', now: ref.read(clockProvider)());
     ref.read(dataVersionProvider.notifier).bump();
-    messenger.showSnackBar(SnackBar(content: Text('WhatsApp opened for $name with the message typed in. Press send there.')));
+    messenger.showSnackBar(noticeBar('WhatsApp opened for $name with the message typed in. Press send there.'));
   }
 
   Future<void> _texts() async {

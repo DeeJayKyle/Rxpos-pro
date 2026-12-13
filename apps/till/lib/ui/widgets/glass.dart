@@ -12,11 +12,21 @@ Future<T?> showGlass<T>({
   bool barrierDismissible = true,
   Color? barrierColor,
 }) =>
-    showDialog<T>(
+    showGeneralDialog<T>(
       context: context,
       barrierDismissible: barrierDismissible,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: barrierColor ?? Palette.glassVeil,
-      builder: (inner) => Frost(child: builder(inner)),
+      transitionDuration: Motion.of(context, Motion.normal),
+      pageBuilder: (inner, _, _) => SafeArea(child: Builder(builder: builder)),
+      // The box grows from 96% as it fades in, and the frost behind it eases in with it.
+      transitionBuilder: (_, animation, _, child) {
+        final t = CurvedAnimation(parent: animation, curve: Motion.curve, reverseCurve: Curves.easeIn);
+        return FadeTransition(
+          opacity: t,
+          child: Frost(child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(t), child: child)),
+        );
+      },
     );
 
 /// Blurs whatever lies behind [child], across the space [child] fills. Used once, behind each pop-up: never on lists or

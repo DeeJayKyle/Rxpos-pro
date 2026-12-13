@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/clock.dart';
 import '../theme.dart';
+import 'count_up.dart';
 
 /// One column of a list: a fixed width, or a share of what is left.
 class Col {
@@ -110,18 +112,41 @@ class SearchBox extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final double width;
   final bool autofocus;
+  void _clear() {
+    controller.clear();
+    onChanged('');
+  }
+
   @override
   Widget build(BuildContext context) => SizedBox(
         width: width,
-        child: TextField(
-          controller: controller,
-          autofocus: autofocus,
-          onChanged: onChanged,
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: hint,
-            prefixIcon: const Icon(Icons.search),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        // Esc clears a search that has text; on an empty one it goes on to close whatever is open.
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: (_, e) {
+            if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape && controller.text.isNotEmpty) {
+              _clear();
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => TextField(
+              controller: controller,
+              autofocus: autofocus,
+              onChanged: onChanged,
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: hint,
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: controller.text.isEmpty
+                    ? null
+                    : IconButton(tooltip: 'Clear (Esc)', icon: const Icon(Icons.close, size: 18), onPressed: _clear),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
           ),
         ),
       );
@@ -150,7 +175,7 @@ class Figure extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(value, maxLines: 1,
+            child: CountUp(value,
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: hero ? Palette.onHero : tone ?? Palette.ink)),
           ),
           if (note != null) ...[

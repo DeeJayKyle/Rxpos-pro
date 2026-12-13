@@ -16,6 +16,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// A batch to start a new return with, set by the Expiry page's Return button.
 class BatchToReturn extends Notifier<String?> {
@@ -234,7 +235,7 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
       disposeLater(t.dispose);
     }
     if (number != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(book.doneWords(number!))));
+      notify(context, book.doneWords(number!));
       final saved = book.list(query: number!).firstOrNull;
       if (saved != null) setState(() => _picked = saved.id);
     }
@@ -244,7 +245,7 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
     final csv = SupplierReturns(ref.read(databaseProvider)).csv(query: _search.text);
     final stamp = DateFormat('yyyy-MM-dd-HHmm').format(ref.read(clockProvider)());
     final path = await ref.read(returnsOutputProvider)('returns-to-suppliers-$stamp.csv', csv);
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path')));
+    if (mounted) notify(context, 'Saved $path');
   }
 
   @override

@@ -11,6 +11,7 @@ import '../widgets/table.dart';
 import 'receive_page.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Adds or edits a supplier. Returns its id when saved.
 Future<String?> editSupplier(BuildContext context, WidgetRef ref, SupplierRow? s) async {
@@ -122,7 +123,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
     );
     disposeLater(amount.dispose);
     disposeLater(reference.dispose);
-    if (ok == true && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Payment to ${s.name} recorded')));
+    if (ok == true && mounted) notify(context, 'Payment to ${s.name} recorded');
   }
 
   @override

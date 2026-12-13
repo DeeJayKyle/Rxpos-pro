@@ -178,19 +178,14 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Center(
                 child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0.6, end: 1),
-                  duration: Motion.normal,
-                  curve: Curves.easeOutBack,
-                  builder: (_, t, child) => Transform.scale(scale: t, child: child),
-                  child: Container(
+                  // the ring sweeps round, then the tick draws itself in
+                  tween: Tween(begin: 0, end: 1),
+                  duration: Motion.of(context, const Duration(milliseconds: 560)),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, t, _) => SizedBox(
                     width: 72,
                     height: 72,
-                    decoration: BoxDecoration(
-                      color: Palette.goodSoft,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Palette.good, width: 2.5),
-                    ),
-                    child: Icon(Icons.check, size: 44, color: Palette.good),
+                    child: CustomPaint(painter: _DrawnTick(t, ring: Palette.good, fill: Palette.goodSoft)),
                   ),
                 ),
               ),
@@ -321,4 +316,37 @@ class _StatusCard extends StatelessWidget {
           if (action != null) TextButton(onPressed: action!.$2, child: Text(action!.$1, style: const TextStyle(fontSize: 16))),
         ]),
       );
+}
+
+/// A tick in a circle, drawn as far as [t] (0 to 1): the ring first, then the tick.
+class _DrawnTick extends CustomPainter {
+  _DrawnTick(this.t, {required this.ring, required this.fill});
+  final double t;
+  final Color ring;
+  final Color fill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2 - 2;
+    final ringT = (t / 0.55).clamp(0.0, 1.0);
+    final tickT = ((t - 0.45) / 0.55).clamp(0.0, 1.0);
+    canvas.drawCircle(c, r, Paint()..color = fill.withValues(alpha: fill.a * ringT));
+    final stroke = Paint()
+      ..color = ring
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -1.5708, 6.2832 * ringT, false, stroke);
+    if (tickT == 0) return;
+    final tick = Path()
+      ..moveTo(size.width * 0.29, size.height * 0.52)
+      ..lineTo(size.width * 0.44, size.height * 0.66)
+      ..lineTo(size.width * 0.72, size.height * 0.36);
+    final metric = tick.computeMetrics().first;
+    canvas.drawPath(metric.extractPath(0, metric.length * tickT), stroke..strokeWidth = 5);
+  }
+
+  @override
+  bool shouldRepaint(_DrawnTick old) => old.t != t || old.ring != ring;
 }

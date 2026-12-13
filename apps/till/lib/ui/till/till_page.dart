@@ -358,9 +358,7 @@ class TillPageState extends ConsumerState<TillPage> {
     focusSearch();
   }
 
-  void _say(String text) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating, width: 560));
+  void _say(String text) => notify(context, text);
 
   /// A kit: its warning first (once a sale), then a check that the stock left after the rest of the sale can make
   /// another. Short of one medicine, the kit goes in and the swap opens for that medicine.
@@ -552,14 +550,7 @@ class TillPageState extends ConsumerState<TillPage> {
     final before = cart;
     if (before.isEmpty) return;
     ref.read(cartProvider.notifier).clear();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: const Text('Sale cleared'),
-        behavior: SnackBarBehavior.floating,
-        width: 520,
-        action: SnackBarAction(label: 'Undo', onPressed: () => setCart(before)),
-      ));
+    notify(context, 'Sale cleared', action: SnackBarAction(label: 'Undo', onPressed: () => setCart(before)), duration: const Duration(seconds: 5));
   }
 
   bool get training => ref.read(trainingProvider);

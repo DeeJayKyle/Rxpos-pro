@@ -11,6 +11,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 import 'money_widgets.dart';
+import '../widgets/common.dart';
 
 /// Money > Cash book: every shilling in and out of one account, with the balance after each line.
 class CashBookPage extends ConsumerStatefulWidget {
@@ -26,7 +27,7 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
   Future<void> _save(Money money, CashBook book) async {
     final path = await ref.read(returnsOutputProvider)('Cash book ${book.account.name} ${_period.range(ref.read(clockProvider)()).$1}.csv',
         money.cashBookCsv(book));
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path')));
+    if (mounted) notify(context, 'Saved $path');
   }
 
   @override

@@ -15,6 +15,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Where a claim file goes: saved in Documents and opened, so it can be checked and emailed. Tests swap it.
 final claimOutputProvider = Provider<Future<String> Function(String name, String csv)>((ref) => (name, csv) async {
@@ -161,7 +162,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
               final number = Insurers(ref.read(databaseProvider)).receive(ref.read(sessionProvider),
                   insurerId: i.id, amount: a, method: method, reference: reference.text, now: ref.read(clockProvider)());
               ref.read(dataVersionProvider.notifier).bump();
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Payment $number recorded')));
+              notify(context, 'Payment $number recorded');
               return null;
             } on StockRefused catch (e) {
               return e.message;
@@ -198,9 +199,9 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
     final safe = i.name.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-');
     try {
       final path = await ref.read(claimOutputProvider)('claim-$safe-$stamp.csv', csv);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path')));
+      if (mounted) notify(context, 'Saved $path');
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('The claim file could not be saved: $e')));
+      if (mounted) notify(context, 'The claim file could not be saved: $e', problem: true);
     }
   }
 

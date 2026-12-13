@@ -15,6 +15,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
 import '../widgets/charts.dart';
+import '../widgets/count_up.dart';
 import '../widgets/table.dart';
 
 String _ugx(int v) => shillings(v); // a true minus sign for losses, as in every other figure
@@ -119,7 +120,7 @@ class _Tile extends StatelessWidget {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text(value, maxLines: 1, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: ink)),
+                    child: CountUp(value, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: ink)),
                   ),
                   const SizedBox(height: 6),
                   Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: ink)),

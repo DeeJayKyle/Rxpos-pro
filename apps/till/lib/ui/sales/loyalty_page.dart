@@ -13,6 +13,8 @@ import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/glass.dart';
+import '../widgets/day_picker.dart';
+import '../widgets/common.dart';
 
 String _day(String? day) => day == null ? 'No end' : DateFormat('d MMM yyyy').format(DateTime.parse(day));
 
@@ -26,9 +28,7 @@ class LoyaltyPage extends ConsumerStatefulWidget {
 class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
   VoucherState? _only = VoucherState.active;
 
-  void _say(String text, {bool problem = false}) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text), backgroundColor: problem ? Palette.bad : null, behavior: SnackBarBehavior.floating, width: 560));
+  void _say(String text, {bool problem = false}) => notify(context, text, problem: problem);
 
   Future<void> _rules() async {
     final st = ref.read(settingsProvider);
@@ -122,8 +122,8 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                 onPressed: noEnd
                     ? null
                     : () async {
-                        final d = await showDatePicker(
-                            context: ctx, initialDate: expires, firstDate: DateTime(now.year, now.month, now.day), lastDate: DateTime(now.year + 5));
+                        final d = await pickDay(ctx,
+                            title: 'Valid until', initial: expires, first: DateTime(now.year, now.month, now.day), last: DateTime(now.year + 5));
                         if (d != null) set(() => expires = d);
                       },
                 icon: const Icon(Icons.event_outlined, size: 18),

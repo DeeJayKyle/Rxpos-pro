@@ -15,6 +15,7 @@ import 'expiry_calendar.dart';
 import '../widgets/glass.dart';
 import 'medicines_page.dart' show medicineToOpenProvider;
 import 'supplier_returns_page.dart' show batchToReturnProvider;
+import '../widgets/common.dart';
 
 /// Stock > Expiry and adjustments: what expires soon, taking expired stock off in one step, and every adjustment made.
 class ExpiryPage extends ConsumerStatefulWidget {
@@ -46,9 +47,9 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
     try {
       final number = StockControl(ref.read(databaseProvider)).writeOffExpired(ref.read(sessionProvider), now: ref.read(clockProvider)());
       ref.read(dataVersionProvider.notifier).bump();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(number == null ? 'Nothing has expired' : 'Taken off on $number')));
+      if (mounted) notify(context, number == null ? 'Nothing has expired' : 'Taken off on $number');
     } on StockRefused catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) notify(context, e.message, problem: true);
     }
   }
 

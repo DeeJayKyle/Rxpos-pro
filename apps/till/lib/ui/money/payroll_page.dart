@@ -14,6 +14,7 @@ import '../widgets/table.dart';
 import 'money_widgets.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Money > Staff pay: the people on the payroll, who came in each day, salary advances, and each month's pay with
 /// PAYE and NSSF worked out. A paid month is locked.
@@ -32,14 +33,14 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
 
   void _done(String message) {
     ref.read(dataVersionProvider.notifier).bump();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    notify(context, message);
   }
 
   void _try(void Function() act) {
     try {
       act();
     } on StockRefused catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Palette.bad));
+      notify(context, e.message, problem: true);
     }
   }
 
@@ -265,7 +266,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
 
   Future<void> _saveCsv(String name, String csv) async {
     final path = await ref.read(returnsOutputProvider)(name, csv);
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path')));
+    if (mounted) notify(context, 'Saved $path');
   }
 
   @override

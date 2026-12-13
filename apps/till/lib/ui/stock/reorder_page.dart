@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Stock > Reorder list: what will run out before the next delivery could arrive, from the rate of sale, and what is at
 /// or under its reorder level. Units already on open purchase orders are taken off. Each medicine is bought from its
@@ -242,11 +243,10 @@ extension on _ReorderPageState {
       }, now: ref.read(clockProvider)());
       ref.read(dataVersionProvider.notifier).bump();
       _picked.clear();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('${counted(made.length, 'purchase order')} made: ${made.map((m) => m.$2).join(', ')}. '
-              'Find ${made.length == 1 ? 'it' : 'them'} in Stock, Purchase orders.')));
+      notify(context, '${counted(made.length, 'purchase order')} made: ${made.map((m) => m.$2).join(', ')}. '
+          'Find ${made.length == 1 ? 'it' : 'them'} in Stock, Purchase orders.');
     } on StockRefused catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      notify(context, e.message, problem: true);
     }
   }
 }

@@ -12,6 +12,7 @@ import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/page_frame.dart';
 import 'widgets/table.dart';
+import 'widgets/day_picker.dart';
 
 /// A page that is planned but not built yet: says what it will hold and when.
 class PlannedPage extends StatelessWidget {
@@ -117,12 +118,7 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
     final time = DateFormat(searching ? 'd MMM HH:mm' : 'HH:mm');
 
     Future<void> pick() async {
-      final picked = await showDatePicker(
-        context: context,
-        initialDate: DateTime.parse(day),
-        firstDate: DateTime(now.year - 5),
-        lastDate: now,
-      );
+      final picked = await pickDay(context, title: 'Show the sales of', initial: DateTime.parse(day), first: DateTime(now.year - 5), last: now);
       if (picked != null) setState(() => _day = dayOf(picked));
     }
 

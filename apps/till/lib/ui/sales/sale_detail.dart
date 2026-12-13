@@ -13,6 +13,7 @@ import '../theme.dart';
 import 'return_sheet.dart';
 import 'void_dialog.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// One saved sale: what was sold, how it was paid, what came back, with a reprint and a return.
 Future<void> showSaleDetail(BuildContext context, String saleId) =>
@@ -35,7 +36,7 @@ class SaleDetail extends ConsumerWidget {
 
     Future<void> reprint() async {
       final outcome = await ref.read(printJobsProvider).sale(saleId, copy: true);
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(outcome.message)));
+      if (context.mounted) notify(context, outcome.message, problem: true);
     }
 
     Future<void> invoice() async {
@@ -44,9 +45,9 @@ class SaleDetail extends ConsumerWidget {
       try {
         final pdf = await invoicePdf(data, readReceiptStyle(db, width: 48));
         final path = await ref.read(pdfOutputProvider)('invoices', 'invoice-${r.number}.pdf', pdf);
-        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Invoice ${r.number} opened to print. Saved at $path')));
+        if (context.mounted) notify(context, 'Invoice ${r.number} opened to print. Saved at $path');
       } catch (e) {
-        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('The invoice could not be made: $e')));
+        if (context.mounted) notify(context, 'The invoice could not be made: $e', problem: true);
       }
     }
 
@@ -112,7 +113,7 @@ class SaleDetail extends ConsumerWidget {
                     icon: const Icon(Icons.print_outlined, size: 20),
                     onPressed: () async {
                       final o = await ref.read(printJobsProvider).creditNote(e.id, copy: true);
-                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(o.message)));
+                      if (context.mounted) notify(context, o.message);
                     },
                   ),
                 ]),
@@ -135,7 +136,7 @@ class SaleDetail extends ConsumerWidget {
                   db.select('SELECT return_id FROM sale_void WHERE sale_id = ?', [saleId]).first['return_id']! as String,
                   print: settings.printReceipt, drawer: settings.openDrawer);
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sale voided with $number. ${o.message}')));
+                notify(context, 'Sale voided with $number. ${o.message}');
               }
             },
             icon: const Icon(Icons.block),

@@ -13,6 +13,7 @@ import '../sales/sale_detail.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
 import '../widgets/table.dart';
+import '../widgets/common.dart';
 
 /// Reports > Sales lines: every medicine on every receipt, with what it brought in and what it made.
 class SalesLinesPage extends ConsumerStatefulWidget {
@@ -110,7 +111,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
         OutlinedButton.icon(
           onPressed: () async {
             final path = await ref.read(returnsOutputProvider)('Sales lines $from to $to.csv', book.csv(rows));
-            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path')));
+            if (context.mounted) notify(context, 'Saved $path');
           },
           icon: const Icon(Icons.download_outlined, size: 18),
           label: const Text('CSV'),

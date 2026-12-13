@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
 import '../theme.dart';
+import '../widgets/day_picker.dart';
 
 /// A labelled drop-down in the same style as the text fields.
 Widget pickField<T>(String label, T value, List<(T, String)> items, ValueChanged<T> onChanged, {Key? key}) => Padding(
@@ -62,11 +63,12 @@ class DayField extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           onTap: () async {
             final now = DateTime.now();
-            final picked = await showDatePicker(
-              context: context,
-              initialDate: DateTime.tryParse(value ?? '') ?? (last != null && last!.isBefore(now) ? last! : now),
-              firstDate: first ?? DateTime(now.year - 5),
-              lastDate: last ?? DateTime(now.year + 10),
+            final picked = await pickDay(
+              context,
+              title: label,
+              initial: DateTime.tryParse(value ?? '') ?? (last != null && last!.isBefore(now) ? last! : now),
+              first: first ?? DateTime(now.year - 5),
+              last: last ?? DateTime(now.year + 10),
             );
             if (picked != null) {
               onChanged('${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}');

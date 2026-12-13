@@ -12,6 +12,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Money > Expenses: money paid out of the drawer or the bank, by what it was for. Cash from the drawer is taken off
 /// what the cash-up expects.
@@ -48,7 +49,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   category: category, amount: a, method: method, payee: payee.text, reference: reference.text, note: note.text, accountId: account,
                   now: ref.read(clockProvider)());
               ref.read(dataVersionProvider.notifier).bump();
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Expense $number recorded')));
+              notify(context, 'Expense $number recorded');
               return null;
             } on StockRefused catch (e) {
               return e.message;

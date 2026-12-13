@@ -64,8 +64,10 @@ import 'stock/suppliers.dart';
 import 'stock/transfers_page.dart';
 import 'sign_in.dart';
 import 'theme.dart';
+import 'widgets/problem_note.dart';
 import 'till/till_page.dart';
 import 'widgets/glass.dart';
+import 'widgets/common.dart';
 
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '3.0');
 
@@ -146,7 +148,7 @@ class _ShellState extends ConsumerState<Shell> {
     }
     final name = ref.read(sessionProvider).userName;
     ref.read(lockedProvider.notifier).lock();
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('$name was signed out: nobody used the till for a while.')));
+    notify(context, '$name was signed out: nobody used the till for a while.');
   }
 
   /// Ctrl+K, Ctrl+L and F1 work wherever the focus is.
@@ -179,6 +181,8 @@ class _ShellState extends ConsumerState<Shell> {
     CrashLog.currentPage = page;
     final locked = ref.watch(lockedProvider);
     ref.listen(settingsProvider, (_, _) => _resetIdle());
+    // a notice belongs to the page it came from: changing page clears it
+    ref.listen(pageProvider, (_, _) => appMessenger.currentState?.clearSnackBars());
     final folded = page == 'sell.till' && !ref.watch(menuOpenProvider);
     return Listener(
       onPointerDown: (_) => _resetIdle(),
@@ -198,8 +202,20 @@ class _ShellState extends ConsumerState<Shell> {
                       VerticalDivider(width: 1, color: Palette.line),
                       Expanded(
                         child: AnimatedSwitcher(
-                          duration: Motion.of(context, Motion.fast),
-                          switchInCurve: Motion.curve,
+                          // the new page fades in and rises 8 px; the old one simply fades
+                          // the old page is gone in 90 ms; the new one starts once it is mostly gone, so they never blur together
+                          duration: Motion.of(context, const Duration(milliseconds: 220)),
+                          reverseDuration: Motion.of(context, const Duration(milliseconds: 90)),
+                          switchInCurve: const Interval(0.35, 1, curve: Motion.curve),
+                          switchOutCurve: Curves.easeIn,
+                          transitionBuilder: (child, animation) => FadeTransition(
+                            opacity: animation,
+                            child: AnimatedBuilder(
+                              animation: animation,
+                              builder: (_, c) => Transform.translate(offset: Offset(0, 8 * (1 - animation.value)), child: c),
+                              child: child,
+                            ),
+                          ),
                           child: KeyedSubtree(key: ValueKey(page), child: _pageFor(page)),
                         ),
                       ),
@@ -755,14 +771,10 @@ class _AlertBellState extends ConsumerState<AlertBell> {
       if (a.level == AlertLevel.info || (onTill && a.level != AlertLevel.urgent)) continue;
       if (seen.contains(a.key)) continue;
       alerts.markAnnounced(today, a.key);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        width: 520,
-        duration: const Duration(seconds: 8),
-        backgroundColor: a.level == AlertLevel.urgent ? Palette.bad : null,
-        content: Text('${a.title}. ${a.why}'),
-        action: SnackBarAction(label: 'Open', onPressed: () => ref.read(pageProvider.notifier).open(a.page)),
-      ));
+      notify(context, '${a.title}. ${a.why}',
+          problem: a.level == AlertLevel.urgent,
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(label: 'Open', onPressed: () => ref.read(pageProvider.notifier).open(a.page)));
       setState(() {});
       return; // one at a time
     }

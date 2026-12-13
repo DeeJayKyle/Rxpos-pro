@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Sell > Quotations: every quotation, with print, sell and cancel.
 class QuotesPage extends ConsumerStatefulWidget {
@@ -26,7 +27,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
     super.dispose();
   }
 
-  void _say(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _say(String text) => notify(context, text);
 
   void _sell(QuoteSummary q) {
     if (!ref.read(cartProvider).isEmpty) {

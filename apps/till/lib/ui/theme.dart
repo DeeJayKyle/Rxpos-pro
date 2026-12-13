@@ -271,6 +271,17 @@ ThemeData buildTheme([Look? look]) {
     textTheme: base.textTheme.apply(bodyColor: l.ink, displayColor: l.ink),
     dividerTheme: DividerThemeData(color: l.line, space: 1, thickness: 1),
     tooltipTheme: const TooltipThemeData(waitDuration: Duration(milliseconds: 400)),
+    // Notices float at the bottom on the same light glass as pop-ups.
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      width: 560,
+      backgroundColor: l.glassFill,
+      elevation: 6,
+      contentTextStyle: TextStyle(fontSize: 15, color: l.ink, fontFamily: 'Inter'),
+      actionTextColor: l.accent,
+      closeIconColor: l.quiet,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: l.dark ? l.glassEdge : l.line)),
+    ),
     // Light glass for what floats over a page: pop-ups and menus.
     popupMenuTheme: PopupMenuThemeData(
       color: l.card,

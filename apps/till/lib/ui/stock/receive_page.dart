@@ -14,6 +14,7 @@ import 'delivery_detail.dart';
 import 'suppliers.dart';
 import '../widgets/glass.dart';
 import '../money/money_widgets.dart';
+import '../widgets/common.dart';
 
 /// Turns what was typed as an expiry into YYYY-MM-DD. Takes 2028-06-30, 30/06/2028, 06/2028 or 6/28 (the end of
 /// that month). Null when it cannot be read.
@@ -227,8 +228,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
       ref.read(dataVersionProvider.notifier).bump();
       setState(_clear);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Delivery $number saved. The stock is up.${d.orderId != null ? ' The purchase order is marked received.' : ''}')));
+        notify(context, 'Delivery $number saved. The stock is up.${d.orderId != null ? ' The purchase order is marked received.' : ''}');
       }
     } on StockRefused catch (e) {
       setState(() => _problem = e.message);

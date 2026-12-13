@@ -45,7 +45,7 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
     final p = _pharmacy.text.trim();
     final b = _branch.text.trim();
     if (p.isEmpty || b.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Give both the pharmacy and the branch a name')));
+      notify(context, 'Give both the pharmacy and the branch a name', problem: true);
       return;
     }
     db.transaction(() {
@@ -56,7 +56,7 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
     ref.read(sessionProvider.notifier).refresh();
     ref.read(dataVersionProvider.notifier).bump();
     setState(() => _dirty = false);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved')));
+    notify(context, 'Saved');
   }
 
   @override
@@ -360,7 +360,7 @@ class _ChangePinDialogState extends ConsumerState<_ChangePinDialog> {
     people.setPin(me.userId, _new.text, byUserId: me.userId);
     ref.read(dataVersionProvider.notifier).bump();
     Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your PIN is changed')));
+    notify(context, 'Your PIN is changed');
   }
 
   Widget _field(TextEditingController c) => TextField(

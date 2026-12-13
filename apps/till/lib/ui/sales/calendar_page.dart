@@ -13,6 +13,7 @@ import '../widgets/table.dart';
 import 'reminders_page.dart' show linkOpenerProvider;
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 Color kindColour(CalendarKind k) => switch (k) {
       // lighter tones on a dark look, so small event text stays readable
@@ -126,7 +127,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     final path = await ref.read(returnsOutputProvider)('Pharmacy calendar.ics',
         cal.ics(items, pharmacy: ref.read(sessionProvider).pharmacy, now: now));
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path. Open it to add everything to Outlook, Google or a phone.')));
+      notify(context, 'Saved $path. Open it to add everything to Outlook, Google or a phone.');
     }
   }
 

@@ -12,6 +12,7 @@ import '../widgets/table.dart';
 import 'money_widgets.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Money > Banks and accounts: where the money sits and what each account holds now, the deposits, withdrawals and
 /// transfers between them, and loans with what is left to repay.
@@ -29,7 +30,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
 
   void _done(String message) {
     ref.read(dataVersionProvider.notifier).bump();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    notify(context, message);
   }
 
   Future<void> _editAccount([AccountRow? a]) async {

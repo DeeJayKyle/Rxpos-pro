@@ -2,6 +2,8 @@
 
 Every motion here switches off when Windows has animations turned off.
 
+Done so far (batch 1): 1, 2, 3, 4, 5, 7, 9. Clearing the sale already offered Undo (part of 8).
+
 ## Motion and transitions
 1. Page change: the new page fades in and rises 8 px over 180 ms.
 2. Dialogs grow in: scale 96% to 100% with a fade; the frosted background eases in.
@@ -169,3 +171,9 @@ Every motion here switches off when Windows has animations turned off.
 114. A real-size shelf label preview, several per sheet.
 115. Each kit shows how many can be made from stock and which part runs out first.
 116. Three shelf label layouts: price large, name large, or with barcode.
+
+## Count and expiry
+117. Stock count follows the shelf order, one shelf at a time, with progress.
+118. Blind count option: expected stock hidden until the end.
+119. Expiry timeline: value expiring in each month ahead.
+120. The till line shows the expiry of the batch it sells from (nearest expiry first).

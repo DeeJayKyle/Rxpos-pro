@@ -9,6 +9,7 @@ import '../../data/returns.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/glass.dart';
+import '../widgets/common.dart';
 
 /// Opens the return sheet for a sale. Returns the saved credit note's number, or null when nothing was saved.
 Future<String?> showReturnSheet(BuildContext context, String saleId) =>
@@ -71,11 +72,10 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
       final back = saved.figures.moneyBack;
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context, saved.number);
-      messenger.showSnackBar(SnackBar(
-        duration: const Duration(seconds: 6),
-        content: Text('${saved.number} saved: items back in stock'
-            '${back > 0 ? ', UGX ${shillings(back)} to give back' : ''}. ${outcome.noPrinter ? '' : outcome.message}'),
-      ));
+      messenger.showSnackBar(noticeBar(
+          '${saved.number} saved: items back in stock'
+          '${back > 0 ? ', UGX ${shillings(back)} to give back' : ''}. ${outcome.noPrinter ? '' : outcome.message}',
+          duration: const Duration(seconds: 6)));
     } on ReturnRefused catch (e) {
       setState(() {
         _error = e.message;

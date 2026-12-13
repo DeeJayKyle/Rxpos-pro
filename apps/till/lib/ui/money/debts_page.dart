@@ -10,6 +10,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 import 'money_widgets.dart';
+import '../widgets/common.dart';
 
 /// Money > Debtors and creditors: who owes the pharmacy and whom the pharmacy owes, on one page.
 class DebtsPage extends ConsumerStatefulWidget {
@@ -87,7 +88,7 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
         OutlinedButton.icon(
           onPressed: () async {
             final path = await ref.read(returnsOutputProvider)('Debtors and creditors ${dayOf(ref.read(clockProvider)())}.csv', money.debtsCsv(all));
-            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path')));
+            if (context.mounted) notify(context, 'Saved $path');
           },
           icon: const Icon(Icons.download_outlined, size: 18),
           label: const Text('CSV'),

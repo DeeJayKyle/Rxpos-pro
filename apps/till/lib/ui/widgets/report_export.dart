@@ -5,6 +5,7 @@ import '../../print/pdf_output.dart';
 import '../../print/receipt.dart' show readReceiptStyle;
 import '../../print/report_pdf.dart';
 import '../../state/app_state.dart';
+import 'common.dart';
 
 export '../../print/report_pdf.dart' show ReportTable;
 
@@ -30,7 +31,7 @@ Future<void> exportReportPdf(
   );
   final name = '${title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-')} ${now.millisecondsSinceEpoch}.pdf';
   final path = await ref.read(pdfOutputProvider)('reports', name, pdf);
-  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path')));
+  if (context.mounted) notify(context, 'Saved $path');
 }
 
 /// The small PDF button the report pages share.
