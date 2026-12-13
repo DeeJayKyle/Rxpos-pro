@@ -73,9 +73,18 @@ warning in `lib/data/quiz.dart`, fixed in the handover commit; check that its ru
      (or check what `list()` does) and rerun.
 - Work was pushed to `claude/charming-fermi-3pnb6v` (this session's branch), not `main`; merge it once green.
 
+## Session of 13 Dec 2026 (third Claude Code session)
+
+- Took over `claude/charming-fermi-3pnb6v` on `claude/wonderful-galileo-cexcgl`.
+- The last failure was in the test, not the app: an error was saved at `now + 1 day`, so it rightly comes before
+  the hand-sent reports (saved at `now`) and the 30 later errors (saved at `now + i minutes`). The test now looks at
+  the newest hand-sent report and saves the 30 errors on day 3. `list()` was already ordered by `at DESC, rowid DESC`.
+- Local check: `flutter analyze --no-fatal-infos` gives infos only; `flutter test` passes all 325, including screens
+  58 to 60 (quiz, help, dark till), which were looked at and are fine.
+
 ## Still to do
 
-1. Make `flutter test` fully green (the one failure above), then confirm CI, including screens 58 to 60.
+1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).
 2. Updates: an in-app updater needs GitHub releases, so ask Herbert before making one.
 3. The shared cloud connection (last): sync with the RxPOS cloud in its v2 format, tested against a local copy first.
    With it come the features that need the cloud: SMS and messages, team chat, scheduled report emails, the daily owner

@@ -62,9 +62,9 @@ void main() {
     log.sendByHand('The printer stopped. Call me on 0700 111222', now: now);
     log.sendByHand('The printer stopped. Call me on 0700 111222', now: now);
     expect(log.list().where((r) => r.kind == 'sent_by_hand'), hasLength(2), reason: 'a report sent by hand is never a repeat');
-    expect(log.list().first.note, 'The printer stopped. Call me on [number]');
+    expect(log.list().firstWhere((r) => r.kind == 'sent_by_hand').note, 'The printer stopped. Call me on [number]');
     for (var i = 0; i < 30; i++) {
-      log.record('Error number $i', null, now: now.add(Duration(minutes: i)));
+      log.record('Error number $i', null, now: now.add(Duration(days: 2, minutes: i)));
     }
     expect(log.waiting, CrashLog.keep);
     expect(log.list().first.message, 'Error number 29');
