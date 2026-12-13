@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../money/money_widgets.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 
 /// Reports > Balance sheet and cash flow: what the pharmacy owns and owes on a day, and where the cash came from and went.
@@ -36,6 +37,8 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
         else
           PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
         const SizedBox(width: 12),
+        PdfButton(onPressed: () => _pdf(money, day, now)),
+        const SizedBox(width: 12),
         SegmentedButton<int>(
           segments: const [ButtonSegment(value: 0, label: Text('Balance sheet')), ButtonSegment(value: 1, label: Text('Cash flow'))],
           selected: {_tab},
@@ -48,6 +51,39 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
         child: KeyedSubtree(key: ValueKey(_tab), child: _tab == 0 ? _sheet(money.balanceSheet(day)) : _flow(money, now)),
       ),
     );
+  }
+
+  ReportTable _table(String heading, List<StatementLine> lines, int total) => ReportTable(
+        heading: heading,
+        columns: const ['', 'UGX'],
+        right: const {1},
+        rows: [for (final l in lines) [l.label, shillings(l.amount)]],
+        totals: ['Total', shillings(total)],
+      );
+
+  void _pdf(Money money, String day, DateTime now) {
+    if (_tab == 0) {
+      final b = money.balanceSheet(day);
+      exportReportPdf(context, ref,
+          title: 'Balance sheet',
+          subtitle: 'As at $day',
+          figures: [('Owned', 'UGX ${shillings(b.totalAssets)}'), ('Owed', 'UGX ${shillings(b.totalLiabilities)}'), ("Owner's share", 'UGX ${shillings(b.equity)}')],
+          tables: [
+            _table('What the pharmacy owns', b.assets, b.totalAssets),
+            _table('What the pharmacy owes', b.liabilities, b.totalLiabilities),
+          ]);
+    } else {
+      final (from, to) = _period.range(now);
+      final f = money.cashFlow(from: from, to: to);
+      exportReportPdf(context, ref,
+          title: 'Cash flow',
+          subtitle: '$from to $to',
+          figures: [('Cash at the start', 'UGX ${shillings(f.opening)}'), ('Cash at the end', 'UGX ${shillings(f.closing)}')],
+          tables: [
+            _table('From running the pharmacy', f.running, f.netRunning),
+            _table('From borrowing', f.borrowing, f.netBorrowing),
+          ]);
+    }
   }
 
   Widget _sheet(BalanceSheet b) => ListView(children: [

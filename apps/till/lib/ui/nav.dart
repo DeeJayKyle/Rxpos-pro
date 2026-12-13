@@ -89,6 +89,10 @@ const sections = <NavSection>[
   NavSection('reports', 'Reports', Icons.insert_chart_outlined, [
     NavPage('reports.dashboard', 'Dashboard', needs: 'reports', built: true),
     NavPage('reports.sales', 'Sales and profit', needs: 'reports', built: true),
+    NavPage('reports.lines', 'Sales lines', needs: 'reports', built: true, optional: true,
+        about: 'Every medicine on every receipt, with what it made. Filters by dispenser, payment, customer and medicine.'),
+    NavPage('reports.weekly', 'Weekly summary', needs: 'reports', built: true, optional: true,
+        about: 'A week from Monday to Sunday beside the week before: best day, top sellers, what grew and what slowed.'),
     NavPage('reports.stock', 'Stock value and movements', needs: 'reports', built: true),
     NavPage('reports.sheet', 'Daily stock sheet', needs: 'reports', built: true, optional: true,
         about: 'One line a day: sales, stock at the start and end, stock added, cost of what sold, profit and expenses. Saves as CSV.'),

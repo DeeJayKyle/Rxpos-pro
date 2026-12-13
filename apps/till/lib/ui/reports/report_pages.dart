@@ -13,6 +13,7 @@ import '../../state/app_state.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 
 String _ugx(int v) => v < 0 ? '-${shillings(-v)}' : shillings(v);
@@ -201,7 +202,52 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
     final methods = reports.byMethod(from: from, to: to);
     return PageFrame(
       title: 'Sales and profit',
-      trailing: PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
+      trailing: Row(children: [
+        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
+        const SizedBox(width: 12),
+        PdfButton(
+          onPressed: () => exportReportPdf(context, ref,
+              title: 'Sales and profit',
+              subtitle: '$from to $to',
+              figures: [
+                ('Sales', 'UGX ${shillings(t.salesValue)}'),
+                ('Returns', 'UGX ${shillings(t.returnsValue)}'),
+                ('Without VAT', 'UGX ${shillings(t.netWithoutVat)}'),
+                ('Cost of goods', 'UGX ${shillings(t.cost)}'),
+                ('Profit', 'UGX ${_ugx(t.profit)}'),
+                ('Margin', '${t.marginPct.toStringAsFixed(1)}%'),
+              ],
+              tables: [
+                ReportTable(
+                  heading: 'By medicine',
+                  columns: const ['Medicine', 'Sold', 'After returns, no VAT', 'Cost', 'Profit', 'Margin'],
+                  right: const {1, 2, 3, 4, 5},
+                  rows: [
+                    for (final i in reports.byItem(from: from, to: to))
+                      [i.name, '${i.qty} ${i.unit}', _ugx(i.net), shillings(i.cost), _ugx(i.profit), '${i.marginPct.toStringAsFixed(0)}%'],
+                  ],
+                ),
+                ReportTable(
+                  heading: 'By day',
+                  columns: const ['Day', 'Sales', 'After returns, no VAT', 'Profit'],
+                  right: const {1, 2, 3},
+                  rows: [for (final d in byDay) [d.day, '${d.sales}', _ugx(d.net), _ugx(d.profit)]],
+                ),
+                ReportTable(
+                  heading: 'By person',
+                  columns: const ['Person', 'Sales', 'Discounts given', 'Takings'],
+                  right: const {1, 2, 3},
+                  rows: [for (final p in reports.byPerson(from: from, to: to)) [p.name, '${p.sales}', shillings(p.discounts), shillings(p.net)]],
+                ),
+                ReportTable(
+                  heading: 'By payment',
+                  columns: const ['Paid by', 'Less refunds'],
+                  right: const {1},
+                  rows: [for (final e in methods.entries) [upFirst(methodWords(e.key)), _ugx(e.value)]],
+                ),
+              ]),
+        ),
+      ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FigureRow([
           Figure('Sales', 'UGX ${shillings(t.salesValue)}', note: '${counted(t.sales, 'sale')} · discounts ${shillings(t.discounts)}'),
@@ -317,8 +363,43 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
     final categories = reports.stockByCategory();
     return PageFrame(
       title: 'Stock value and movements',
-      trailing: PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p),
-          options: const [Period.today, Period.week, Period.month, Period.lastMonth, Period.quarter]),
+      trailing: Row(children: [
+        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p),
+            options: const [Period.today, Period.week, Period.month, Period.lastMonth, Period.quarter]),
+        const SizedBox(width: 12),
+        PdfButton(
+          onPressed: () => exportReportPdf(context, ref,
+              title: 'Stock value and movements',
+              subtitle: '$from to $to',
+              figures: [
+                ('Worth now at cost', 'UGX ${shillings(cost)}'),
+                ('Worth now at price', 'UGX ${shillings(retail)}'),
+                ('At the start', 'UGX ${shillings(opening)}'),
+                ('At the end', 'UGX ${shillings(closing)}'),
+              ],
+              tables: [
+                ReportTable(
+                  heading: 'How the stock moved',
+                  columns: const ['Movement', 'Units', 'At cost'],
+                  right: const {1, 2},
+                  rows: [for (final m in moves) [movementWords(m.kind), '${m.units}', _ugx(m.value)]],
+                  totals: ['Change at cost', '', _ugx(closing - opening)],
+                ),
+                ReportTable(
+                  heading: 'By category, now',
+                  columns: const ['Category', 'Medicines', 'At cost', 'At price'],
+                  right: const {1, 2, 3},
+                  rows: [for (final (name, c, r, n) in categories) [name, '$n', shillings(c), shillings(r)]],
+                ),
+                ReportTable(
+                  heading: 'Not sold in 90 days',
+                  columns: const ['Medicine', 'In stock', 'At cost', 'Last sold'],
+                  right: const {1, 2},
+                  rows: [for (final (name, qty, value, last) in slow) [name, '$qty', shillings(value), last ?? 'never']],
+                ),
+              ]),
+        ),
+      ]),
       child: ListView(children: [
         FigureRow([
           Figure('Worth now at cost', 'UGX ${shillings(cost)}', note: '${counted(lines, 'medicine')} in stock'),

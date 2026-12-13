@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../stock/supplier_returns_page.dart' show returnsOutputProvider;
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 import 'money_widgets.dart';
 
@@ -52,13 +53,35 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
           onSelectionChanged: (s) => setState(() => _owedToUs = s.first),
         ),
         const SizedBox(width: 12),
+        PdfButton(
+          onPressed: () => exportReportPdf(context, ref,
+              title: 'Debtors and creditors',
+              subtitle: 'As at ${dayOf(ref.read(clockProvider)())}',
+              tables: [
+                ReportTable(
+                  heading: 'Owe the pharmacy',
+                  columns: const ['Name', 'Kind', 'Phone', 'UGX'],
+                  right: const {3},
+                  rows: [for (final d in owedToUs) [d.name, _kinds[d.kind]!, d.phone, shillings(d.amount)]],
+                  totals: ['Total', '', '', shillings(owedToUs.fold(0, (a, d) => a + d.amount))],
+                ),
+                ReportTable(
+                  heading: 'The pharmacy owes',
+                  columns: const ['Name', 'Kind', 'Phone', 'UGX'],
+                  right: const {3},
+                  rows: [for (final d in weOwe) [d.name, d.kind == 'customer' ? 'Credit held' : _kinds[d.kind]!, d.phone, shillings(-d.amount)]],
+                  totals: ['Total', '', '', shillings(weOwe.fold(0, (a, d) => a - d.amount))],
+                ),
+              ]),
+        ),
+        const SizedBox(width: 8),
         OutlinedButton.icon(
           onPressed: () async {
             final path = await ref.read(returnsOutputProvider)('Debtors and creditors ${dayOf(ref.read(clockProvider)())}.csv', money.debtsCsv(all));
             if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path')));
           },
           icon: const Icon(Icons.download_outlined, size: 18),
-          label: const Text('Save as CSV'),
+          label: const Text('CSV'),
         ),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../stock/supplier_returns_page.dart' show returnsOutputProvider;
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 import 'money_widgets.dart';
 
@@ -43,7 +44,33 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
         const SizedBox(width: 12),
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
         const SizedBox(width: 12),
-        OutlinedButton.icon(onPressed: () => _save(money, book), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Save as CSV')),
+        PdfButton(
+          onPressed: () => exportReportPdf(context, ref,
+              title: 'Cash book · ${book.account.name}',
+              subtitle: '$from to $to',
+              figures: [
+                ('Opening', 'UGX ${shillings(book.opening)}'),
+                ('Money in', 'UGX ${shillings(book.moneyIn)}'),
+                ('Money out', 'UGX ${shillings(book.moneyOut)}'),
+                ('Closing', 'UGX ${shillings(book.closing)}'),
+              ],
+              tables: [
+                ReportTable(
+                  heading: '',
+                  columns: const ['Date', 'Description', 'Type', 'Money in', 'Money out', 'Balance'],
+                  right: const {3, 4, 5},
+                  rows: [
+                    ['', 'Opening balance', '', '', '', shillings(book.opening)],
+                    for (final l in book.lines)
+                      [l.entry.day, l.entry.description, l.entry.kind, l.entry.moneyIn == 0 ? '' : shillings(l.entry.moneyIn),
+                        l.entry.moneyOut == 0 ? '' : shillings(l.entry.moneyOut), shillings(l.balance)],
+                  ],
+                  totals: ['', 'Totals', '', shillings(book.moneyIn), shillings(book.moneyOut), shillings(book.closing)],
+                ),
+              ]),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(onPressed: () => _save(money, book), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('CSV')),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FigureRow([
