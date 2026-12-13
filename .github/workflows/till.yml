@@ -41,6 +41,9 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Tests (shared cases, stock ledger, speed, keyboard flow, screen pictures)
         run: flutter test --reporter expanded
+      - name: Screen pictures in the log, for reviews that cannot download artifacts (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        run: tar -czf - -C test screens --exclude=failures | base64 -w 0 | fold -w 4000 | sed 's/^/SCREENS64 /'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
