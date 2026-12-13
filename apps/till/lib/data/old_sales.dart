@@ -72,7 +72,7 @@ class OldSales {
   static OldSale _of(Map<String, Object?> r) {
     final lines = <OldSaleLine>[];
     try {
-      for (final l in jsonDecode(r['lines'] as String? ?? '[]') as List) {
+      for (final l in jsonDecode(r['lines'] as String? ?? '[]') as List<Object?>) {
         final m = l as Map<String, dynamic>;
         lines.add(OldSaleLine('${m['name'] ?? ''}', (m['qty'] as num?) ?? 0, '${m['unit'] ?? ''}', (m['price'] as num?)?.round() ?? 0,
             (m['total'] as num?)?.round() ?? 0));

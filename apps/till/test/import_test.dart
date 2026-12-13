@@ -166,7 +166,7 @@ void main() {
 
       // Old sales, to look up; they count in no figure.
       expect(one(target, 'SELECT COUNT(*) FROM old_sale'), 4);
-      final lines = jsonDecode(target.select("SELECT lines FROM old_sale WHERE number = 'R-0001'").first['lines']! as String) as List;
+      final lines = jsonDecode(target.select("SELECT lines FROM old_sale WHERE number = 'R-0001'").first['lines']! as String) as List<Object?>;
       expect(lines.first, {'name': 'Paracetamol 500mg', 'qty': 2.0, 'unit': 'Strip', 'price': 450, 'total': 900});
       expect(one(target, 'SELECT COUNT(*) FROM sale'), 0);
 
@@ -175,8 +175,9 @@ void main() {
       expect(one(target, "SELECT COUNT(*) FROM change_record WHERE entity = 'customer'"), 3);
       expect(one(target, "SELECT COUNT(*) FROM change_record WHERE entity = 'import'"), 1);
       final packs = (jsonDecode(target.select("SELECT payload FROM change_record WHERE entity_id = 'p1'").first['payload']! as String)
-          as Map)['data']['packs'] as List;
-      expect(packs.length, 2);
+          as Map<String, Object?>)['data']! as Map<String, Object?>;
+      final packs2 = packs['packs']! as List<Object?>;
+      expect(packs2.length, 2);
 
       // What came over can never be changed or removed.
       expect(() => target.execute('UPDATE opening_balance SET amount = 1'), throwsA(anything));
@@ -282,8 +283,8 @@ void main() {
     test('writes nothing at all when any part fails', () {
       final bad = backup();
       // Two customers with the same id would break the import half-way.
-      (bad['customers']! as List).add({'id': 'c9', 'name': 'One'});
-      (bad['customers']! as List).add({'id': 'c9', 'name': 'Two'});
+      (bad['customers']! as List<Object?>).add({'id': 'c9', 'name': 'One'});
+      (bad['customers']! as List<Object?>).add({'id': 'c9', 'name': 'Two'});
       expect(() => run(data: bad), throwsA(anything));
       expect(target.isEmpty, isTrue);
       expect(one(target, 'SELECT COUNT(*) FROM product'), 0);

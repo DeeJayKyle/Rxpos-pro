@@ -8,7 +8,7 @@ current RxPOS app and its repository are not touched by anything here.
 | `apps/till` | The till app (Flutter): Windows now, Android later from the same code |
 | `packages/schema` | The database tables and the change-record format, shared by every app and the cloud |
 | `packages/test-cases` | Money and stock cases every app must pass |
-| `docs` | The data model and stock ledger rules |
+| `docs` | The data model and stock ledger rules, and how a pharmacy moves over from RxPOS (`switch-over.md`) |
 | `cloud` | The cloud service each till sends its records and backups to (Cloudflare Worker) |
 | `apps/web` | Later phases |
 
