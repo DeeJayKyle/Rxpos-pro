@@ -88,7 +88,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             pickField<String>('Where', place, [for (final p in storagePlaces) (p, placeName(p))], (v) => set(() => place = v)),
             Row(children: [
-              Expanded(child: Field('Temperature, °C', temp, autofocus: true, hint: '5.5')),
+              Expanded(child: Field('Temperature, °C', temp, required: true, autofocus: true, hint: '5.5')),
               const SizedBox(width: 12),
               Expanded(child: Field('Humidity, %', humidity, digits: true, hint: 'If you have a meter')),
             ]),

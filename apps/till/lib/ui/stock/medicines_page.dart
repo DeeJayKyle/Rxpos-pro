@@ -313,7 +313,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
           }
         },
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Field('Name, with strength', name, autofocus: p == null),
+          Field('Name, with strength', name, required: true, autofocus: p == null),
           Field('Also called', aliases, hint: 'Other names clients use, separated by commas'),
           Row(children: [
             Expanded(child: Field('Generic name', generic)),
@@ -339,7 +339,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             Expanded(child: Field('Barcode', barcode)),
           ]),
           Row(children: [
-            Expanded(child: Field('Price of one, UGX', price, digits: true)),
+            Expanded(child: Field('Price of one, UGX', price, required: true, digits: true)),
             const SizedBox(width: 12),
             Expanded(child: Field('Wholesale price, UGX', wholesale, digits: true, hint: 'Leave empty for none')),
             const SizedBox(width: 12),

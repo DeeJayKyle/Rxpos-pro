@@ -9,6 +9,7 @@ import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
 import 'expiry_calendar.dart';
@@ -76,12 +77,32 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
 
     return PageFrame(
       title: 'Expiry and adjustments',
-      trailing: SegmentedButton<bool>(
-        segments: const [ButtonSegment(value: false, label: Text('Expiring')), ButtonSegment(value: true, label: Text('Adjustments made'))],
-        selected: {_history},
-        showSelectedIcon: false,
-        onSelectionChanged: (s) => setState(() => _history = s.first),
-      ),
+      trailing: Row(children: [
+        SegmentedButton<bool>(
+          segments: const [ButtonSegment(value: false, label: Text('Expiring')), ButtonSegment(value: true, label: Text('Adjustments made'))],
+          selected: {_history},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => setState(() => _history = s.first),
+        ),
+        if (!_history) ...[
+          const SizedBox(width: 8),
+          PdfButton(
+            onPressed: () => exportReportPdf(context, ref,
+                title: _months == 0 ? 'Expired stock' : 'Stock expiring',
+                subtitle: _months == 0 ? 'Expired before ${dayShown(today)}' : '${dayShown(today)} to ${dayShown(until)}',
+                figures: [('Batches', '${rows.length}'), ('Worth at cost', 'UGX ${shillings(rows.fold(0, (a, r) => a + r.value))}')],
+                tables: [
+                  ReportTable(
+                    heading: 'Batches',
+                    columns: const ['Medicine', 'Shelf', 'Batch', 'Expires', 'Left', 'Worth at cost'],
+                    right: const {4, 5},
+                    rows: [for (final r in rows) [r.name, r.shelf, r.batchNo, month.format(DateTime.parse(r.expiry)), units(r.qty, r.unit), shillings(r.value)]],
+                    totals: ['Total', '', '', '', '', shillings(rows.fold(0, (a, r) => a + r.value))],
+                  ),
+                ]),
+          ),
+        ],
+      ]),
       child: _history
           ? _Adjustments(rows: control.adjustments())
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

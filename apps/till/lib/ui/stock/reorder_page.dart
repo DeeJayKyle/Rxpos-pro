@@ -10,6 +10,7 @@ import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
@@ -68,6 +69,25 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
       trailing: Row(children: [
         Text('${counted(rows.length, 'medicine')} · about UGX ${shillings(value)} at last cost', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
         const SizedBox(width: 16),
+        PdfButton(
+          onPressed: () => exportReportPdf(context, ref,
+              title: 'Reorder list',
+              subtitle: '${dayShown(today)}${_supplier == null ? '' : ' · $_supplier'}',
+              figures: [('Medicines', '${rows.length}'), ('At last cost', 'UGX ${shillings(value)}')],
+              tables: [
+                ReportTable(
+                  heading: 'What to order',
+                  columns: const ['Medicine', 'In stock', 'Sold in 30 days', 'On order', 'Order', 'Buy from'],
+                  right: const {1, 2, 3, 4},
+                  rows: [
+                    for (final r in rows)
+                      [r.name, '${r.stock}', '${r.sold}', r.onOrder > 0 ? '${r.onOrder}' : '', r.qty > 0 ? units(r.qty, r.unit) : 'Covered',
+                        source[r.productId]!.name ?? 'No supplier yet'],
+                  ],
+                ),
+              ]),
+        ),
+        const SizedBox(width: 8),
         OutlinedButton.icon(
           icon: const Icon(Icons.copy),
           label: const Text('Copy the order'),
@@ -79,8 +99,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
                     text.writeln('${units(r.qty, r.unit)} ${r.name}');
                   }
                   Clipboard.setData(ClipboardData(text: text.toString()));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('The order is copied. Paste it into WhatsApp, an email or a message.')));
+                  notify(context, 'The order is copied. Paste it into WhatsApp, an email or a message.');
                 },
         ),
         if (session.can('receive')) ...[

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/stock_sheet.dart';
 import '../../state/app_state.dart';
@@ -8,6 +9,7 @@ import '../stock/supplier_returns_page.dart' show returnsOutputProvider;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 
 String _ugx(int v) => shillings(v); // negatives with a true minus sign
@@ -41,6 +43,31 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
       trailing: Row(children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('stock_sheet.period1', p)), options: const [Period.week, Period.month, Period.lastMonth, Period.quarter]),
         const SizedBox(width: 12),
+        PdfButton(
+          onPressed: () => exportReportPdf(context, ref,
+              title: 'Daily stock sheet',
+              subtitle: '${dayShown(from)} to ${dayShown(to)}',
+              figures: [
+                ('Sales', 'UGX ${_ugx(sum((d) => d.sales))}'),
+                ('Profit', 'UGX ${_ugx(sum((d) => d.profit))}'),
+                ('Expenses', 'UGX ${_ugx(sum((d) => d.expenses))}'),
+                ('Stock added', 'UGX ${_ugx(sum((d) => d.purchases))}'),
+              ],
+              tables: [
+                ReportTable(
+                  heading: 'Day by day',
+                  columns: const ['Day', 'Sales', 'Profit', 'Expenses', 'Opening', 'Added', 'Sold at cost', 'Other', 'Closing'],
+                  right: const {1, 2, 3, 4, 5, 6, 7, 8},
+                  rows: [
+                    for (final d in days)
+                      [dayShown(d.day), _ugx(d.sales), _ugx(d.profit), _ugx(d.expenses), _ugx(d.opening), _ugx(d.purchases), _ugx(d.soldCost), _ugx(d.other), _ugx(d.closing)],
+                  ],
+                  totals: ['Total', _ugx(sum((d) => d.sales)), _ugx(sum((d) => d.profit)), _ugx(sum((d) => d.expenses)), '', _ugx(sum((d) => d.purchases)),
+                    _ugx(sum((d) => d.soldCost)), _ugx(sum((d) => d.other)), ''],
+                ),
+              ]),
+        ),
+        const SizedBox(width: 8),
         BusyButton(onPressed: () => _save(from, to), icon: Icons.download_outlined, label: 'Save as CSV', busyLabel: 'Saving…'),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

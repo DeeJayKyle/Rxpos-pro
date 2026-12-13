@@ -60,7 +60,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             }
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Field('Name', name, autofocus: c == null),
+            Field('Name', name, required: true, autofocus: c == null),
             Field('Phone', phone, hint: '07xx xxx xxx'),
             Field('Credit limit, UGX', limit, digits: true, hint: 'Leave empty for no limit'),
             Field('Insurance member number', insNo, hint: 'Filled in at the till when they are insured'),
@@ -104,7 +104,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Owes now: UGX ${shillings(c.owed)}', style: const TextStyle(fontSize: 16)),
             const SizedBox(height: 12),
-            Field('Amount, UGX', amount, digits: true, autofocus: true),
+            Field('Amount, UGX', amount, required: true, digits: true, autofocus: true),
             SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'cash', label: Text('Cash')),

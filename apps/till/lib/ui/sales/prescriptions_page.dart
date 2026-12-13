@@ -44,12 +44,12 @@ Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required S
         if (items.isNotEmpty) ...[Text(items, style: quietCell), const SizedBox(height: 12)],
         Field("Patient's name", patient, autofocus: true),
         Row(children: [
-          Expanded(flex: 3, child: Field('Prescriber', prescriber, hint: 'Dr ...')),
+          Expanded(flex: 3, child: Field('Prescriber', prescriber, hint: 'Dr ...', suggestions: namesUsed(ref.read(databaseProvider), 'prescription', 'prescriber'))),
           const SizedBox(width: 12),
           Expanded(flex: 2, child: Field('Registration number', reg)),
         ]),
         Row(children: [
-          Expanded(flex: 3, child: Field('Clinic or hospital', facility)),
+          Expanded(flex: 3, child: Field('Clinic or hospital', facility, suggestions: namesUsed(ref.read(databaseProvider), 'prescription', 'facility'))),
           const SizedBox(width: 12),
           Expanded(
             flex: 2,

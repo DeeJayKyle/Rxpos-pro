@@ -99,7 +99,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(flex: 3, child: Field('Full name', name, autofocus: s == null)),
+              Expanded(flex: 3, child: Field('Full name', name, required: true, autofocus: s == null)),
               const SizedBox(width: 12),
               Expanded(flex: 2, child: Field('Job', job, hint: 'Pharmacist, cashier…')),
             ]),
@@ -173,7 +173,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             pickField('Who', who, [for (final p in people) (p.id, p.name)], (v) => set(() => who = v)),
-            Field('Amount, UGX', amount, digits: true, autofocus: true),
+            Field('Amount, UGX', amount, required: true, digits: true, autofocus: true),
             pickField('Paid by', method, const [('cash', 'Cash from the drawer'), ('mobile_money', 'Mobile money'), ('bank', 'Bank')],
                 (v) => set(() {
                       method = v;

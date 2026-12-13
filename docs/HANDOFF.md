@@ -200,6 +200,19 @@ from the next one without asking.
     row that was open.
   - The dashboard or the till is still the usual first page; each person can pick "Start on this page after
     signing in" from their name menu (kept on this computer).
+- Batch 5 (34–41):
+  - Every `Field` tells its `SaveDialog` about itself. A form with something typed asks "Leave without saving?" on
+    Cancel, Esc or a click outside. Boxes marked `required: true` show a red dot, and Save stays off (its tooltip
+    names what is missing) until they are filled: amounts, names, the medicine price and the temperature.
+  - The expense form starts on the kind and way of paying used last; deliveries and purchase orders start on the
+    last supplier (kept on this computer; a supplier no longer on the list is dropped).
+  - `Field(suggestions:)` offers names already used: payee, prescriber, clinic (`namesUsed()` in `table.dart`).
+  - Line charts: resting the mouse marks the nearest day or month and shows its exact figures in a card.
+  - PDFs (with page numbers) on every report: now also the stock sheet, expenses, expiry and reorder list.
+  - `PeriodPicker` has a dates button for any From–to range (`Period.custom`, one choice for the app while open).
+  - `Figure(change: (now, before))` shows ▲/▼ against the same number of days just before (`daysBefore()`): sales,
+    returns and profit on Sales and profit; spent on Expenses.
+  - To make room on Expenses, its period buttons leave out Yesterday and its main button says "New expense".
 
 ## Still to do
 

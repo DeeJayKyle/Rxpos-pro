@@ -39,7 +39,7 @@ Future<String?> editSupplier(BuildContext context, WidgetRef ref, SupplierRow? s
           }
         },
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Field('Name', name, autofocus: s == null),
+          Field('Name', name, required: true, autofocus: s == null),
           Row(children: [
             Expanded(child: Field('Phone', phone)),
             const SizedBox(width: 12),
@@ -106,7 +106,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Owed now: UGX ${shillings(s.owed)}', style: const TextStyle(fontSize: 16)),
             const SizedBox(height: 12),
-            Field('Amount, UGX', amount, digits: true, autofocus: true),
+            Field('Amount, UGX', amount, required: true, digits: true, autofocus: true),
             SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'bank', label: Text('Bank')),

@@ -131,7 +131,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               pickField('To', to, list((_) => true), (v) => set(() => to = v), key: const ValueKey('tt')),
             ],
             Row(children: [
-              Expanded(child: Field('Amount, UGX', amount, digits: true, autofocus: true)),
+              Expanded(child: Field('Amount, UGX', amount, required: true, digits: true, autofocus: true)),
               const SizedBox(width: 12),
               Expanded(child: Field('Slip or reference', reference)),
             ]),
@@ -227,7 +227,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('UGX ${shillings(loan.balance)} left of ${shillings(loan.total)}', style: TextStyle(fontSize: 15, color: Palette.quiet)),
             const SizedBox(height: 12),
-            Field('Amount, UGX', amount, digits: true, autofocus: true),
+            Field('Amount, UGX', amount, required: true, digits: true, autofocus: true),
             pickField('Paid from', account, [for (final x in accounts) (x.id, x.name)], (v) => set(() => account = v)),
             Field('Reference', reference),
           ]),

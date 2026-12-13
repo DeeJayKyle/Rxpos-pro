@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/money.dart';
 import '../../data/orders.dart';
 import '../../data/stock.dart';
+import '../../data/device_prefs.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/medicine_finder.dart';
@@ -267,9 +268,10 @@ Future<String?> editOrder(BuildContext context, WidgetRef ref, String? id) async
   ];
   final gone = <_EditLine>[];
   final note = TextEditingController(text: existing?.note ?? '');
-  String? supplier = existing?.supplierId;
+  String? supplier = existing?.supplierId ?? devicePref(db, 'last.supplier');
   String? saved;
   final suppliers = Purchasing(db).suppliers();
+  if (supplier != null && !suppliers.any((s) => s.id == supplier)) supplier = null;
   await showGlass<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
@@ -311,7 +313,10 @@ Future<String?> editOrder(BuildContext context, WidgetRef ref, String? id) async
                 initialValue: supplier,
                 decoration: InputDecoration(labelText: 'Supplier', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
                 items: [for (final s in suppliers) DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis))],
-                onChanged: (v) => set(() => supplier = v),
+                onChanged: (v) => set(() {
+                  supplier = v;
+                  if (v != null) setDevicePref(db, 'last.supplier', v);
+                }),
               ),
             )
           else

@@ -407,6 +407,8 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
     final reports = Reports(ref.watch(databaseProvider));
     final (from, to) = _period.range(ref.watch(clockProvider)());
     final t = reports.totals(from: from, to: to);
+    final (bFrom, bTo) = daysBefore(from, to);
+    final b = reports.totals(from: bFrom, to: bTo);
     final byDay = reports.byDay(from: from, to: to);
     final methods = reports.byMethod(from: from, to: to);
     return PageFrame(
@@ -459,11 +461,14 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FigureRow([
-          Figure('Sales', 'UGX ${shillings(t.salesValue)}', note: t.discounts == 0 ? counted(t.sales, 'sale') : '${counted(t.sales, 'sale')} · ${shillings(t.discounts)} off'),
-          Figure('Returns', 'UGX ${shillings(t.returnsValue)}', note: counted(t.returns, 'credit note')),
+          Figure('Sales', 'UGX ${shillings(t.salesValue)}',
+              note: t.discounts == 0 ? counted(t.sales, 'sale') : '${counted(t.sales, 'sale')} · ${shillings(t.discounts)} off',
+              change: (t.salesValue, b.salesValue)),
+          Figure('Returns', 'UGX ${shillings(t.returnsValue)}', note: counted(t.returns, 'credit note'), change: (t.returnsValue, b.returnsValue), upIsGood: false),
           Figure('Without VAT', 'UGX ${shillings(t.netWithoutVat)}', note: 'VAT ${shillings(t.salesVat - t.returnsVat)}'),
           Figure('Cost of goods', 'UGX ${shillings(t.cost)}', note: 'from the batches sold'),
-          Figure('Profit', 'UGX ${_ugx(t.profit)}', note: '${t.marginPct.toStringAsFixed(1)}% margin', tone: t.profit < 0 ? Palette.bad : Palette.good),
+          Figure('Profit', 'UGX ${_ugx(t.profit)}',
+              note: '${t.marginPct.toStringAsFixed(1)}% margin', tone: t.profit < 0 ? Palette.bad : Palette.good, change: (t.profit, b.profit)),
         ]),
         const SizedBox(height: 14),
         Row(children: [

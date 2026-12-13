@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/backoffice.dart';
 import '../../data/money.dart';
 import '../../data/stock.dart' show StockRefused, methodWords;
+import '../../data/device_prefs.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
@@ -33,8 +36,11 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     final money = Money(ref.read(databaseProvider));
     final categories = [for (final c in money.categories()) c.name];
     final accounts = money.accounts();
-    var category = categories.first;
-    var method = 'cash';
+    // The form starts on the kind and way of paying used last time on this computer.
+    final db = ref.read(databaseProvider);
+    final lastKind = devicePref(db, 'last.expense.category');
+    var category = categories.contains(lastKind) ? lastKind! : categories.first;
+    var method = const ['cash', 'mobile_money', 'bank'].contains(devicePref(db, 'last.expense.method')) ? devicePref(db, 'last.expense.method')! : 'cash';
     String? account;
     await showGlass<bool>(
       context: context,
@@ -49,6 +55,8 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   category: category, amount: a, method: method, payee: payee.text, reference: reference.text, note: note.text, accountId: account,
                   now: ref.read(clockProvider)());
               ref.read(dataVersionProvider.notifier).bump();
+              setDevicePref(db, 'last.expense.category', category);
+              setDevicePref(db, 'last.expense.method', method);
               notify(context, 'Expense $number recorded');
               return null;
             } on StockRefused catch (e) {
@@ -65,9 +73,9 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             ),
             const SizedBox(height: 12),
             Row(children: [
-              Expanded(child: Field('Amount, UGX', amount, digits: true, autofocus: true)),
+              Expanded(child: Field('Amount, UGX', amount, required: true, digits: true, autofocus: true)),
               const SizedBox(width: 12),
-              Expanded(child: Field('Paid to', payee)),
+              Expanded(child: Field('Paid to', payee, suggestions: namesUsed(db, 'expense', 'payee'))),
             ]),
             SegmentedButton<String>(
               segments: const [
@@ -112,11 +120,33 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     final rows = expenses.list(from: from, to: to);
     final byCategory = expenses.byCategory(from: from, to: to).entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final total = rows.fold(0, (a, e) => a + e.amount);
+    final (bFrom, bTo) = daysBefore(from, to);
+    final before = expenses.list(from: bFrom, to: bTo).fold(0, (a, e) => a + e.amount);
     final date = DateFormat('d MMM, HH:mm');
     return PageFrame(
       title: 'Expenses',
       trailing: Row(children: [
-        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('expenses.period1', p))),
+        // Yesterday is left out to make room; the dates button picks any single day.
+        PeriodPicker(
+            value: _period,
+            options: const [Period.today, Period.week, Period.month, Period.lastMonth, Period.quarter],
+            onChanged: (p) => setState(() => _period = keep('expenses.period1', p))),
+        const SizedBox(width: 8),
+        PdfButton(
+          onPressed: () => exportReportPdf(context, ref,
+              title: 'Expenses',
+              subtitle: '${dayShown(from)} to ${dayShown(to)}',
+              figures: [('Spent', 'UGX ${shillings(total)}'), for (final c in byCategory.take(3)) (c.key, 'UGX ${shillings(c.value)}')],
+              tables: [
+                ReportTable(
+                  heading: counted(rows.length, 'expense'),
+                  columns: const ['Expense', 'When', 'What for', 'Paid to', 'How', 'UGX'],
+                  right: const {5},
+                  rows: [for (final e in rows) [e.number, date.format(e.at), e.category, e.payee, upFirst(methodWords(e.method)), shillings(e.amount)]],
+                  totals: ['Total', '', '', '', '', shillings(total)],
+                ),
+              ]),
+        ),
         const SizedBox(width: 8),
         IconButton(
           tooltip: 'Expense categories',
@@ -124,7 +154,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
           icon: const Icon(Icons.category_outlined),
         ),
         const SizedBox(width: 4),
-        FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: const Text('Record an expense')),
+        FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: const Text('New expense')),
       ]),
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
@@ -160,7 +190,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
         SizedBox(
           width: 300,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Figure('Spent', 'UGX ${shillings(total)}', note: counted(rows.length, 'expense')),
+            Figure('Spent', 'UGX ${shillings(total)}', note: counted(rows.length, 'expense'), change: (total, before), upIsGood: false),
             const SizedBox(height: 14),
             for (final c in byCategory)
               Padding(

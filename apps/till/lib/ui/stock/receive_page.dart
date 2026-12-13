@@ -6,6 +6,7 @@ import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/orders.dart';
 import '../../data/stock.dart';
+import '../../data/device_prefs.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
@@ -91,7 +92,8 @@ class ReceivePage extends ConsumerStatefulWidget {
 
 class _ReceivePageState extends ConsumerState<ReceivePage> {
   int _tab = 0; // new delivery, past deliveries, supplier prices
-  String? _supplier;
+  // A new delivery starts on the supplier used last time on this computer.
+  late String? _supplier = devicePref(ref.read(databaseProvider), 'last.supplier');
   final _invoice = TextEditingController();
   final _date = TextEditingController();
   final _paid = TextEditingController(text: '0');
@@ -242,6 +244,8 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final db = ref.watch(databaseProvider);
     final buying = Purchasing(db);
     final suppliers = buying.suppliers();
+    // A remembered supplier that is no longer on the list is not used.
+    if (_supplier != null && !suppliers.any((s) => s.id == _supplier)) _supplier = null;
     final total = _lines.fold(0, (a, l) => a + l.money);
     return PageFrame(
       title: 'Receive a delivery',
@@ -270,6 +274,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                     items: [for (final s in suppliers) DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis))],
                     onChanged: (v) => setState(() {
                       _supplier = v;
+                      if (v != null) setDevicePref(db, 'last.supplier', v);
                       if (_orderId != null && PurchaseOrders(db).byId(_orderId!)?.supplierId != v) {
                         _orderId = null;
                         _orderNumber = '';

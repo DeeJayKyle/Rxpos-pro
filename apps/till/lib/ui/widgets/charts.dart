@@ -48,35 +48,120 @@ class ChartKey extends StatelessWidget {
       ]);
 }
 
-/// Lines over a row of labels (days, months), with a grid and a short scale. Hover shows nothing extra: the figures
-/// sit in the tables beside the charts.
-class LineChart extends StatelessWidget {
+/// Lines over a row of labels (days, months), with a grid and a short scale. Resting the mouse on the chart marks the
+/// nearest day or month and shows its exact figures in a small card.
+class LineChart extends StatefulWidget {
   const LineChart({super.key, required this.series, required this.labels, this.height = 220});
   final List<ChartSeries> series;
   final List<String> labels;
   final double height;
 
   @override
+  State<LineChart> createState() => _LineChartState();
+}
+
+class _LineChartState extends State<LineChart> {
+  int? _at;
+
+  /// The point nearest the mouse, from where the painter puts the points.
+  int? _nearest(double dx, double width) {
+    final n = widget.labels.length;
+    if (n == 0) return null;
+    final (left, w) = _across(widget.series, width);
+    if (n == 1) return 0;
+    return ((dx - left) / w * (n - 1)).round().clamp(0, n - 1);
+  }
+
+  @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ChartKey([for (final s in series) (s.name, s.colour, s.dashed)]),
+        ChartKey([for (final s in widget.series) (s.name, s.colour, s.dashed)]),
         const SizedBox(height: 10),
         SizedBox(
-          height: height,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: Motion.of(context, Motion.slow),
-            curve: Motion.curve,
-            builder: (_, grow, _) => CustomPaint(
-              painter: _LinePainter(series, labels, grow, Palette.line, Palette.quiet, Palette.page),
-            ),
-          ),
+          height: widget.height,
+          child: LayoutBuilder(builder: (context, box) {
+            final at = _at;
+            final (left, w) = _across(widget.series, box.maxWidth);
+            final n = widget.labels.length;
+            final x = at == null ? 0.0 : (n <= 1 ? left + w / 2 : left + w * at / (n - 1));
+            return MouseRegion(
+              onHover: (e) {
+                final i = _nearest(e.localPosition.dx, box.maxWidth);
+                if (i != _at) setState(() => _at = i);
+              },
+              onExit: (_) => setState(() => _at = null),
+              child: Stack(clipBehavior: Clip.none, children: [
+                Positioned.fill(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: Motion.of(context, Motion.slow),
+                    curve: Motion.curve,
+                    builder: (_, grow, _) => CustomPaint(
+                      painter: _LinePainter(widget.series, widget.labels, grow, Palette.line, Palette.quiet, Palette.page, mark: at),
+                    ),
+                  ),
+                ),
+                if (at != null)
+                  Positioned(
+                    top: 0,
+                    // The card sits beside the mark, on whichever side has room.
+                    left: x < box.maxWidth / 2 ? x + 12 : null,
+                    right: x < box.maxWidth / 2 ? null : box.maxWidth - x + 12,
+                    child: IgnorePointer(child: _HoverCard(label: widget.labels[at], series: widget.series, at: at)),
+                  ),
+              ]),
+            );
+          }),
         ),
       ]);
 }
 
+class _HoverCard extends StatelessWidget {
+  const _HoverCard({required this.label, required this.series, required this.at});
+  final String label;
+  final List<ChartSeries> series;
+  final int at;
+
+  static String _full(int v) => v.abs().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        decoration: BoxDecoration(
+          color: Palette.card,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Palette.line),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 10, offset: const Offset(0, 3))],
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          for (final s in series)
+            if (at < s.values.length)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 8, height: 8, decoration: BoxDecoration(color: s.colour, shape: BoxShape.circle)),
+                  const SizedBox(width: 6),
+                  Text('${s.name}  ', style: TextStyle(fontSize: 13, color: Palette.quiet)),
+                  Text('${s.values[at] < 0 ? '−' : ''}${_full(s.values[at])}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+        ]),
+      );
+}
+
+/// Where the plotting area starts and how wide it is, for a chart [width] wide: the painter and the hover agree.
+(double, double) _across(List<ChartSeries> series, double width) {
+  final top = series.expand((s) => s.values).fold(0, max);
+  final (most, steps) = _scale(top);
+  final left = [for (var i = 0; i <= steps; i++) _text(compact(most / steps * i), Palette.quiet).width].fold(0.0, max) + 10;
+  return (left, width - left - 8);
+}
+
 /// A scale from nothing to a round figure at or above [top], in [steps] even steps.
 (double, int) _scale(int top, {int steps = 4}) {
-  if (top <= 0) return (1, steps);
+  // Nothing to show yet: a plain 0 to 4 scale, so the axis does not repeat a rounded 0 and 1.
+  if (top <= 0) return (steps.toDouble(), steps);
   final raw = top / steps;
   final mag = pow(10, (log(raw) / ln10).floor()).toDouble();
   final step = [1, 2, 2.5, 5, 10].map((m) => m * mag).firstWhere((s) => s >= raw);
@@ -88,11 +173,14 @@ TextPainter _text(String s, Color colour, {double size = 11.5}) =>
       ..layout();
 
 class _LinePainter extends CustomPainter {
-  _LinePainter(this.series, this.labels, this.grow, this.grid, this.quiet, this.page);
+  _LinePainter(this.series, this.labels, this.grow, this.grid, this.quiet, this.page, {this.mark});
   final List<ChartSeries> series;
   final List<String> labels;
   final double grow;
   final Color grid, quiet, page;
+
+  /// The point the mouse rests on: a guide line and larger dots.
+  final int? mark;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -120,6 +208,11 @@ class _LinePainter extends CustomPainter {
       if ((n - 1 - i) % every != 0) continue; // count back from the newest, so it always has its label
       final t = _text(labels[i], quiet);
       t.paint(canvas, Offset((x(i) - t.width / 2).clamp(left - 8, size.width - t.width), above + h + 6));
+    }
+    if (mark != null && mark! < n) {
+      canvas.drawLine(Offset(x(mark!), above), Offset(x(mark!), above + h), Paint()
+        ..color = quiet
+        ..strokeWidth = 1.2);
     }
     for (final s in series) {
       if (s.values.isEmpty) continue;
@@ -149,6 +242,13 @@ class _LinePainter extends CustomPainter {
         }
       } else {
         canvas.drawPath(path, pen);
+      }
+      if (mark != null && mark! < pts.length) {
+        canvas.drawCircle(pts[mark!], 5.5, Paint()..color = page);
+        canvas.drawCircle(pts[mark!], 5.5, Paint()
+          ..color = s.colour
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6);
       }
       if (pts.length <= 16) {
         for (final p in pts) {

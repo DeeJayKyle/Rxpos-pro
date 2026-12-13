@@ -4,8 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
+import '../../data/database.dart';
 import '../theme.dart';
 import 'count_up.dart';
+import 'day_picker.dart';
+import 'glass.dart';
 import 'record_link.dart';
 
 /// One column of a list: a fixed width, or a share of what is left.
@@ -508,11 +511,17 @@ class SearchBox extends StatelessWidget {
 
 /// A figure with its label, for the top of reports and detail panels.
 class Figure extends StatelessWidget {
-  const Figure(this.label, this.value, {super.key, this.note, this.tone, this.hero = false});
+  const Figure(this.label, this.value, {super.key, this.note, this.tone, this.hero = false, this.change, this.upIsGood = true});
   final String label;
   final String value;
   final String? note;
   final Color? tone;
+
+  /// This time's figure against the same length of time just before: shown as "▲ 12% on the 7 days before".
+  final (int now, int before)? change;
+
+  /// False for figures where going up is bad (expenses, returns): the arrow's colour turns round.
+  final bool upIsGood;
 
   /// The one figure a page leads with, on a card filled with the look's main colour.
   final bool hero;
@@ -536,9 +545,45 @@ class Figure extends StatelessWidget {
             const SizedBox(height: 2),
             Text(note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: quiet)),
           ],
+          if (change != null) ...[
+            const SizedBox(height: 2),
+            _Change(change!.$1, change!.$2, upIsGood: upIsGood, quiet: quiet),
+          ],
         ]),
       );
   }
+}
+
+class _Change extends StatelessWidget {
+  const _Change(this.now, this.before, {required this.upIsGood, required this.quiet});
+  final int now, before;
+  final bool upIsGood;
+  final Color quiet;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(fontSize: 13, color: quiet);
+    if (before == 0) return Text(now == 0 ? 'none before either' : 'none the time before', style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final pct = ((now - before) / before.abs() * 100).round();
+    if (pct == 0) return Text('= the same as the time before', style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final good = (pct > 0) == upIsGood;
+    return Text.rich(
+      TextSpan(children: [
+        TextSpan(text: '${pct > 0 ? '▲' : '▼'} ${pct.abs()}% ', style: TextStyle(fontWeight: FontWeight.w600, color: good ? Palette.good : Palette.bad)),
+        const TextSpan(text: 'on the time before'),
+      ]),
+      style: style,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// The same number of days just before [from]–[to], to compare with.
+(String from, String to) daysBefore(String from, String to) {
+  final f = DateTime.parse(from), t = DateTime.parse(to);
+  final days = t.difference(f).inDays + 1;
+  return (dayOf(f.subtract(Duration(days: days))), dayOf(f.subtract(const Duration(days: 1))));
 }
 
 /// A row of figures sharing the width equally.
@@ -592,14 +637,35 @@ enum Period {
   week('7 days'),
   month('This month'),
   lastMonth('Last month'),
-  quarter('90 days');
+  quarter('90 days'),
+
+  /// Days the person picked: From and To.
+  custom('Dates');
 
   const Period(this.label);
   final String label;
 
+  /// The periods offered as buttons; [custom] is the From–to button beside them.
+  static const standard = [today, yesterday, week, month, lastMonth, quarter];
+
+  /// The days of [custom], as picked last (one choice for the whole app while it is open).
+  static String? _from, _to;
+  static void pick(String from, String to) {
+    _from = from;
+    _to = to;
+  }
+
+  /// "3 Dec to 10 Dec" once days were picked.
+  static String? get customLabel {
+    if (_from == null || _to == null) return null;
+    final f = DateFormat('d MMM');
+    return _from == _to ? f.format(DateTime.parse(_from!)) : '${f.format(DateTime.parse(_from!))} to ${f.format(DateTime.parse(_to!))}';
+  }
+
   (String from, String to) range(DateTime now) {
     final d = DateTime(now.year, now.month, now.day);
     return switch (this) {
+      Period.custom => (_from ?? dayOf(d.subtract(const Duration(days: 6))), _to ?? dayOf(d)),
       Period.today => (dayOf(d), dayOf(d)),
       Period.yesterday => (dayOf(d.subtract(const Duration(days: 1))), dayOf(d.subtract(const Duration(days: 1)))),
       Period.week => (dayOf(d.subtract(const Duration(days: 6))), dayOf(d)),
@@ -611,17 +677,58 @@ enum Period {
 }
 
 class PeriodPicker extends StatelessWidget {
-  const PeriodPicker({super.key, required this.value, required this.onChanged, this.options = Period.values});
+  const PeriodPicker({super.key, required this.value, required this.onChanged, this.options = Period.standard, this.dates = true});
   final Period value;
   final ValueChanged<Period> onChanged;
   final List<Period> options;
+
+  /// Offer the From–to button.
+  final bool dates;
+
+  /// Asks for the first day, then the last.
+  Future<void> _pickDates(BuildContext context) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final (f0, t0) = Period.custom.range(now);
+    final from = await pickDay(context, initial: DateTime.parse(f0), first: DateTime(2020), last: today, title: 'From');
+    if (from == null || !context.mounted) return;
+    final start = DateTime.parse(t0).isBefore(from) ? from : DateTime.parse(t0);
+    final to = await pickDay(context, initial: start, first: from, last: today, title: 'To');
+    if (to == null) return;
+    Period.pick(dayOf(from), dayOf(to));
+    onChanged(Period.custom);
+  }
+
   @override
-  Widget build(BuildContext context) => SegmentedButton<Period>(
+  Widget build(BuildContext context) {
+    final custom = value == Period.custom;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      SegmentedButton<Period>(
         segments: [for (final p in options) ButtonSegment(value: p, label: Text(p.label))],
-        selected: {value},
+        // While picked days are in force none of the buttons is lit; the From–to button is.
+        selected: custom ? const {} : {value},
+        emptySelectionAllowed: true,
         showSelectedIcon: false,
-        onSelectionChanged: (s) => onChanged(s.first),
-      );
+        onSelectionChanged: (s) {
+          if (s.isNotEmpty) onChanged(s.first);
+        },
+      ),
+      if (dates) ...[
+        const SizedBox(width: 6),
+        custom
+            ? FilledButton.tonalIcon(
+                onPressed: () => _pickDates(context),
+                icon: const Icon(Icons.date_range, size: 18),
+                label: Text(Period.customLabel ?? 'Dates'),
+              )
+            : IconButton(
+                tooltip: 'Pick the days: from and to',
+                onPressed: () => _pickDates(context),
+                icon: const Icon(Icons.date_range),
+              ),
+      ],
+    ]);
+  }
 }
 
 /// A small coloured label, for states such as Low or Expired.
@@ -670,7 +777,64 @@ class _SaveDialogState extends State<SaveDialog> {
     if (_problem != null) setState(() => _problem = null);
   }
 
+  /// The boxes in the form, with what each held when the form opened, its label and whether it must be filled.
+  final _boxes = <TextEditingController, ({String start, String label, bool required})>{};
+
+  void _register(TextEditingController c, String label, bool required) {
+    final had = _boxes[c];
+    if (had != null && had.label == label && had.required == required) return;
+    _boxes[c] = (start: had?.start ?? c.text, label: label, required: required);
+    if (had == null) c.addListener(_typed);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  bool _wasDirty = false;
+  String _wasMissing = '';
+
+  void _typed() {
+    if (!mounted) return;
+    final missing = _missing.join();
+    if (_dirty != _wasDirty || missing != _wasMissing) setState(() {});
+  }
+
+  /// Something was typed since the form opened.
+  bool get _dirty => _boxes.entries.any((e) => e.key.text != e.value.start);
+
+  /// The required boxes still empty, by label.
+  List<String> get _missing => [for (final e in _boxes.entries) if (e.value.required && e.key.text.trim().isEmpty) e.value.label.split(',').first];
+
+  @override
+  void dispose() {
+    for (final c in _boxes.keys) {
+      c.removeListener(_typed);
+    }
+    super.dispose();
+  }
+
+  /// Closing a form with something typed in it asks first.
+  Future<void> _leave() async {
+    if (!_dirty) {
+      Navigator.pop(context, false);
+      return;
+    }
+    final go = await showGlass<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Leave without saving?'),
+        content: const Text('What you typed in this form will be lost.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep editing')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Palette.bad), onPressed: () => Navigator.pop(c, true), child: const Text('Leave')),
+        ],
+      ),
+    );
+    if (go == true && mounted) Navigator.pop(context, false);
+  }
+
   void _save() {
+    if (_missing.isNotEmpty) return;
     final p = widget.onSave();
     if (p == null) {
       Navigator.pop(context, true);
@@ -700,7 +864,16 @@ class _SaveDialogState extends State<SaveDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => Focus(
+  Widget build(BuildContext context) {
+    final missing = _missing;
+    _wasDirty = _dirty;
+    _wasMissing = missing.join();
+    return PopScope(
+      canPop: !_wasDirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: Focus(
         canRequestFocus: false,
         skipTraversal: true,
         onKeyEvent: _key,
@@ -725,15 +898,21 @@ class _SaveDialogState extends State<SaveDialog> {
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-              FilledButton(
-                  style: widget.danger ? FilledButton.styleFrom(backgroundColor: Palette.bad) : null,
-                  onPressed: _save,
-                  child: Text(widget.saveLabel)),
+              TextButton(onPressed: _leave, child: const Text('Cancel')),
+              // Save waits until every box marked • is filled, and says which are not.
+              Tooltip(
+                message: missing.isEmpty ? '' : 'Fill in ${missing.join(', ').toLowerCase()} first',
+                child: FilledButton(
+                    style: widget.danger ? FilledButton.styleFrom(backgroundColor: Palette.bad) : null,
+                    onPressed: missing.isEmpty ? _save : null,
+                    child: Text(widget.saveLabel)),
+              ),
             ],
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// Which box, if any, shows the form's problem: the first whose label the problem names ("Enter the amount" goes to
@@ -764,14 +943,26 @@ class _FormProblem extends InheritedWidget {
   /// Takes the form's problem away.
   static void clear(BuildContext context) => context.findAncestorStateOfType<_SaveDialogState>()?._clear();
 
+  /// Tells the form about a box in it.
+  static void register(BuildContext context, TextEditingController c, String label, bool required) =>
+      context.findAncestorStateOfType<_SaveDialogState>()?._register(c, label, required);
+
   @override
   bool updateShouldNotify(_FormProblem old) => old.problem != problem || old.tries != tries;
 }
 
 /// A labelled text field for dialogs.
-class Field extends StatelessWidget {
+class Field extends StatefulWidget {
   const Field(this.label, this.controller,
-      {super.key, this.digits = false, this.hint, this.obscure = false, this.lines = 1, this.autofocus = false, this.error, this.required = false});
+      {super.key,
+      this.digits = false,
+      this.hint,
+      this.obscure = false,
+      this.lines = 1,
+      this.autofocus = false,
+      this.error,
+      this.required = false,
+      this.suggestions = const []});
   final String label;
   final TextEditingController controller;
   final bool digits;
@@ -786,35 +977,86 @@ class Field extends StatelessWidget {
   /// Marks the label with a dot: the form can't be saved without it.
   final bool required;
 
+  /// Names already used here (suppliers, prescribers, payees), offered as the person types.
+  final List<String> suggestions;
+
+  @override
+  State<Field> createState() => _FieldState();
+}
+
+class _FieldState extends State<Field> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
   /// A box for shillings: its label names UGX. It takes digits only and shows commas as you type.
-  bool get _money => digits && label.contains('UGX');
+  bool get _money => widget.digits && widget.label.contains('UGX');
+
+  Widget _box(BuildContext context, String? problem, {VoidCallback? onSubmitted}) => TextField(
+        controller: widget.controller,
+        focusNode: _focus,
+        autofocus: widget.autofocus || problem != null,
+        // Typing in the box the problem was about takes the problem away.
+        onChanged: problem == null ? null : (_) => _FormProblem.clear(context),
+        onSubmitted: onSubmitted == null ? null : (_) => onSubmitted(),
+        obscureText: widget.obscure,
+        maxLines: widget.lines,
+        minLines: 1,
+        keyboardType: widget.digits ? TextInputType.number : null,
+        inputFormatters: _money ? const [ShillingsFormatter()] : null,
+        decoration: InputDecoration(
+          label: widget.required
+              ? Text.rich(TextSpan(text: widget.label, children: [TextSpan(text: ' •', style: TextStyle(color: Palette.bad))]))
+              : Text(widget.label),
+          hintText: widget.hint,
+          errorText: widget.error ?? problem,
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final problem = _FormProblem.forField(context, label, controller);
+    final problem = _FormProblem.forField(context, widget.label, widget.controller);
+    _FormProblem.register(context, widget.controller, widget.label, widget.required);
+    final names = {for (final s in widget.suggestions) if (s.trim().isNotEmpty) s.trim()}.toList();
     return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: TextField(
-          controller: controller,
-          autofocus: autofocus || problem != null,
-          // Typing in the box the problem was about takes the problem away.
-          onChanged: problem == null ? null : (_) => _FormProblem.clear(context),
-          obscureText: obscure,
-          maxLines: lines,
-          minLines: 1,
-          keyboardType: digits ? TextInputType.number : null,
-          inputFormatters: _money ? const [ShillingsFormatter()] : null,
-          decoration: InputDecoration(
-            label: required
-                ? Text.rich(TextSpan(text: label, children: [TextSpan(text: ' •', style: TextStyle(color: Palette.bad))]))
-                : Text(label),
-            hintText: hint,
-            errorText: error ?? problem,
-            isDense: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-        ),
-      );
+      padding: const EdgeInsets.only(bottom: 12),
+      child: names.isEmpty
+          ? _box(context, problem)
+          : RawAutocomplete<String>(
+              textEditingController: widget.controller,
+              focusNode: _focus,
+              optionsBuilder: (v) {
+                final q = v.text.trim().toLowerCase();
+                if (q.isEmpty) return const [];
+                return names.where((n) => n.toLowerCase().contains(q) && n.toLowerCase() != q).take(6);
+              },
+              fieldViewBuilder: (context, _, _, submit) => _box(context, problem, onSubmitted: submit),
+              optionsViewBuilder: (context, pick, options) => Align(
+                alignment: Alignment.topLeft,
+                child: Material(
+                  elevation: 6,
+                  color: Palette.card,
+                  borderRadius: BorderRadius.circular(8),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420, maxHeight: 260),
+                    child: ListView(padding: const EdgeInsets.symmetric(vertical: 4), shrinkWrap: true, children: [
+                      for (final o in options)
+                        InkWell(
+                          onTap: () => pick(o),
+                          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), child: Text(o, style: const TextStyle(fontSize: 15))),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+    );
   }
 }
 
@@ -880,3 +1122,10 @@ T keep<T>(String key, T value) {
   _pageMemory[key] = value;
   return value;
 }
+
+
+/// Names already written in [column] of [table], most used first, for a box's suggestions.
+List<String> namesUsed(AppDatabase db, String table, String column) => [
+      for (final r in db.select("SELECT $column AS n FROM $table WHERE TRIM($column) <> '' GROUP BY $column ORDER BY COUNT(*) DESC LIMIT 200"))
+        r['n']! as String,
+    ];
