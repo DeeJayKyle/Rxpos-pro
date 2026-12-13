@@ -106,7 +106,8 @@ class _HelpPageState extends ConsumerState<HelpPage> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           flex: 3,
-          child: _Panel(
+          child: SingleChildScrollView(
+            child: _Panel(
             title: 'Common questions',
             child: found.isEmpty
                 ? Padding(
@@ -129,6 +130,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
                         ),
                       ),
                   ]),
+            ),
           ),
         ),
         const SizedBox(width: 20),

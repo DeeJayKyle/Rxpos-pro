@@ -56,9 +56,26 @@ calendar, notes and SOPs, themes, alerts bell, Get help, drug quiz, problem repo
 The last fully green build is c44dce4. The commit after it (help, quiz, problem reports) failed only on one analyzer
 warning in `lib/data/quiz.dart`, fixed in the handover commit; check that its run passes.
 
+## Session of 13 Dec 2026 (second Claude Code session, cut short by its limit)
+
+- Flutter **can** be installed in the cloud session: `git clone --depth 1 --branch 3.47.9
+  https://github.com/flutter/flutter.git /root/sdk/flutter`, then `export PATH=/root/sdk/flutter/bin:$PATH`. Run
+  `flutter pub get`, `flutter analyze --no-fatal-infos` and `flutter test` in `apps/till` before pushing. (`pub get`
+  rewrites `windows/flutter/generated_*`; leave those out of commits. Don't run `dart format` on whole files: the
+  repo isn't formatted that way and the diff explodes.)
+- At 7dad704: cloud `npm run check`, `npm test` (11) and `npm run build` pass; the analyzer passes (infos only);
+  `flutter test` had 2 failures (323 passed), so the handover commit was **not** green:
+  1. `screens_test.dart` screen 59 (Get help): the Common questions column overflowed by 455 px. Fixed: it now scrolls.
+  2. `help_quiz_test.dart` "problem reports are scrubbed...": `CrashLog` `where` read only `package:rxpos_pro/`
+     frames, so a `file:` frame gave ''. Fixed (falls back to the first non-SDK frame). **Still failing** at the
+     next assertion: `log.list().first.note` is '' after two `sendByHand` calls at the same `now` as the first
+     error. Likely `list()` orders by `at` only, so ties come back in any order; order by `at DESC, rowid DESC`
+     (or check what `list()` does) and rerun.
+- Work was pushed to `claude/charming-fermi-3pnb6v` (this session's branch), not `main`; merge it once green.
+
 ## Still to do
 
-1. Confirm the help, quiz and problem-report commit passes, including the new screens 58 to 60.
+1. Make `flutter test` fully green (the one failure above), then confirm CI, including screens 58 to 60.
 2. Updates: an in-app updater needs GitHub releases, so ask Herbert before making one.
 3. The shared cloud connection (last): sync with the RxPOS cloud in its v2 format, tested against a local copy first.
    With it come the features that need the cloud: SMS and messages, team chat, scheduled report emails, the daily owner

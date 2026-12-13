@@ -105,10 +105,16 @@ class CrashReport {
   final DateTime at;
   final bool sent;
 
-  /// Where in the code: the first line of the trace that points at the app's own files.
+  /// Where in the code: the first line of the trace that points at the app's own files, or else the first that is
+  /// not in Dart or a package (a file: frame, as a debug build or a test gives).
   String get where {
-    for (final l in stack.split('\n')) {
-      if (l.contains('package:rxpos_pro/')) return l.replaceFirst(RegExp(r'^#\d+\s+'), '').trim();
+    String clean(String l) => l.replaceFirst(RegExp(r'^#\d+\s+'), '').trim();
+    final lines = stack.split('\n').where((l) => l.trim().isNotEmpty).toList();
+    for (final l in lines) {
+      if (l.contains('package:rxpos_pro/')) return clean(l);
+    }
+    for (final l in lines) {
+      if (l.contains('file://') || (l.contains('.dart') && !l.contains('dart:') && !l.contains('package:'))) return clean(l);
     }
     return '';
   }
