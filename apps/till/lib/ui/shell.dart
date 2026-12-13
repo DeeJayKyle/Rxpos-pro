@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,9 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/app_state.dart';
 import 'nav.dart';
 import 'pages.dart';
+import 'reports/audit_page.dart';
+import 'settings/people_page.dart';
 import 'settings/printers_page.dart';
 import 'settings/receipt_page.dart';
 import 'search_palette.dart';
+import 'sign_in.dart';
 import 'theme.dart';
 import 'till/till_page.dart';
 
@@ -23,30 +28,50 @@ class Shell extends ConsumerStatefulWidget {
 
 class _ShellState extends ConsumerState<Shell> {
   bool _paletteOpen = false;
+  Timer? _idle;
 
   @override
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
+    _resetIdle();
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _idle?.cancel();
     super.dispose();
   }
 
-  /// Ctrl+K and F1 work wherever the focus is.
+  /// Locks the till after the minutes the administrator set with nobody touching it (0 means never).
+  void _resetIdle() {
+    _idle?.cancel();
+    final minutes = ref.read(settingsProvider).lockAfterMinutes;
+    if (minutes <= 0) return;
+    _idle = Timer(Duration(minutes: minutes), () {
+      if (mounted && !ref.read(lockedProvider)) ref.read(lockedProvider.notifier).lock();
+    });
+  }
+
+  /// Ctrl+K, Ctrl+L and F1 work wherever the focus is.
   bool _onKey(KeyEvent e) {
     if (e is! KeyDownEvent) return false;
-    if (e.logicalKey == LogicalKeyboardKey.keyK && HardwareKeyboard.instance.isControlPressed) {
+    _resetIdle();
+    if (ref.read(lockedProvider)) return false;
+    final ctrl = HardwareKeyboard.instance.isControlPressed;
+    if (e.logicalKey == LogicalKeyboardKey.keyL && ctrl && !_paletteOpen) {
+      ref.read(lockedProvider.notifier).lock();
+      return true;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.keyK && ctrl) {
       if (!_paletteOpen) {
         _paletteOpen = true;
         showSearchPalette(context, ref).whenComplete(() => _paletteOpen = false);
       }
       return true;
     }
-    if (e.logicalKey == LogicalKeyboardKey.f1 && !_paletteOpen) {
+    if (e.logicalKey == LogicalKeyboardKey.f1 && !_paletteOpen && ref.read(sessionProvider).can('sell')) {
       ref.read(pageProvider.notifier).open('sell.till');
       return true;
     }
@@ -56,25 +81,36 @@ class _ShellState extends ConsumerState<Shell> {
   @override
   Widget build(BuildContext context) {
     final page = ref.watch(pageProvider);
+    final locked = ref.watch(lockedProvider);
+    ref.listen(settingsProvider, (_, _) => _resetIdle());
     final folded = page == 'sell.till' && !ref.watch(menuOpenProvider);
-    return Scaffold(
-      body: Column(children: [
-        const TopBar(),
-        const Divider(),
-        Expanded(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SideMenu(folded: folded),
-            const VerticalDivider(width: 1, color: Palette.line),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: Motion.fast,
-                switchInCurve: Motion.curve,
-                child: KeyedSubtree(key: ValueKey(page), child: _pageFor(page)),
-              ),
-            ),
-          ]),
+    return Listener(
+      onPointerDown: (_) => _resetIdle(),
+      child: Scaffold(
+        body: AnimatedSwitcher(
+          duration: Motion.normal,
+          switchInCurve: Motion.curve,
+          child: locked
+              ? const SignInScreen(key: ValueKey('locked'))
+              : Column(key: const ValueKey('open'), children: [
+                  const TopBar(),
+                  const Divider(),
+                  Expanded(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      SideMenu(folded: folded),
+                      const VerticalDivider(width: 1, color: Palette.line),
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: Motion.fast,
+                          switchInCurve: Motion.curve,
+                          child: KeyedSubtree(key: ValueKey(page), child: _pageFor(page)),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ]),
         ),
-      ]),
+      ),
     );
   }
 
@@ -82,6 +118,8 @@ class _ShellState extends ConsumerState<Shell> {
         'sell.till' => const TillPage(),
         'sell.held' => const HeldSalesPage(),
         'sales.history' => const SalesHistoryPage(),
+        'settings.people' => const PeoplePage(),
+        'reports.audit' => const AuditPage(),
         'settings.tills' => const PrintersPage(),
         'settings.receipt' => const ReceiptSettingsPage(),
         _ => PlannedPage(page: pageOf(id)),
@@ -177,23 +215,16 @@ class _UserMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(sessionProvider);
-    final users = ref.watch(databaseProvider).select('SELECT id, name, role FROM app_user WHERE active = 1 ORDER BY name');
     return PopupMenuButton<String>(
-      tooltip: 'Switch person',
+      tooltip: 'Lock or switch person',
       position: PopupMenuPosition.under,
-      onSelected: (id) {
-        ref.read(sessionProvider.notifier).switchTo(id);
-        final now = ref.read(sessionProvider);
-        if (!now.isAdmin && sectionOf(ref.read(pageProvider)).adminOnly) {
-          ref.read(pageProvider.notifier).open('sell.till');
-        }
+      onSelected: (v) {
+        if (v == 'lock') ref.read(lockedProvider.notifier).lock();
+        if (v == 'pin') showChangePin(context, ref);
       },
-      itemBuilder: (_) => [
-        for (final u in users)
-          PopupMenuItem(
-            value: u['id'] as String,
-            child: Text('${u['name']} · ${u['role']}'),
-          ),
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'lock', child: Text('Lock or switch person  ·  Ctrl+L')),
+        PopupMenuItem(value: 'pin', child: Text('Change my PIN')),
       ],
       child: Row(children: [
         Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -228,7 +259,7 @@ class SideMenu extends ConsumerWidget {
     final page = ref.watch(pageProvider);
     final session = ref.watch(sessionProvider);
     final held = ref.watch(heldCountProvider);
-    final visible = sections.where((s) => !s.adminOnly || session.isAdmin).toList();
+    final visible = visibleSections(session);
     final current = sectionOf(page);
     return AnimatedContainer(
       duration: Motion.normal,
@@ -251,7 +282,7 @@ class SideMenu extends ConsumerWidget {
                   for (final s in visible)
                     _RailItem(
                       section: s,
-                      selected: s == current,
+                      selected: s.id == current.id,
                       onTap: () => ref.read(pageProvider.notifier).open(s.pages.first.id),
                     ),
                 ])
@@ -270,10 +301,10 @@ class SideMenu extends ConsumerWidget {
                       for (final s in visible) ...[
                         _SectionRow(
                           section: s,
-                          open: s == current,
+                          open: s.id == current.id,
                           onTap: () => ref.read(pageProvider.notifier).open(s.pages.first.id),
                         ),
-                        if (s == current)
+                        if (s.id == current.id)
                           for (final p in s.pages)
                             _PageRow(
                               page: p,

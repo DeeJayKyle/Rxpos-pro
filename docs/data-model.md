@@ -1,7 +1,8 @@
 # RxPos Pro data model and stock ledger rules
 
-This is the contract every RxPos Pro app follows: the Windows till first, then Android and the web portal. The SQL in
-`packages/schema/schema.sql` is the one source for the tables, and `packages/test-cases` holds the cases every app must
+This is the contract every RxPos Pro app follows: the Windows till first, then Android and the web portal. The numbered SQL
+steps in `packages/schema/migrations/` are the one source for the tables (a new database runs every step; an older one
+runs only the steps it lacks, each in its own transaction, so no data is lost when the app is updated), and `packages/test-cases` holds the cases every app must
 pass, so the versions can never drift apart.
 
 ## Basics
@@ -50,6 +51,17 @@ Movement kinds: `receive`, `sale`, `sale_return`, `adjust`, `count`, `transfer_o
 - **Sale line**: copies the name, price and VAT rate at the moment of sale, so later price changes never rewrite history.
   A sale discount is spread over the lines by size, with the leftover shillings going to the largest lines, so lines
   always add up to the total exactly.
+
+## People, PINs and the audit log
+
+- Everyone signs in with their own 4 to 8 digit PIN. Only a salted PBKDF2-SHA256 hash is kept. Easy PINs (one digit
+  repeated, runs like 1234) are refused.
+- Five wrong PINs lock that name for five minutes and are written to the audit log. A new PIN from the owner lifts it.
+- What each role may do is a list of permissions the administrator ticks. The owner always has every permission, and
+  the last active owner can't be removed or demoted, so the pharmacy can never lock itself out.
+- `audit_log` is append-only: sign-ins, wrong PINs, people, roles, settings, refunds, voids and day closes.
+- Shifts, returns, refunds and quotations get their own immutable tables (step 2). A return can never take back more
+  than was sold on that sale line, in quantity or in money, and the day can't close while a shift is open.
 
 ## Change records (for sync)
 

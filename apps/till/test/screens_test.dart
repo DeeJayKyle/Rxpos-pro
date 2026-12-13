@@ -54,7 +54,7 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(find.byType(Shell)));
 
     // 1. The menu open, on a page from the plan
-    container.read(pageProvider.notifier).open('sell.returns');
+    container.read(pageProvider.notifier).open('sales.customers');
     await _settle(tester);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/1-menu.png'));
 
@@ -122,5 +122,26 @@ void main() {
     container.read(pageProvider.notifier).open('settings.receipt');
     await _settle(tester);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/8-receipt-settings.png'));
+
+    // 9 and 10. Settings: staff and roles, then the audit log of the morning
+    container.read(pageProvider.notifier).open('settings.people');
+    await _settle(tester);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/9-people.png'));
+    container.read(pageProvider.notifier).open('reports.audit');
+    await _settle(tester);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/10-audit.png'));
+
+    // 11. Locked: Amina picked, two digits of her PIN typed
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await _settle(tester);
+    expect(find.text('Who is signing in?'), findsOneWidget);
+    await tester.tap(find.text('Amina'));
+    await _settle(tester);
+    await tester.tap(find.text('1'));
+    await tester.tap(find.text('3'));
+    await _settle(tester);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/11-sign-in.png'));
   });
 }

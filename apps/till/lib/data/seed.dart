@@ -1,5 +1,6 @@
 import '../core/clock.dart';
 import 'database.dart';
+import 'people.dart';
 import 'sales.dart';
 
 /// Sample data for a new install, so the till can be tried before real data is brought over from RxPOS.
@@ -55,11 +56,11 @@ class SampleData {
     final t = now ?? DateTime.now();
     final at = t.millisecondsSinceEpoch;
     final day = dayOf(t);
+    final cashier = newId();
+    final owner = newId();
     db.transaction(() {
       final branchId = newId();
       db.execute('INSERT INTO branch (id, name, pharmacy, till_code) VALUES (?, ?, ?, ?)', [branchId, branch, pharmacy, tillCode]);
-      final cashier = newId();
-      final owner = newId();
       db.execute('INSERT INTO app_user (id, name, role, max_discount_pct) VALUES (?, ?, ?, ?)', [cashier, 'Amina', 'cashier', 10]);
       db.execute('INSERT INTO app_user (id, name, role, max_discount_pct) VALUES (?, ?, ?, ?)', [owner, 'Owner', 'owner', 100]);
       for (final c in ['Nakato Grace', 'Okello James', 'City Clinic']) {
@@ -90,6 +91,9 @@ class SampleData {
       }
       db.setSetting('sample_data', true);
     });
+    final people = People(db);
+    people.setPin(cashier, samplePins['Amina']!, byUserId: owner, now: t);
+    people.setPin(owner, samplePins['Owner']!, byUserId: owner, now: t);
   }
 
   /// [count] made-up medicines for speed tests (the plan's 13,000-medicine target).
@@ -108,18 +112,11 @@ class SampleData {
   }
 
   static Session firstSession(AppDatabase db, {String role = 'cashier'}) {
-    final b = db.select('SELECT id, name, pharmacy, till_code FROM branch LIMIT 1').first;
-    final u = db.select('SELECT id, name, role, max_discount_pct FROM app_user WHERE role = ? AND active = 1 LIMIT 1', [role]);
-    final user = u.isNotEmpty ? u.first : db.select('SELECT id, name, role, max_discount_pct FROM app_user LIMIT 1').first;
-    return Session(
-      branchId: b['id']! as String,
-      pharmacy: b['pharmacy']! as String,
-      branch: b['name']! as String,
-      tillCode: b['till_code']! as String,
-      userId: user['id']! as String,
-      userName: user['name']! as String,
-      role: user['role']! as String,
-      maxDiscountPct: user['max_discount_pct']! as int,
-    );
+    final u = db.select('SELECT id FROM app_user WHERE role = ? AND active = 1 LIMIT 1', [role]);
+    final id = u.isNotEmpty ? u.first['id']! as String : db.select('SELECT id FROM app_user LIMIT 1').first['id']! as String;
+    return Session.forUser(db, id);
   }
+
+  /// The sample PINs, shown on the sign-in screen while the sample data is in use.
+  static const samplePins = {'Amina': '1357', 'Owner': '2468'};
 }

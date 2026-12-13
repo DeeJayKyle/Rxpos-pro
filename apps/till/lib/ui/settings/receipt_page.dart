@@ -145,11 +145,16 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Preview · ${st.width == 32 ? '58 mm' : '80 mm'} paper', style: const TextStyle(fontSize: 15, color: Palette.quiet)),
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(14),
-              color: Colors.white,
-              child: Text(preview,
-                  style: const TextStyle(fontFamily: 'Consolas', fontFamilyFallback: ['Courier New', 'monospace'], fontSize: 12.5, height: 1.35)),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  color: Colors.white,
+                  child: Text(preview,
+                      style: const TextStyle(
+                          fontFamily: 'Consolas', fontFamilyFallback: ['Courier New', 'monospace'], fontSize: 12.5, height: 1.35)),
+                ),
+              ),
             ),
           ]),
         ),

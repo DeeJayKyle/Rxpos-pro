@@ -1,4 +1,4 @@
--- RxPos Pro data model, version 1. The one source for every app (see docs/data-model.md).
+-- RxPos Pro data model, step 1 of the numbered steps in this folder. The one source for every app (see docs/data-model.md).
 -- Money: whole Uganda shillings. Quantities: units sold. Times: ms since 1970 UTC. Ids: UUIDv7 text.
 
 CREATE TABLE meta (

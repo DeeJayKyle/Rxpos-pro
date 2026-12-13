@@ -16,7 +16,7 @@ Future<void> main() async {
   final db = AppDatabase.file('${dir.path}${Platform.pathSeparator}v3${Platform.pathSeparator}rxpos-pro.db');
   if (db.isEmpty) SampleData.install(db);
   runApp(ProviderScope(
-    overrides: [databaseProvider.overrideWithValue(db)],
+    overrides: [databaseProvider.overrideWithValue(db), startLockedProvider.overrideWithValue(true)],
     child: const RxPosApp(),
   ));
 }

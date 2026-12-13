@@ -13,9 +13,8 @@ import 'theme.dart';
 Future<void> showSearchPalette(BuildContext context, WidgetRef ref) {
   final session = ref.read(sessionProvider);
   final pages = [
-    for (final s in sections)
-      if (!s.adminOnly || session.isAdmin)
-        for (final p in s.pages) (s, p),
+    for (final s in visibleSections(session))
+      for (final p in s.pages) (s, p),
   ];
   return showDialog<void>(
     context: context,

@@ -7,6 +7,7 @@ import '../data/sales.dart';
 import '../data/seed.dart';
 import '../print/print_jobs.dart';
 import '../print/printer.dart';
+import '../ui/nav.dart' show homePageFor;
 import 'cart.dart';
 
 /// The open database. Set once at start-up (and in tests) with an override.
@@ -46,26 +47,31 @@ class SessionNotifier extends Notifier<Session> {
   @override
   Session build() => SampleData.firstSession(ref.watch(databaseProvider));
 
-  /// Switches to another person on this till. Signing in with a PIN comes with the users and roles phase.
+  /// Signs [userId] in on this till. Only the sign-in screen calls this, after the person's PIN was right.
   void switchTo(String userId) {
     final db = ref.read(databaseProvider);
-    final u = db.select('SELECT id, name, role, max_discount_pct FROM app_user WHERE id = ?', [userId]);
-    if (u.isEmpty) return;
-    final s = state;
-    state = Session(
-      branchId: s.branchId,
-      pharmacy: s.pharmacy,
-      branch: s.branch,
-      tillCode: s.tillCode,
-      userId: u.first['id']! as String,
-      userName: u.first['name']! as String,
-      role: u.first['role']! as String,
-      maxDiscountPct: u.first['max_discount_pct']! as int,
-    );
+    if (db.select('SELECT 1 FROM app_user WHERE id = ? AND active = 1', [userId]).isEmpty) return;
+    state = Session.forUser(db, userId);
   }
+
+  /// Reads the person's role again, after the administrator changed what it may do.
+  void refresh() => switchTo(state.userId);
 }
 
 final sessionProvider = NotifierProvider<SessionNotifier, Session>(SessionNotifier.new);
+
+/// Whether the till opens on the sign-in screen. The app starts locked; tests start signed in.
+final startLockedProvider = Provider<bool>((ref) => false);
+
+/// True while the sign-in screen covers the till.
+class LockNotifier extends Notifier<bool> {
+  @override
+  bool build() => ref.read(startLockedProvider);
+  void lock() => state = true;
+  void unlock() => state = false;
+}
+
+final lockedProvider = NotifierProvider<LockNotifier, bool>(LockNotifier.new);
 
 class CartNotifier extends Notifier<Cart> {
   @override
@@ -79,7 +85,7 @@ final cartProvider = NotifierProvider<CartNotifier, Cart>(CartNotifier.new);
 /// The page on show, by its id in nav.dart.
 class PageNotifier extends Notifier<String> {
   @override
-  String build() => ref.read(sessionProvider).isAdmin ? 'reports.dashboard' : 'sell.till';
+  String build() => homePageFor(ref.read(sessionProvider));
   void open(String id) => state = id;
 }
 

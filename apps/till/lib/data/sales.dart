@@ -7,11 +7,12 @@ import '../core/clock.dart';
 import '../core/money.dart';
 import '../state/cart.dart';
 import 'database.dart';
+import 'people.dart' show permissionsOf;
 
 const _uuid = Uuid();
 String newId() => _uuid.v7();
 
-/// Who is selling, where.
+/// Who is signed in on this till, where, and what they may do.
 class Session {
   const Session({
     required this.branchId,
@@ -22,6 +23,7 @@ class Session {
     required this.userName,
     required this.role,
     required this.maxDiscountPct,
+    this.permissions = const {},
   });
 
   final String branchId;
@@ -32,9 +34,29 @@ class Session {
   final String userName;
   final String role;
   final int maxDiscountPct;
+  final Set<String> permissions;
 
-  bool get isAdmin => role == 'owner' || role == 'admin';
+  bool can(String permission) => role == 'owner' || permissions.contains(permission);
+  bool get isAdmin => can('settings');
   String get roleLabel => role[0].toUpperCase() + role.substring(1);
+
+  /// The session for [userId] on this till, with their role's permissions as the administrator set them.
+  static Session forUser(AppDatabase db, String userId) {
+    final b = db.select('SELECT id, name, pharmacy, till_code FROM branch LIMIT 1').first;
+    final u = db.select('SELECT id, name, role, max_discount_pct FROM app_user WHERE id = ?', [userId]).first;
+    final role = u['role']! as String;
+    return Session(
+      branchId: b['id']! as String,
+      pharmacy: b['pharmacy']! as String,
+      branch: b['name']! as String,
+      tillCode: b['till_code']! as String,
+      userId: u['id']! as String,
+      userName: u['name']! as String,
+      role: role,
+      maxDiscountPct: u['max_discount_pct']! as int,
+      permissions: permissionsOf(db, role),
+    );
+  }
 }
 
 class SaleRefused implements Exception {

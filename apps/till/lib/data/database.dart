@@ -12,6 +12,8 @@ class AppDatabase {
     _migrate();
   }
 
+  AppDatabase._wrap(this.db);
+
   final Database db;
 
   /// The database file at [path], created when it is missing.
@@ -35,24 +37,47 @@ class AppDatabase {
     if (from > schemaVersion) {
       throw StateError('This database was made by a newer RxPos Pro (data version $from). Update the app.');
     }
-    if (from == 0) {
+    // Each step and its version number are saved together, so a power cut mid-way leaves the last whole step.
+    for (var v = from + 1; v <= schemaVersion; v++) {
       transaction(() {
-        db.execute(schemaSql);
-        db.execute('PRAGMA user_version = $schemaVersion');
+        db.execute(migrations[v - 1]);
+        db.execute('PRAGMA user_version = $v');
       });
     }
-    // Later versions add numbered steps here, each in its own transaction.
   }
 
+  /// For tests: a database built only up to [version], to check that later steps carry the data over.
+  factory AppDatabase.memoryAt(int version) {
+    final raw = sqlite3.openInMemory();
+    raw.execute('PRAGMA foreign_keys = ON');
+    for (var v = 1; v <= version; v++) {
+      raw.execute(migrations[v - 1]);
+    }
+    raw.execute('PRAGMA user_version = $version');
+    return AppDatabase._wrap(raw);
+  }
+
+  /// Runs the remaining steps on a database opened with [memoryAt].
+  void upgrade() => _migrate();
+
   /// Runs [body] in one transaction: all of it is saved, or none of it.
+  int _depth = 0;
+
+  /// Runs [body] as one unit: all of it is saved, or none of it. Called inside another transaction it joins that one
+  /// (as a savepoint), so a helper that opens its own transaction can still be part of a larger change.
   T transaction<T>(T Function() body) {
-    db.execute('BEGIN IMMEDIATE');
+    final outer = _depth == 0;
+    final sp = 'sp$_depth';
+    db.execute(outer ? 'BEGIN IMMEDIATE' : 'SAVEPOINT $sp');
+    _depth++;
     try {
       final result = body();
-      db.execute('COMMIT');
+      _depth--;
+      db.execute(outer ? 'COMMIT' : 'RELEASE $sp');
       return result;
     } catch (_) {
-      db.execute('ROLLBACK');
+      _depth--;
+      db.execute(outer ? 'ROLLBACK' : 'ROLLBACK TO $sp; RELEASE $sp');
       rethrow;
     }
   }
@@ -88,7 +113,15 @@ class Settings {
     this.printReceipt = true,
     this.openDrawer = true,
     this.payMethods = const ['cash', 'mobile_money', 'card', 'credit'],
+    this.lockAfterMinutes = 0,
+    this.refundApproveAbove = 100000,
   });
+
+  /// Lock the till after this many minutes untouched; 0 means only when someone locks it.
+  final int lockAfterMinutes;
+
+  /// Refunds above this many shillings need the PIN of someone allowed to approve them.
+  final int refundApproveAbove;
 
   final bool allowNegativeStock;
   final bool allowExpiredSales;
@@ -119,6 +152,8 @@ class Settings {
         final List<Object?> l => ['cash', for (final m in l) if (m is String && m != 'cash') m],
         _ => d.payMethods,
       },
+      lockAfterMinutes: pick('lock.after_minutes', d.lockAfterMinutes),
+      refundApproveAbove: pick('refund.approve_above', d.refundApproveAbove),
     );
   }
 }
