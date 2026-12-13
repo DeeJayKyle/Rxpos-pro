@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/clinical.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/catalog.dart';
+import '../../data/clinical_check.dart';
 import '../../data/insurers.dart';
 import '../../data/missed.dart';
 import '../../data/quotes.dart';
@@ -43,6 +45,83 @@ class TillPageState extends ConsumerState<TillPage> {
   TillMode mode = TillMode.selling;
   SavedSale? lastSale;
   ReceiptData? lastPractice; // set when the last sale was a practice sale
+  Cart? _checkedCart;
+  SafetyResult _safety = const SafetyResult([]);
+  String? _safetyReason; // why the pharmacist went ahead with a major finding
+  String _reasonFor = ''; // the findings that reason answers
+
+  /// The live safety check, worked out again only when the sale changes.
+  SafetyResult get safety {
+    final c = cart;
+    if (!identical(c, _checkedCart)) {
+      _checkedCart = c;
+      _safety = checkSale(ref.read(databaseProvider), c);
+    }
+    return _safety;
+  }
+
+  String get _majorKey => safety.findings.where((f) => f.level == SafetyLevel.major).map((f) => f.text).join('|');
+
+  /// A major finding asks once for the pharmacist's reason before payment.
+  Future<bool> _safetyCleared() async {
+    final s = safety;
+    if (!s.major) return true;
+    if (_safetyReason != null && _reasonFor == _majorKey) return true;
+    final reason = TextEditingController();
+    String? error;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, set) => AlertDialog(
+          title: const Text('Safety warning before payment'),
+          content: SizedBox(
+            width: 600,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final f in s.findings.where((f) => f.level == SafetyLevel.major))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(f.text, style: const TextStyle(fontSize: 16, color: Palette.bad)),
+                ),
+              const SizedBox(height: 6),
+              const Text('To go ahead, say why. It is kept with the sale.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: reason,
+                autofocus: true,
+                decoration: InputDecoration(hintText: 'For example: prescribed by the doctor, client counselled', errorText: error),
+                onSubmitted: (_) {
+                  if (reason.text.trim().length < 3) {
+                    set(() => error = 'Write a short reason');
+                  } else {
+                    Navigator.pop(d, true);
+                  }
+                },
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Back to the sale')),
+            FilledButton(
+              onPressed: () {
+                if (reason.text.trim().length < 3) {
+                  set(() => error = 'Write a short reason');
+                } else {
+                  Navigator.pop(d, true);
+                }
+              },
+              child: const Text('Go ahead'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final text = reason.text.trim();
+    reason.dispose();
+    if (ok != true) return false;
+    _safetyReason = text;
+    _reasonFor = _majorKey;
+    return true;
+  }
   bool lastPrint = true;
   bool lastDrawer = true;
 
@@ -419,6 +498,10 @@ class TillPageState extends ConsumerState<TillPage> {
       }
       if (!await showStartShift(context, ref) || !mounted) return;
     }
+    if (!await _safetyCleared() || !mounted) {
+      focusSearch();
+      return;
+    }
     setState(() => mode = TillMode.paying);
   }
 
@@ -433,6 +516,7 @@ class TillPageState extends ConsumerState<TillPage> {
               settings: ref.read(settingsProvider),
               now: ref.read(clockProvider)(),
             );
+        _safetyReason = null;
         ref.read(cartProvider.notifier).clear();
         setState(() {
           lastSale = p.sale;
@@ -455,6 +539,12 @@ class TillPageState extends ConsumerState<TillPage> {
             settings: ref.read(settingsProvider),
             now: ref.read(clockProvider)(),
           );
+      final checked = safety;
+      if (checked.major && _safetyReason != null) {
+        recordSafetyReason(ref.read(databaseProvider), ref.read(sessionProvider), saved.id, saved.number, checked, _safetyReason!,
+            ref.read(clockProvider)());
+      }
+      _safetyReason = null;
       ref.read(cartProvider.notifier).clear();
       ref.read(dataVersionProvider.notifier).bump();
       setState(() {
@@ -620,6 +710,7 @@ class TillPageState extends ConsumerState<TillPage> {
                   focusSearch();
                 },
                 onTold: (i, v) => setCart(c.setTold(i, v)),
+                safety: safety,
               ),
             ),
           ],

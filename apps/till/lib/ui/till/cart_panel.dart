@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../../core/clinical.dart';
 import '../../core/money.dart';
 import '../../data/catalog.dart';
 import '../../state/cart.dart';
@@ -21,7 +22,10 @@ class CartPanel extends StatelessWidget {
     this.onInsurance,
     this.onSwap,
     this.onTold,
+    this.safety,
   });
+
+  final SafetyResult? safety; // the live safety check of this sale
 
   final void Function(int index, int part)? onSwap; // swap one medicine of a kit, for this sale
   final void Function(int index, bool told)? onTold; // tick that the client was given a kit's warning
@@ -57,6 +61,7 @@ class CartPanel extends StatelessWidget {
         ]),
         const SizedBox(height: 10),
         const Divider(),
+        if (safety != null && cart.isNotEmpty) SafetyPill(result: safety!),
         Expanded(
           child: cart.isEmpty
               ? const Center(
@@ -414,6 +419,76 @@ class _KitDetail extends StatelessWidget {
                   ]),
                 ),
       ]),
+    );
+  }
+}
+
+
+/// The safety check above the lines: a quiet "Safety checked" when nothing was found, or the findings, worst first.
+class SafetyPill extends StatefulWidget {
+  const SafetyPill({super.key, required this.result});
+  final SafetyResult result;
+
+  @override
+  State<SafetyPill> createState() => _SafetyPillState();
+}
+
+class _SafetyPillState extends State<SafetyPill> {
+  bool open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.result;
+    if (r.findings.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 2),
+        child: Row(children: [
+          Icon(r.allergiesKnown ? Icons.verified_user_outlined : Icons.help_outline, size: 17, color: r.allergiesKnown ? Palette.good : Palette.quiet),
+          const SizedBox(width: 6),
+          Text(r.allergiesKnown ? 'Safety checked' : 'Allergies unknown · interactions checked',
+              style: TextStyle(fontSize: 13.5, color: r.allergiesKnown ? Palette.good : Palette.quiet)),
+        ]),
+      );
+    }
+    final colour = r.major ? Palette.bad : Palette.amber;
+    final n = r.findings.length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Material(
+        color: r.major ? Palette.badSoft : Palette.amberSoft,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => setState(() => open = !open),
+          child: AnimatedSize(
+            duration: Motion.normal,
+            curve: Motion.curve,
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Icon(r.major ? Icons.report_outlined : Icons.warning_amber_rounded, size: 19, color: colour),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('$n safety check${n == 1 ? '' : 's'}: ${r.findings.first.text}',
+                        maxLines: open ? 4 : 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, color: colour, fontWeight: FontWeight.w600)),
+                  ),
+                  Icon(open ? Icons.expand_less : Icons.expand_more, size: 20, color: colour),
+                ]),
+                if (open)
+                  for (final f in r.findings.skip(1))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, left: 27),
+                      child: Text('${f.level == SafetyLevel.major ? 'Major' : 'Caution'} · ${f.kind}: ${f.text}',
+                          style: TextStyle(fontSize: 13.5, color: f.level == SafetyLevel.major ? Palette.bad : Palette.amber)),
+                    ),
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

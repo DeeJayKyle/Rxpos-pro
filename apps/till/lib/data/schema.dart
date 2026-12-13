@@ -1104,7 +1104,12 @@ CREATE TABLE practice_sale (
   receipt  TEXT NOT NULL                  -- the receipt as shown, in JSON
 );
 ''',
+  // 013-allergies.sql
+  r'''
+-- The client's recorded allergies, for the live safety check at the till ("none known" when asked and there are none).
+ALTER TABLE customer ADD COLUMN allergies TEXT NOT NULL DEFAULT '';
+''',
 ];
 
 /// The data version a database is at after every step (PRAGMA user_version).
-const schemaVersion = 12;
+const schemaVersion = 13;
