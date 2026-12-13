@@ -7,6 +7,7 @@ import '../core/clock.dart';
 import '../core/money.dart';
 import '../state/cart.dart';
 import 'database.dart';
+import 'docs.dart' show owedSql;
 import 'people.dart' show permissionsOf;
 
 const _uuid = Uuid();
@@ -155,6 +156,21 @@ class Sales {
       final id = newId();
       final open = db.select('SELECT id FROM shift WHERE till_code = ? AND closed_at IS NULL', [session.tillCode]);
       final shiftId = open.isEmpty ? null : open.first['id'] as String;
+      final credit = [
+        for (var i = 0; i < tender.ordered.length; i++)
+          if (tender.ordered[i].method == PayMethod.credit) tender.amounts()[i],
+      ].fold(0, (a, b) => a + b);
+      if (credit > 0) {
+        // A credit limit of 0 means none was set.
+        final c = db.select('SELECT c.name, c.credit_limit, $owedSql AS owed FROM customer c WHERE c.id = ?', [cart.customer!.id]);
+        if (c.isEmpty) throw SaleRefused('That customer is no longer on the list');
+        final limit = c.first['credit_limit']! as int;
+        final owed = c.first['owed']! as int;
+        if (limit > 0 && owed + credit > limit) {
+          throw SaleRefused('${c.first['name']} owes UGX ${shillings(owed)}; UGX ${shillings(credit)} more on credit '
+              'would pass their limit of UGX ${shillings(limit)}');
+        }
+      }
       final number = _takeNumber(session.tillCode);
       db.execute(
         'INSERT INTO sale (id, number, at, day, branch_id, user_id, customer_id, price_list, subtotal, discount, vat, total, shift_id) '

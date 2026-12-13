@@ -153,7 +153,7 @@ class _OpenShift extends ConsumerWidget {
             const SizedBox(width: 10),
             tile('Returns, UGX', shillings(f.refundsTotal)),
             const SizedBox(width: 10),
-            tile('Cash expected, UGX', shillings(f.expected)),
+            tile('In the drawer, UGX', shillings(f.expected)),
           ]),
           const SizedBox(height: 14),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -311,7 +311,7 @@ class _Days extends ConsumerWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(d.day == today ? 'Today' : _dayName(d.day), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
                       Text(
-                        '${d.snapshot.salesCount} sales · UGX ${shillings(d.snapshot.net)}'
+                        '${d.snapshot.salesCount} ${d.snapshot.salesCount == 1 ? 'sale' : 'sales'} · UGX ${shillings(d.snapshot.net)}'
                         '${d.closed ? ' · closed ${time.format(d.closedAt!)}${d.closedBy == null ? '' : ' by ${d.closedBy}'}' : ''}',
                         style: const TextStyle(fontSize: 13.5, color: Palette.quiet),
                       ),

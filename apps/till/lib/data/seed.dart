@@ -72,8 +72,8 @@ class SampleData {
         final pid = newId();
         db.execute(
           'INSERT INTO product (id, name, generic, form, pack, unit, barcode, retail_price, wholesale_price, vat_rate_bp, '
-          'reorder_level, favourite_rank, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [pid, p.$1, p.$2, p.$3, p.$4, p.$5, _barcodes[p.$1], p.$6, p.$7, p.$8, 10, p.$9, at],
+          'reorder_level, favourite_rank, cost, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [pid, p.$1, p.$2, p.$3, p.$4, p.$5, _barcodes[p.$1], p.$6, p.$7, p.$8, 10, p.$9, (p.$6 * 0.7).round(), at],
         );
         for (final (months, qty) in p.$10) {
           final bid = newId();
@@ -94,6 +94,8 @@ class SampleData {
     final people = People(db);
     people.setPin(cashier, samplePins['Amina']!, byUserId: owner, now: t);
     people.setPin(owner, samplePins['Owner']!, byUserId: owner, now: t);
+    // Sample data stays on this PC: nothing of it is sent to the cloud.
+    db.execute('DELETE FROM change_record');
   }
 
   /// [count] made-up medicines for speed tests (the plan's 13,000-medicine target).

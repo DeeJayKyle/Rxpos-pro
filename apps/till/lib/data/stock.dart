@@ -1,0 +1,958 @@
+import 'dart:convert';
+
+import '../core/clock.dart';
+import '../core/money.dart';
+import 'audit.dart';
+import 'database.dart';
+import 'docs.dart';
+import 'sales.dart';
+
+class StockRefused implements Exception {
+  StockRefused(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+const adjustReasons = ['Damaged', 'Expired', 'Found', 'Correction', 'Lost or stolen', 'Given as a sample', 'Returned to supplier'];
+const productForms = ['Tablets', 'Capsules', 'Syrup', 'Suspension', 'Injection', 'Cream', 'Ointment', 'Drops', 'Inhaler',
+  'Sachet', 'Device', 'Other'];
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Medicines
+
+class ProductRow {
+  const ProductRow({
+    required this.id,
+    required this.name,
+    required this.generic,
+    required this.form,
+    required this.pack,
+    required this.unit,
+    required this.barcode,
+    required this.retailPrice,
+    required this.wholesalePrice,
+    required this.vatRateBp,
+    required this.reorderLevel,
+    required this.cost,
+    required this.shelf,
+    required this.category,
+    required this.rxOnly,
+    required this.controlled,
+    required this.active,
+    required this.stock,
+    required this.value,
+    required this.nextExpiry,
+  });
+  final String id;
+  final String name;
+  final String generic;
+  final String form;
+  final String pack;
+  final String unit;
+  final String? barcode;
+  final int retailPrice;
+  final int? wholesalePrice;
+  final int vatRateBp;
+  final int reorderLevel;
+  final int cost;
+  final String shelf;
+  final String category;
+  final bool rxOnly;
+  final bool controlled;
+  final bool active;
+  final int stock; // every batch, expired included
+  final int value; // stock at batch cost
+  final String? nextExpiry;
+  bool get low => active && stock <= reorderLevel;
+  int? get marginPct => retailPrice == 0 || cost == 0 ? null : ((retailPrice - cost) * 100 / retailPrice).round();
+}
+
+class BatchRow {
+  const BatchRow(this.id, this.batchNo, this.expiry, this.cost, this.qty);
+  final String id;
+  final String batchNo;
+  final String? expiry;
+  final int cost;
+  final int qty;
+}
+
+/// What the administrator types for a new or changed medicine.
+class ProductInput {
+  const ProductInput({
+    this.id,
+    required this.name,
+    this.generic = '',
+    this.form = '',
+    this.pack = '',
+    this.unit = 'pc',
+    this.barcode,
+    required this.retailPrice,
+    this.wholesalePrice,
+    this.vatRateBp = 0,
+    this.reorderLevel = 0,
+    this.shelf = '',
+    this.category = '',
+    this.rxOnly = false,
+    this.controlled = false,
+    this.active = true,
+  });
+  final String? id;
+  final String name;
+  final String generic;
+  final String form;
+  final String pack;
+  final String unit;
+  final String? barcode;
+  final int retailPrice;
+  final int? wholesalePrice;
+  final int vatRateBp;
+  final int reorderLevel;
+  final String shelf;
+  final String category;
+  final bool rxOnly;
+  final bool controlled;
+  final bool active;
+
+  factory ProductInput.from(ProductRow p) => ProductInput(
+        id: p.id, name: p.name, generic: p.generic, form: p.form, pack: p.pack, unit: p.unit, barcode: p.barcode,
+        retailPrice: p.retailPrice, wholesalePrice: p.wholesalePrice, vatRateBp: p.vatRateBp, reorderLevel: p.reorderLevel,
+        shelf: p.shelf, category: p.category, rxOnly: p.rxOnly, controlled: p.controlled, active: p.active,
+      );
+}
+
+class Medicines {
+  Medicines(this.db);
+  final AppDatabase db;
+
+  static const _select = '''
+    SELECT p.*, COALESCE(SUM(b.qty), 0) AS stock, COALESCE(SUM(CASE WHEN b.qty > 0 THEN b.qty * b.cost ELSE 0 END), 0) AS value,
+      MIN(CASE WHEN b.qty > 0 THEN b.expiry END) AS next_expiry
+    FROM product p LEFT JOIN batch b ON b.product_id = p.id''';
+
+  ProductRow _row(Map<String, Object?> r) => ProductRow(
+        id: r['id']! as String,
+        name: r['name']! as String,
+        generic: r['generic']! as String,
+        form: r['form']! as String,
+        pack: r['pack']! as String,
+        unit: r['unit']! as String,
+        barcode: r['barcode'] as String?,
+        retailPrice: r['retail_price']! as int,
+        wholesalePrice: r['wholesale_price'] as int?,
+        vatRateBp: r['vat_rate_bp']! as int,
+        reorderLevel: r['reorder_level']! as int,
+        cost: r['cost']! as int,
+        shelf: r['shelf']! as String,
+        category: r['category']! as String,
+        rxOnly: r['rx_only'] == 1,
+        controlled: r['controlled'] == 1,
+        active: r['active'] == 1,
+        stock: r['stock']! as int,
+        value: r['value']! as int,
+        nextExpiry: r['next_expiry'] as String?,
+      );
+
+  /// Medicines by name. [filter]: all, low (at or under the reorder level), out (none left), inactive.
+  List<ProductRow> list({String query = '', String filter = 'all'}) {
+    final q = query.trim();
+    final where = <String>[];
+    final args = <Object?>[];
+    if (q.isNotEmpty) {
+      where.add('(p.name LIKE ? OR p.generic LIKE ? OR p.barcode = ?)');
+      args.addAll(['%$q%', '%$q%', q]);
+    }
+    where.add(filter == 'inactive' ? 'p.active = 0' : 'p.active = 1');
+    final having = switch (filter) {
+      'low' => ' HAVING COALESCE(SUM(b.qty), 0) <= p.reorder_level',
+      'out' => ' HAVING COALESCE(SUM(b.qty), 0) <= 0',
+      _ => '',
+    };
+    return [
+      for (final r in db.select('$_select WHERE ${where.join(' AND ')} GROUP BY p.id$having ORDER BY p.name COLLATE NOCASE', args)) _row(r),
+    ];
+  }
+
+  ProductRow? byId(String id) {
+    final r = db.select('$_select WHERE p.id = ? GROUP BY p.id', [id]);
+    return r.isEmpty ? null : _row(r.first);
+  }
+
+  List<BatchRow> batches(String productId, {bool withEmpty = false}) => [
+        for (final r in db.select(
+            'SELECT id, batch_no, expiry, cost, qty FROM batch WHERE product_id = ? ${withEmpty ? '' : 'AND qty <> 0'} '
+            'ORDER BY expiry IS NULL, expiry, created_at', [productId]))
+          BatchRow(r['id']! as String, r['batch_no']! as String, r['expiry'] as String?, r['cost']! as int, r['qty']! as int),
+      ];
+
+  /// The worth of everything in stock at cost, and at today's retail prices.
+  (int cost, int retail, int lines) stockValue() {
+    final r = db.select('SELECT COALESCE(SUM(b.qty * b.cost), 0) AS c, COALESCE(SUM(b.qty * p.retail_price), 0) AS r, '
+        'COUNT(DISTINCT p.id) AS n FROM batch b JOIN product p ON p.id = b.product_id WHERE b.qty > 0 AND p.active = 1').first;
+    return (r['c']! as int, r['r']! as int, r['n']! as int);
+  }
+
+  /// Saves a new or changed medicine. Price changes are written to the audit log; every change goes to the cloud.
+  String save(Session session, ProductInput p, {DateTime? now}) {
+    if (!session.can('stock_edit')) throw StockRefused('Your role may not change medicines');
+    final name = p.name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.length < 2) throw StockRefused('Give the medicine a name');
+    if (name.length > 120) throw StockRefused('Keep the name to 120 characters');
+    if (p.retailPrice < 0 || (p.wholesalePrice ?? 0) < 0) throw StockRefused('Prices cannot be less than zero');
+    if (p.wholesalePrice != null && p.wholesalePrice! > p.retailPrice) throw StockRefused('The wholesale price cannot be more than the retail price');
+    if (p.vatRateBp < 0 || p.vatRateBp > 10000) throw StockRefused('VAT must be between 0% and 100%');
+    if (p.reorderLevel < 0) throw StockRefused('The reorder level cannot be less than zero');
+    final unit = p.unit.trim().isEmpty ? 'pc' : p.unit.trim();
+    final barcode = (p.barcode ?? '').trim().isEmpty ? null : p.barcode!.trim();
+    final t = now ?? DateTime.now();
+    return db.transaction(() {
+      final clash = db.select('SELECT id FROM product WHERE name = ? COLLATE NOCASE AND form = ? AND id <> ? AND active = 1',
+          [name, p.form.trim(), p.id ?? '']);
+      if (clash.isNotEmpty) throw StockRefused('$name (${p.form.trim().isEmpty ? 'no form' : p.form.trim()}) is already on the list');
+      if (barcode != null) {
+        final b = db.select('SELECT name FROM product WHERE barcode = ? AND id <> ?', [barcode, p.id ?? '']);
+        if (b.isNotEmpty) throw StockRefused('That barcode is already on ${b.first['name']}');
+      }
+      final at = t.millisecondsSinceEpoch;
+      final values = [name, p.generic.trim(), p.form.trim(), p.pack.trim(), unit, barcode, p.retailPrice, p.wholesalePrice,
+        p.vatRateBp, p.reorderLevel, p.shelf.trim(), p.category.trim(), p.rxOnly ? 1 : 0, p.controlled ? 1 : 0, p.active ? 1 : 0, at];
+      String id;
+      if (p.id == null) {
+        id = newId();
+        db.execute(
+            'INSERT INTO product (name, generic, form, pack, unit, barcode, retail_price, wholesale_price, vat_rate_bp, reorder_level, '
+            'shelf, category, rx_only, controlled, active, updated_at, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [...values, id]);
+        audit(db, userId: session.userId, action: 'product_add', summary: 'Medicine added: $name at UGX ${shillings(p.retailPrice)}',
+            entity: 'product', entityId: id, now: t);
+      } else {
+        id = p.id!;
+        final before = db.select('SELECT name, retail_price, wholesale_price, active FROM product WHERE id = ?', [id]);
+        if (before.isEmpty) throw StockRefused('That medicine is no longer on the list');
+        final old = before.first;
+        db.execute(
+            'UPDATE product SET name = ?, generic = ?, form = ?, pack = ?, unit = ?, barcode = ?, retail_price = ?, wholesale_price = ?, '
+            'vat_rate_bp = ?, reorder_level = ?, shelf = ?, category = ?, rx_only = ?, controlled = ?, active = ?, updated_at = ? WHERE id = ?',
+            [...values, id]);
+        if (old['retail_price'] != p.retailPrice) {
+          audit(db, userId: session.userId, action: 'price_change',
+              summary: 'Price of $name changed from UGX ${shillings(old['retail_price']! as int)} to UGX ${shillings(p.retailPrice)}',
+              entity: 'product', entityId: id, now: t);
+        }
+        if (old['wholesale_price'] != p.wholesalePrice) {
+          audit(db, userId: session.userId, action: 'price_change',
+              summary: 'Wholesale price of $name changed to ${p.wholesalePrice == null ? 'none' : 'UGX ${shillings(p.wholesalePrice!)}'}',
+              entity: 'product', entityId: id, now: t);
+        }
+        if ((old['active'] == 1) != p.active) {
+          audit(db, userId: session.userId, action: p.active ? 'product_on' : 'product_off',
+              summary: p.active ? '$name put back on the list' : '$name taken off the list', entity: 'product', entityId: id, now: t);
+        }
+        if (old['name'] != name) {
+          audit(db, userId: session.userId, action: 'product_rename', summary: '${old['name']} renamed to $name',
+              entity: 'product', entityId: id, now: t);
+        }
+      }
+      recordChange(db, t, session.tillCode, 'product', id, rowOf(db, 'product', id));
+      return id;
+    });
+  }
+
+  /// Every movement of one medicine, newest first, with the balance after each.
+  List<StockCardLine> card(String productId, {int limit = 300}) {
+    final rows = db.select('''
+      SELECT m.at, m.kind, m.qty, m.doc_type, m.doc_id, m.note, b.batch_no, b.expiry, u.name AS user_name,
+        COALESCE(s.number, r.number, pu.number, a.number, c.number, '') AS doc_number,
+        SUM(m.qty) OVER (ORDER BY m.at, m.rowid) AS balance
+      FROM stock_movement m JOIN batch b ON b.id = m.batch_id JOIN app_user u ON u.id = m.user_id
+      LEFT JOIN sale s ON m.doc_type = 'sale' AND s.id = m.doc_id
+      LEFT JOIN sale_return r ON m.doc_type = 'return' AND r.id = m.doc_id
+      LEFT JOIN purchase pu ON m.doc_type = 'purchase' AND pu.id = m.doc_id
+      LEFT JOIN stock_adjust a ON m.doc_type = 'adjust' AND a.id = m.doc_id
+      LEFT JOIN stock_count c ON m.doc_type = 'count' AND c.id = m.doc_id
+      WHERE m.product_id = ? ORDER BY m.at DESC, m.rowid DESC LIMIT ?''', [productId, limit]);
+    return [
+      for (final r in rows)
+        StockCardLine(
+          at: DateTime.fromMillisecondsSinceEpoch(r['at']! as int),
+          kind: r['kind']! as String,
+          qty: r['qty']! as int,
+          balance: r['balance']! as int,
+          document: r['doc_number']! as String,
+          batch: r['batch_no']! as String,
+          expiry: r['expiry'] as String?,
+          user: r['user_name']! as String,
+          note: r['note']! as String,
+        ),
+    ];
+  }
+}
+
+class StockCardLine {
+  const StockCardLine({
+    required this.at,
+    required this.kind,
+    required this.qty,
+    required this.balance,
+    required this.document,
+    required this.batch,
+    required this.expiry,
+    required this.user,
+    required this.note,
+  });
+  final DateTime at;
+  final String kind;
+  final int qty;
+  final int balance;
+  final String document;
+  final String batch;
+  final String? expiry;
+  final String user;
+  final String note;
+
+  String get kindLabel => switch (kind) {
+        'receive' => 'Received',
+        'sale' => 'Sold',
+        'sale_return' => 'Returned',
+        'adjust' => 'Adjusted',
+        'count' => 'Counted',
+        'expire' => 'Expired',
+        'transfer_out' => 'Sent out',
+        'transfer_in' => 'Came in',
+        'reverse' => 'Reversed',
+        _ => kind,
+      };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Suppliers and deliveries
+
+class SupplierRow {
+  const SupplierRow({required this.id, required this.name, required this.phone, required this.email, required this.address,
+    required this.active, required this.owed, required this.lastDelivery});
+  final String id;
+  final String name;
+  final String phone;
+  final String email;
+  final String address;
+  final bool active;
+  final int owed;
+  final DateTime? lastDelivery;
+}
+
+/// One line of a delivery as typed: so many packs of a size, what the line cost, and the batch.
+class ReceiveLine {
+  const ReceiveLine({
+    required this.productId,
+    required this.packs,
+    this.packSize = 1,
+    required this.total,
+    this.batchNo = '',
+    required this.expiry,
+    this.newPrice,
+  });
+  final String productId;
+  final int packs;
+  final int packSize;
+  final int total;
+  final String batchNo;
+  final String? expiry; // YYYY-MM-DD
+  final int? newPrice;
+  int get qty => packs * packSize;
+  int get unitCost => qty == 0 ? 0 : (total / qty).round();
+}
+
+class Delivery {
+  const Delivery({
+    required this.supplierId,
+    this.invoiceNo = '',
+    required this.invoiceDate,
+    required this.lines,
+    this.paid = 0,
+    this.paidWith = '',
+    this.note = '',
+  });
+  final String supplierId;
+  final String invoiceNo;
+  final String invoiceDate;
+  final List<ReceiveLine> lines;
+  final int paid;
+  final String paidWith; // '', cash, bank, mobile_money
+  final String note;
+  int get total => lines.fold(0, (a, l) => a + l.total);
+}
+
+class PurchaseRow {
+  const PurchaseRow(this.id, this.number, this.supplier, this.invoiceNo, this.invoiceDate, this.at, this.total, this.paid, this.lines, this.user);
+  final String id;
+  final String number;
+  final String supplier;
+  final String invoiceNo;
+  final String invoiceDate;
+  final DateTime at;
+  final int total;
+  final int paid;
+  final int lines;
+  final String user;
+}
+
+class Purchasing {
+  Purchasing(this.db);
+  final AppDatabase db;
+
+  static const _owed = '''
+    (SELECT COALESCE(SUM(total - paid), 0) FROM purchase WHERE supplier_id = s.id)
+    - (SELECT COALESCE(SUM(amount), 0) FROM supplier_payment WHERE supplier_id = s.id)''';
+
+  List<SupplierRow> suppliers({String query = '', bool withInactive = false}) => [
+        for (final r in db.select('''
+          SELECT s.*, $_owed AS owed, (SELECT MAX(at) FROM purchase WHERE supplier_id = s.id) AS last
+          FROM supplier s WHERE (? = '' OR s.name LIKE ?) AND (? OR s.active = 1) ORDER BY s.name COLLATE NOCASE''',
+            [query.trim(), '%${query.trim()}%', withInactive ? 1 : 0]))
+          SupplierRow(
+            id: r['id']! as String,
+            name: r['name']! as String,
+            phone: r['phone']! as String,
+            email: r['email']! as String,
+            address: r['address']! as String,
+            active: r['active'] == 1,
+            owed: r['owed']! as int,
+            lastDelivery: r['last'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['last']! as int),
+          ),
+      ];
+
+  int owedTo(String supplierId) =>
+      db.select('SELECT $_owed AS owed FROM supplier s WHERE s.id = ?', [supplierId]).first['owed']! as int;
+
+  /// Adds or changes a supplier. A name already used is refused, whatever its capitals.
+  String saveSupplier(Session session,
+      {String? id, required String name, String phone = '', String email = '', String address = '', bool active = true, DateTime? now}) {
+    if (!session.can('receive') && !session.can('money')) throw StockRefused('Your role may not change suppliers');
+    final n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (n.length < 2) throw StockRefused('Give the supplier a name');
+    final e = email.trim();
+    if (e.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) throw StockRefused('That email address does not look right');
+    final t = now ?? DateTime.now();
+    return db.transaction(() {
+      final clash = db.select('SELECT id FROM supplier WHERE name = ? COLLATE NOCASE AND id <> ?', [n, id ?? '']);
+      if (clash.isNotEmpty) throw StockRefused('$n is already a supplier');
+      final sid = id ?? newId();
+      db.execute(
+          'INSERT INTO supplier (id, name, phone, email, address, active, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) '
+          'ON CONFLICT (id) DO UPDATE SET name = excluded.name, phone = excluded.phone, email = excluded.email, '
+          'address = excluded.address, active = excluded.active, updated_at = excluded.updated_at',
+          [sid, n, phone.trim(), e, address.trim(), active ? 1 : 0, t.millisecondsSinceEpoch]);
+      if (id == null) audit(db, userId: session.userId, action: 'supplier_add', summary: 'Supplier added: $n', entity: 'supplier', entityId: sid, now: t);
+      recordChange(db, t, session.tillCode, 'supplier', sid, rowOf(db, 'supplier', sid));
+      return sid;
+    });
+  }
+
+  /// Things worth a second look before a delivery is saved. None of them stops it.
+  List<String> warnings(Delivery d, {required DateTime now}) {
+    final out = <String>[];
+    final today = dayOf(now);
+    final soon = dayOf(now.add(const Duration(days: 180)));
+    final invDay = DateTime.tryParse(d.invoiceDate);
+    if (invDay != null && now.difference(invDay).inDays > 3) out.add('The invoice date is more than 3 days ago');
+    if (d.invoiceNo.trim().isNotEmpty &&
+        db.select('SELECT 1 FROM purchase WHERE supplier_id = ? AND invoice_no = ? COLLATE NOCASE', [d.supplierId, d.invoiceNo.trim()]).isNotEmpty) {
+      out.add('Invoice ${d.invoiceNo.trim()} from this supplier was already received');
+    }
+    for (final l in d.lines) {
+      final p = db.select('SELECT name, cost, retail_price FROM product WHERE id = ?', [l.productId]);
+      if (p.isEmpty) continue;
+      final name = p.first['name']! as String;
+      final last = p.first['cost']! as int;
+      final price = l.newPrice ?? p.first['retail_price']! as int;
+      if (last > 0 && l.unitCost >= last * 2) out.add('$name costs ${l.unitCost} a unit, twice the last cost or more (was $last)');
+      if (last > 0 && l.unitCost * 2 <= last && l.unitCost > 0) out.add('$name costs ${l.unitCost} a unit, half the last cost or less (was $last)');
+      if (l.unitCost > price) out.add('$name will sell below its cost (cost ${l.unitCost}, price $price)');
+      if (l.expiry != null && l.expiry!.compareTo(soon) < 0 && l.expiry!.compareTo(today) >= 0) out.add('$name expires in under 6 months (${l.expiry})');
+      final most = db.select('SELECT COALESCE(MAX(qty), 0) AS m FROM purchase_line WHERE product_id = ?', [l.productId]).first['m']! as int;
+      if (most > 0 && l.qty >= most * 5 && l.qty >= 20) out.add('$name: ${l.qty} units is five times the most ever received');
+    }
+    return out;
+  }
+
+  /// Saves a delivery: stock goes up batch by batch, costs and any new prices are set, and the unpaid part is owed to the
+  /// supplier. Cash paid on the spot leaves the drawer of the open shift. All of it is one transaction.
+  (String id, String number) receive(Session session, Delivery d, {DateTime? now}) {
+    if (!session.can('receive')) throw StockRefused('Your role may not receive deliveries');
+    final t = now ?? DateTime.now();
+    final today = dayOf(t);
+    if (d.lines.isEmpty) throw StockRefused('Add at least one medicine');
+    if (DateTime.tryParse(d.invoiceDate) == null) throw StockRefused('Enter the invoice date');
+    if (d.invoiceDate.compareTo(today) > 0) throw StockRefused('The invoice date cannot be in the future');
+    for (final l in d.lines) {
+      if (l.packs <= 0) throw StockRefused('Every line needs a quantity');
+      if (l.packSize < 1) throw StockRefused('A pack holds at least one unit');
+      if (l.total < 0) throw StockRefused('A line cannot cost less than zero');
+      if (l.expiry == null || DateTime.tryParse(l.expiry!) == null) throw StockRefused('Every line needs its expiry date');
+      if (l.expiry!.compareTo(today) <= 0) throw StockRefused('A line has expired already (${l.expiry})');
+      if (l.newPrice != null && l.newPrice! < 0) throw StockRefused('A price cannot be less than zero');
+      if (l.batchNo.length > 40) throw StockRefused('Keep batch numbers to 40 characters');
+    }
+    final total = d.total;
+    if (d.paid < 0 || d.paid > total) throw StockRefused('Paid now must be between 0 and the delivery total');
+    if (d.paid > 0 && !const ['cash', 'bank', 'mobile_money'].contains(d.paidWith)) throw StockRefused('Say how it was paid');
+    final at = t.millisecondsSinceEpoch;
+    return db.transaction(() {
+      final sup = db.select('SELECT name FROM supplier WHERE id = ?', [d.supplierId]);
+      if (sup.isEmpty) throw StockRefused('Pick the supplier');
+      final supplier = sup.first['name']! as String;
+      String? shiftId;
+      if (d.paid > 0 && d.paidWith == 'cash') {
+        shiftId = openShiftId(db, session.tillCode);
+        if (shiftId == null) throw StockRefused('Open a shift to pay from the drawer');
+      }
+      final id = newId();
+      final number = takeNumber(db, 'purchase', session.tillCode, 'GRN');
+      db.execute(
+          'INSERT INTO purchase (id, number, supplier_id, invoice_no, invoice_date, at, day, user_id, total, paid, paid_with, shift_id, note) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, number, d.supplierId, d.invoiceNo.trim(), d.invoiceDate, at, today, session.userId, total, d.paid,
+            d.paid > 0 ? d.paidWith : '', shiftId, d.note.trim()]);
+      final lines = <Map<String, Object?>>[];
+      final changed = <String>{};
+      for (var i = 0; i < d.lines.length; i++) {
+        final l = d.lines[i];
+        final p = db.select('SELECT name, retail_price FROM product WHERE id = ?', [l.productId]);
+        if (p.isEmpty) throw StockRefused('A medicine on the delivery is no longer on the list');
+        final batchNo = l.batchNo.trim();
+        // The same batch number and expiry of one medicine is one batch.
+        final found = batchNo.isEmpty
+            ? const <Map<String, Object?>>[]
+            : db.select('SELECT id FROM batch WHERE product_id = ? AND batch_no = ? AND expiry = ?', [l.productId, batchNo, l.expiry]);
+        final batchId = found.isEmpty ? newId() : found.first['id']! as String;
+        if (found.isEmpty) {
+          db.execute('INSERT INTO batch (id, product_id, batch_no, expiry, cost, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+              [batchId, l.productId, batchNo, l.expiry, l.unitCost, at]);
+        } else {
+          db.execute('UPDATE batch SET cost = ? WHERE id = ?', [l.unitCost, batchId]);
+        }
+        final lineId = newId();
+        db.execute(
+            'INSERT INTO purchase_line (id, purchase_id, line_no, product_id, batch_id, packs, pack_size, qty, total, unit_cost, new_price) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [lineId, id, i + 1, l.productId, batchId, l.packs, l.packSize, l.qty, l.total, l.unitCost, l.newPrice]);
+        final mid = newId();
+        db.execute(
+            'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, line_id, user_id) '
+            "VALUES (?, ?, ?, ?, ?, ?, 'receive', 'purchase', ?, ?, ?)",
+            [mid, at, today, batchId, l.productId, l.qty, id, lineId, session.userId]);
+        final oldPrice = p.first['retail_price']! as int;
+        final name = p.first['name']! as String;
+        if (l.newPrice != null && l.newPrice != oldPrice) {
+          db.execute('UPDATE product SET retail_price = ?, cost = ?, updated_at = ? WHERE id = ?', [l.newPrice, l.unitCost, at, l.productId]);
+          audit(db, userId: session.userId, action: 'price_change',
+              summary: 'Price of $name changed from UGX ${shillings(oldPrice)} to UGX ${shillings(l.newPrice!)} on $number',
+              entity: 'product', entityId: l.productId, now: t);
+        } else {
+          db.execute('UPDATE product SET cost = ?, updated_at = ? WHERE id = ?', [l.unitCost, at, l.productId]);
+        }
+        changed.add(l.productId);
+        lines.add({'id': lineId, 'lineNo': i + 1, 'productId': l.productId, 'batchId': batchId, 'batchNo': batchNo, 'expiry': l.expiry,
+          'packs': l.packs, 'packSize': l.packSize, 'qty': l.qty, 'total': l.total, 'unitCost': l.unitCost, 'newPrice': l.newPrice,
+          'movementId': mid});
+      }
+      if (shiftId != null) _drawerOut(session, shiftId, t, d.paid, 'Supplier paid: $supplier, $number');
+      recordChange(db, t, session.tillCode, 'purchase', id, {
+        'id': id, 'number': number, 'supplierId': d.supplierId, 'invoiceNo': d.invoiceNo.trim(), 'invoiceDate': d.invoiceDate,
+        'at': at, 'day': today, 'userId': session.userId, 'total': total, 'paid': d.paid, 'paidWith': d.paidWith, 'shiftId': shiftId,
+        'note': d.note.trim(), 'lines': lines,
+      });
+      for (final pid in changed) {
+        recordChange(db, t, session.tillCode, 'product', pid, rowOf(db, 'product', pid));
+      }
+      audit(db, userId: session.userId, action: 'receive',
+          summary: 'Delivery $number from $supplier: ${d.lines.length} lines, UGX ${shillings(total)}'
+              '${d.paid < total ? ', UGX ${shillings(total - d.paid)} owed' : ''}',
+          entity: 'purchase', entityId: id, now: t);
+      return (id, number);
+    });
+  }
+
+  /// Cash out of the drawer for a payment made from it, checked against what should be there.
+  void _drawerOut(Session session, String shiftId, DateTime t, int amount, String reason) {
+    final cash = _expectedCash(shiftId);
+    if (amount > cash) throw StockRefused('Only UGX ${shillings(cash)} should be in the drawer');
+    final id = newId();
+    db.execute("INSERT INTO cash_movement (id, shift_id, at, day, user_id, kind, amount, reason) VALUES (?, ?, ?, ?, ?, 'paid_out', ?, ?)",
+        [id, shiftId, t.millisecondsSinceEpoch, dayOf(t), session.userId, amount, reason]);
+    recordChange(db, t, session.tillCode, 'cash_movement', id, {
+      'id': id, 'shiftId': shiftId, 'at': t.millisecondsSinceEpoch, 'day': dayOf(t), 'userId': session.userId, 'kind': 'paid_out',
+      'amount': amount, 'reason': reason,
+    });
+  }
+
+  int _expectedCash(String shiftId) => expectedCashIn(db, shiftId);
+
+  List<PurchaseRow> deliveries({String? supplierId, String query = '', int limit = 200}) => [
+        for (final r in db.select('''
+          SELECT p.id, p.number, s.name AS supplier, p.invoice_no, p.invoice_date, p.at, p.total, p.paid, u.name AS user_name,
+            (SELECT COUNT(*) FROM purchase_line WHERE purchase_id = p.id) AS n
+          FROM purchase p JOIN supplier s ON s.id = p.supplier_id JOIN app_user u ON u.id = p.user_id
+          WHERE (? IS NULL OR p.supplier_id = ?) AND (? = '' OR p.number LIKE ? OR p.invoice_no LIKE ? OR s.name LIKE ?)
+          ORDER BY p.at DESC LIMIT ?''', [supplierId, supplierId, query, '%$query%', '%$query%', '%$query%', limit]))
+          PurchaseRow(r['id']! as String, r['number']! as String, r['supplier']! as String, r['invoice_no']! as String,
+              r['invoice_date']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['total']! as int, r['paid']! as int,
+              r['n']! as int, r['user_name']! as String),
+      ];
+
+  /// Pays a supplier against what is owed. Cash comes out of the drawer of the open shift.
+  String pay(Session session, {required String supplierId, required int amount, required String method, String reference = '',
+      String note = '', DateTime? now}) {
+    if (!session.can('money')) throw StockRefused('Your role may not pay suppliers');
+    if (amount <= 0) throw StockRefused('Enter an amount');
+    if (!const ['cash', 'bank', 'mobile_money'].contains(method)) throw StockRefused('Say how it was paid');
+    final t = now ?? DateTime.now();
+    return db.transaction(() {
+      final sup = db.select('SELECT name FROM supplier WHERE id = ?', [supplierId]);
+      if (sup.isEmpty) throw StockRefused('Pick the supplier');
+      final owed = owedTo(supplierId);
+      if (amount > owed) throw StockRefused('Only UGX ${shillings(owed)} is owed to ${sup.first['name']}');
+      String? shiftId;
+      if (method == 'cash') {
+        shiftId = openShiftId(db, session.tillCode);
+        if (shiftId == null) throw StockRefused('Open a shift to pay from the drawer');
+      }
+      final id = newId();
+      final number = takeNumber(db, 'supplier_payment', session.tillCode, 'SP');
+      final at = t.millisecondsSinceEpoch;
+      db.execute(
+          'INSERT INTO supplier_payment (id, number, supplier_id, amount, method, reference, at, day, user_id, shift_id, note) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, number, supplierId, amount, method, reference.trim(), at, dayOf(t), session.userId, shiftId, note.trim()]);
+      if (shiftId != null) _drawerOut(session, shiftId, t, amount, 'Supplier paid: ${sup.first['name']}, $number');
+      recordChange(db, t, session.tillCode, 'supplier_payment', id, {
+        'id': id, 'number': number, 'supplierId': supplierId, 'amount': amount, 'method': method, 'reference': reference.trim(),
+        'at': at, 'day': dayOf(t), 'userId': session.userId, 'shiftId': shiftId, 'note': note.trim(),
+      });
+      audit(db, userId: session.userId, action: 'supplier_pay',
+          summary: 'Paid ${sup.first['name']} UGX ${shillings(amount)} by ${methodWords(method)} ($number)',
+          entity: 'supplier', entityId: supplierId, now: t);
+      return number;
+    });
+  }
+}
+
+String methodWords(String method) => switch (method) {
+      'cash' => 'cash',
+      'bank' => 'bank',
+      'mobile_money' => 'mobile money',
+      'card' => 'card',
+      _ => method,
+    };
+
+/// What should be in the drawer of [shiftId] now: float, cash sales, less cash refunds, plus paid in, less paid out.
+int expectedCashIn(AppDatabase db, String shiftId) {
+  final r = db.select('''
+    SELECT s.opening_float
+      + (SELECT COALESCE(SUM(p.amount), 0) FROM payment p JOIN sale x ON x.id = p.sale_id WHERE x.shift_id = s.id AND p.method = 'cash')
+      - (SELECT COALESCE(SUM(p.amount), 0) FROM refund_payment p JOIN sale_return r ON r.id = p.return_id
+           WHERE r.shift_id = s.id AND p.method = 'cash')
+      + (SELECT COALESCE(SUM(amount), 0) FROM cash_movement WHERE shift_id = s.id AND kind = 'paid_in')
+      - (SELECT COALESCE(SUM(amount), 0) FROM cash_movement WHERE shift_id = s.id AND kind = 'paid_out') AS expected
+    FROM shift s WHERE s.id = ?''', [shiftId]);
+  return r.first['expected']! as int;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Adjustments, expiry and counts
+
+class AdjustLine {
+  const AdjustLine(this.batchId, this.qty);
+  final String batchId;
+  final int qty; // positive: put back; negative: taken off
+}
+
+class StockControl {
+  StockControl(this.db);
+  final AppDatabase db;
+
+  /// Takes stock off or puts it back by hand, with a reason. A batch never goes below zero.
+  String adjust(Session session, {required String reason, required List<AdjustLine> lines, String note = '', DateTime? now}) {
+    if (!session.can('stock_edit')) throw StockRefused('Your role may not adjust stock');
+    if (!adjustReasons.contains(reason)) throw StockRefused('Pick a reason');
+    final n = note.trim();
+    if ((reason == 'Correction' || reason == 'Lost or stolen') && n.isEmpty) throw StockRefused('Say what happened');
+    if (n.length > 200) throw StockRefused('Keep the note to 200 characters');
+    final real = lines.where((l) => l.qty != 0).toList();
+    if (real.isEmpty) throw StockRefused('Enter how many to take off or put back');
+    final t = now ?? DateTime.now();
+    final at = t.millisecondsSinceEpoch;
+    final kind = reason == 'Expired' ? 'expire' : 'adjust';
+    return db.transaction(() {
+      final id = newId();
+      final number = takeNumber(db, 'adjust', session.tillCode, 'ADJ');
+      db.execute('INSERT INTO stock_adjust (id, number, at, day, user_id, reason, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [id, number, at, dayOf(t), session.userId, reason, n]);
+      final moves = <Map<String, Object?>>[];
+      var value = 0;
+      for (final l in real) {
+        final b = db.select('SELECT b.product_id, b.qty, b.cost, p.name FROM batch b JOIN product p ON p.id = b.product_id WHERE b.id = ?', [l.batchId]);
+        if (b.isEmpty) throw StockRefused('A batch is no longer there');
+        final have = b.first['qty']! as int;
+        if (have + l.qty < 0) throw StockRefused('Only $have of ${b.first['name']} in that batch');
+        final mid = newId();
+        db.execute(
+            'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, user_id, note) '
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'adjust', ?, ?, ?)",
+            [mid, at, dayOf(t), l.batchId, b.first['product_id'], l.qty, kind, id, session.userId, reason]);
+        value += l.qty * (b.first['cost']! as int);
+        moves.add({'id': mid, 'batchId': l.batchId, 'productId': b.first['product_id'], 'qty': l.qty, 'kind': kind});
+      }
+      recordChange(db, t, session.tillCode, 'stock_adjust', id, {
+        'id': id, 'number': number, 'at': at, 'day': dayOf(t), 'userId': session.userId, 'reason': reason, 'note': n, 'movements': moves,
+      });
+      audit(db, userId: session.userId, action: 'stock_adjust',
+          summary: 'Stock adjusted ($reason) on $number: ${real.length} batches, ${value < 0 ? 'UGX ${shillings(-value)} off' : 'UGX ${shillings(value)} back'} at cost',
+          entity: 'stock_adjust', entityId: id, now: t);
+      return number;
+    });
+  }
+
+  /// Batches that expire on or before [until] and still have stock, soonest first.
+  List<ExpiryRow> expiring(String until) => [
+        for (final r in db.select('''
+          SELECT b.id, b.batch_no, b.expiry, b.qty, b.cost, p.id AS product_id, p.name, p.unit, p.shelf
+          FROM batch b JOIN product p ON p.id = b.product_id
+          WHERE b.qty > 0 AND b.expiry IS NOT NULL AND b.expiry <= ? ORDER BY b.expiry, p.name''', [until]))
+          ExpiryRow(r['id']! as String, r['product_id']! as String, r['name']! as String, r['unit']! as String, r['batch_no']! as String,
+              r['expiry']! as String, r['qty']! as int, r['cost']! as int, r['shelf']! as String),
+      ];
+
+  /// Takes every expired batch off the shelf in one adjustment. Returns its number, or null when nothing has expired.
+  String? writeOffExpired(Session session, {DateTime? now}) {
+    final t = now ?? DateTime.now();
+    final yesterday = dayOf(t.subtract(const Duration(days: 1)));
+    final rows = expiring(yesterday);
+    if (rows.isEmpty) return null;
+    return adjust(session, reason: 'Expired', lines: [for (final r in rows) AdjustLine(r.batchId, -r.qty)], now: t);
+  }
+
+  // --- counts
+
+  List<CountRow> counts({int limit = 50}) => [
+        for (final r in db.select('''
+          SELECT c.*, u.name AS user_name, (SELECT COUNT(*) FROM stock_count_line WHERE count_id = c.id) AS n
+          FROM stock_count c JOIN app_user u ON u.id = c.started_by ORDER BY c.started_at DESC LIMIT ?''', [limit]))
+          CountRow(r['id']! as String, r['number']! as String, r['name']! as String, r['blind'] == 1, r['status']! as String,
+              DateTime.fromMillisecondsSinceEpoch(r['started_at']! as int), r['user_name']! as String, r['n']! as int,
+              r['summary']! as String),
+      ];
+
+  CountRow? openCount() {
+    final c = counts(limit: 200).where((c) => c.status == 'open');
+    return c.isEmpty ? null : c.first;
+  }
+
+  String startCount(Session session, {required String name, bool blind = true, DateTime? now}) {
+    if (!session.can('count') && !session.can('stock_edit')) throw StockRefused('Your role may not start a stock count');
+    final n = name.trim().isEmpty ? 'Stock count' : name.trim();
+    final t = now ?? DateTime.now();
+    return db.transaction(() {
+      if (openCount() != null) throw StockRefused('Finish the open count first');
+      final id = newId();
+      final number = takeNumber(db, 'count', session.tillCode, 'SC');
+      db.execute('INSERT INTO stock_count (id, number, name, blind, started_at, started_by) VALUES (?, ?, ?, ?, ?, ?)',
+          [id, number, n, blind ? 1 : 0, t.millisecondsSinceEpoch, session.userId]);
+      audit(db, userId: session.userId, action: 'count_start', summary: 'Stock count $number started: $n', entity: 'stock_count', entityId: id, now: t);
+      return id;
+    });
+  }
+
+  /// Saves what was counted for one batch, with the system figure at this moment. Counting again replaces it.
+  void enter(Session session, String countId, String batchId, int counted, {DateTime? now}) {
+    if (!session.can('count') && !session.can('stock_edit')) throw StockRefused('Your role may not count stock');
+    if (counted < 0) throw StockRefused('A count cannot be less than zero');
+    if (counted > 10000000) throw StockRefused('That count is too large');
+    final t = now ?? DateTime.now();
+    db.transaction(() {
+      final b = db.select('SELECT product_id, qty FROM batch WHERE id = ?', [batchId]);
+      if (b.isEmpty) throw StockRefused('That batch is no longer there');
+      db.execute(
+          'INSERT INTO stock_count_line (count_id, batch_id, product_id, system_qty, counted, at, user_id) VALUES (?, ?, ?, ?, ?, ?, ?) '
+          'ON CONFLICT (count_id, batch_id) DO UPDATE SET system_qty = excluded.system_qty, counted = excluded.counted, at = excluded.at, '
+          'user_id = excluded.user_id',
+          [countId, batchId, b.first['product_id'], b.first['qty'], counted, t.millisecondsSinceEpoch, session.userId]);
+    });
+  }
+
+  /// A batch found on the shelf that the system did not have: it is made with no stock, then counted.
+  String foundBatch(Session session, String countId, {required String productId, required String batchNo, required String expiry,
+      required int counted, DateTime? now}) {
+    if (DateTime.tryParse(expiry) == null) throw StockRefused('Enter the expiry date of the batch found');
+    final t = now ?? DateTime.now();
+    return db.transaction(() {
+      final p = db.select('SELECT cost FROM product WHERE id = ?', [productId]);
+      if (p.isEmpty) throw StockRefused('That medicine is no longer on the list');
+      final id = newId();
+      db.execute('INSERT INTO batch (id, product_id, batch_no, expiry, cost, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [id, productId, batchNo.trim(), expiry, p.first['cost'], t.millisecondsSinceEpoch]);
+      enter(session, countId, id, counted, now: t);
+      return id;
+    });
+  }
+
+  void clearLine(String countId, String batchId) =>
+      db.execute('DELETE FROM stock_count_line WHERE count_id = ? AND batch_id = ?', [countId, batchId]);
+
+  List<CountLine> lines(String countId) => [
+        for (final r in db.select('''
+          SELECT l.*, p.name, p.unit, b.batch_no, b.expiry, b.cost, b.qty AS now_qty FROM stock_count_line l
+          JOIN product p ON p.id = l.product_id JOIN batch b ON b.id = l.batch_id WHERE l.count_id = ? ORDER BY p.name, b.expiry''', [countId]))
+          CountLine(r['batch_id']! as String, r['product_id']! as String, r['name']! as String, r['unit']! as String,
+              r['batch_no']! as String, r['expiry'] as String?, r['system_qty']! as int, r['counted']! as int, r['cost']! as int),
+      ];
+
+  /// Posts the count once: each counted batch moves by counted minus its system figure at counting.
+  /// With [zeroUncounted], batches of the counted medicines that nobody counted are set to nought too.
+  Map<String, int> post(Session session, String countId, {bool zeroUncounted = false, DateTime? now}) {
+    if (!session.can('stock_edit')) throw StockRefused('Your role may not post a count');
+    final t = now ?? DateTime.now();
+    final at = t.millisecondsSinceEpoch;
+    return db.transaction(() {
+      final c = db.select('SELECT number, status FROM stock_count WHERE id = ?', [countId]);
+      if (c.isEmpty || c.first['status'] != 'open') throw StockRefused('That count is already finished');
+      if (zeroUncounted) {
+        for (final b in db.select('''
+          SELECT b.id FROM batch b WHERE b.qty <> 0 AND b.product_id IN (SELECT product_id FROM stock_count_line WHERE count_id = ?)
+          AND b.id NOT IN (SELECT batch_id FROM stock_count_line WHERE count_id = ?)''', [countId, countId])) {
+          enter(session, countId, b['id']! as String, 0, now: t);
+        }
+      }
+      var up = 0, down = 0, value = 0, changed = 0;
+      final moves = <Map<String, Object?>>[];
+      for (final l in lines(countId)) {
+        final diff = l.counted - l.systemQty;
+        if (diff == 0) continue;
+        final mid = newId();
+        db.execute(
+            'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, user_id) '
+            "VALUES (?, ?, ?, ?, ?, ?, 'count', 'count', ?, ?)",
+            [mid, at, dayOf(t), l.batchId, l.productId, diff, countId, session.userId]);
+        changed++;
+        if (diff > 0) {
+          up += diff;
+        } else {
+          down -= diff;
+        }
+        value += diff * l.cost;
+        moves.add({'id': mid, 'batchId': l.batchId, 'productId': l.productId, 'qty': diff, 'systemQty': l.systemQty, 'counted': l.counted});
+      }
+      final summary = {'lines': lines(countId).length, 'changed': changed, 'unitsUp': up, 'unitsDown': down, 'value': value};
+      db.execute("UPDATE stock_count SET status = 'posted', ended_at = ?, ended_by = ?, summary = ? WHERE id = ?",
+          [at, session.userId, jsonEncode(summary), countId]);
+      recordChange(db, t, session.tillCode, 'stock_count', countId, {
+        'id': countId, 'number': c.first['number'], 'postedAt': at, 'postedBy': session.userId, 'summary': summary, 'movements': moves,
+      });
+      audit(db, userId: session.userId, action: 'count_post',
+          summary: 'Stock count ${c.first['number']} posted: $changed batches changed, '
+              '${value < 0 ? 'UGX ${shillings(-value)} less' : 'UGX ${shillings(value)} more'} at cost',
+          entity: 'stock_count', entityId: countId, now: t);
+      return summary;
+    });
+  }
+
+  void cancelCount(Session session, String countId, {DateTime? now}) {
+    if (!session.can('count') && !session.can('stock_edit')) throw StockRefused('Your role may not cancel a count');
+    final t = now ?? DateTime.now();
+    db.transaction(() {
+      final c = db.select('SELECT number, status FROM stock_count WHERE id = ?', [countId]);
+      if (c.isEmpty || c.first['status'] != 'open') throw StockRefused('That count is already finished');
+      db.execute("UPDATE stock_count SET status = 'cancelled', ended_at = ?, ended_by = ? WHERE id = ?", [t.millisecondsSinceEpoch, session.userId, countId]);
+      audit(db, userId: session.userId, action: 'count_cancel', summary: 'Stock count ${c.first['number']} cancelled',
+          entity: 'stock_count', entityId: countId, now: t);
+    });
+  }
+
+  // --- reorder
+
+  /// What to order: medicines whose stock will not last the lead time plus the cover wanted, or that are at or under
+  /// their reorder level. [days] of sales give the rate of sale.
+  List<ReorderRow> reorder({required String today, int days = 30, int leadDays = 3, int coverDays = 14}) {
+    final from = dayOf(DateTime.parse(today).subtract(Duration(days: days)));
+    final rows = db.select('''
+      SELECT p.id, p.name, p.unit, p.reorder_level, p.cost,
+        (SELECT COALESCE(SUM(qty), 0) FROM batch WHERE product_id = p.id AND (expiry IS NULL OR expiry >= ?)) AS stock,
+        (SELECT COALESCE(SUM(-m.qty), 0) FROM stock_movement m WHERE m.product_id = p.id AND m.kind IN ('sale', 'sale_return')
+           AND m.day >= ? AND m.day <= ?) AS sold,
+        (SELECT s.name FROM purchase_line l JOIN purchase pu ON pu.id = l.purchase_id JOIN supplier s ON s.id = pu.supplier_id
+           WHERE l.product_id = p.id ORDER BY pu.at DESC LIMIT 1) AS supplier
+      FROM product p WHERE p.active = 1''', [today, from, today]);
+    final out = <ReorderRow>[];
+    for (final r in rows) {
+      final stock = r['stock']! as int;
+      final sold = r['sold']! as int;
+      final level = r['reorder_level']! as int;
+      final perDay = sold / days;
+      final target = (perDay * (leadDays + coverDays)).ceil();
+      final daysLeft = perDay > 0 ? stock / perDay : double.infinity;
+      final listed = (perDay > 0 && daysLeft <= leadDays + coverDays) || (level > 0 && stock <= level);
+      if (!listed) continue;
+      var qty = perDay > 0 ? target - stock : 2 * level - stock;
+      if (qty < 1) qty = level > stock ? level - stock : 1;
+      out.add(ReorderRow(r['id']! as String, r['name']! as String, r['unit']! as String, stock, sold, perDay,
+          daysLeft.isFinite ? daysLeft.floor() : null, qty, r['cost']! as int, r['supplier'] as String?));
+    }
+    out.sort((a, b) => (a.daysLeft ?? 99999).compareTo(b.daysLeft ?? 99999));
+    return out;
+  }
+}
+
+class ExpiryRow {
+  const ExpiryRow(this.batchId, this.productId, this.name, this.unit, this.batchNo, this.expiry, this.qty, this.cost, this.shelf);
+  final String batchId;
+  final String productId;
+  final String name;
+  final String unit;
+  final String batchNo;
+  final String expiry;
+  final int qty;
+  final int cost;
+  final String shelf;
+  int get value => qty * cost;
+}
+
+class CountRow {
+  const CountRow(this.id, this.number, this.name, this.blind, this.status, this.startedAt, this.startedBy, this.lines, this.summary);
+  final String id;
+  final String number;
+  final String name;
+  final bool blind;
+  final String status;
+  final DateTime startedAt;
+  final String startedBy;
+  final int lines;
+  final String summary;
+}
+
+class CountLine {
+  const CountLine(this.batchId, this.productId, this.name, this.unit, this.batchNo, this.expiry, this.systemQty, this.counted, this.cost);
+  final String batchId;
+  final String productId;
+  final String name;
+  final String unit;
+  final String batchNo;
+  final String? expiry;
+  final int systemQty;
+  final int counted;
+  final int cost;
+  int get diff => counted - systemQty;
+}
+
+class ReorderRow {
+  const ReorderRow(this.productId, this.name, this.unit, this.stock, this.sold, this.perDay, this.daysLeft, this.qty, this.cost, this.supplier);
+  final String productId;
+  final String name;
+  final String unit;
+  final int stock;
+  final int sold;
+  final double perDay;
+  final int? daysLeft;
+  final int qty;
+  final int cost;
+  final String? supplier;
+}

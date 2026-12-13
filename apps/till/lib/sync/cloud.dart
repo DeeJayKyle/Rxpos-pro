@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
+
 import '../data/database.dart';
 
 /// Where this till sends its records. The token is shown once when the owner connects the till, and is kept only here.
@@ -101,8 +103,7 @@ class SyncResult {
 }
 
 /// Settings that belong to one till and never come from another till.
-bool tillOnlySetting(String key) =>
-    key.startsWith('cloud.') || key.startsWith('printer.') || key.startsWith('till.') || key.startsWith('backup.');
+bool tillOnlySetting(String key) => isTillOnlySetting(key);
 
 /// Sends this till's change records to the cloud, oldest first, and applies the shared records the other tills saved.
 /// A record is marked sent only after the cloud confirms it, so a failure part-way leaves the rest to send next time.
@@ -127,7 +128,7 @@ class CloudSync {
     if (!setup.ready) return const SyncResult(error: 'This till is not connected to the cloud yet');
     if (_running) return const SyncResult(error: 'Already sending');
     _running = true;
-    var sent = 0, received = 0, applied = 0, conflicts = 0;
+    var sent = 0, received = 0, applied = 0, conflicts = 0, skipped = 0;
     final headers = {'authorization': 'Bearer ${setup.token}', 'content-type': 'application/json'};
     try {
       // Send, oldest first, until nothing is waiting.
@@ -163,13 +164,20 @@ class CloudSync {
         final last = (j['last'] as int?) ?? after;
         db.transaction(() {
           for (final r in records) {
-            if (applyShared(db, r)) applied++;
+            // One record that clashes here (say, a barcode already on another medicine) is set aside, not allowed to
+            // stop every record after it.
+            try {
+              if (db.transaction(() => applyShared(db, r))) applied++;
+            } on SqliteException {
+              skipped++;
+            }
           }
           db.setSetting('cloud.pull_after', last);
         });
         received += records.length;
         if (j['more'] != true || records.isEmpty) break;
       }
+      if (skipped > 0) db.setSetting('cloud.skipped', ((db.setting('cloud.skipped') as int?) ?? 0) + skipped);
       db.setSetting('cloud.last_sync', now().millisecondsSinceEpoch);
       db.setSetting('cloud.last_error', null);
       return SyncResult(sent: sent, received: received, applied: applied, conflicts: conflicts);
@@ -189,7 +197,7 @@ class CloudSync {
       };
 }
 
-/// Applies one shared record from another till: medicines, customers, staff and settings. The newer change wins.
+/// Applies one shared record from another till: medicines, customers, suppliers, staff and settings. The newer change wins.
 /// Returns true when it changed something here.
 bool applyShared(AppDatabase db, Map<String, Object?> record) {
   final data = record['data'];
@@ -211,6 +219,8 @@ bool applyShared(AppDatabase db, Map<String, Object?> record) {
       return _upsert(db, 'product', data, skip: const {});
     case 'customer':
       return _upsert(db, 'customer', data, skip: const {});
+    case 'supplier':
+      return _upsert(db, 'supplier', data, skip: const {});
     case 'user':
       // Wrong tries and lock-outs stay with the till where they happened.
       return _upsert(db, 'app_user', data, skip: const {'pin_failures', 'locked_until'});

@@ -2,13 +2,13 @@
 // carries no schema library.
 
 export const ENTITIES = [
-  'sale', 'sale_void', 'return', 'quote', 'shift', 'cash_movement', 'day_close', 'stock_receipt', 'stock_adjustment',
-  'stock_count', 'product', 'customer', 'user', 'setting',
+  'sale', 'sale_void', 'return', 'quote', 'shift', 'cash_movement', 'day_close', 'purchase', 'supplier_payment', 'stock_adjust',
+  'stock_count', 'expense', 'customer_payment', 'prescription', 'product', 'customer', 'supplier', 'user', 'setting',
 ] as const;
 export type Entity = (typeof ENTITIES)[number];
 
 /** Records every till applies from the others: the shared lists rather than one till's own documents. */
-export const SHARED: readonly Entity[] = ['product', 'customer', 'user', 'setting'];
+export const SHARED: readonly Entity[] = ['product', 'customer', 'supplier', 'user', 'setting'];
 
 export interface ChangeRecord {
   id: string;

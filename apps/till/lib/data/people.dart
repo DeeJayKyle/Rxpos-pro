@@ -1,6 +1,7 @@
 import '../core/pin.dart';
 import 'audit.dart';
 import 'database.dart';
+import 'docs.dart' show shareUser;
 import 'sales.dart' show newId;
 
 /// What a person may do. The administrator decides which roles get which, in Settings > Branches, users and roles.
@@ -165,6 +166,7 @@ class People {
         'UPDATE app_user SET pin_hash = ?, pin_salt = ?, pin_failures = 0, locked_until = NULL, updated_at = ? WHERE id = ?',
         [hashPin(pin, salt), salt, t.millisecondsSinceEpoch, userId],
       );
+      shareUser(db, userId, t);
       final name = byId(userId)?.name ?? '';
       audit(db,
           userId: byUserId,
@@ -204,6 +206,7 @@ class People {
           [nid, n, role, maxDiscountPct.clamp(0, 100), active ? 1 : 0, phone.trim(), t.millisecondsSinceEpoch],
         );
         audit(db, userId: byUserId, action: 'user', summary: 'Added $n as ${roleLabel(role).toLowerCase()}', entity: 'user', entityId: nid, now: t);
+        shareUser(db, nid, t);
         return nid;
       }
       final before = byId(id);
@@ -224,6 +227,7 @@ class People {
           entity: 'user',
           entityId: id,
           now: t);
+      shareUser(db, id, t);
       return id;
     });
   }

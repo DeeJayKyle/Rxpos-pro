@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart';
+import 'package:uuid/uuid.dart';
 
 import 'schema.dart';
 
@@ -120,16 +121,33 @@ class AppDatabase {
     return rows.isEmpty ? null : jsonDecode(rows.first['value'] as String);
   }
 
+  /// Saves a setting. One that the whole pharmacy shares (not this till's own printer, cloud, till or backup
+  /// settings) also goes to the other tills.
   void setSetting(String key, Object? value) {
+    final at = DateTime.now().millisecondsSinceEpoch;
     execute(
       'INSERT INTO setting (key, value, updated_at) VALUES (?, ?, ?) '
       'ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
-      [key, jsonEncode(value), DateTime.now().millisecondsSinceEpoch],
+      [key, jsonEncode(value), at],
     );
+    if (isTillOnlySetting(key)) return;
+    final till = select('SELECT till_code FROM branch LIMIT 1');
+    if (till.isEmpty) return; // still setting up
+    final id = const Uuid().v7();
+    final code = till.first['till_code']! as String;
+    execute('INSERT INTO change_record (id, at, entity, entity_id, payload) VALUES (?, ?, ?, ?, ?)', [
+      id, at, 'setting', key,
+      jsonEncode({'id': id, 'at': at, 'till': code, 'entity': 'setting', 'entityId': key, 'schemaVersion': 1,
+        'data': {'key': key, 'value': value, 'updatedAt': at}}),
+    ]);
   }
 
   void close() => db.close();
 }
+
+/// Settings that belong to one till and never go to, or come from, another till.
+bool isTillOnlySetting(String key) =>
+    key.startsWith('cloud.') || key.startsWith('printer.') || key.startsWith('till.') || key.startsWith('backup.');
 
 /// The administrator's settings, each with its default.
 class Settings {
