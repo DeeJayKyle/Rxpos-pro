@@ -104,7 +104,7 @@ class SalesHistoryPage extends ConsumerWidget {
     const head = TextStyle(fontSize: 15, color: Palette.quiet);
     return _PageFrame(
       title: 'Sales history',
-      trailing: Text('Today: ${sales.length} sales · UGX ${shillings(total)}', style: const TextStyle(fontSize: 17)),
+      trailing: Text('Today: ${sales.length} ${sales.length == 1 ? 'sale' : 'sales'} · UGX ${shillings(total)}', style: const TextStyle(fontSize: 17)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 8),

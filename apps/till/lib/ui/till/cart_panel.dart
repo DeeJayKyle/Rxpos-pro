@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../core/money.dart';
 import '../../state/cart.dart';
@@ -53,14 +54,17 @@ class CartPanel extends StatelessWidget {
                 )
               : ListView.builder(
                   itemCount: cart.lines.length,
-                  itemBuilder: (_, i) => _LineRow(
+                  itemBuilder: (_, i) => _KeepInView(
                     key: ValueKey(cart.lines[i].productId),
-                    line: cart.lines[i],
-                    figures: f.lines[i],
-                    price: cart.lines[i].price(cart.priceList),
-                    selected: cart.lastAdded == i,
-                    onTap: () => onSelect(i),
-                    onQty: (q) => onQty(i, q),
+                    active: cart.lastAdded == i,
+                    child: _LineRow(
+                      line: cart.lines[i],
+                      figures: f.lines[i],
+                      price: cart.lines[i].price(cart.priceList),
+                      selected: cart.lastAdded == i,
+                      onTap: () => onSelect(i),
+                      onQty: (q) => onQty(i, q),
+                    ),
                   ),
                 ),
         ),
@@ -86,6 +90,49 @@ class CartPanel extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Scrolls the chosen line fully into view, so the line you just added or picked, with its buttons, is never cut off.
+class _KeepInView extends StatefulWidget {
+  const _KeepInView({super.key, required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_KeepInView> createState() => _KeepInViewState();
+}
+
+class _KeepInViewState extends State<_KeepInView> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _show();
+  }
+
+  @override
+  void didUpdateWidget(_KeepInView old) {
+    super.didUpdateWidget(old);
+    if (widget.active) _show();
+  }
+
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final position = Scrollable.maybeOf(context)?.position;
+        final box = context.findRenderObject();
+        if (position == null || box == null) return;
+        final viewport = RenderAbstractViewport.maybeOf(box);
+        if (viewport == null) return;
+        final top = viewport.getOffsetToReveal(box, 0).offset; // line at the top edge
+        final bottom = viewport.getOffsetToReveal(box, 1).offset; // line at the bottom edge
+        final target = position.pixels > top ? top : (position.pixels < bottom ? bottom : null);
+        if (target == null) return;
+        position.animateTo(target.clamp(position.minScrollExtent, position.maxScrollExtent),
+            duration: Motion.fast, curve: Curves.easeOut);
+      });
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _TotalRow extends StatelessWidget {
