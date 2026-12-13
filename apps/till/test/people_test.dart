@@ -185,6 +185,7 @@ void main() {
     for (final d in ['1', '3', '5', '7']) {
       await tester.tap(find.text(d));
     }
+    await tester.pump(); // Sign in turns on once four digits are in
     await tester.tap(find.text('Sign in'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Wrong PIN. 4 tries left.'), findsOneWidget);
@@ -193,6 +194,7 @@ void main() {
     for (final d in ['2', '4', '6', '8']) {
       await tester.tap(find.text(d));
     }
+    await tester.pump();
     await tester.tap(find.text('Sign in'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));

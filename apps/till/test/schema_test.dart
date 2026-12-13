@@ -26,7 +26,7 @@ void main() {
     addTearDown(db.close);
     db.execute("INSERT INTO branch VALUES ('b', 'Main', 'Ph', 'W1')");
     db.execute("INSERT INTO app_user (id, name, role) VALUES ('u', 'Amina', 'cashier')");
-    db.execute("INSERT INTO sale (id, number, at, day, branch_id, user_id, price_list, subtotal, discount, vat, total) "
+    db.execute('INSERT INTO sale (id, number, at, day, branch_id, user_id, price_list, subtotal, discount, vat, total) '
         "VALUES ('s', 'W1-000001', 1, '2026-12-13', 'b', 'u', 'retail', 1000, 0, 0, 1000)");
     db.upgrade();
     expect(db.userVersion, schemaVersion);
