@@ -279,7 +279,7 @@ class _RoleMatrix extends ConsumerWidget {
       ref.read(dataVersionProvider.notifier).bump();
     }
 
-    const head = TextStyle(fontSize: 15, color: Palette.quiet, fontWeight: FontWeight.w500);
+    final head = TextStyle(fontSize: 15, color: Palette.quiet, fontWeight: FontWeight.w500);
     return FormSection(
       title: 'What each role may do',
       note: 'Changes apply at once. Pages a person may not use are hidden from their menu.',

@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/clock.dart';
+import '../data/alerts.dart';
 import '../data/device_prefs.dart';
 import '../data/weekly.dart';
 import '../state/app_state.dart';
@@ -280,7 +283,8 @@ class TopBar extends ConsumerWidget {
         if (showSearch) const _SearchPill(),
         const SizedBox(width: 24),
         const _SavedStatus(),
-        const SizedBox(width: 12),
+        const SizedBox(width: 8),
+        const AlertBell(),
         const LookMenu(),
         const SizedBox(width: 12),
         const _UserMenu(),
@@ -681,6 +685,145 @@ class _Swatch extends StatelessWidget {
         Expanded(child: ColoredBox(color: l.page, child: Center(child: Container(width: 8, height: 8, color: l.accent)))),
         Expanded(child: ColoredBox(color: d.page, child: Center(child: Container(width: 8, height: 8, color: d.accent)))),
       ]),
+    );
+  }
+}
+
+/// Pop-ups for new alerts run in the app, not in tests, where they would change the pictures.
+final alertWatchProvider = Provider<bool>((ref) => !Platform.environment.containsKey('FLUTTER_TEST'));
+
+/// Today's alerts: urgent first, each saying why and opening its page. Opening the bell marks them read. A new or
+/// bigger urgent or needs-attention alert pops up once a day, outside 9 pm to 7 am; on the till only urgent ones do.
+class AlertBell extends ConsumerStatefulWidget {
+  const AlertBell({super.key});
+  @override
+  ConsumerState<AlertBell> createState() => _AlertBellState();
+}
+
+class _AlertBellState extends ConsumerState<AlertBell> {
+  Timer? _first;
+  Timer? _every;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(alertWatchProvider)) {
+      _first = Timer(const Duration(seconds: 4), _watch);
+      _every = Timer.periodic(const Duration(minutes: 5), (_) => _watch());
+    }
+  }
+
+  @override
+  void dispose() {
+    _first?.cancel();
+    _every?.cancel();
+    super.dispose();
+  }
+
+  List<Alert> _alerts() => Alerts(ref.read(databaseProvider))
+      .today(ref.read(sessionProvider), now: ref.read(clockProvider)(), settings: ref.read(settingsProvider));
+
+  void _watch() {
+    if (!mounted || ref.read(lockedProvider)) return;
+    final now = ref.read(clockProvider)();
+    if (now.hour >= 21 || now.hour < 7) return;
+    final alerts = Alerts(ref.read(databaseProvider));
+    final today = dayOf(now);
+    final onTill = ref.read(pageProvider) == 'sell.till';
+    final seen = alerts.announced(today);
+    for (final a in _alerts()) {
+      if (a.level == AlertLevel.info || (onTill && a.level != AlertLevel.urgent)) continue;
+      if (seen.contains(a.key)) continue;
+      alerts.markAnnounced(today, a.key);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        width: 520,
+        duration: const Duration(seconds: 8),
+        backgroundColor: a.level == AlertLevel.urgent ? Palette.bad : null,
+        content: Text('${a.title}. ${a.why}'),
+        action: SnackBarAction(label: 'Open', onPressed: () => ref.read(pageProvider.notifier).open(a.page)),
+      ));
+      setState(() {});
+      return; // one at a time
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(dataVersionProvider);
+    ref.watch(sessionProvider);
+    final alerts = _alerts();
+    final today = dayOf(ref.read(clockProvider)());
+    final read = Alerts(ref.read(databaseProvider)).read(today);
+    final unread = [for (final a in alerts) if (!read.contains(a.key)) a];
+    final urgent = unread.any((a) => a.level == AlertLevel.urgent);
+    return PopupMenuButton<String>(
+      tooltip: alerts.isEmpty ? 'Alerts: all quiet' : 'Alerts: ${alerts.length} today',
+      position: PopupMenuPosition.under,
+      onOpened: () {
+        Alerts(ref.read(databaseProvider)).markRead(today, alerts);
+        Future<void>.delayed(const Duration(milliseconds: 300), () {
+          if (mounted) setState(() {});
+        });
+      },
+      onSelected: (page) => ref.read(pageProvider.notifier).open(page),
+      icon: Badge(
+        isLabelVisible: unread.isNotEmpty,
+        backgroundColor: urgent ? Palette.bad : Palette.accent,
+        textColor: urgent ? Colors.white : Palette.onAccent,
+        label: Text(countWord(unread.length)),
+        child: Icon(unread.isEmpty ? Icons.notifications_none : Icons.notifications_active_outlined, color: Palette.quiet),
+      ),
+      itemBuilder: (_) => [
+        if (alerts.isEmpty)
+          PopupMenuItem<String>(
+            enabled: false,
+            child: SizedBox(
+              width: 380,
+              child: Row(children: [
+                Icon(Icons.check_circle_outline, color: Palette.good),
+                const SizedBox(width: 10),
+                Text('All quiet. Nothing needs you today.', style: TextStyle(color: Palette.ink)),
+              ]),
+            ),
+          ),
+        for (final level in AlertLevel.values)
+          if (alerts.any((a) => a.level == level)) ...[
+            PopupMenuItem<String>(
+              enabled: false,
+              height: 30,
+              child: Text(level.label,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600,
+                      color: level == AlertLevel.urgent ? Palette.bad : level == AlertLevel.attention ? Palette.amber : Palette.quiet)),
+            ),
+            for (final a in alerts.where((a) => a.level == level))
+              PopupMenuItem<String>(
+                value: a.page,
+                height: 56,
+                child: SizedBox(
+                  width: 380,
+                  child: Row(children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: read.contains(a.key) ? Colors.transparent : (level == AlertLevel.urgent ? Palette.bad : Palette.accent),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                        Text(a.why, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Palette.quiet)),
+                      ]),
+                    ),
+                    Icon(Icons.chevron_right, size: 18, color: Palette.faint),
+                  ]),
+                ),
+              ),
+          ],
+      ],
     );
   }
 }
