@@ -49,6 +49,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             DropdownButtonFormField<String>(
+                      isExpanded: true,
               initialValue: category,
               decoration: InputDecoration(labelText: 'What for', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
               items: [for (final x in expenseCategories) DropdownMenuItem(value: x, child: Text(x))],
@@ -101,17 +102,16 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: RowList<ExpenseRow>(
-            cols: const [Col('Expense', width: 140), Col('When', width: 120), Col('What for', width: 190), Col('Paid to', flex: 2),
-              Col('How', width: 130), Col('By', width: 100), Col('UGX', width: 110, right: true)],
+            cols: const [Col('Expense', width: 130), Col('When', width: 105), Col('What for', flex: 2), Col('Paid to', flex: 3),
+              Col('How', width: 110), Col('UGX', width: 100, right: true)],
             rows: rows,
             empty: 'No expenses in this time',
             cells: (e) => [
               cellText(e.number, style: strongCell),
               cellText(date.format(e.at)),
               cellText(e.category),
-              cellText([e.payee, e.note].where((x) => x.isNotEmpty).join(' · ')),
+              cellText([e.payee, e.note, 'by ${e.user}'].where((x) => x.isNotEmpty).join(' · ')),
               cellText(methodWords(e.method)),
-              cellText(e.user, style: quietCell),
               cellText(shillings(e.amount), right: true, style: strongCell),
             ],
           ),

@@ -188,6 +188,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 SizedBox(
                   width: 280,
                   child: DropdownButtonFormField<String>(
+                      isExpanded: true,
                     initialValue: suppliers.any((s) => s.id == _supplier) ? _supplier : null,
                     hint: const Text('Supplier'),
                     decoration: InputDecoration(isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
@@ -251,6 +252,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue: _paidWith,
                       decoration: InputDecoration(labelText: 'Paid with', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
                       items: const [

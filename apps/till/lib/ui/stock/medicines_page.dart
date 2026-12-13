@@ -255,6 +255,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: DropdownButtonFormField<String>(
+                      isExpanded: true,
                   initialValue: productForms.contains(form) ? form : 'Other',
                   decoration: InputDecoration(labelText: 'Form', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
                   items: [for (final f in productForms) DropdownMenuItem(value: f, child: Text(f))],

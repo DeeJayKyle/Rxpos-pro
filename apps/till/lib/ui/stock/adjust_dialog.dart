@@ -64,6 +64,7 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
             ),
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
+                      isExpanded: true,
             initialValue: reason,
             decoration: InputDecoration(labelText: 'Reason', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
             items: [for (final r in adjustReasons) DropdownMenuItem(value: r, child: Text(r))],
