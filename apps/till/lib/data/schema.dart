@@ -431,7 +431,7 @@ ALTER TABLE product ADD COLUMN rx_only INTEGER NOT NULL DEFAULT 0;    -- sold on
 ALTER TABLE product ADD COLUMN controlled INTEGER NOT NULL DEFAULT 0; -- on the controlled-drug register
 ALTER TABLE product ADD COLUMN category TEXT NOT NULL DEFAULT '';
 
-ALTER TABLE customer ADD COLUMN credit_limit INTEGER NOT NULL DEFAULT 0 CHECK (credit_limit >= 0); -- 0: no credit
+ALTER TABLE customer ADD COLUMN credit_limit INTEGER NOT NULL DEFAULT 0 CHECK (credit_limit >= 0); -- 0: no limit set
 ALTER TABLE customer ADD COLUMN note TEXT NOT NULL DEFAULT '';
 ALTER TABLE customer ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
 

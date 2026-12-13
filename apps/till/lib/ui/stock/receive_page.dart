@@ -1,0 +1,456 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/clock.dart';
+import '../../core/money.dart';
+import '../../data/stock.dart';
+import '../../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/page_frame.dart';
+import '../widgets/table.dart';
+import 'suppliers.dart';
+
+/// Turns what was typed as an expiry into YYYY-MM-DD. Takes 2028-06-30, 30/06/2028, 06/2028 or 6/28 (the end of
+/// that month). Null when it cannot be read.
+String? readExpiry(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return null;
+  final iso = DateTime.tryParse(t);
+  if (iso != null && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(t)) return dayOf(iso);
+  final full = RegExp(r'^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$').firstMatch(t);
+  if (full != null) {
+    final d = int.parse(full[1]!), m = int.parse(full[2]!), y = int.parse(full[3]!);
+    if (m < 1 || m > 12 || d < 1 || d > DateTime(y, m + 1, 0).day) return null;
+    return dayOf(DateTime(y, m, d));
+  }
+  final month = RegExp(r'^(\d{1,2})[/.-](\d{2}|\d{4})$').firstMatch(t);
+  if (month != null) {
+    final m = int.parse(month[1]!);
+    var y = int.parse(month[2]!);
+    if (y < 100) y += 2000;
+    if (m < 1 || m > 12) return null;
+    return dayOf(DateTime(y, m + 1, 0));
+  }
+  return null;
+}
+
+class _Line {
+  _Line(this.p)
+      : packs = TextEditingController(text: '1'),
+        size = TextEditingController(text: '1'),
+        total = TextEditingController(),
+        batch = TextEditingController(),
+        expiry = TextEditingController(),
+        price = TextEditingController();
+  final ProductRow p;
+  final TextEditingController packs, size, total, batch, expiry, price;
+  void dispose() {
+    for (final c in [packs, size, total, batch, expiry, price]) {
+      c.dispose();
+    }
+  }
+
+  int get qty => (int.tryParse(packs.text) ?? 0) * (int.tryParse(size.text) ?? 0);
+  int get money => amountOf(total.text) ?? 0;
+
+  ReceiveLine toLine() => ReceiveLine(
+        productId: p.id,
+        packs: int.tryParse(packs.text) ?? 0,
+        packSize: int.tryParse(size.text) ?? 0,
+        total: amountOf(total.text) ?? -1,
+        batchNo: batch.text,
+        expiry: readExpiry(expiry.text),
+        newPrice: price.text.trim().isEmpty ? null : amountOf(price.text),
+      );
+}
+
+/// Stock > Receive a delivery: one supplier invoice, line by line with batch and expiry. Stock goes up when it is saved.
+class ReceivePage extends ConsumerStatefulWidget {
+  const ReceivePage({super.key});
+  @override
+  ConsumerState<ReceivePage> createState() => _ReceivePageState();
+}
+
+class _ReceivePageState extends ConsumerState<ReceivePage> {
+  bool _past = false;
+  String? _supplier;
+  final _invoice = TextEditingController();
+  final _date = TextEditingController();
+  final _paid = TextEditingController(text: '0');
+  final _note = TextEditingController();
+  String _paidWith = 'cash';
+  final _lines = <_Line>[];
+  String? _problem;
+  int _addKey = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _date.text = dayOf(ref.read(clockProvider)());
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_invoice, _date, _paid, _note]) {
+      c.dispose();
+    }
+    for (final l in _lines) {
+      l.dispose();
+    }
+    super.dispose();
+  }
+
+  Delivery _delivery() => Delivery(
+        supplierId: _supplier ?? '',
+        invoiceNo: _invoice.text,
+        invoiceDate: _date.text.trim(),
+        lines: [for (final l in _lines) l.toLine()],
+        paid: amountOf(_paid.text) ?? -1,
+        paidWith: _paidWith,
+        note: _note.text,
+      );
+
+  void _clear() {
+    for (final l in _lines) {
+      l.dispose();
+    }
+    _lines.clear();
+    _invoice.clear();
+    _paid.text = '0';
+    _note.clear();
+    _problem = null;
+  }
+
+  Future<void> _save() async {
+    if (_supplier == null) {
+      setState(() => _problem = 'Pick the supplier');
+      return;
+    }
+    for (final l in _lines) {
+      if (l.expiry.text.trim().isNotEmpty && readExpiry(l.expiry.text) == null) {
+        setState(() => _problem = 'The expiry of ${l.p.name} cannot be read. Type it like 06/2028 or 30/06/2028.');
+        return;
+      }
+    }
+    final d = _delivery();
+    final now = ref.read(clockProvider)();
+    final buying = Purchasing(ref.read(databaseProvider));
+    final warn = _lines.isEmpty ? <String>[] : buying.warnings(d, now: now);
+    if (warn.isNotEmpty) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Look at these before saving'),
+          content: SizedBox(
+            width: 520,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final w in warn) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('• $w', style: const TextStyle(fontSize: 15.5))),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Go back')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save anyway')),
+          ],
+        ),
+      );
+      if (go != true) return;
+    }
+    try {
+      final (_, number) = buying.receive(ref.read(sessionProvider), d, now: now);
+      ref.read(dataVersionProvider.notifier).bump();
+      setState(_clear);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Delivery $number saved. The stock is up.')));
+    } on StockRefused catch (e) {
+      setState(() => _problem = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(dataVersionProvider);
+    final db = ref.watch(databaseProvider);
+    final buying = Purchasing(db);
+    final suppliers = buying.suppliers();
+    final total = _lines.fold(0, (a, l) => a + l.money);
+    return PageFrame(
+      title: 'Receive a delivery',
+      trailing: SegmentedButton<bool>(
+        segments: const [ButtonSegment(value: false, label: Text('New delivery')), ButtonSegment(value: true, label: Text('Past deliveries'))],
+        selected: {_past},
+        showSelectedIcon: false,
+        onSelectionChanged: (s) => setState(() => _past = s.first),
+      ),
+      child: _past
+          ? const DeliveriesList()
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                SizedBox(
+                  width: 320,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: suppliers.any((s) => s.id == _supplier) ? _supplier : null,
+                    hint: const Text('Supplier'),
+                    decoration: InputDecoration(isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                    items: [for (final s in suppliers) DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis))],
+                    onChanged: (v) => setState(() => _supplier = v),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: () async {
+                    final id = await editSupplier(context, ref, null);
+                    if (id != null) setState(() => _supplier = id);
+                  },
+                  icon: const Icon(Icons.add),
+                  label: const Text('New supplier'),
+                ),
+                const SizedBox(width: 16),
+                SizedBox(width: 200, child: Field('Invoice number', _invoice)),
+                const SizedBox(width: 12),
+                SizedBox(width: 170, child: Field('Invoice date', _date, hint: 'YYYY-MM-DD')),
+              ]),
+              const SizedBox(height: 6),
+              _AddMedicine(key: ValueKey(_addKey), onPick: (p) => setState(() {
+                    _lines.add(_Line(p));
+                    _addKey++;
+                  })),
+              const SizedBox(height: 10),
+              const _Head(),
+              Expanded(
+                child: _lines.isEmpty
+                    ? const Center(
+                        child: Text('Find each medicine on the invoice above, then type the quantity, cost, batch and expiry.',
+                            style: TextStyle(fontSize: 16, color: Palette.quiet)))
+                    : ListView.builder(
+                        itemCount: _lines.length,
+                        itemBuilder: (_, i) => _LineRow(
+                          key: ObjectKey(_lines[i]),
+                          line: _lines[i],
+                          onChanged: () => setState(() {}),
+                          onRemove: () => setState(() => _lines.removeAt(i).dispose()),
+                        ),
+                      ),
+              ),
+              const Divider(),
+              Row(children: [
+                Text('${_lines.length} lines · ${_lines.fold(0, (a, l) => a + l.qty)} units', style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+                const SizedBox(width: 24),
+                Text('Total UGX ${shillings(total)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+                const Spacer(),
+                SizedBox(width: 150, child: Field('Paid now, UGX', _paid, digits: true)),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 170,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _paidWith,
+                      decoration: InputDecoration(labelText: 'Paid with', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                      items: const [
+                        DropdownMenuItem(value: 'cash', child: Text('Cash from drawer')),
+                        DropdownMenuItem(value: 'bank', child: Text('Bank')),
+                        DropdownMenuItem(value: 'mobile_money', child: Text('Mobile money')),
+                      ],
+                      onChanged: (v) => setState(() => _paidWith = v ?? _paidWith),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                FilledButton(onPressed: _lines.isEmpty ? null : _save, child: const Text('Save delivery')),
+              ]),
+              if (_problem != null) Text(_problem!, style: const TextStyle(fontSize: 15, color: Palette.bad)),
+            ]),
+    );
+  }
+}
+
+const _w = (packs: 80.0, size: 80.0, total: 120.0, batch: 130.0, expiry: 130.0, price: 110.0, unit: 90.0);
+
+class _Head extends StatelessWidget {
+  const _Head();
+  @override
+  Widget build(BuildContext context) {
+    const s = TextStyle(fontSize: 14, color: Palette.quiet);
+    Widget h(String t, double w, {bool right = false}) =>
+        SizedBox(width: w, child: Text(t, textAlign: right ? TextAlign.right : TextAlign.left, style: s));
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+      child: Row(children: [
+        const Expanded(child: Text('Medicine', style: s)),
+        h('Packs', _w.packs),
+        h('Per pack', _w.size),
+        h('Line cost', _w.total),
+        h('Batch', _w.batch),
+        h('Expiry', _w.expiry),
+        h('New price', _w.price),
+        h('Unit cost', _w.unit, right: true),
+        const SizedBox(width: 44),
+      ]),
+    );
+  }
+}
+
+class _LineRow extends StatelessWidget {
+  const _LineRow({super.key, required this.line, required this.onChanged, required this.onRemove});
+  final _Line line;
+  final VoidCallback onChanged;
+  final VoidCallback onRemove;
+
+  Widget _box(TextEditingController c, double w, {String? hint, bool digits = false}) => SizedBox(
+        width: w,
+        child: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: TextField(
+            controller: c,
+            onChanged: (_) => onChanged(),
+            keyboardType: digits ? TextInputType.number : null,
+            decoration: InputDecoration(isDense: true, hintText: hint, border: OutlineInputBorder(borderRadius: BorderRadius.circular(6))),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final qty = line.qty;
+    final unitCost = qty == 0 ? 0 : (line.money / qty).round();
+    final exp = readExpiry(line.expiry.text);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            cellText(line.p.name, style: strongCell),
+            cellText('Sells at ${shillings(line.p.retailPrice)} a ${line.p.unit}${line.p.cost > 0 ? ' · last cost ${shillings(line.p.cost)}' : ''}',
+                style: quietCell),
+          ]),
+        ),
+        _box(line.packs, _w.packs, digits: true),
+        _box(line.size, _w.size, digits: true),
+        _box(line.total, _w.total, digits: true, hint: 'UGX'),
+        _box(line.batch, _w.batch),
+        _box(line.expiry, _w.expiry, hint: 'MM/YYYY'),
+        _box(line.price, _w.price, digits: true, hint: 'Same'),
+        SizedBox(
+          width: _w.unit,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(qty == 0 ? '-' : shillings(unitCost), style: TextStyle(fontSize: 15.5, color: unitCost > line.p.retailPrice ? Palette.bad : Palette.ink)),
+            if (exp != null) Text(DateFormat('d MMM yy').format(DateTime.parse(exp)), style: quietCell),
+          ]),
+        ),
+        SizedBox(width: 44, child: IconButton(tooltip: 'Remove the line', onPressed: onRemove, icon: const Icon(Icons.close))),
+      ]),
+    );
+  }
+}
+
+/// A search box that finds a medicine and adds it as a line.
+class _AddMedicine extends ConsumerWidget {
+  const _AddMedicine({super.key, required this.onPick});
+  final ValueChanged<ProductRow> onPick;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final meds = Medicines(ref.watch(databaseProvider));
+    return Autocomplete<ProductRow>(
+      displayStringForOption: (p) => p.name,
+      optionsBuilder: (v) => v.text.trim().length < 2 ? const <ProductRow>[] : meds.list(query: v.text).take(8),
+      onSelected: onPick,
+      fieldViewBuilder: (context, controller, focus, submit) => SizedBox(
+        width: 520,
+        child: TextField(
+          controller: controller,
+          focusNode: focus,
+          onSubmitted: (_) => submit(),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'Add a medicine: type its name or scan its barcode',
+            prefixIcon: const Icon(Icons.add_box_outlined),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        ),
+      ),
+      optionsViewBuilder: (context, select, options) => Align(
+        alignment: Alignment.topLeft,
+        child: Material(
+          elevation: 4,
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(
+            width: 520,
+            child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+              for (final p in options)
+                ListTile(
+                  dense: true,
+                  title: Text(p.name, style: const TextStyle(fontSize: 15.5)),
+                  subtitle: Text('${p.stock} ${p.unit} in stock · ${shillings(p.retailPrice)}'),
+                  onTap: () => select(p),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Every delivery received, newest first.
+class DeliveriesList extends ConsumerStatefulWidget {
+  const DeliveriesList({super.key, this.supplierId});
+  final String? supplierId;
+  @override
+  ConsumerState<DeliveriesList> createState() => _DeliveriesListState();
+}
+
+class _DeliveriesListState extends ConsumerState<DeliveriesList> {
+  final _search = TextEditingController();
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(dataVersionProvider);
+    final rows = Purchasing(ref.watch(databaseProvider)).deliveries(supplierId: widget.supplierId, query: _search.text);
+    final date = DateFormat('d MMM yyyy');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (widget.supplierId == null) ...[
+        Align(alignment: Alignment.centerLeft, child: SearchBox(controller: _search, hint: 'Number, invoice or supplier', onChanged: (_) => setState(() {}))),
+        const SizedBox(height: 12),
+      ],
+      Expanded(
+        child: widget.supplierId != null
+            ? RowList<PurchaseRow>(
+                cols: const [Col('Delivery', width: 150), Col('Received'), Col('Total', width: 110, right: true)],
+                rows: rows,
+                rowHeight: 44,
+                empty: 'No deliveries from them yet',
+                cells: (d) => [cellText(d.number, style: strongCell), cellText(date.format(d.at)), cellText(shillings(d.total), right: true)],
+              )
+            : RowList<PurchaseRow>(
+                cols: const [
+                  Col('Delivery', width: 150),
+                  Col('Received', width: 130),
+                  Col('Supplier', flex: 2),
+                  Col('Invoice', width: 140),
+                  Col('Lines', width: 70, right: true),
+                  Col('Total', width: 120, right: true),
+                  Col('Paid then', width: 120, right: true),
+                ],
+                rows: rows,
+                empty: 'No deliveries yet',
+                cells: (d) => [
+                  cellText(d.number, style: strongCell),
+                  cellText(date.format(d.at)),
+                  cellText(d.supplier),
+                  cellText(d.invoiceNo.isEmpty ? '-' : d.invoiceNo),
+                  cellText('${d.lines}', right: true),
+                  cellText(shillings(d.total), right: true),
+                  cellText(d.paid == 0 ? '-' : shillings(d.paid), right: true, style: quietCell),
+                ],
+              ),
+      ),
+    ]);
+  }
+}

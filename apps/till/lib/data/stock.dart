@@ -600,6 +600,15 @@ class Purchasing {
               r['n']! as int, r['user_name']! as String),
       ];
 
+  /// Payments made to a supplier, newest first: on delivery and afterwards.
+  List<(String number, DateTime at, int amount, String method)> payments(String supplierId) => [
+        for (final r in db.select('''
+          SELECT number, at, amount, method FROM supplier_payment WHERE supplier_id = ?1
+          UNION ALL SELECT number, at, paid, paid_with FROM purchase WHERE supplier_id = ?1 AND paid > 0
+          ORDER BY at DESC''', [supplierId]))
+          (r['number']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['amount']! as int, r['method']! as String),
+      ];
+
   /// Pays a supplier against what is owed. Cash comes out of the drawer of the open shift.
   String pay(Session session, {required String supplierId, required int amount, required String method, String reference = '',
       String note = '', DateTime? now}) {

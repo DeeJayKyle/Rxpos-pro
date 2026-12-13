@@ -1,0 +1,211 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/money.dart';
+import '../../data/stock.dart';
+import '../../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/page_frame.dart';
+import '../widgets/table.dart';
+import 'receive_page.dart';
+
+/// Adds or edits a supplier. Returns its id when saved.
+Future<String?> editSupplier(BuildContext context, WidgetRef ref, SupplierRow? s) async {
+  final name = TextEditingController(text: s?.name ?? '');
+  final phone = TextEditingController(text: s?.phone ?? '');
+  final email = TextEditingController(text: s?.email ?? '');
+  final address = TextEditingController(text: s?.address ?? '');
+  var active = s?.active ?? true;
+  String? id;
+  await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => SaveDialog(
+        title: s == null ? 'New supplier' : 'Edit ${s.name}',
+        onSave: () {
+          try {
+            id = Purchasing(ref.read(databaseProvider)).saveSupplier(ref.read(sessionProvider),
+                id: s?.id, name: name.text, phone: phone.text, email: email.text, address: address.text, active: active,
+                now: ref.read(clockProvider)());
+            ref.read(dataVersionProvider.notifier).bump();
+            return null;
+          } on StockRefused catch (e) {
+            return e.message;
+          }
+        },
+        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Field('Name', name, autofocus: s == null),
+          Row(children: [
+            Expanded(child: Field('Phone', phone)),
+            const SizedBox(width: 12),
+            Expanded(child: Field('Email', email)),
+          ]),
+          Field('Address', address),
+          if (s != null)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Still supplying'),
+              value: active,
+              onChanged: (v) => set(() => active = v),
+            ),
+        ]),
+      ),
+    ),
+  );
+  for (final t in [name, phone, email, address]) {
+    t.dispose();
+  }
+  return id;
+}
+
+/// Money > Suppliers and payments: who is owed what, their deliveries and the payments made.
+class SuppliersPage extends ConsumerStatefulWidget {
+  const SuppliersPage({super.key});
+  @override
+  ConsumerState<SuppliersPage> createState() => _SuppliersPageState();
+}
+
+class _SuppliersPageState extends ConsumerState<SuppliersPage> {
+  final _search = TextEditingController();
+  String? _picked;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pay(SupplierRow s) async {
+    final amount = TextEditingController(text: '${s.owed}');
+    final reference = TextEditingController();
+    var method = 'bank';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => SaveDialog(
+          title: 'Pay ${s.name}',
+          saveLabel: 'Record the payment',
+          onSave: () {
+            final a = amountOf(amount.text);
+            if (a == null) return 'Enter the amount';
+            try {
+              Purchasing(ref.read(databaseProvider)).pay(ref.read(sessionProvider),
+                  supplierId: s.id, amount: a, method: method, reference: reference.text, now: ref.read(clockProvider)());
+              ref.read(dataVersionProvider.notifier).bump();
+              return null;
+            } on StockRefused catch (e) {
+              return e.message;
+            }
+          },
+          body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Owed now: UGX ${shillings(s.owed)}', style: const TextStyle(fontSize: 16)),
+            const SizedBox(height: 12),
+            Field('Amount, UGX', amount, digits: true, autofocus: true),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'bank', label: Text('Bank')),
+                ButtonSegment(value: 'mobile_money', label: Text('Mobile money')),
+                ButtonSegment(value: 'cash', label: Text('Cash from drawer')),
+              ],
+              selected: {method},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => set(() => method = v.first),
+            ),
+            const SizedBox(height: 12),
+            Field('Reference', reference, hint: 'Cheque, transfer or transaction number'),
+          ]),
+        ),
+      ),
+    );
+    amount.dispose();
+    reference.dispose();
+    if (ok == true && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Payment to ${s.name} recorded')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(dataVersionProvider);
+    final buying = Purchasing(ref.watch(databaseProvider));
+    final rows = buying.suppliers(query: _search.text, withInactive: true);
+    final picked = rows.where((s) => s.id == _picked).firstOrNull;
+    final owed = rows.fold(0, (a, s) => a + s.owed);
+    final date = DateFormat('d MMM yyyy');
+    return PageFrame(
+      title: 'Suppliers and payments',
+      trailing: Row(children: [
+        Text('Owed to suppliers UGX ${shillings(owed)}', style: const TextStyle(fontSize: 16.5)),
+        const SizedBox(width: 20),
+        FilledButton.icon(
+          onPressed: () async {
+            final id = await editSupplier(context, ref, null);
+            if (id != null) setState(() => _picked = id);
+          },
+          icon: const Icon(Icons.add),
+          label: const Text('New supplier'),
+        ),
+      ]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Align(alignment: Alignment.centerLeft, child: SearchBox(controller: _search, hint: 'Supplier name', onChanged: (_) => setState(() {}))),
+        const SizedBox(height: 12),
+        Expanded(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: RowList<SupplierRow>(
+                cols: const [Col('Supplier', flex: 2), Col('Phone', width: 150), Col('Last delivery', width: 140), Col('Owed', width: 130, right: true)],
+                rows: rows,
+                selected: (s) => s.id == _picked,
+                onTap: (s) => setState(() => _picked = _picked == s.id ? null : s.id),
+                empty: 'No suppliers yet. Add one, or add it while receiving a delivery.',
+                cells: (s) => [
+                  cellText(s.active ? s.name : '${s.name} (not supplying)', style: s.active ? strongCell : quietCell),
+                  cellText(s.phone),
+                  cellText(s.lastDelivery == null ? '-' : date.format(s.lastDelivery!)),
+                  cellText(s.owed == 0 ? '-' : shillings(s.owed), right: true, style: s.owed > 0 ? strongCell : quietCell),
+                ],
+              ),
+            ),
+            SidePanel(
+              open: picked != null,
+              width: 520,
+              child: picked == null
+                  ? const SizedBox()
+                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(children: [
+                        Expanded(child: Text(picked.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
+                        IconButton(tooltip: 'Close', onPressed: () => setState(() => _picked = null), icon: const Icon(Icons.close)),
+                      ]),
+                      Text([picked.phone, picked.email, picked.address].where((x) => x.isNotEmpty).join(' · '), style: quietCell),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Expanded(child: Figure('Owed', shillings(picked.owed), tone: picked.owed > 0 ? Palette.ink : Palette.good)),
+                      ]),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        FilledButton(onPressed: picked.owed > 0 ? () => _pay(picked) : null, child: const Text('Pay')),
+                        const SizedBox(width: 8),
+                        OutlinedButton(onPressed: () => editSupplier(context, ref, picked), child: const Text('Edit')),
+                      ]),
+                      const SizedBox(height: 16),
+                      const Text('Payments', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      for (final (number, at, amount, method) in buying.payments(picked.id).take(6))
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(children: [
+                            SizedBox(width: 140, child: cellText(number)),
+                            Expanded(child: cellText('${date.format(at)} · ${methodWords(method)}', style: quietCell)),
+                            cellText(shillings(amount), right: true),
+                          ]),
+                        ),
+                      const SizedBox(height: 16),
+                      const Text('Deliveries', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      Expanded(child: DeliveriesList(key: ValueKey(picked.id), supplierId: picked.id)),
+                    ]),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
