@@ -115,6 +115,8 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       trailing: Row(children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
         const SizedBox(width: 16),
+        OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => const _CategoriesDialog()), child: const Text('Categories')),
+        const SizedBox(width: 8),
         FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: const Text('Record an expense')),
       ]),
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -160,6 +162,100 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
           ]),
         ),
       ]),
+    );
+  }
+}
+
+/// The expense categories: add, rename or stop using one. Salaries and Other always stay.
+class _CategoriesDialog extends ConsumerStatefulWidget {
+  const _CategoriesDialog();
+  @override
+  ConsumerState<_CategoriesDialog> createState() => _CategoriesDialogState();
+}
+
+class _CategoriesDialogState extends ConsumerState<_CategoriesDialog> {
+  final _name = TextEditingController();
+  String? _editing;
+  String? _problem;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _save({String? id, String? name, bool active = true}) {
+    try {
+      Money(ref.read(databaseProvider)).saveCategory(ref.read(sessionProvider), id: id, name: name ?? _name.text, active: active, now: ref.read(clockProvider)());
+      ref.read(dataVersionProvider.notifier).bump();
+      setState(() {
+        _problem = null;
+        _editing = null;
+        _name.clear();
+      });
+    } on StockRefused catch (e) {
+      setState(() => _problem = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(dataVersionProvider);
+    final rows = Money(ref.watch(databaseProvider)).categories(withRetired: true);
+    final fixed = {'cat-salaries', 'cat-other'};
+    return AlertDialog(
+      title: const Text('Expense categories'),
+      content: SizedBox(
+        width: 480,
+        height: 460,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _name,
+                autofocus: true,
+                onSubmitted: (_) => _save(id: _editing),
+                decoration: InputDecoration(
+                  labelText: _editing == null ? 'New category' : 'New name',
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            FilledButton(onPressed: () => _save(id: _editing), child: Text(_editing == null ? 'Add' : 'Rename')),
+          ]),
+          if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, style: const TextStyle(color: Palette.bad))),
+          const SizedBox(height: 12),
+          Expanded(
+            child: ListView(children: [
+              for (final c in rows)
+                ListTile(
+                  dense: true,
+                  title: Text(c.name, style: TextStyle(color: c.active ? Palette.ink : Palette.faint)),
+                  subtitle: Text(c.spent == 0 ? 'Not used yet' : 'UGX ${shillings(c.spent)} spent in all'),
+                  trailing: fixed.contains(c.id)
+                      ? null
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(
+                            tooltip: 'Rename',
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            onPressed: () => setState(() {
+                              _editing = c.id;
+                              _name.text = c.name;
+                            }),
+                          ),
+                          TextButton(
+                            onPressed: () => _save(id: c.id, name: c.name, active: !c.active),
+                            child: Text(c.active ? 'Stop using' : 'Use again'),
+                          ),
+                        ]),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
     );
   }
 }

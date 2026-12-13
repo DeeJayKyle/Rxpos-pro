@@ -6,12 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_state.dart';
 import '../state/sync_state.dart';
+import 'money/accounts_page.dart';
+import 'money/cash_book_page.dart';
+import 'money/debts_page.dart';
 import 'money/expenses_page.dart';
+import 'money/payroll_page.dart';
 import 'money/shifts_page.dart';
 import 'nav.dart';
 import 'pages.dart';
 import 'reports/audit_page.dart';
 import 'reports/report_pages.dart';
+import 'reports/statements_page.dart';
 import 'reports/stock_sheet_page.dart';
 import 'sales/customers_page.dart';
 import 'sales/insurers_page.dart';
@@ -197,6 +202,11 @@ class _ShellState extends ConsumerState<Shell> {
         'stock.expiry' => const ExpiryPage(),
         'money.expenses' => const ExpensesPage(),
         'money.suppliers' => const SuppliersPage(),
+        'money.debts' => const DebtsPage(),
+        'money.accounts' => const AccountsPage(),
+        'money.cashbook' => const CashBookPage(),
+        'money.payroll' => const PayrollPage(),
+        'reports.statements' => const StatementsPage(),
         'reports.dashboard' => const DashboardPage(),
         'reports.sales' => const SalesReportPage(),
         'reports.stock' => const StockReportPage(),

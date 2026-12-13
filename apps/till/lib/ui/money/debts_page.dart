@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/clock.dart';
+import '../../core/money.dart';
+import '../../data/money.dart';
+import '../../state/app_state.dart';
+import '../stock/supplier_returns_page.dart' show returnsOutputProvider;
+import '../theme.dart';
+import '../widgets/page_frame.dart';
+import '../widgets/table.dart';
+import 'money_widgets.dart';
+
+/// Money > Debtors and creditors: who owes the pharmacy and whom the pharmacy owes, on one page.
+class DebtsPage extends ConsumerStatefulWidget {
+  const DebtsPage({super.key});
+  @override
+  ConsumerState<DebtsPage> createState() => _DebtsPageState();
+}
+
+class _DebtsPageState extends ConsumerState<DebtsPage> {
+  final _search = TextEditingController();
+  bool _owedToUs = true;
+
+  static const _kinds = {'customer': 'Customer', 'insurer': 'Insurer', 'supplier': 'Supplier'};
+  static const _pages = {'customer': 'sales.customers', 'insurer': 'sales.insurers', 'supplier': 'money.suppliers'};
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(dataVersionProvider);
+    final money = Money(ref.watch(databaseProvider));
+    final all = money.debts();
+    final owedToUs = all.where((d) => d.amount > 0).toList();
+    final weOwe = all.where((d) => d.amount < 0).toList();
+    final q = _search.text.trim().toLowerCase();
+    final rows = [for (final d in _owedToUs ? owedToUs : weOwe) if (q.isEmpty || d.name.toLowerCase().contains(q) || d.phone.contains(q)) d];
+    return PageFrame(
+      title: 'Debtors and creditors',
+      trailing: Row(children: [
+        SearchBox(controller: _search, hint: 'Name or phone', width: 240, onChanged: (_) => setState(() {})),
+        const SizedBox(width: 12),
+        SegmentedButton<bool>(
+          segments: const [ButtonSegment(value: true, label: Text('Owe the pharmacy')), ButtonSegment(value: false, label: Text('The pharmacy owes'))],
+          selected: {_owedToUs},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => setState(() => _owedToUs = s.first),
+        ),
+        const SizedBox(width: 12),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final path = await ref.read(returnsOutputProvider)('Debtors and creditors ${dayOf(ref.read(clockProvider)())}.csv', money.debtsCsv(all));
+            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path')));
+          },
+          icon: const Icon(Icons.download_outlined, size: 18),
+          label: const Text('Save as CSV'),
+        ),
+      ]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        FigureRow([
+          Figure('Owed to the pharmacy', 'UGX ${shillings(owedToUs.fold(0, (a, d) => a + d.amount))}', note: '${owedToUs.length} customers and insurers'),
+          Figure('The pharmacy owes', 'UGX ${shillings(weOwe.fold(0, (a, d) => a - d.amount))}', note: 'suppliers, and credit held for customers'),
+        ]),
+        const SizedBox(height: 16),
+        Expanded(
+          child: RowList<DebtRow>(
+            cols: const [Col('Name', flex: 3), Col('Kind', width: 120), Col('Phone', width: 150), Col('UGX', width: 140, right: true)],
+            rows: rows,
+            empty: _owedToUs ? 'Nobody owes the pharmacy' : 'The pharmacy owes nobody',
+            onTap: (d) => ref.read(pageProvider.notifier).open(_pages[d.kind]!),
+            cells: (d) => [
+              cellText(d.name, style: strongCell),
+              cellText(d.kind == 'customer' && d.amount < 0 ? 'Credit held' : _kinds[d.kind]!, style: quietCell),
+              cellText(d.phone),
+              moneyText(d.amount.abs(), strong: true),
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
+}

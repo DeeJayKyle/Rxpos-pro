@@ -128,7 +128,7 @@ void main() {
   });
 
   test('large refunds need a manager PIN, and wrong tries count even though nothing is saved', () {
-    People(db).setPermissions('cashier', {...permissionsOf(db, 'cashier'), 'refund'}, byUserId: owner.userId);
+    People(db).setPermissions('cashier', {...permissionsOf(db, 'cashier'), 'refund'}, byUserId: owner.userId, now: now);
     final staff = Session.forUser(db, cashier.userId);
     final sale = sell(const Cart().add(find('Amoxiclav 625 mg'), 7)); // 126,000
     final line = linesOf(sale.id).single;
@@ -189,7 +189,7 @@ void main() {
   });
 
   test('a void takes the whole sale back today, needs a reason and a manager for staff, and then shows as voided', () {
-    People(db).setPermissions('cashier', {...permissionsOf(db, 'cashier'), 'refund'}, byUserId: owner.userId);
+    People(db).setPermissions('cashier', {...permissionsOf(db, 'cashier'), 'refund'}, byUserId: owner.userId, now: now);
     final staff = Session.forUser(db, cashier.userId);
     final cart = const Cart().add(find('Cetirizine 10 mg'), 2).add(find('Paracetamol 500 mg'), 3);
     final before = {'Cetirizine 10 mg': stockOf('Cetirizine 10 mg'), 'Paracetamol 500 mg': stockOf('Paracetamol 500 mg')};

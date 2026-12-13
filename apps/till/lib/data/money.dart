@@ -118,6 +118,16 @@ class LoanRow {
 /// What a loan costs in all: the amount and its flat interest, rounded to the shilling.
 int loanTotal(int amount, int interestBp) => amount + (amount * interestBp + 5000) ~/ 10000;
 
+/// Someone the pharmacy is owed by or owes. amount > 0: they owe the pharmacy. amount < 0: the pharmacy owes them.
+class DebtRow {
+  const DebtRow(this.id, this.name, this.kind, this.phone, this.amount);
+  final String id;
+  final String name;
+  final String kind; // customer, insurer or supplier
+  final String phone;
+  final int amount;
+}
+
 class StatementLine {
   const StatementLine(this.label, this.amount);
   final String label;
@@ -506,6 +516,28 @@ class Money {
 
   // -------------------------------------------------------------------------------------------------------------------
   // Statements
+
+  /// Every customer, insurer and supplier with money between them and the pharmacy, largest first.
+  List<DebtRow> debts() {
+    final rows = [
+      for (final r in db.select('SELECT id, name, phone, $owedSql AS owed FROM customer c'))
+        if (r['owed'] != 0) DebtRow(r['id']! as String, r['name']! as String, 'customer', r['phone']! as String, r['owed']! as int),
+      for (final r in db.select('SELECT id, name, phone, $insurerOwedSql AS owed FROM insurer i'))
+        if (r['owed'] != 0) DebtRow(r['id']! as String, r['name']! as String, 'insurer', r['phone']! as String, r['owed']! as int),
+      for (final r in db.select('SELECT id, name, phone, ${Purchasing.owedSql} AS owed FROM supplier s'))
+        if (r['owed'] != 0) DebtRow(r['id']! as String, r['name']! as String, 'supplier', r['phone']! as String, -(r['owed']! as int)),
+    ];
+    rows.sort((a, b) => b.amount.abs().compareTo(a.amount.abs()));
+    return rows;
+  }
+
+  String debtsCsv(List<DebtRow> rows) {
+    final out = StringBuffer('Name,Kind,Phone,They owe the pharmacy,The pharmacy owes them\n');
+    for (final r in rows) {
+      out.writeln([r.name, r.kind, r.phone, r.amount > 0 ? r.amount : '', r.amount < 0 ? -r.amount : ''].map(csvCell).join(','));
+    }
+    return out.toString();
+  }
 
   BalanceSheet balanceSheet(String day) {
     final assets = <StatementLine>[

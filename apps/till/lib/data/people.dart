@@ -235,11 +235,11 @@ class People {
     });
   }
 
-  void setPermissions(String role, Set<String> codes, {required String byUserId}) {
+  void setPermissions(String role, Set<String> codes, {required String byUserId, DateTime? now}) {
     if (role == 'owner') throw ArgumentError('The owner always has every permission');
     db.transaction(() {
       db.setSetting('roles.$role', [for (final p in Permission.values) if (codes.contains(p.code)) p.code]);
-      audit(db, userId: byUserId, action: 'roles', summary: 'Changed what ${roleLabel(role).toLowerCase()}s may do');
+      audit(db, userId: byUserId, action: 'roles', summary: 'Changed what ${roleLabel(role).toLowerCase()}s may do', now: now);
     });
   }
 }

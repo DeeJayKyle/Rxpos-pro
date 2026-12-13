@@ -474,7 +474,7 @@ void main() {
     await tester.tap(find.text('Directions / label'));
     await _settle(tester);
     await tester.tap(find.text('1 capsule'));
-    await tester.tap(find.text('3 times a day'));
+    await tester.tap(find.text('3 times a day').first);
     final dirBoxes = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
     await tester.enterText(dirBoxes.at(2), '5');
     await tester.tap(find.text('Complete the full course'));

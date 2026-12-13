@@ -274,7 +274,7 @@ class _RoleMatrix extends ConsumerWidget {
     void toggle(String role, String code, bool on) {
       final next = {...current[role]!};
       on ? next.add(code) : next.remove(code);
-      People(db).setPermissions(role, next, byUserId: ref.read(sessionProvider).userId);
+      People(db).setPermissions(role, next, byUserId: ref.read(sessionProvider).userId, now: ref.read(clockProvider)());
       ref.read(sessionProvider.notifier).refresh();
       ref.read(dataVersionProvider.notifier).bump();
     }

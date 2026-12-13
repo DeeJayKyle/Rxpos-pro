@@ -77,6 +77,14 @@ const sections = <NavSection>[
     NavPage('money.expenses', 'Expenses', needs: 'money', built: true, optional: true, about: 'Money paid out of the drawer or the bank.'),
     NavPage('money.suppliers', 'Suppliers and payments', needs: 'money', built: true, optional: true,
         about: 'What is owed to suppliers and the payments made.'),
+    NavPage('money.debts', 'Debtors and creditors', needs: 'money', built: true, optional: true,
+        about: 'Who owes the pharmacy and whom it owes, on one page.'),
+    NavPage('money.accounts', 'Banks and loans', needs: 'money', built: true, optional: true,
+        about: 'Bank and mobile money accounts, deposits, withdrawals, transfers and loans.'),
+    NavPage('money.cashbook', 'Cash book', needs: 'money', built: true, optional: true,
+        about: 'Every payment in and out of one account, with the balance after each.'),
+    NavPage('money.payroll', 'Staff pay', needs: 'payroll', built: true, optional: true,
+        about: 'Staff, attendance, salary advances and monthly pay with PAYE and NSSF.'),
   ]),
   NavSection('reports', 'Reports', Icons.insert_chart_outlined, [
     NavPage('reports.dashboard', 'Dashboard', needs: 'reports', built: true),
@@ -84,6 +92,8 @@ const sections = <NavSection>[
     NavPage('reports.stock', 'Stock value and movements', needs: 'reports', built: true),
     NavPage('reports.sheet', 'Daily stock sheet', needs: 'reports', built: true, optional: true,
         about: 'One line a day: sales, stock at the start and end, stock added, cost of what sold, profit and expenses. Saves as CSV.'),
+    NavPage('reports.statements', 'Balance sheet and cash flow', needs: 'reports', built: true, optional: true,
+        about: 'What the pharmacy owns and owes on a day, and where the cash came from and went.'),
     NavPage('reports.audit', 'Audit log', needs: 'audit', built: true),
   ]),
   NavSection('settings', 'Settings', Icons.settings_outlined, [

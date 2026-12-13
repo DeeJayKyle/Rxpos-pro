@@ -1,0 +1,75 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/money.dart';
+import '../../data/money.dart';
+import '../../state/app_state.dart';
+import '../stock/supplier_returns_page.dart' show returnsOutputProvider;
+import '../theme.dart';
+import '../widgets/page_frame.dart';
+import '../widgets/table.dart';
+import 'money_widgets.dart';
+
+/// Money > Cash book: every shilling in and out of one account, with the balance after each line.
+class CashBookPage extends ConsumerStatefulWidget {
+  const CashBookPage({super.key});
+  @override
+  ConsumerState<CashBookPage> createState() => _CashBookPageState();
+}
+
+class _CashBookPageState extends ConsumerState<CashBookPage> {
+  String _account = cashAccount;
+  Period _period = Period.month;
+
+  Future<void> _save(Money money, CashBook book) async {
+    final path = await ref.read(returnsOutputProvider)('Cash book ${book.account.name} ${_period.range(ref.read(clockProvider)()).$1}.csv',
+        money.cashBookCsv(book));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved $path')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(dataVersionProvider);
+    final money = Money(ref.watch(databaseProvider));
+    final accounts = money.accounts(withRetired: true);
+    if (!accounts.any((a) => a.id == _account)) _account = cashAccount;
+    final (from, to) = _period.range(ref.watch(clockProvider)());
+    final book = money.cashBook(_account, from: from, to: to);
+    final lines = book.lines.reversed.toList();
+    return PageFrame(
+      title: 'Cash book',
+      trailing: Row(children: [
+        SizedBox(width: 220, child: pickField('Account', _account, [for (final a in accounts) (a.id, a.name)], (v) => setState(() => _account = v))),
+        const SizedBox(width: 12),
+        PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
+        const SizedBox(width: 12),
+        OutlinedButton.icon(onPressed: () => _save(money, book), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Save as CSV')),
+      ]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        FigureRow([
+          Figure('Opening', 'UGX ${shillings(book.opening)}', note: 'before $from'),
+          Figure('Money in', 'UGX ${shillings(book.moneyIn)}', tone: Palette.good),
+          Figure('Money out', 'UGX ${shillings(book.moneyOut)}'),
+          Figure('Closing', 'UGX ${shillings(book.closing)}', note: 'at the end of $to', tone: book.closing < 0 ? Palette.bad : null),
+        ]),
+        const SizedBox(height: 16),
+        Expanded(
+          child: RowList<BookLine>(
+            cols: const [Col('Day', width: 110), Col('What', flex: 4), Col('Kind', width: 150), Col('In', width: 120, right: true),
+              Col('Out', width: 120, right: true), Col('Balance', width: 130, right: true)],
+            rows: lines,
+            empty: 'Nothing went in or out of ${book.account.name} in this time',
+            cells: (l) => [
+              cellText(l.entry.day),
+              cellText(l.entry.description),
+              cellText(l.entry.kind, style: quietCell),
+              cellText(l.entry.moneyIn == 0 ? '' : shillings(l.entry.moneyIn), right: true, style: strongCell),
+              cellText(l.entry.moneyOut == 0 ? '' : shillings(l.entry.moneyOut), right: true),
+              moneyText(l.balance, strong: true),
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
+}

@@ -145,6 +145,28 @@ void main() {
     expect(flow.borrowing.map((l) => l.amount), [1000000, -600000]);
   });
 
+  test('debtors and creditors: credit sales show who owes, largest first, and a payment brings it down', () {
+    Shifts(db).start(owner, float: 0, now: at(1));
+    final customers = Customers(db);
+    final grace = customers.save(owner, name: 'Grace Nansubuga', phone: '0772000111', creditLimit: 100000, now: at(2));
+    final paul = customers.save(owner, name: 'Paul Okello', creditLimit: 100000, now: at(2));
+    void owe(String id, String name, int strips, int minute) {
+      final cart = const Cart().add(find('Paracetamol 500 mg'), strips).copyWith(customer: Customer(id, name));
+      final total = cart.figures.total;
+      Sales(db).complete(cart: cart, tender: Tender(total, [PaymentPart(PayMethod.credit, total)]), session: owner, settings: settings, now: at(minute));
+    }
+
+    owe(grace, 'Grace Nansubuga', 3, 3);
+    owe(paul, 'Paul Okello', 5, 4);
+    var debts = [for (final d in money.debts()) if (d.kind == 'customer') d];
+    expect([for (final d in debts) (d.name, d.amount)], [('Paul Okello', 5000), ('Grace Nansubuga', 3000)]);
+    expect(debts.last.phone, '0772000111');
+    customers.pay(owner, customerId: paul, amount: 5000, method: 'cash', now: at(5));
+    debts = [for (final d in money.debts()) if (d.kind == 'customer') d];
+    expect([for (final d in debts) d.id], [grace], reason: 'Paul has paid in full');
+    expect(money.debtsCsv(debts), contains('Grace Nansubuga,customer,0772000111,3000,'));
+  });
+
   test('the balance sheet balances, and its stock is the stock sheet\'s closing stock', () {
     Shifts(db).start(owner, float: 0, now: at(1));
     sell(5, PayMethod.cash, minute: 2);
