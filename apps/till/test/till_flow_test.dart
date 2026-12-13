@@ -52,7 +52,10 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(); // the fade-out ends on this frame and the old screen leaves
-    debugPrint('FOCUS after next item: ${FocusManager.instance.primaryFocus} page ${container.read(pageProvider)}');
+    debugPrint('FOCUS after next item: ${FocusManager.instance.primaryFocus} selling ${find.byKey(const ValueKey('selling')).evaluate().length} done ${find.byKey(const ValueKey('done')).evaluate().length} query ${tester.widget<TextField>(find.byType(TextField).first).controller?.text}');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    debugPrint('FOCUS 1s later: selling ${find.byKey(const ValueKey('selling')).evaluate().length} done ${find.byKey(const ValueKey('done')).evaluate().length}');
     expect(container.read(pageProvider), 'sell.till');
     expect(find.text('Sale complete'), findsNothing);
   });
