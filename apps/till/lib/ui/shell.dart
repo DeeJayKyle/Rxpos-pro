@@ -71,6 +71,7 @@ import 'widgets/problem_note.dart';
 import 'till/till_page.dart';
 import 'widgets/glass.dart';
 import 'widgets/common.dart';
+import 'widgets/tour.dart';
 
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '3.0');
 
@@ -96,6 +97,9 @@ class _ShellState extends ConsumerState<Shell> {
     HardwareKeyboard.instance.addHandler(_onKey);
     _resetIdle();
     _glance = Timer(const Duration(seconds: 9), _weeklyGlance);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !ref.read(lockedProvider) && ref.read(pageProvider) == 'sell.till') _firstTour();
+    });
     if (ref.read(autoSyncProvider)) {
       // Send to the cloud and make the day's backup every half minute; the first round soon after opening.
       _sync = Timer.periodic(const Duration(seconds: 30), (_) => ref.read(syncProvider.notifier).tick());
@@ -173,6 +177,24 @@ class _ShellState extends ConsumerState<Shell> {
     });
   }
 
+  /// Opens the till and walks through its parts.
+  void _tour() {
+    if (!mounted || ref.read(lockedProvider) || !mayOpen(ref.read(sessionProvider), 'sell.till')) return;
+    ref.read(pageProvider.notifier).open('sell.till');
+    // after the page has faded in, so every part is where it will stay
+    Future<void>.delayed(const Duration(milliseconds: 450), () {
+      if (mounted) showTour(context, tillTour);
+    });
+  }
+
+  void _firstTour() {
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+    final db = ref.read(databaseProvider);
+    if (devicePref(db, 'tour.till') != null) return;
+    setDevicePref(db, 'tour.till', 'shown');
+    _tour();
+  }
+
   /// After signing in: a one-line greeting with the state of the shift on this till.
   void _greet() {
     if (!mounted) return;
@@ -222,8 +244,18 @@ class _ShellState extends ConsumerState<Shell> {
     CrashLog.currentPage = page;
     final locked = ref.watch(lockedProvider);
     ref.listen(settingsProvider, (_, _) => _resetIdle());
+    ref.listen(tourRequestProvider, (_, _) => _tour());
+    // The first time the till opens on this computer, its tour starts by itself (never in tests).
+    ref.listen(pageProvider, (_, p) {
+      if (p == 'sell.till') _firstTour();
+    });
     ref.listen(lockedProvider, (was, now) {
-      if (was == true && !now) WidgetsBinding.instance.addPostFrameCallback((_) => _greet());
+      if (was == true && !now) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _greet();
+          if (ref.read(pageProvider) == 'sell.till') _firstTour();
+        });
+      }
     });
     // a notice belongs to the page it came from: changing page clears it
     ref.listen(pageProvider, (_, _) => appMessenger.currentState?.clearSnackBars());
@@ -245,7 +277,7 @@ class _ShellState extends ConsumerState<Shell> {
                   const Divider(),
                   Expanded(
                     child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      SideMenu(folded: folded, width: shape.width),
+                      TourTarget(id: 'menu', child: SideMenu(folded: folded, width: shape.width)),
                       // Drag the edge to make the menu wider or narrower; double-click it to fold it to icons or back.
                       Tooltip(
                         message: 'Drag to resize the menu · double-click to fold it',

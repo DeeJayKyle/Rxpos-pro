@@ -1,0 +1,100 @@
+/// Help for one page, opened from the ? beside its title: a few steps, and the questions from Get help that
+/// belong to it (by [Faq.id]). Pages not listed here show their one-line description and a way to all help.
+class PageHelp {
+  const PageHelp(this.steps, {this.faqs = const []});
+  final List<String> steps;
+  final List<String> faqs;
+}
+
+const pageHelp = <String, PageHelp>{
+  'sell.till': PageHelp([
+    'Scan a barcode, or type part of a name and press Enter to add one. Type a number and Enter to change how many.',
+    'F2 holds the sale, F3 picks a customer, F4 gives a discount, F6 bills an insurer.',
+    'F12 pays. Choose how the client pays, type what was handed over, and press Enter.',
+    'Esc clears the sale after asking. Ctrl+L locks the till; the sale stays.',
+  ], faqs: ['sell', 'hold', 'receipt', 'drawer', 'lock']),
+  'sell.held': PageHelp([
+    'Sales held with F2 wait here, even after the app is closed.',
+    'Open one to carry on with it on the till, or remove it if the client left.',
+  ], faqs: ['hold']),
+  'sell.returns': PageHelp([
+    'Find the receipt by its number, by scanning its QR code, or from the list.',
+    'Tick what comes back and how many. The medicines go back into the same batches.',
+    'The money goes back the way it was paid. A large refund needs a manager\'s approval.',
+  ], faqs: ['refund']),
+  'sell.quotes': PageHelp([
+    'Make a quotation on the till with F10; it is kept here with its number.',
+    'Open one to turn it into a sale at today\'s prices, or print it again.',
+  ]),
+  'sales.history': PageHelp([
+    'Every sale, newest first. Pick a period at the top, or search by number, customer or medicine.',
+    'Click a sale to see its lines and payments, reprint it or take a return.',
+  ]),
+  'sales.customers': PageHelp([
+    'Named customers, what they owe and what they bought.',
+    'Selling on credit needs a customer picked on the sale (F3). Take payments here and print statements.',
+  ]),
+  'stock.medicines': PageHelp([
+    'Every medicine with its stock, prices and reorder level. Search, or use the chips to narrow the list.',
+    'Click a medicine to change its prices, barcode, shelf or reorder level; right-click for more.',
+    'Stock goes up only through deliveries, returns and counts, so every change is in the audit log.',
+  ], faqs: ['stock']),
+  'stock.receive': PageHelp([
+    'Pick the supplier, then scan or search each medicine.',
+    'Type the batch number, expiry, quantity and the cost of each line.',
+    'Check the totals against the supplier\'s invoice, then save. The stock goes up at once.',
+  ], faqs: ['delivery']),
+  'stock.count': PageHelp([
+    'Count one shelf or one medicine at a time; selling can go on.',
+    'A manager looks over the shortages and extras, then posts the count.',
+  ], faqs: ['stock']),
+  'stock.reorder': PageHelp([
+    'What to order, worked out from how fast each medicine sells and the stock left.',
+    'Make a purchase order from it, or print or save it as a PDF for the supplier.',
+  ]),
+  'stock.orders': PageHelp([
+    'Orders to suppliers. Mark one sent, then receive the delivery against it.',
+  ]),
+  'stock.expiry': PageHelp([
+    'Batches that have expired or will soon. Sell them first, return them to the supplier, or write them off with a reason.',
+  ], faqs: ['expiry']),
+  'stock.labels': PageHelp([
+    'Pick medicines and print price and barcode labels on a label printer or A4 sheets.',
+  ]),
+  'money.shifts': PageHelp([
+    'Open a shift with the float in the drawer before selling.',
+    'Close it by counting the cash: RxPos Pro shows what was expected against what you counted.',
+    'At the end of the day, close the day once every shift is closed.',
+  ], faqs: ['shift']),
+  'money.expenses': PageHelp([
+    'Money paid out for the pharmacy: rent, power, transport. Each one says how it was paid.',
+    'Cash paid out of the drawer during a shift counts against that shift.',
+  ]),
+  'money.debts': PageHelp([
+    'Who owes the pharmacy (debtors) and whom the pharmacy owes (creditors), oldest first.',
+    'Click a name to take or make a payment.',
+  ]),
+  'reports.dashboard': PageHelp([
+    'Today at a glance: sales, profit, what needs attention.',
+    'Every figure opens the report behind it.',
+  ]),
+  'reports.sales': PageHelp([
+    'Sales, returns and profit for the period you pick, with the change against the days just before.',
+    'Save it as a PDF from the top right.',
+  ], faqs: ['statements']),
+  'settings.people': PageHelp([
+    'The pharmacy\'s name and branch, the people who use RxPos Pro, and what each role may do.',
+    'Set or reset a person\'s PIN here. Turning someone off keeps their history.',
+  ], faqs: ['pin']),
+  'settings.tills': PageHelp([
+    'Choose how this computer prints, then press Print a test page.',
+    'The cash drawer opens through the receipt printer: test it with Open the drawer.',
+  ], faqs: ['receipt', 'drawer']),
+  'settings.receipt': PageHelp([
+    'What every receipt shows, with a preview to scale on the right.',
+    'Which ways of paying the till takes, and the opening hours for the client screen.',
+  ]),
+  'settings.cloud': PageHelp([
+    'Backups are made every day on this computer. Choose a second folder on a flash disk to keep a copy away from it.',
+  ], faqs: ['backup', 'offline']),
+};

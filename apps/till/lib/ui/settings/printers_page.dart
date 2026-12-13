@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/money.dart';
 import '../../print/print_jobs.dart';
 import '../../print/printer.dart';
+import '../../data/database.dart';
 import '../../state/app_state.dart';
+import '../../state/customer_display.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
@@ -24,9 +26,11 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
   late final quick = TextEditingController(text: ref.read(settingsProvider).quickCash.map(shillings).join(', '));
   List<InstalledPrinter> installed = const [];
   bool looking = false;
-  bool busy = false;
-  PrintOutcome? last;
-  bool dirty = false;
+  String? busy; // the test that is running: printer, drawer or display
+  final _results = <String, PrintOutcome>{}; // each test's result, shown beside its button
+  final _unsaved = <String>{};
+  bool get dirty => _unsaved.isNotEmpty;
+  static const _printerSection = 'Receipt printer', _tillSection = 'At the till';
 
   @override
   void initState() {
@@ -57,8 +61,25 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
 
   void _change(PrinterSetup s) => setState(() {
         setup = s;
-        dirty = true;
+        _unsaved.add(_printerSection);
       });
+
+  void _touch(String section) => setState(() => _unsaved.add(section));
+
+  /// Paper, cutting and copies go back to how RxPos Pro comes; which printer it is stays.
+  void _resetPrinter() {
+    const usual = PrinterSetup();
+    port.text = '${usual.port}';
+    _change(setup.copyWith(width: usual.width, cut: usual.cut, copies: usual.copies, port: usual.port));
+  }
+
+  void _resetTill() {
+    const usual = Settings();
+    _setTill('till.print_receipt', usual.printReceipt);
+    _setTill('till.open_drawer', usual.openDrawer);
+    quick.text = usual.quickCash.map(shillings).join(', ');
+    _touch(_tillSection);
+  }
 
   List<int>? _quickAmounts() {
     final parts = quick.text.split(RegExp(r'[,;\s]+')).where((p) => p.trim().isNotEmpty).toList();
@@ -90,19 +111,56 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
     ref.read(dataVersionProvider.notifier).bump();
     setState(() {
       setup = s;
-      dirty = false;
+      _unsaved.clear();
     });
     notify(context, 'Saved');
   }
 
-  Future<void> _run(Future<PrintOutcome> Function() job) async {
-    setState(() => busy = true);
+  Future<void> _run(String test, Future<PrintOutcome> Function() job) async {
+    setState(() {
+      busy = test;
+      _results.remove(test);
+    });
     final r = await job();
     if (!mounted) return;
     setState(() {
-      busy = false;
-      last = r;
+      busy = null;
+      _results[test] = r;
     });
+  }
+
+  /// Opens the client screen and puts a short test sale on it.
+  Future<PrintOutcome> _testDisplay() async {
+    final link = ref.read(customerDisplayProvider);
+    final problem = await link.show();
+    if (problem != null) return PrintOutcome.failed(problem);
+    final pharmacy = ref.read(sessionProvider).pharmacy;
+    link.push(DisplayView(kind: 'sale', pharmacy: pharmacy, lines: const [('Test line', '1', 1000)], total: 1000));
+    return const PrintOutcome.done('The client screen opened with a test line of UGX 1,000. Check it on the second screen.');
+  }
+
+  /// A test button with its result beside it.
+  Widget _test(String test, String label, Future<PrintOutcome> Function()? job, {String? blocked}) {
+    final r = _results[test];
+    return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+      if (busy == test) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+      if (busy != test && (r != null || blocked != null))
+        Flexible(
+          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            if (r != null) ...[
+              Icon(r.ok ? Icons.check_circle_outline : Icons.error_outline, size: 20, color: r.ok ? Palette.good : Palette.bad),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(r?.message ?? blocked!,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 15, color: r == null ? Palette.quiet : (r.ok ? Palette.good : Palette.bad))),
+            ),
+          ]),
+        ),
+      const SizedBox(width: 14),
+      SizedBox(width: 220, child: TillButton(label: label, onPressed: busy != null || job == null ? null : () => _run(test, job))),
+    ]);
   }
 
   void _setTill(String key, bool v) {
@@ -121,8 +179,12 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
       trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
       child: ListView(children: [
         FormSection(
-          title: 'Receipt printer',
+          title: _printerSection,
           note: 'The cash drawer plugs into the printer, so it opens through the printer too.',
+          unsaved: _unsaved.contains(_printerSection),
+          onReset: _resetPrinter,
+          resetBody: 'Paper width, cutting and copies go back to how RxPos Pro comes. Which printer it is stays. '
+              'Nothing is saved until you press Save changes.',
           children: [
             FormRow(
               label: 'How this PC prints',
@@ -167,13 +229,13 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
               FormRow(
                 label: 'Printer IP address',
                 help: 'Printed on the printer\'s self-test page, like 192.168.1.50',
-                child: FormText(controller: host, hint: '192.168.1.50', onChanged: (_) => setState(() => dirty = true)),
+                child: FormText(controller: host, hint: '192.168.1.50', onChanged: (_) => _touch(_printerSection)),
               ),
               FormRow(
                 label: 'Port',
                 help: 'Almost always 9100',
                 controlWidth: 140,
-                child: FormText(controller: port, digitsOnly: true, onChanged: (_) => setState(() => dirty = true)),
+                child: FormText(controller: port, digitsOnly: true, onChanged: (_) => _touch(_printerSection)),
               ),
             ],
             if (s.mode != PrinterMode.none) ...[
@@ -194,40 +256,27 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
                   onChanged: (c) => _change(s.copyWith(copies: c)),
                 ),
               ),
-              const SizedBox(height: 8),
-              Row(children: [
-                SizedBox(
-                  width: 220,
-                  child: TillButton(
-                      label: 'Print a test page', onPressed: busy ? null : () => _run(() => ref.read(printJobsProvider).test(_current))),
-                ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 220,
-                  child: TillButton(
-                    label: 'Open the drawer',
-                    onPressed: busy || dirty ? null : () => _run(() => ref.read(printJobsProvider).drawer()),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                if (busy) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-                if (!busy && last != null)
-                  Expanded(
-                    child: Text(last!.message,
-                        style: TextStyle(fontSize: 15.5, color: last!.ok ? Palette.good : Palette.bad)),
-                  ),
-              ]),
-              if (dirty)
-                Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Save changes before opening the drawer.', style: TextStyle(fontSize: 14, color: Palette.quiet)),
-                ),
+              FormRow(
+                label: 'Test the printer',
+                controlWidth: 560,
+                child: _test('printer', 'Print a test page', () => ref.read(printJobsProvider).test(_current)),
+              ),
+              FormRow(
+                label: 'Test the cash drawer',
+                controlWidth: 560,
+                child: _test('drawer', 'Open the drawer', dirty ? null : () => ref.read(printJobsProvider).drawer(),
+                    blocked: dirty ? 'Save changes first.' : null),
+              ),
               const SizedBox(height: 10),
             ],
           ],
         ),
         FormSection(
-          title: 'At the till',
+          title: _tillSection,
+          unsaved: _unsaved.contains(_tillSection),
+          onReset: _resetTill,
+          resetBody: 'Receipts print for every sale, the drawer opens for cash, and the quick cash amounts go back to '
+              '5,000, 10,000, 20,000 and 50,000. The two switches change at once; save the amounts.',
           children: [
             FormSwitch(
               label: 'Print a receipt for every sale',
@@ -243,7 +292,18 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
             FormRow(
               label: 'Quick cash amounts',
               help: 'Up to four, shown as buttons on the pay screen beside Exact',
-              child: FormText(controller: quick, hint: '5,000, 10,000, 20,000, 50,000', onChanged: (_) => setState(() => dirty = true)),
+              child: FormText(controller: quick, hint: '5,000, 10,000, 20,000, 50,000', onChanged: (_) => _touch(_tillSection)),
+            ),
+          ],
+        ),
+        FormSection(
+          title: 'Client screen',
+          note: 'A second screen facing the client shows each line, the total and the change. Open it from Options on the till.',
+          children: [
+            FormRow(
+              label: 'Test the client screen',
+              controlWidth: 560,
+              child: _test('display', 'Show a test', _testDisplay),
             ),
           ],
         ),

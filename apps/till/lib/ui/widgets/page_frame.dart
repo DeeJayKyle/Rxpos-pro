@@ -1,27 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The frame of every page: its title, then on the right the page's search, filters or period and its actions (the
-/// main action last and solid), and the page itself.
-class PageFrame extends StatelessWidget {
+import '../../state/app_state.dart';
+import 'page_help_panel.dart';
+
+/// The frame of every page: its title (with a ? for the page's help), then on the right the page's search,
+/// filters or period and its actions (the main action last and solid), and the page itself.
+class PageFrame extends ConsumerWidget {
   const PageFrame({super.key, required this.title, required this.child, this.trailing});
   final String title;
   final Widget child;
   final Widget? trailing;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(32, 24, 32, 24),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // One header height on every page, so the page itself always starts at the same place.
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Row(children: [
-              Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
-              const Spacer(),
-              ?trailing,
-            ]),
-          ),
-          const SizedBox(height: 18),
-          Expanded(child: child),
-        ]),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final page = ref.watch(pageProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 24, 32, 24),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // One header height on every page, so the page itself always starts at the same place.
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          // A crowded header shrinks its tools a touch rather than cutting the title or overflowing.
+          child: Row(children: [
+            Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+            if (hasPageHelp(page)) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: 'Help with this page',
+                iconSize: 19,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                onPressed: () => showPageHelp(context, ref, page),
+                icon: const Icon(Icons.help_outline),
+              ),
+            ],
+            const SizedBox(width: 12),
+            if (trailing != null)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: trailing),
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 18),
+        Expanded(child: child),
+      ]),
+    );
+  }
 }

@@ -7,6 +7,7 @@ import '../../data/catalog.dart';
 import '../../state/cart.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/tour.dart';
 
 /// The right side of the till: the sale as it builds up, its totals and Pay.
 /// What the till shows about loyalty for this sale.
@@ -167,7 +168,7 @@ class CartPanel extends StatelessWidget {
           ),
         ]),
         SizedBox(height: compact ? 10 : 16),
-        TillButton(label: 'Pay (F12)', primary: true, height: compact ? 54 : 64, fontSize: compact ? 20 : 22, onPressed: cart.isEmpty ? null : onPay),
+        TourTarget(id: 'pay', child: TillButton(label: 'Pay (F12)', primary: true, height: compact ? 54 : 64, fontSize: compact ? 20 : 22, onPressed: cart.isEmpty ? null : onPay)),
       ]),
     );
     });

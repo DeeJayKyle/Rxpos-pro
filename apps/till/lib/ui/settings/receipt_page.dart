@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/directions.dart';
 import '../../core/money.dart';
+import '../../data/database.dart';
 import '../../print/logo.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
@@ -30,7 +31,8 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late bool qr = style.qr;
   late ReceiptLogo? logo = style.logo;
   late Set<String> methods = ref.read(settingsProvider).payMethods.toSet();
-  bool dirty = false;
+  final _unsaved = <String>{}; // the sections with changes not saved yet
+  bool get dirty => _unsaved.isNotEmpty;
 
   @override
   void dispose() {
@@ -62,7 +64,21 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     _touch();
   }
 
-  void _touch() => setState(() => dirty = true);
+  static const _onReceipt = 'On every receipt', _client = 'Client screen', _payments = 'Payments the till takes';
+
+  void _touch([String section = _onReceipt]) => setState(() => _unsaved.add(section));
+
+  void _resetReceipt() {
+    const usual = ReceiptStyle();
+    address.text = usual.address;
+    phone.text = usual.phone;
+    tin.text = usual.tin;
+    footer.text = usual.footer;
+    showCashier = usual.showCashier;
+    qr = usual.qr;
+    logo = null;
+    _touch(_onReceipt);
+  }
 
   void _save() {
     final db = ref.read(databaseProvider);
@@ -72,7 +88,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
       db.setSetting('pay.methods', [for (final m in PayMethod.values) if (methods.contains(m.code)) m.code]);
     });
     ref.read(dataVersionProvider.notifier).bump();
-    setState(() => dirty = false);
+    setState(_unsaved.clear);
     notify(context, 'Saved');
   }
 
@@ -110,8 +126,10 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
         Expanded(
           child: ListView(children: [
             FormSection(
-              title: 'On every receipt',
+              title: _onReceipt,
               note: 'The pharmacy and branch names come from Branches, users and roles.',
+              unsaved: _unsaved.contains(_onReceipt),
+              onReset: _resetReceipt,
               children: [
                 FormRow(label: 'Address', child: FormText(controller: address, hint: 'Plot 12, Kampala Road', onChanged: (_) => _touch())),
                 FormRow(label: 'Phone', child: FormText(controller: phone, hint: '0772 123456', onChanged: (_) => _touch())),
@@ -161,18 +179,24 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
               ],
             ),
             FormSection(
-              title: 'Client screen',
+              title: _client,
+              unsaved: _unsaved.contains(_client),
               note: 'When no sale is open, the screen facing the client shows the pharmacy name, the receipt logo, these hours and a health tip.',
               children: [
                 FormRow(
                   label: 'Opening hours',
-                  child: FormText(controller: hours, hint: 'Mon to Sat 8:00 to 21:00 · Sun 10:00 to 18:00', onChanged: (_) => _touch()),
+                  child: FormText(controller: hours, hint: 'Mon to Sat 8:00 to 21:00 · Sun 10:00 to 18:00', onChanged: (_) => _touch(_client)),
                 ),
               ],
             ),
             FormSection(
-              title: 'Payments the till takes',
+              title: _payments,
               note: 'Cash is always on. Credit needs a customer picked on the sale.',
+              unsaved: _unsaved.contains(_payments),
+              onReset: () {
+                methods = const Settings().payMethods.toSet();
+                _touch(_payments);
+              },
               children: [
                 for (final m in PayMethod.values)
                   FormSwitch(
@@ -182,7 +206,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                         ? null
                         : (v) {
                             v ? methods.add(m.code) : methods.remove(m.code);
-                            _touch();
+                            _touch(_payments);
                           },
                   ),
               ],

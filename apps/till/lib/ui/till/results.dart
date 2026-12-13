@@ -7,6 +7,8 @@ import '../../data/catalog.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
 import '../theme.dart';
+import '../widgets/page_help_panel.dart';
+import '../widgets/tour.dart';
 import 'till_page.dart';
 
 /// The left side of the till: price list switch, the search box, the results and the favourites.
@@ -34,6 +36,13 @@ class SearchArea extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         const Text('Till', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+        IconButton(
+          tooltip: 'Help with the till',
+          visualDensity: VisualDensity.compact,
+          iconSize: 20,
+          onPressed: () => showPageHelp(context, ref, 'sell.till'),
+          icon: const Icon(Icons.help_outline),
+        ),
         const Spacer(),
         _PriceListSwitch(
           value: list,
@@ -44,7 +53,7 @@ class SearchArea extends ConsumerWidget {
         ),
       ]),
       const SizedBox(height: 14),
-      TextField(
+      TourTarget(id: 'search', child: TextField(
         controller: state.query,
         focusNode: state.searchFocus,
         autofocus: true,
@@ -67,7 +76,7 @@ class SearchArea extends ConsumerWidget {
             borderSide: BorderSide(color: Palette.accent, width: 2.2),
           ),
         ),
-      ),
+      )),
       const SizedBox(height: 10),
       const _ResultsHeader(),
       Expanded(

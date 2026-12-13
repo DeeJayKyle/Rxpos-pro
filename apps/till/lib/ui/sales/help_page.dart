@@ -7,6 +7,7 @@ import '../../data/crash_log.dart';
 import '../../data/help.dart';
 import '../../state/app_state.dart';
 import '../shell.dart' show appVersion;
+import '../nav.dart' show mayOpen;
 import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
@@ -14,6 +15,7 @@ import '../widgets/table.dart';
 import '../widgets/glass.dart';
 import 'reminders_page.dart' show linkOpenerProvider;
 import '../widgets/common.dart';
+import '../widgets/tour.dart';
 
 /// Get help: common questions with a search, how to reach support, remote help, the keys, and problems this device
 /// met. Everyone may open it.
@@ -99,11 +101,21 @@ class _HelpPageState extends ConsumerState<HelpPage> {
     final found = searchFaq(_query);
     return PageFrame(
       title: 'Get help',
-      trailing: SearchBox(
-        controller: _search,
-        hint: 'Search the common questions',
-        onChanged: (v) => setState(() => _query = v),
-      ),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (mayOpen(ref.watch(sessionProvider), 'sell.till')) ...[
+          OutlinedButton.icon(
+            onPressed: () => ref.read(tourRequestProvider.notifier).start(),
+            icon: const Icon(Icons.tour_outlined, size: 20),
+            label: const Text('Till tour'),
+          ),
+          const SizedBox(width: 12),
+        ],
+        SearchBox(
+          controller: _search,
+          hint: 'Search the common questions',
+          onChanged: (v) => setState(() => _query = v),
+        ),
+      ]),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           flex: 3,

@@ -228,6 +228,21 @@ from the next one without asking.
   - Client screen: the running total sits big in the lower part and rolls to its new value; each line slides in.
     With no sale open it shows the pharmacy name, the receipt logo, opening hours (Settings > Receipt > Client
     screen, `display.hours`) and a health tip that changes every 12 seconds.
+- Batch 7 (55–60):
+  - Till tour (`widgets/tour.dart`): five steps that light up the search, the sale, Pay, the keys bar and the menu
+    (`TourTarget` marks each part). It starts by itself the first time the till opens on a computer (device pref
+    `tour.till`; never in tests) and can be replayed from the till's ? panel or Get help > Till tour.
+  - A ? beside every page title with help opens a side panel (`widgets/page_help_panel.dart`) with numbered steps
+    and the related questions (`data/page_help.dart`). A crowded header now shrinks its tools slightly instead of
+    overflowing (`PageFrame`).
+  - Ctrl+K also finds settings (`settings/settings_index.dart`): choosing one opens its page, scrolls to the row and
+    makes it glow (`Spotlight`, `settingToShow` in `widgets/forms.dart`). `test/settings_index_test.dart` checks every
+    entry names a real row.
+  - `FormSection(unsaved:, onReset:)`: an amber "Unsaved changes" mark per section and "Reset to usual" after one
+    confirmation, on Tills and printers and on Receipt, tax and payments.
+  - Tills and printers: test buttons for the printer, the cash drawer and the client screen, each with its result
+    beside it. The walk test skips "Show a test" so tests never open a second window. Still needs a real printer,
+    drawer and second screen to check.
 
 ## Still to do
 
