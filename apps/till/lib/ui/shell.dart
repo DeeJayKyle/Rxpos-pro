@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_state.dart';
+import 'money/shifts_page.dart';
 import 'nav.dart';
 import 'pages.dart';
 import 'reports/audit_page.dart';
@@ -122,6 +123,7 @@ class _ShellState extends ConsumerState<Shell> {
         'sales.history' => const SalesHistoryPage(),
         'sell.returns' => const ReturnsPage(),
         'sell.quotes' => const QuotesPage(),
+        'money.shifts' => const ShiftsPage(),
         'settings.people' => const PeoplePage(),
         'reports.audit' => const AuditPage(),
         'settings.tills' => const PrintersPage(),

@@ -12,6 +12,7 @@ import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/quotes.dart';
 import 'package:rxpos_pro/data/seed.dart';
+import 'package:rxpos_pro/data/shifts.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/ui/shell.dart';
@@ -40,6 +41,7 @@ void main() {
     SampleData.install(db, now: now);
     addTearDown(db.close);
 
+    Shifts(db).start(SampleData.firstSession(db), float: 50000, now: DateTime(2026, 12, 13, 8, 2));
     const PrinterSetup(mode: PrinterMode.windows, name: 'EPSON TM-T20III Receipt').save(db);
     final printer = RecordingPrinterService(printers: const [
       InstalledPrinter('EPSON TM-T20III Receipt', likely: true, isDefault: true),
@@ -173,6 +175,26 @@ void main() {
     await _settle(tester);
     expect(find.text('W1-Q000003'), findsOneWidget);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/15-quotes.png'));
+
+    // 16. Shifts and day close, as the owner: Amina's shift open, with cash paid out
+    Shifts(db).cash(session, paidIn: false, amount: 5000, reason: 'Petty expense', note: 'Milk and sugar', now: now);
+    container.read(pageProvider.notifier).open('money.shifts');
+    await _settle(tester);
+    expect(find.textContaining('Shift open since 08:02'), findsOneWidget);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/16-shifts.png'));
+
+    // 17. Counting the drawer to close the shift
+    await tester.tap(find.text('Close shift'));
+    await _settle(tester);
+    final boxes = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    await tester.enterText(boxes.at(0), '1'); // 1 x 50,000
+    await tester.enterText(boxes.at(1), '1'); // 1 x 20,000
+    await tester.enterText(boxes.at(3), '1'); // 1 x 5,000
+    await tester.enterText(boxes.at(4), '2'); // 2 x 2,000
+    await _settle(tester);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/17-close-shift.png'));
+    await tester.tap(find.text('Keep the shift open'));
+    await _settle(tester);
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

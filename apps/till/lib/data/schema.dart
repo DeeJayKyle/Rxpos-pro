@@ -385,6 +385,35 @@ CREATE TRIGGER quote_no_delete BEFORE DELETE ON quote BEGIN SELECT RAISE(ABORT, 
 CREATE TRIGGER quote_line_no_update BEFORE UPDATE ON quote_line BEGIN SELECT RAISE(ABORT, 'quotes are never changed'); END;
 CREATE TRIGGER quote_line_no_delete BEFORE DELETE ON quote_line BEGIN SELECT RAISE(ABORT, 'quotes are never changed'); END;
 
+-- A closed day keeps what it showed when it was closed, and stays closed.
+ALTER TABLE day_close ADD COLUMN snapshot TEXT NOT NULL DEFAULT '{}'; -- JSON: the day's figures at closing
+CREATE TRIGGER day_close_no_update BEFORE UPDATE ON day_close BEGIN SELECT RAISE(ABORT, 'a closed day is never changed'); END;
+CREATE TRIGGER day_close_no_delete BEFORE DELETE ON day_close BEGIN SELECT RAISE(ABORT, 'a closed day is never changed'); END;
+
+-- Nothing new lands on a closed day or in a closed shift.
+CREATE TRIGGER sale_closed_day BEFORE INSERT ON sale
+WHEN EXISTS (SELECT 1 FROM day_close WHERE day = new.day)
+  OR EXISTS (SELECT 1 FROM shift WHERE id = new.shift_id AND closed_at IS NOT NULL) BEGIN
+  SELECT RAISE(ABORT, 'the day or the shift is closed');
+END;
+CREATE TRIGGER sale_return_closed_day BEFORE INSERT ON sale_return
+WHEN EXISTS (SELECT 1 FROM day_close WHERE day = new.day)
+  OR EXISTS (SELECT 1 FROM shift WHERE id = new.shift_id AND closed_at IS NOT NULL) BEGIN
+  SELECT RAISE(ABORT, 'the day or the shift is closed');
+END;
+CREATE TRIGGER cash_movement_closed_day BEFORE INSERT ON cash_movement
+WHEN EXISTS (SELECT 1 FROM day_close WHERE day = new.day) BEGIN
+  SELECT RAISE(ABORT, 'day is closed');
+END;
+CREATE TRIGGER shift_closed_day BEFORE INSERT ON shift
+WHEN EXISTS (SELECT 1 FROM day_close WHERE day = new.day) BEGIN
+  SELECT RAISE(ABORT, 'day is closed');
+END;
+CREATE TRIGGER shift_close_after_open BEFORE UPDATE ON shift
+WHEN new.closed_at < old.opened_at BEGIN
+  SELECT RAISE(ABORT, 'a shift cannot close before it opened');
+END;
+
 -- Closing a day needs every shift of that day closed.
 CREATE TRIGGER day_close_needs_closed_shifts BEFORE INSERT ON day_close
 WHEN EXISTS (SELECT 1 FROM shift WHERE day <= new.day AND closed_at IS NULL) BEGIN

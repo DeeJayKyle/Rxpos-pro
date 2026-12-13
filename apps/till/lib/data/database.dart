@@ -115,7 +115,15 @@ class Settings {
     this.payMethods = const ['cash', 'mobile_money', 'card', 'credit'],
     this.lockAfterMinutes = 0,
     this.refundApproveAbove = 100000,
+    this.shiftRequired = true,
+    this.blindCashUp = false,
   });
+
+  /// The till asks for a shift (with its opening float) before the first sale.
+  final bool shiftRequired;
+
+  /// Staff without the money permission close their shift without seeing the cash expected.
+  final bool blindCashUp;
 
   /// Lock the till after this many minutes untouched; 0 means only when someone locks it.
   final int lockAfterMinutes;
@@ -154,6 +162,8 @@ class Settings {
       },
       lockAfterMinutes: pick('lock.after_minutes', d.lockAfterMinutes),
       refundApproveAbove: pick('refund.approve_above', d.refundApproveAbove),
+      shiftRequired: pick('shift.required', d.shiftRequired),
+      blindCashUp: pick('shift.blind', d.blindCashUp),
     );
   }
 }

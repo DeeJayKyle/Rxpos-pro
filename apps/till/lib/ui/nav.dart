@@ -52,8 +52,7 @@ const sections = <NavSection>[
         holds: 'What expires soon, taking expired stock off the shelf, and shelf labels.', phase: 'Phase 4'),
   ]),
   NavSection('money', 'Money', Icons.payments_outlined, [
-    NavPage('money.shifts', 'Shifts and day close', needs: 'shifts',
-        holds: 'Open and close shifts, count the cash drawer and close the day.', phase: 'Phase 4'),
+    NavPage('money.shifts', 'Shifts and day close', needs: 'shifts', built: true),
     NavPage('money.expenses', 'Expenses', needs: 'money', holds: 'Money paid out of the drawer or the bank, by category.', phase: 'Phase 4'),
     NavPage('money.suppliers', 'Suppliers and payments', needs: 'money',
         holds: 'Suppliers, what is owed to them and the payments made.', phase: 'Phase 4'),

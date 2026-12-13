@@ -75,3 +75,18 @@ Settings live in one table as JSON values, each with a default in the app, so a 
 The first ones: allow selling more than the stock shows, allow selling expired stock, the warning period for expiry,
 quick cash amounts, print receipt by default, open the cash drawer by default, the largest discount each role may give,
 and which menu items each role sees.
+
+## Shifts, cash in and out, and closing the day
+
+- A shift belongs to a till: one open shift per till (a partial unique index). It opens with the float already in the drawer.
+- Every sale and every return saved while a shift is open carries its `shift_id`. The database refuses a sale or return
+  for a shift that is already closed.
+- Cash paid in or out (`cash_movement`) needs an open shift and a reason; "Other" needs a note. Paying out more than the
+  drawer should hold is refused.
+- Expected cash = opening float + cash taken on sales − cash given back on returns + paid in − paid out. It is worked out
+  in the same transaction that closes the shift, and saved with the count. A closed shift is never changed or deleted.
+- Closing a day needs every shift of that day (and earlier) closed. The day keeps a JSON snapshot of its figures.
+  After that the database refuses any sale, return, stock movement, cash movement or new shift dated that day.
+  A closed day is never changed or deleted. (Reopening a day with a reason comes with the administrator tools.)
+- Settings: `shift.required` (default true) makes the till ask for a shift before taking payment; `shift.blind`
+  (default false) closes shifts without showing the expected cash to staff who lack the money permission.

@@ -7,8 +7,10 @@ import '../../core/money.dart';
 import '../../data/catalog.dart';
 import '../../data/quotes.dart';
 import '../../data/sales.dart';
+import '../../data/shifts.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
+import '../money/shift_dialogs.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'cart_panel.dart';
@@ -182,8 +184,16 @@ class TillPageState extends ConsumerState<TillPage> {
     focusSearch();
   }
 
-  void openPay() {
+  Future<void> openPay() async {
     if (cart.isEmpty) return;
+    final session = ref.read(sessionProvider);
+    if (ref.read(settingsProvider).shiftRequired && Shifts(ref.read(databaseProvider)).openOn(session.tillCode) == null) {
+      if (!session.can('shifts')) {
+        notify(context, 'No shift is open on this till. Ask someone who opens shifts to start one.', problem: true);
+        return;
+      }
+      if (!await showStartShift(context, ref) || !mounted) return;
+    }
     setState(() => mode = TillMode.paying);
   }
 

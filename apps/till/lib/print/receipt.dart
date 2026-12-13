@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../core/money.dart';
 import '../data/database.dart';
+import '../data/shifts.dart';
 import 'escpos.dart';
 
 /// Everything printed on one receipt, read back from the saved sale so a reprint is always identical.
@@ -360,6 +361,86 @@ List<PrintLine>? layoutQuote(AppDatabase db, String quoteId, ReceiptStyle st) {
     rule,
     PrintLine('Prices hold until ${vu.substring(8, 10)}/${vu.substring(5, 7)}/${vu.substring(0, 4)}.', align: Align.center),
     const PrintLine('This is not a receipt.', align: Align.center),
+  ];
+}
+
+const _methodNames = {'cash': 'Cash', 'mobile_money': 'Mobile money', 'card': 'Card', 'credit': 'On credit'};
+
+/// The shift report (Z). With [money] false (a blind count) it leaves out what was expected.
+List<PrintLine>? layoutShiftReport(AppDatabase db, String shiftId, ReceiptStyle st, {bool money = true}) {
+  final shifts = Shifts(db);
+  final s = shifts.byId(shiftId);
+  if (s == null) return null;
+  final b = db.select('SELECT name, pharmacy FROM branch LIMIT 1').first;
+  final f = shifts.figures(shiftId);
+  final w = st.width;
+  final rule = PrintLine('-' * w);
+  PrintLine row(String l, int v) => PrintLine(spread(l, shillings(v), w));
+  final diff = s.difference;
+  return [
+    for (final l in wrap(b['pharmacy'] as String, w ~/ 2)) PrintLine(l, align: Align.center, bold: true, big: true),
+    for (final l in wrap(b['name'] as String, w)) PrintLine(l, align: Align.center),
+    PrintLine(s.open ? 'SHIFT REPORT (X)' : 'SHIFT REPORT (Z)', align: Align.center, bold: true),
+    rule,
+    PrintLine('Till ${s.tillCode} · ${s.userName}'),
+    PrintLine('Opened ${receiptTime(s.openedAt)}'),
+    PrintLine(s.closedAt == null ? 'Still open' : 'Closed ${receiptTime(s.closedAt!)}${s.closedBy == null ? '' : ' by ${s.closedBy}'}'),
+    rule,
+    if (money) ...[
+      PrintLine(spread('Sales (${f.salesCount})', shillings(f.salesTotal), w), bold: true),
+      for (final m in const ['cash', 'mobile_money', 'card', 'credit'])
+        if ((f.byMethod[m] ?? 0) > 0) row('  ${_methodNames[m]}', f.byMethod[m]!),
+      if (f.discounts > 0) row('Discounts given', f.discounts),
+      if (f.refundsCount > 0) row('Returns (${f.refundsCount})', f.refundsTotal),
+      rule,
+      const PrintLine('CASH IN THE DRAWER', bold: true),
+      row('Opening float', f.float),
+      row('Cash sales', f.cashSales),
+      if (f.cashRefunds > 0) row('Cash given back', -f.cashRefunds),
+      if (f.paidIn > 0) row('Paid in', f.paidIn),
+      if (f.paidOut > 0) row('Paid out', -f.paidOut),
+      PrintLine(spread('Expected', shillings(s.expected ?? f.expected), w), bold: true),
+    ] else ...[
+      PrintLine(spread('Sales', '${f.salesCount}', w)),
+      row('Opening float', f.float),
+    ],
+    if (s.counted != null) PrintLine(spread('Counted', shillings(s.counted!), w), bold: true),
+    if (money && diff != null)
+      PrintLine(diff == 0 ? 'BALANCED' : diff > 0 ? 'OVER BY ${shillings(diff)}' : 'SHORT BY ${shillings(-diff)}',
+          align: Align.center, bold: true),
+    if (s.note.isNotEmpty) ...[rule, for (final l in wrap('Note: ${s.note}', w)) PrintLine(l)],
+    rule,
+    const PrintLine(''),
+    PrintLine(spread('Cashier ________', 'Supervisor ________', w)),
+  ];
+}
+
+/// The day report, from what the day kept when it was closed (or as it stands while it is open).
+List<PrintLine> layoutDayReport(AppDatabase db, DayState d, ReceiptStyle st) {
+  final b = db.select('SELECT name, pharmacy FROM branch LIMIT 1').first;
+  final s = d.snapshot;
+  final w = st.width;
+  final rule = PrintLine('-' * w);
+  PrintLine row(String l, int v) => PrintLine(spread(l, shillings(v), w));
+  final day = '${d.day.substring(8, 10)}/${d.day.substring(5, 7)}/${d.day.substring(0, 4)}';
+  return [
+    for (final l in wrap(b['pharmacy'] as String, w ~/ 2)) PrintLine(l, align: Align.center, bold: true, big: true),
+    for (final l in wrap(b['name'] as String, w)) PrintLine(l, align: Align.center),
+    PrintLine('DAY REPORT $day', align: Align.center, bold: true),
+    PrintLine(d.closed ? 'Closed ${receiptTime(d.closedAt!)}${d.closedBy == null ? '' : ' by ${d.closedBy}'}' : 'Day still open',
+        align: Align.center),
+    rule,
+    PrintLine(spread('Sales (${s.salesCount})', shillings(s.salesTotal), w), bold: true),
+    for (final m in const ['cash', 'mobile_money', 'card', 'credit'])
+      if ((s.byMethod[m] ?? 0) > 0) row('  ${_methodNames[m]}', s.byMethod[m]!),
+    if (s.returnsCount > 0) row('Returns (${s.returnsCount})', -s.returnsTotal),
+    PrintLine(spread('After returns', shillings(s.net), w), bold: true),
+    rule,
+    row('Cash sales', s.cashSales),
+    if (s.cashRefunds > 0) row('Cash given back', -s.cashRefunds),
+    if (s.paidIn > 0) row('Paid in', s.paidIn),
+    if (s.paidOut > 0) row('Paid out', -s.paidOut),
+    PrintLine(spread('Cash for the day', shillings(s.cashNet), w), bold: true),
   ];
 }
 

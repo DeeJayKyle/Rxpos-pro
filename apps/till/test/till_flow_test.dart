@@ -44,12 +44,20 @@ void main() {
     await tester.pump();
     expect(container.read(cartProvider).lines.single.qty, 4);
 
+    // No shift is open yet, so F12 asks for the opening float first.
     await tester.sendKeyEvent(LogicalKeyboardKey.f12);
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Start your shift, Amina'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '20,000');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(db.select('SELECT opening_float FROM shift').single['opening_float'], 20000);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter); // empty box: exact cash
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Sale complete'), findsOneWidget);
     expect(db.select('SELECT total FROM sale').single['total'], 2000);
+    expect(db.select('SELECT shift_id FROM sale').single['shift_id'], isNotNull);
     expect(container.read(cartProvider).isEmpty, isTrue);
 
     // typing the next item starts the next sale with it

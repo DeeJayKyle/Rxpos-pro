@@ -1,4 +1,5 @@
 import '../data/database.dart';
+import '../data/shifts.dart';
 import 'printer.dart';
 import 'receipt.dart';
 
@@ -79,6 +80,30 @@ class PrintJobs {
     try {
       await service.send(s, receiptBytes(lines, cut: s.cut, drawer: false));
       return const PrintOutcome.done('Quotation printed');
+    } on PrintFailed catch (e) {
+      return PrintOutcome.failed(e.message);
+    }
+  }
+
+  Future<PrintOutcome> shiftReport(String shiftId, {bool money = true}) async {
+    final s = setup;
+    if (!s.ready) return PrintOutcome.none;
+    final lines = layoutShiftReport(db, shiftId, readReceiptStyle(db, width: s.width), money: money);
+    if (lines == null) return const PrintOutcome.failed('That shift was not found');
+    try {
+      await service.send(s, receiptBytes(lines, cut: s.cut, drawer: false));
+      return const PrintOutcome.done('Shift report printed');
+    } on PrintFailed catch (e) {
+      return PrintOutcome.failed(e.message);
+    }
+  }
+
+  Future<PrintOutcome> dayReport(DayState d) async {
+    final s = setup;
+    if (!s.ready) return PrintOutcome.none;
+    try {
+      await service.send(s, receiptBytes(layoutDayReport(db, d, readReceiptStyle(db, width: s.width)), cut: s.cut, drawer: false));
+      return const PrintOutcome.done('Day report printed');
     } on PrintFailed catch (e) {
       return PrintOutcome.failed(e.message);
     }

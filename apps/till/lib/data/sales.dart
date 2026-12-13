@@ -153,12 +153,14 @@ class Sales {
 
     return db.transaction(() {
       final id = newId();
+      final open = db.select('SELECT id FROM shift WHERE till_code = ? AND closed_at IS NULL', [session.tillCode]);
+      final shiftId = open.isEmpty ? null : open.first['id'] as String;
       final number = _takeNumber(session.tillCode);
       db.execute(
-        'INSERT INTO sale (id, number, at, day, branch_id, user_id, customer_id, price_list, subtotal, discount, vat, total) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO sale (id, number, at, day, branch_id, user_id, customer_id, price_list, subtotal, discount, vat, total, shift_id) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [id, number, at, day, session.branchId, session.userId, cart.customer?.id, cart.priceList.name,
-          figures.subtotal, figures.discount, figures.vat, figures.total],
+          figures.subtotal, figures.discount, figures.vat, figures.total, shiftId],
       );
       final lineJson = <Map<String, Object?>>[];
       final movementJson = <Map<String, Object?>>[];
@@ -228,7 +230,7 @@ class Sales {
 
       _record(at, session.tillCode, 'sale', id, {
         'id': id, 'number': number, 'at': at, 'day': day, 'branchId': session.branchId, 'userId': session.userId,
-        'customerId': cart.customer?.id, 'priceList': cart.priceList.name, 'subtotal': figures.subtotal,
+        'customerId': cart.customer?.id, 'shiftId': shiftId, 'priceList': cart.priceList.name, 'subtotal': figures.subtotal,
         'discount': figures.discount, 'vat': figures.vat, 'total': figures.total,
         'lines': lineJson, 'payments': paymentJson, 'movements': movementJson, 'quoteId': cart.quoteId,
       });
