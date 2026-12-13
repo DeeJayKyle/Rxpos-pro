@@ -207,7 +207,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
                   : _options.size == LabelSize.sheet
                       ? '${counted(total, 'label')} on ${counted(pages, 'A4 page')}'
                       : '${counted(total, 'label')} to print',
-              style: const TextStyle(fontSize: 15, color: Palette.quiet),
+              style: TextStyle(fontSize: 15, color: Palette.quiet),
             ),
             if (noCode > 0)
               Padding(
@@ -216,7 +216,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
                   session.can('stock_edit')
                       ? '${counted(noCode, 'medicine has', 'medicines have')} no barcode. One is made for each when you print, so it scans at the till.'
                       : '${counted(noCode, 'medicine has', 'medicines have')} no barcode, so ${noCode == 1 ? 'its label has' : 'their labels have'} none.',
-                  style: const TextStyle(fontSize: 14, color: Palette.amber),
+                  style: TextStyle(fontSize: 14, color: Palette.amber),
                 ),
               ),
             const SizedBox(height: 12),
@@ -249,9 +249,9 @@ class _Preview extends StatelessWidget {
         width: s.widthMm * px,
         height: s.heightMm * px,
         padding: const EdgeInsets.all(7),
-        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(4)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (options.pharmacy) Text(pharmacy, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 8 * k, color: Palette.quiet)),
+        decoration: BoxDecoration(color: Paper.white, border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(4)),
+        child: DefaultTextStyle.merge(style: const TextStyle(color: Paper.ink), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (options.pharmacy) Text(pharmacy, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 8 * k, color: Paper.quiet)),
           Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5 * k, fontWeight: FontWeight.w700)),
           Row(children: [
             if (options.price) Text('UGX ${shillings(item.price)}', style: TextStyle(fontSize: 12.5 * k, fontWeight: FontWeight.w700)),
@@ -261,7 +261,7 @@ class _Preview extends StatelessWidget {
           ]),
           const Spacer(),
           SizedBox(height: s.heightMm * px * 0.26, width: double.infinity, child: const CustomPaint(painter: _Bars())),
-        ]),
+        ])),
       ),
     );
   }
@@ -273,7 +273,7 @@ class _Bars extends CustomPainter {
   static const _widths = [2, 1, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 1, 1, 3, 1, 2];
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Palette.ink;
+    final paint = Paint()..color = Paper.ink;
     final unit = size.width / (_widths.fold<int>(0, (a, b) => a + b) * 2);
     var x = 0.0;
     var i = 0;

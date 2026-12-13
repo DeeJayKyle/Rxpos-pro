@@ -290,10 +290,10 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                   cellText(_day(v.expires), style: quietCell),
                   cellText(v.customerName ?? 'Anyone', style: v.customerName == null ? quietCell : cellStyle),
                   switch (v.state) {
-                    VoucherState.active => const Tag('Active', colour: Palette.good),
+                    VoucherState.active => Tag('Active', colour: Palette.good),
                     VoucherState.used => Tag('Used · ${v.saleNumber}', colour: Palette.accent),
-                    VoucherState.expired => const Tag('Expired', colour: Palette.amber),
-                    VoucherState.cancelled => const Tag('Cancelled', colour: Palette.bad),
+                    VoucherState.expired => Tag('Expired', colour: Palette.amber),
+                    VoucherState.cancelled => Tag('Cancelled', colour: Palette.bad),
                   },
                   cellText(v.note, style: quietCell),
                   Row(mainAxisSize: MainAxisSize.min, children: [

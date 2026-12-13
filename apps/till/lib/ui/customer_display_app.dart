@@ -41,7 +41,7 @@ class CustomerDisplayView extends StatelessWidget {
             duration: Motion.normal,
             switchInCurve: Motion.curve,
             child: switch (v.kind) {
-              'idle' => const Center(
+              'idle' => Center(
                   key: ValueKey('idle'),
                   child: Text('Welcome. Your items will show here.',
                       textAlign: TextAlign.center, style: TextStyle(fontSize: 34, color: Palette.quiet)),
@@ -49,7 +49,7 @@ class CustomerDisplayView extends StatelessWidget {
               'done' => Center(
                   key: const ValueKey('done'),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.favorite_outline, size: 64, color: Palette.good),
+                    Icon(Icons.favorite_outline, size: 64, color: Palette.good),
                     const SizedBox(height: 12),
                     const Text('Thank you!', style: TextStyle(fontSize: 56, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 24),
@@ -64,7 +64,7 @@ class CustomerDisplayView extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Row(children: [
                         Expanded(child: Text(name, style: const TextStyle(fontSize: 26))),
-                        SizedBox(width: 180, child: Text(qty, style: const TextStyle(fontSize: 22, color: Palette.quiet))),
+                        SizedBox(width: 180, child: Text(qty, style: TextStyle(fontSize: 22, color: Palette.quiet))),
                         SizedBox(
                           width: 180,
                           child: Text(shillings(amount), textAlign: TextAlign.right, style: const TextStyle(fontSize: 26)),
@@ -118,7 +118,7 @@ class _Big extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
-            Text(label, style: const TextStyle(fontSize: 28, color: Palette.quiet)),
+            Text(label, style: TextStyle(fontSize: 28, color: Palette.quiet)),
             const Spacer(),
             Text('UGX ${shillings(amount)}', style: TextStyle(fontSize: strong ? 48 : 32, fontWeight: FontWeight.w700)),
           ]),

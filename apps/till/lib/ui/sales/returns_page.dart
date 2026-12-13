@@ -51,7 +51,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
     final backToday = notes.fold(0, (a, n) => a + (n['back'] as int));
     final time = DateFormat('HH:mm');
     final date = DateFormat('d MMM, HH:mm');
-    const head = TextStyle(fontSize: 15, color: Palette.quiet);
+    final head = TextStyle(fontSize: 15, color: Palette.quiet);
 
     return PageFrame(
       title: 'Returns and refunds',
@@ -76,7 +76,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
               ),
             ),
             const SizedBox(height: 12),
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [
                 SizedBox(width: 150, child: Text('Sale', style: head)),
@@ -89,7 +89,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
             const Divider(),
             Expanded(
               child: sales.isEmpty
-                  ? Center(child: Text(q.isEmpty ? 'No sales yet' : 'No sale matches "$q"', style: const TextStyle(fontSize: 16, color: Palette.quiet)))
+                  ? Center(child: Text(q.isEmpty ? 'No sales yet' : 'No sale matches "$q"', style: TextStyle(fontSize: 16, color: Palette.quiet)))
                   : ListView.builder(
                       itemCount: sales.length,
                       itemExtent: 54,
@@ -99,7 +99,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
                         return InkWell(
                           onTap: () => showSaleDetail(context, s.id),
                           child: Container(
-                            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+                            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
                             child: Row(children: [
                               SizedBox(width: 150, child: Text(s.number, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                               SizedBox(width: 130, child: Text(date.format(s.at), style: const TextStyle(fontSize: 15.5))),
@@ -110,7 +110,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
                                 child: Align(
                                   alignment: Alignment.centerRight,
                                   child: done
-                                      ? Text(s.voided ? 'Voided' : 'All returned', style: const TextStyle(fontSize: 15, color: Palette.quiet))
+                                      ? Text(s.voided ? 'Voided' : 'All returned', style: TextStyle(fontSize: 15, color: Palette.quiet))
                                       : OutlinedButton(onPressed: () => showReturnSheet(context, s.id), child: Text(s.returned > 0 ? 'Return more' : 'Return')),
                                 ),
                               ),
@@ -133,7 +133,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
               const SizedBox(height: 8),
               Expanded(
                 child: notes.isEmpty
-                    ? const Center(child: Text('No returns today', style: TextStyle(fontSize: 15.5, color: Palette.quiet)))
+                    ? Center(child: Text('No returns today', style: TextStyle(fontSize: 15.5, color: Palette.quiet)))
                     : ListView(children: [
                         for (final n in notes)
                           Padding(
@@ -143,10 +143,10 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                   Text('${n['number']}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
                                   Text('${time.format(DateTime.fromMillisecondsSinceEpoch(n['at'] as int))} · sale ${n['sale_number']} · ${n['name']}',
-                                      style: const TextStyle(fontSize: 14, color: Palette.quiet)),
+                                      style: TextStyle(fontSize: 14, color: Palette.quiet)),
                                 ]),
                               ),
-                              Text('−${shillings(n['amount'] as int)}', style: const TextStyle(fontSize: 15.5, color: Palette.bad)),
+                              Text('−${shillings(n['amount'] as int)}', style: TextStyle(fontSize: 15.5, color: Palette.bad)),
                             ]),
                           ),
                       ]),

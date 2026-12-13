@@ -214,7 +214,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             for (final i in list.take(shown))
               Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.35, color: kindColour(i.kind))),
             if (list.length > shown && room > 0)
-              Text('+${list.length - shown} more', maxLines: 1, style: const TextStyle(fontSize: 12, height: 1.35, color: Palette.quiet)),
+              Text('+${list.length - shown} more', maxLines: 1, style: TextStyle(fontSize: 12, height: 1.35, color: Palette.quiet)),
           ]);
         }),
       ),
@@ -233,13 +233,13 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             Container(width: 9, height: 9, decoration: BoxDecoration(color: kindColour(k), shape: BoxShape.circle)),
             const SizedBox(width: 4),
             Text(switch (k) { CalendarKind.event => 'Event', CalendarKind.refill => 'Refill', CalendarKind.expiry => 'Expiry' },
-                style: const TextStyle(fontSize: 12.5, color: Palette.quiet)),
+                style: TextStyle(fontSize: 12.5, color: Palette.quiet)),
             const SizedBox(width: 10),
           ],
         ]),
         const Divider(height: 20),
         if (list.isEmpty)
-          const Text('Nothing on this day. Double-click a day to add an event.', style: quietCell)
+          Text('Nothing on this day. Double-click a day to add an event.', style: quietCell)
         else
           Expanded(
             child: ListView(children: [

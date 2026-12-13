@@ -92,7 +92,7 @@ class _VoidDialogState extends ConsumerState<_VoidDialog> {
             const Text('A void needs a manager', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
             const SizedBox(height: 8),
             if (approvers.isEmpty)
-              const Text('Ask a manager to void this sale.', style: TextStyle(fontSize: 15, color: Palette.bad))
+              Text('Ask a manager to void this sale.', style: TextStyle(fontSize: 15, color: Palette.bad))
             else
               Row(children: [
                 Expanded(
@@ -120,7 +120,7 @@ class _VoidDialogState extends ConsumerState<_VoidDialog> {
           ],
           if (_problem != null) ...[
             const SizedBox(height: 10),
-            Text(_problem!, style: const TextStyle(fontSize: 15, color: Palette.bad)),
+            Text(_problem!, style: TextStyle(fontSize: 15, color: Palette.bad)),
           ],
         ]),
       ),

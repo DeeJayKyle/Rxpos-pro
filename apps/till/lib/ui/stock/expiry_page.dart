@@ -111,7 +111,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                 if (!calendar)
                   Flexible(
                     child: Text('${rows.length} batches · UGX ${shillings(rows.fold(0, (a, r) => a + r.value))} at cost',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
                   ),
                 const SizedBox(width: 16),
                 if (canEdit)

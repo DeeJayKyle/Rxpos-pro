@@ -30,7 +30,7 @@ class SaleDetail extends ConsumerWidget {
     if (r == null || sale == null) return const AlertDialog(content: Text('That sale was not found'));
     final session = ref.watch(sessionProvider);
     final when = DateFormat('EEE d MMM yyyy, HH:mm');
-    const quiet = TextStyle(fontSize: 15, color: Palette.quiet);
+    final quiet = TextStyle(fontSize: 15, color: Palette.quiet);
 
     Future<void> reprint() async {
       final outcome = await ref.read(printJobsProvider).sale(saleId, copy: true);
@@ -68,7 +68,7 @@ class SaleDetail extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text('Voided by ${v['name']}${v['approver'] == null ? '' : ', approved by ${v['approver']}'}: ${v['reason']}',
-                  style: const TextStyle(fontSize: 15, color: Palette.bad)),
+                  style: TextStyle(fontSize: 15, color: Palette.bad)),
             ),
           const SizedBox(height: 12),
           ConstrainedBox(
@@ -80,7 +80,7 @@ class SaleDetail extends ConsumerWidget {
                   child: Row(children: [
                     Expanded(child: Text(l.name, style: const TextStyle(fontSize: 16))),
                     SizedBox(width: 150, child: Text('${l.sold} ${l.unit} x ${shillings(l.unitPrice)}', style: quiet)),
-                    SizedBox(width: 90, child: Text(l.returned > 0 ? '${l.returned} back' : '', style: const TextStyle(fontSize: 15, color: Palette.bad))),
+                    SizedBox(width: 90, child: Text(l.returned > 0 ? '${l.returned} back' : '', style: TextStyle(fontSize: 15, color: Palette.bad))),
                     SizedBox(width: 110, child: Text(shillings(l.total), textAlign: TextAlign.right, style: const TextStyle(fontSize: 16))),
                   ]),
                 ),
@@ -104,7 +104,7 @@ class SaleDetail extends ConsumerWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Row(children: [
                   Expanded(child: Text('${e.number} · ${DateFormat('d MMM, HH:mm').format(e.at)} · ${e.userName}', style: quiet)),
-                  Text('−${shillings(e.amount)}', style: const TextStyle(fontSize: 15.5, color: Palette.bad)),
+                  Text('−${shillings(e.amount)}', style: TextStyle(fontSize: 15.5, color: Palette.bad)),
                   const SizedBox(width: 8),
                   IconButton(
                     tooltip: 'Print the credit note again',

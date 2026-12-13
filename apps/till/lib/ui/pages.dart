@@ -26,7 +26,7 @@ class PlannedPage extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(page.holds, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, height: 1.5)),
               const SizedBox(height: 12),
-              Text('Not built yet · ${page.phase}', style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+              Text('Not built yet · ${page.phase}', style: TextStyle(fontSize: 15, color: Palette.quiet)),
             ]),
           ),
         ),
@@ -44,14 +44,14 @@ class HeldSalesPage extends ConsumerWidget {
     return PageFrame(
       title: 'Held sales',
       child: held.isEmpty
-          ? const Center(child: Text('No held sales. F2 on the till holds a sale.', style: TextStyle(fontSize: 16, color: Palette.quiet)))
+          ? Center(child: Text('No held sales. F2 on the till holds a sale.', style: TextStyle(fontSize: 16, color: Palette.quiet)))
           : ListView(children: [
               for (final h in held)
                 Container(
-                  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   child: Row(children: [
-                    SizedBox(width: 80, child: Text(time.format(h.at), style: const TextStyle(fontSize: 16, color: Palette.quiet))),
+                    SizedBox(width: 80, child: Text(time.format(h.at), style: TextStyle(fontSize: 16, color: Palette.quiet))),
                     Expanded(child: Text(h.label, style: const TextStyle(fontSize: 17))),
                     TillButton(
                       label: 'Take back to the till',
@@ -83,12 +83,12 @@ class SalesHistoryPage extends ConsumerWidget {
     final sales = ref.watch(salesProvider).recent(day: day);
     final total = sales.where((s) => !s.voided).fold(0, (a, s) => a + s.total);
     final time = DateFormat('HH:mm');
-    const head = TextStyle(fontSize: 15, color: Palette.quiet);
+    final head = TextStyle(fontSize: 15, color: Palette.quiet);
     return PageFrame(
       title: 'Sales history',
       trailing: Text('Today: ${sales.length} ${sales.length == 1 ? 'sale' : 'sales'} · UGX ${shillings(total)}', style: const TextStyle(fontSize: 17)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
             SizedBox(width: 150, child: Text('Sale', style: head)),
@@ -102,7 +102,7 @@ class SalesHistoryPage extends ConsumerWidget {
         const Divider(),
         Expanded(
           child: sales.isEmpty
-              ? const Center(child: Text('No sales yet today', style: TextStyle(fontSize: 16, color: Palette.quiet)))
+              ? Center(child: Text('No sales yet today', style: TextStyle(fontSize: 16, color: Palette.quiet)))
               : ListView.builder(
                   itemCount: sales.length,
                   itemExtent: 52,
@@ -111,7 +111,7 @@ class SalesHistoryPage extends ConsumerWidget {
                     return InkWell(
                       onTap: () => showSaleDetail(context, s.id),
                       child: Container(
-                      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
                       child: Row(children: [
                         SizedBox(width: 150, child: Text(s.number, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                         SizedBox(width: 90, child: Text(time.format(s.at), style: const TextStyle(fontSize: 16))),
@@ -134,7 +134,7 @@ class SalesHistoryPage extends ConsumerWidget {
                 ),
         ),
         const SizedBox(height: 10),
-        const Text('Click a sale to see it, print a copy or take items back.', style: TextStyle(color: Palette.quiet)),
+        Text('Click a sale to see it, print a copy or take items back.', style: TextStyle(color: Palette.quiet)),
       ]),
     );
   }

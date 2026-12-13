@@ -18,7 +18,7 @@ class FormSection extends StatelessWidget {
           Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           if (note != null) ...[
             const SizedBox(height: 4),
-            Text(note!, style: const TextStyle(fontSize: 14.5, color: Palette.quiet)),
+            Text(note!, style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
           ],
           const SizedBox(height: 8),
           ...children,
@@ -40,7 +40,7 @@ class FormRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, style: const TextStyle(fontSize: 16)),
-              if (help != null) Text(help!, style: const TextStyle(fontSize: 14, color: Palette.quiet)),
+              if (help != null) Text(help!, style: TextStyle(fontSize: 14, color: Palette.quiet)),
             ]),
           ),
           const SizedBox(width: 20),

@@ -214,16 +214,16 @@ class _CloudPageState extends ConsumerState<CloudPage> {
             FormRow(label: 'Last backup on this PC', child: Text(whenText(at('backup.last_local')), style: const TextStyle(fontSize: 16))),
             FormRow(label: 'Last backup in the cloud', child: Text(whenText(at('backup.last_cloud')), style: const TextStyle(fontSize: 16))),
             if (backupError != null)
-              FormRow(label: 'Problem', child: Text(backupError, style: const TextStyle(fontSize: 16, color: Palette.bad))),
+              FormRow(label: 'Problem', child: Text(backupError, style: TextStyle(fontSize: 16, color: Palette.bad))),
             FormRow(
               label: 'Folder',
-              child: Text(backups?.folder.path ?? 'Not set on this PC', style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+              child: Text(backups?.folder.path ?? 'Not set on this PC', style: TextStyle(fontSize: 15, color: Palette.quiet)),
             ),
             for (final b in local.take(5))
               FormRow(
                 label: whenText(b.at),
                 child: Row(children: [
-                  Text(sizeText(b.size), style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+                  Text(sizeText(b.size), style: TextStyle(fontSize: 15, color: Palette.quiet)),
                   const Spacer(),
                   if (canRestore) TextButton(onPressed: busy ? null : () => _restore(b), child: const Text('Go back to this')),
                 ]),

@@ -66,7 +66,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
     return PageFrame(
       title: 'Medicines and prices',
       trailing: Row(children: [
-        Text('Stock at cost UGX ${shillings(cost)} · at price UGX ${shillings(retail)}', style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+        Text('Stock at cost UGX ${shillings(cost)} · at price UGX ${shillings(retail)}', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
         const SizedBox(width: 20),
         if (canEdit) FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('Add a medicine')),
       ]),
@@ -86,7 +86,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
             onSelectionChanged: (s) => setState(() => _filter = s.first),
           ),
           const Spacer(),
-          Text('${rows.length} medicines', style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+          Text('${rows.length} medicines', style: TextStyle(fontSize: 15, color: Palette.quiet)),
         ]),
         const SizedBox(height: 12),
         Expanded(
@@ -119,8 +119,8 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                   cellText(p.nextExpiry == null ? '' : _month(p.nextExpiry!), right: true,
                       style: TextStyle(fontSize: 15.5, color: p.nextExpiry != null && p.nextExpiry!.compareTo(today) < 0 ? Palette.bad : Palette.ink)),
                   Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
-                    if (p.controlled) const Tag('CD', colour: Palette.bad) else if (p.rxOnly) const Tag('Rx', colour: Palette.accent),
-                    if (p.active && p.stock <= 0) const Tag('Out', colour: Palette.bad) else if (p.low) const Tag('Low', colour: Palette.amber),
+                    if (p.controlled) Tag('CD', colour: Palette.bad) else if (p.rxOnly) Tag('Rx', colour: Palette.accent),
+                    if (p.active && p.stock <= 0) Tag('Out', colour: Palette.bad) else if (p.low) Tag('Low', colour: Palette.amber),
                   ]),
                 ],
               ),
@@ -186,7 +186,7 @@ class _Detail extends ConsumerWidget {
       const SizedBox(height: 16),
       const Text('Batches', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
-      if (batches.isEmpty) const Text('No stock. Receive a delivery to add a batch.', style: quietCell),
+      if (batches.isEmpty) Text('No stock. Receive a delivery to add a batch.', style: quietCell),
       for (final b in batches)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
@@ -208,7 +208,7 @@ class _Detail extends ConsumerWidget {
           for (final l in card)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
               child: Row(children: [
                 SizedBox(width: 100, child: cellText(date.format(l.at), style: quietCell)),
                 Expanded(child: cellText(l.document.isEmpty ? l.kindLabel : '${l.kindLabel} ${l.document}')),
@@ -337,7 +337,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             const SizedBox(width: 12),
             SizedBox(width: 170, child: Field('Repeat every, days', refill, digits: true, hint: 'For chronic medicines')),
           ]),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 2, bottom: 8),
             child: Text('Packs: sold by the strip or box. Leave a pack price empty to charge the price of one times the units.',
                 style: TextStyle(fontSize: 14, color: Palette.quiet)),
@@ -368,7 +368,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             ),
             const Spacer(),
             if (packRows.isNotEmpty) ...[
-              const Text('Till starts on ', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+              Text('Till starts on ', style: TextStyle(fontSize: 15, color: Palette.quiet)),
               SizedBox(
                 width: 170,
                 child: DropdownButton<int?>(

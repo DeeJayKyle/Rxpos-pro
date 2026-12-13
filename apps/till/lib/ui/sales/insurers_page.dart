@@ -99,7 +99,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
             ]),
             const Text('Schemes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
-            const Text('The client pays the greater of the co-pay percentage and the fixed co-pay. The insurer pays the rest, '
+            Text('The client pays the greater of the co-pay percentage and the fixed co-pay. The insurer pays the rest, '
                 'up to the cover limit a sale (leave it empty for no limit).', style: quietCell),
             const SizedBox(height: 10),
             for (var k = 0; k < schemes.length; k++)
@@ -333,7 +333,7 @@ class _DetailState extends ConsumerState<_Detail> {
       Expanded(
         child: _payments
             ? (payments.isEmpty
-                ? const Text('No payments yet.', style: quietCell)
+                ? Text('No payments yet.', style: quietCell)
                 : ListView(children: [
                     for (final p in payments)
                       _line([
@@ -343,7 +343,7 @@ class _DetailState extends ConsumerState<_Detail> {
                       ]),
                   ]))
             : (billed.isEmpty
-                ? const Text('Nothing billed yet. On the till, pick the client (F3), then the insurance (F6).', style: quietCell)
+                ? Text('Nothing billed yet. On the till, pick the client (F3), then the insurance (F6).', style: quietCell)
                 : ListView(children: [
                     for (final b in billed)
                       _line([
@@ -368,7 +368,7 @@ class _DetailState extends ConsumerState<_Detail> {
 
   Widget _line(List<Widget> children) => Container(
         padding: const EdgeInsets.symmetric(vertical: 7),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
         child: Row(children: children),
       );
 }

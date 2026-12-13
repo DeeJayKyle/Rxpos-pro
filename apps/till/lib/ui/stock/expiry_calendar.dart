@@ -93,20 +93,20 @@ class _ExpiryCalendarState extends State<ExpiryCalendar> {
         IconButton(tooltip: 'Next month', onPressed: () => _move(1), icon: const Icon(Icons.chevron_right)),
         const SizedBox(width: 10),
         Text(inMonth == 0 ? 'Nothing expires this month' : '$inMonth ${inMonth == 1 ? 'batch expires' : 'batches expire'} this month',
-            style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+            style: TextStyle(fontSize: 15, color: Palette.quiet)),
         const Spacer(),
         for (final t in ExpiryTone.values) ...[
           Container(width: 12, height: 12, decoration: BoxDecoration(color: colours(t).$2, borderRadius: BorderRadius.circular(3))),
           const SizedBox(width: 5),
           Text(switch (t) { ExpiryTone.expired => 'Expired', ExpiryTone.urgent => '30 days', ExpiryTone.soon => '${widget.warnDays} days', ExpiryTone.later => 'Later' },
-              style: const TextStyle(fontSize: 13.5, color: Palette.quiet)),
+              style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
           const SizedBox(width: 12),
         ],
       ]),
       const SizedBox(height: 6),
       Row(children: [
         for (final d in const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
-          Expanded(child: Text(d, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13.5, color: Palette.quiet))),
+          Expanded(child: Text(d, textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: Palette.quiet))),
       ]),
       const SizedBox(height: 4),
       Expanded(
@@ -147,7 +147,7 @@ class _ExpiryCalendarState extends State<ExpiryCalendar> {
                   onTap: () => setState(() => _openDay = '$day'),
                   child: Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text('+${list.length - 3} more', style: const TextStyle(fontSize: 12.5, color: Palette.accent)),
+                    child: Text('+${list.length - 3} more', style: TextStyle(fontSize: 12.5, color: Palette.accent)),
                   ),
                 ),
             ]),
@@ -172,7 +172,7 @@ class _ExpiryCalendarState extends State<ExpiryCalendar> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(border: Border(left: BorderSide(color: strong, width: 3))),
-              child: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Palette.ink)),
+              child: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: Palette.ink)),
             ),
           ),
         ),

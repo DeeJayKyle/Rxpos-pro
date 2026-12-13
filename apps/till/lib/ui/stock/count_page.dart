@@ -68,7 +68,7 @@ class _CountPageState extends ConsumerState<CountPage> {
                 title: const Text('Set batches of these medicines that nobody counted to nought'),
                 subtitle: const Text('Use this when the whole shelf was counted and anything not found is gone.'),
               ),
-              const Text('A posted count cannot be undone. A later mistake is put right with an adjustment.',
+              Text('A posted count cannot be undone. A later mistake is put right with an adjustment.',
                   style: TextStyle(fontSize: 14, color: Palette.quiet)),
             ]),
           ),
@@ -159,7 +159,7 @@ class _Counting extends ConsumerWidget {
           SearchBox(controller: search, hint: 'Find a medicine to count', width: 470, autofocus: true, onChanged: (_) => onChanged()),
           const SizedBox(height: 10),
           if (count.blind)
-            const Text('Blind count: the system figure stays hidden until the count is posted.', style: quietCell),
+            Text('Blind count: the system figure stays hidden until the count is posted.', style: quietCell),
           Expanded(
             child: ListView(children: [
               for (final p in found) ...[
@@ -197,7 +197,7 @@ class _Counting extends ConsumerWidget {
                   ),
               ],
               if (found.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 30),
                   child: Text('Type a name or scan a barcode, then type what is on the shelf for each batch and press Enter.',
                       textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),

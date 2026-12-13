@@ -87,7 +87,7 @@ class _KitsPageState extends ConsumerState<KitsPage> {
               Expanded(flex: 2, child: Field('Barcode', barcode, hint: 'Optional')),
             ]),
             Row(children: [
-              const Text('Colour on the till', style: quietCell),
+              Text('Colour on the till', style: quietCell),
               const SizedBox(width: 12),
               for (var c = 0; c < kitColors.length; c++)
                 Padding(
@@ -127,7 +127,7 @@ class _KitsPageState extends ConsumerState<KitsPage> {
             ),
             const SizedBox(height: 14),
             const Text('Services', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            const Text('Such as a consultation or a dressing, with their own price.', style: quietCell),
+            Text('Such as a consultation or a dressing, with their own price.', style: quietCell),
             const SizedBox(height: 6),
             for (var i = 0; i < services.length; i++)
               Row(children: [
@@ -327,7 +327,7 @@ class _Detail extends ConsumerWidget {
         ),
       if (k.info.warning.isNotEmpty) ...[
         const SizedBox(height: 10),
-        Text('Warning${k.info.ack ? ' (the cashier ticks it)' : ''}: ${k.info.warning}', style: const TextStyle(fontSize: 15, color: Palette.amber)),
+        Text('Warning${k.info.ack ? ' (the cashier ticks it)' : ''}: ${k.info.warning}', style: TextStyle(fontSize: 15, color: Palette.amber)),
       ],
       const SizedBox(height: 14),
       Text('Last 30 days: ${sold == null ? 'none sold' : '${sold.units} sold, UGX ${shillings(sold.takings)} before VAT, profit UGX ${shillings(sold.profit)}'}',

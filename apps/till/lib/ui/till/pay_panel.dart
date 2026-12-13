@@ -176,10 +176,10 @@ class _PayPanelState extends State<PayPanel> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text('Pay sale ${widget.number}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
-          TextButton(onPressed: widget.onBack, child: const Text('Esc to go back', style: TextStyle(color: Palette.quiet))),
+          TextButton(onPressed: widget.onBack, child: Text('Esc to go back', style: TextStyle(color: Palette.quiet))),
         ]),
         const SizedBox(height: 10),
-        Text(widget.dueLabel, style: const TextStyle(fontSize: 16, color: Palette.quiet)),
+        Text(widget.dueLabel, style: TextStyle(fontSize: 16, color: Palette.quiet)),
         Text('UGX ${shillings(widget.total)}', style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
         const SizedBox(height: 12),
         Row(children: [
@@ -189,7 +189,7 @@ class _PayPanelState extends State<PayPanel> {
           ],
         ]),
         const SizedBox(height: 14),
-        Text(cash ? 'Cash received' : '${method.label} amount', style: const TextStyle(fontSize: 16, color: Palette.quiet)),
+        Text(cash ? 'Cash received' : '${method.label} amount', style: TextStyle(fontSize: 16, color: Palette.quiet)),
         const SizedBox(height: 8),
         TextField(
           controller: amount,
@@ -199,10 +199,10 @@ class _PayPanelState extends State<PayPanel> {
           style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600),
           decoration: InputDecoration(
             hintText: shillings(_left),
-            hintStyle: const TextStyle(fontSize: 30, color: Palette.faint, fontWeight: FontWeight.w400),
+            hintStyle: TextStyle(fontSize: 30, color: Palette.faint, fontWeight: FontWeight.w400),
             contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Palette.line, width: 1.5)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Palette.accent, width: 2.2)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Palette.line, width: 1.5)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Palette.accent, width: 2.2)),
           ),
         ),
         const SizedBox(height: 12),
@@ -237,7 +237,7 @@ class _PayPanelState extends State<PayPanel> {
               : _MoneyBox(key: const ValueKey('due'), label: 'Still due', amount: t.due, good: false),
         ),
         const SizedBox(height: 16),
-        const Text('Payment parts', style: TextStyle(fontSize: 16, color: Palette.quiet)),
+        Text('Payment parts', style: TextStyle(fontSize: 16, color: Palette.quiet)),
         const SizedBox(height: 8),
         for (final (i, p) in [...parts, if (_entered > 0) _current].indexed)
           _PartRow(
@@ -255,7 +255,7 @@ class _PayPanelState extends State<PayPanel> {
               border: Border.all(color: Palette.line, style: BorderStyle.solid),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Text('+ Split: add mobile money, card or credit (S)', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
+            child: Text('+ Split: add mobile money, card or credit (S)', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
           ),
         ),
             ]),
@@ -265,7 +265,7 @@ class _PayPanelState extends State<PayPanel> {
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text(error!, style: const TextStyle(fontSize: 15.5, color: Palette.warn, fontWeight: FontWeight.w500)),
+            child: Text(error!, style: TextStyle(fontSize: 15.5, color: Palette.warn, fontWeight: FontWeight.w500)),
           ),
         Row(children: [
           Expanded(child: _Toggle(label: 'Print receipt', value: print, onChanged: (v) => setState(() => print = v))),
@@ -315,7 +315,7 @@ class _PartRow extends StatelessWidget {
           Text(shillings(amount), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           if (onRemove != null) ...[
             const SizedBox(width: 8),
-            InkWell(onTap: onRemove, child: const Icon(Icons.close, size: 18, color: Palette.quiet)),
+            InkWell(onTap: onRemove, child: Icon(Icons.close, size: 18, color: Palette.quiet)),
           ],
         ]),
       );

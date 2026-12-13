@@ -35,7 +35,7 @@ class _AuditPageState extends ConsumerState<AuditPage> {
     final day = dayOf(_day);
     final entries = auditEntries(db, day: day, query: _search.text.trim());
     final time = DateFormat('HH:mm:ss');
-    const head = TextStyle(fontSize: 15, color: Palette.quiet);
+    final head = TextStyle(fontSize: 15, color: Palette.quiet);
     return PageFrame(
       title: 'Audit log',
       trailing: Row(children: [
@@ -62,7 +62,7 @@ class _AuditPageState extends ConsumerState<AuditPage> {
         IconButton(tooltip: 'Day after', onPressed: day == today ? null : () => _move(1), icon: const Icon(Icons.chevron_right)),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
             SizedBox(width: 110, child: Text('Time', style: head)),
@@ -73,7 +73,7 @@ class _AuditPageState extends ConsumerState<AuditPage> {
         const Divider(),
         Expanded(
           child: entries.isEmpty
-              ? const Center(child: Text('Nothing recorded on this day', style: TextStyle(fontSize: 16, color: Palette.quiet)))
+              ? Center(child: Text('Nothing recorded on this day', style: TextStyle(fontSize: 16, color: Palette.quiet)))
               : ListView.builder(
                   itemCount: entries.length,
                   itemExtent: 46,
@@ -81,7 +81,7 @@ class _AuditPageState extends ConsumerState<AuditPage> {
                     final e = entries[i];
                     final alert = e.action == 'pin_locked' || e.action == 'void' || e.action == 'pin_wrong';
                     return Row(children: [
-                      SizedBox(width: 110, child: Text(time.format(e.at), style: const TextStyle(fontSize: 15.5, color: Palette.quiet))),
+                      SizedBox(width: 110, child: Text(time.format(e.at), style: TextStyle(fontSize: 15.5, color: Palette.quiet))),
                       SizedBox(width: 200, child: Text(e.userName.isEmpty ? '—' : e.userName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5))),
                       Expanded(
                         child: Text(e.summary,

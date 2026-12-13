@@ -156,7 +156,7 @@ class _CommandBarState extends ConsumerState<_CommandBar> {
                       child: Row(children: [
                         Expanded(child: Text(hits[i].name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
                         Text('${shillings(hits[i].retailPrice)} · ${hits[i].stock} in stock',
-                            style: const TextStyle(fontSize: 14.5, color: Palette.quiet)),
+                            style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
                       ]),
                     ),
                   ),
@@ -164,7 +164,7 @@ class _CommandBarState extends ConsumerState<_CommandBar> {
               const SizedBox(height: 12),
               const Divider(),
               if (cart.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Text('The sale is empty', style: TextStyle(color: Palette.quiet)),
                 )
@@ -176,10 +176,10 @@ class _CommandBarState extends ConsumerState<_CommandBar> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(children: [
-                          SizedBox(width: 34, child: Text('${i + 1}', style: const TextStyle(color: Palette.quiet))),
+                          SizedBox(width: 34, child: Text('${i + 1}', style: TextStyle(color: Palette.quiet))),
                           Expanded(child: Text(cart.lines[i].name, style: const TextStyle(fontSize: 15.5))),
                           Text('${cart.lines[i].qty} ${cart.lines[i].unit}${cart.lines[i].pctOff > 0 ? ' · ${cart.lines[i].pctOff}% off' : ''}',
-                              style: const TextStyle(color: Palette.quiet)),
+                              style: TextStyle(color: Palette.quiet)),
                           const SizedBox(width: 16),
                           SizedBox(
                             width: 100,

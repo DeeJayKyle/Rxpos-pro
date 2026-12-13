@@ -180,7 +180,7 @@ class _MapView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (map.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(20),
           child: Text('No shelves yet. Put medicines on shelves (A1, A2, B1…) and the map draws itself.',
@@ -200,7 +200,7 @@ class _MapView extends StatelessWidget {
     return ListView(children: [
       const Text('Shelf map', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       const SizedBox(height: 4),
-      const Text('Press a shelf to see what is on it', style: quietCell),
+      Text('Press a shelf to see what is on it', style: quietCell),
       const SizedBox(height: 10),
       if (map.rows.isNotEmpty)
         SingleChildScrollView(
@@ -208,14 +208,14 @@ class _MapView extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (final row in map.rows)
               Row(children: [
-                SizedBox(width: 30, child: Text(row, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Palette.quiet))),
+                SizedBox(width: 30, child: Text(row, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Palette.quiet))),
                 for (var col = 1; col <= map.columns; col++) cell(map.cells['$row$col'], '$row$col'),
               ]),
           ]),
         ),
       if (map.named.isNotEmpty) ...[
         const SizedBox(height: 12),
-        const Text('Other places', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+        Text('Other places', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
         const SizedBox(height: 4),
         Wrap(children: [for (final c in map.named) cell(c, c.spot.code)]),
       ],
@@ -262,8 +262,8 @@ class _Cell extends StatelessWidget {
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Text(label,
                 maxLines: 1,
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: picked ? Colors.white : (empty ? Palette.faint : Palette.ink))),
-            if (!empty) Text('$count', style: TextStyle(fontSize: 13, color: picked ? Colors.white : Palette.quiet)),
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: picked ? Palette.onAccent : (empty ? Palette.faint : Palette.ink))),
+            if (!empty) Text('$count', style: TextStyle(fontSize: 13, color: picked ? Palette.onAccent : Palette.quiet)),
           ]),
         ),
       ),

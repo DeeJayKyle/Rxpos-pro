@@ -134,7 +134,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
             ]),
             Field('Note', note),
             if (kind != 'transfer' || from == cashAccount || to == cashAccount)
-              const Text('Cash comes from or goes into the drawer of the open shift, so the cash-up expects it.',
+              Text('Cash comes from or goes into the drawer of the open shift, so the cash-up expects it.',
                   style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
           ]),
         ),
@@ -187,7 +187,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               DayField(label: 'Due', value: due, optional: true, first: ref.read(clockProvider)(), onChanged: (v) => set(() => due = v)),
               Field('What it is for', purpose),
               Text(a > 0 ? 'To repay in all: UGX ${shillings(loanTotal(a, bp))}' : 'Interest is flat, on the whole loan.',
-                  style: const TextStyle(fontSize: 14, color: Palette.quiet)),
+                  style: TextStyle(fontSize: 14, color: Palette.quiet)),
             ]),
           );
         },
@@ -222,7 +222,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
             }
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('UGX ${shillings(loan.balance)} left of ${shillings(loan.total)}', style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+            Text('UGX ${shillings(loan.balance)} left of ${shillings(loan.total)}', style: TextStyle(fontSize: 15, color: Palette.quiet)),
             const SizedBox(height: 12),
             Field('Amount, UGX', amount, digits: true, autofocus: true),
             pickField('Paid from', account, [for (final x in accounts) (x.id, x.name)], (v) => set(() => account = v)),
@@ -348,7 +348,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
             return [
               cellText([l.lender, if (l.purpose.isNotEmpty) l.purpose].join(' · '), style: strongCell),
               cellText(l.day),
-              Row(children: [cellText(l.dueDay ?? '—'), if (late) ...[const SizedBox(width: 6), const Tag('late', colour: Palette.bad)]]),
+              Row(children: [cellText(l.dueDay ?? '—'), if (late) ...[const SizedBox(width: 6), Tag('late', colour: Palette.bad)]]),
               cellText(l.accountName),
               cellText(shillings(l.total), right: true),
               cellText(shillings(l.repaid), right: true),

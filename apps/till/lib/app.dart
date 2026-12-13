@@ -1,16 +1,58 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'state/look.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 
-class RxPosApp extends StatelessWidget {
+class RxPosApp extends ConsumerStatefulWidget {
   const RxPosApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'RxPos Pro',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
-        home: const Shell(),
-      );
+  ConsumerState<RxPosApp> createState() => _RxPosAppState();
+}
+
+class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() =>
+      ref.read(platformDarkProvider.notifier).set(WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark);
+
+  /// Every page reads its colours when it builds, so a new look asks every widget to build again; nothing typed is lost.
+  void _repaintAll() {
+    void visit(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(visit);
+    }
+
+    if (mounted) (context as Element).visitChildren(visit);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final look = ref.watch(lookProvider);
+    final now = Palette.now;
+    if (look.id != now.id || look.dark != now.dark) {
+      Palette.use(look);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _repaintAll());
+    }
+    return MaterialApp(
+      title: 'RxPos Pro',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(look),
+      themeAnimationDuration: Motion.normal,
+      home: const Shell(),
+    );
+  }
 }

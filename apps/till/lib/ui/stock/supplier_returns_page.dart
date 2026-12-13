@@ -175,12 +175,12 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
                 dense: true,
                 title: Text(b.name),
                 subtitle: Text('Batch ${b.batchNo.isEmpty ? '(no number)' : b.batchNo} · expires ${expiryLabel(b.expiry)} · ${b.qty} ${b.unit} in stock'),
-                trailing: b.expiredOn(today) ? const Tag('Expired', colour: Palette.bad) : null,
+                trailing: b.expiredOn(today) ? Tag('Expired', colour: Palette.bad) : null,
                 onTap: () => addBatch(b, set),
               ),
             const SizedBox(height: 10),
             if (lines.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Text('Add the medicines going back. Each line takes stock out of one batch.', style: quietCell),
               ),

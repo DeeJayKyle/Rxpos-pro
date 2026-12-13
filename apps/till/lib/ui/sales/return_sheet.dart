@@ -98,7 +98,7 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
     final ready = !f.isEmpty && _reason != null && (_reason != 'Other' || _note.text.trim().isNotEmpty) &&
         (!needsManager || (_approver != null && _pin.text.length >= 4));
     final when = DateFormat('d MMM yyyy, HH:mm');
-    const head = TextStyle(fontSize: 14.5, color: Palette.quiet);
+    final head = TextStyle(fontSize: 14.5, color: Palette.quiet);
     final buttonText = f.isEmpty
         ? 'Choose what comes back'
         : f.moneyBack > 0
@@ -112,7 +112,7 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
         Text('Return from ${sale.number}', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600)),
         const Spacer(),
         Text('${when.format(sale.at)} · ${sale.customerName ?? 'Walk-in'} · sold by ${sale.userName}',
-            style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+            style: TextStyle(fontSize: 15, color: Palette.quiet)),
       ]),
       content: SizedBox(
         width: 1080,
@@ -124,24 +124,24 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
                     'Returned before: ${sale.earlier.map((e) => '${e.number} (UGX ${shillings(e.amount)})').join(', ')}',
-                    style: const TextStyle(fontSize: 15, color: Palette.quiet),
+                    style: TextStyle(fontSize: 15, color: Palette.quiet),
                   ),
                 ),
               Row(children: [
-                const Expanded(child: Text('Medicine', style: head)),
-                const SizedBox(width: 70, child: Text('Sold', textAlign: TextAlign.right, style: head)),
-                const SizedBox(width: 110, child: Text('Back already', textAlign: TextAlign.right, style: head)),
+                Expanded(child: Text('Medicine', style: head)),
+                SizedBox(width: 70, child: Text('Sold', textAlign: TextAlign.right, style: head)),
+                SizedBox(width: 110, child: Text('Back already', textAlign: TextAlign.right, style: head)),
                 const SizedBox(width: 24),
                 SizedBox(
                   width: 150,
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    const Text('Return', style: head),
+                    Text('Return', style: head),
                     const SizedBox(width: 6),
                     if (sale.anythingLeft)
-                      InkWell(onTap: () => _all(sale), child: const Text('all', style: TextStyle(fontSize: 14.5, color: Palette.accent))),
+                      InkWell(onTap: () => _all(sale), child: Text('all', style: TextStyle(fontSize: 14.5, color: Palette.accent))),
                   ]),
                 ),
-                const SizedBox(width: 110, child: Text('UGX', textAlign: TextAlign.right, style: head)),
+                SizedBox(width: 110, child: Text('UGX', textAlign: TextAlign.right, style: head)),
               ]),
               const Divider(height: 14),
               ConstrainedBox(
@@ -185,7 +185,7 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: Text(_error!, style: const TextStyle(color: Palette.bad, fontSize: 15)),
+            child: Text(_error!, style: TextStyle(color: Palette.bad, fontSize: 15)),
           ),
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Keep the sale')),
         FilledButton(onPressed: ready && !_busy ? () => _save(sale) : null, child: Text(buttonText)),
@@ -207,13 +207,13 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
         SizedBox(width: 70, child: Text('${l.sold} ${l.unit}', textAlign: TextAlign.right, style: const TextStyle(fontSize: 15))),
         SizedBox(
           width: 110,
-          child: Text(l.returned == 0 ? '' : '${l.returned} back', textAlign: TextAlign.right, style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+          child: Text(l.returned == 0 ? '' : '${l.returned} back', textAlign: TextAlign.right, style: TextStyle(fontSize: 15, color: Palette.quiet)),
         ),
         const SizedBox(width: 24),
         SizedBox(
           width: 150,
           child: done
-              ? const Center(child: Text('All back', style: TextStyle(fontSize: 15, color: Palette.quiet)))
+              ? Center(child: Text('All back', style: TextStyle(fontSize: 15, color: Palette.quiet)))
               : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   IconButton(onPressed: q > 0 ? () => _set(l, q - 1) : null, icon: const Icon(Icons.remove)),
                   SizedBox(
@@ -271,7 +271,7 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
         row('Money back', 'UGX ${shillings(f.moneyBack)}', big: true),
         if (how().isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(how(), style: const TextStyle(fontSize: 14.5, color: Palette.quiet, height: 1.35)),
+          Text(how(), style: TextStyle(fontSize: 14.5, color: Palette.quiet, height: 1.35)),
         ],
         if (needsManager) ...[
           const Divider(height: 26),
@@ -279,7 +279,7 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
           const SizedBox(height: 8),
           if (approvers.isEmpty)
-            const Text('Ask a manager to do this refund.', style: TextStyle(fontSize: 15, color: Palette.bad))
+            Text('Ask a manager to do this refund.', style: TextStyle(fontSize: 15, color: Palette.bad))
           else ...[
             DropdownButtonFormField<String>(
               initialValue: _approver,

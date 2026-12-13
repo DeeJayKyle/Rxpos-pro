@@ -23,7 +23,7 @@ Widget _place(Col c, Widget child) {
 
 const cellStyle = TextStyle(fontSize: 15.5);
 const strongCell = TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600);
-const quietCell = TextStyle(fontSize: 14.5, color: Palette.quiet);
+TextStyle get quietCell => TextStyle(fontSize: 14.5, color: Palette.quiet);
 
 /// Plain text for a cell, cut with an ellipsis when it does not fit.
 Widget cellText(String text, {TextStyle style = cellStyle, bool right = false}) =>
@@ -55,15 +55,15 @@ class RowList<T> extends StatelessWidget {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
           child: Row(children: [
             for (final c in cols)
-              _place(c, Text(c.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, color: Palette.quiet))),
+              _place(c, Text(c.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: Palette.quiet))),
           ]),
         ),
         Expanded(
           child: rows.isEmpty
-              ? Center(child: Text(empty, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: Palette.quiet)))
+              ? Center(child: Text(empty, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: Palette.quiet)))
               : ListView.builder(
                   itemCount: rows.length,
                   itemExtent: rowHeight,
@@ -77,7 +77,7 @@ class RowList<T> extends StatelessWidget {
                         onTap: onTap == null ? null : () => onTap!(r),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+                          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
                           child: Row(children: [for (var j = 0; j < cols.length; j++) _place(cols[j], j < cs.length ? cs[j] : const SizedBox())]),
                         ),
                       ),
@@ -126,13 +126,13 @@ class Figure extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
         decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(12)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, color: Palette.quiet)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
           const SizedBox(height: 4),
           Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: tone ?? Palette.ink)),
           if (note != null) ...[
             const SizedBox(height: 2),
-            Text(note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: Palette.quiet)),
+            Text(note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
           ],
         ]),
       );
@@ -221,9 +221,10 @@ class PeriodPicker extends StatelessWidget {
 
 /// A small coloured label, for states such as Low or Expired.
 class Tag extends StatelessWidget {
-  const Tag(this.text, {super.key, this.colour = Palette.quiet});
+  const Tag(this.text, {super.key, Color? colour}) : _colour = colour;
   final String text;
-  final Color colour;
+  final Color? _colour;
+  Color get colour => _colour ?? Palette.quiet;
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -269,7 +270,7 @@ class _SaveDialogState extends State<SaveDialog> {
               widget.body,
               if (_problem != null) ...[
                 const SizedBox(height: 12),
-                Text(_problem!, style: const TextStyle(fontSize: 15, color: Palette.bad)),
+                Text(_problem!, style: TextStyle(fontSize: 15, color: Palette.bad)),
               ],
             ]),
           ),

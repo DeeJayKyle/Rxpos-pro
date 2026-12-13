@@ -15,7 +15,7 @@ class KeyCap extends StatelessWidget {
           border: Border.all(color: Palette.line),
           borderRadius: BorderRadius.circular(5),
         ),
-        child: Text(label, style: const TextStyle(fontSize: 12.5, color: Palette.ink, height: 1.1)),
+        child: Text(label, style: TextStyle(fontSize: 12.5, color: Palette.ink, height: 1.1)),
       );
 }
 

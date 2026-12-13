@@ -66,14 +66,14 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
             return null;
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('These words fill in for each customer: {name} {pharmacy} {medicine} {date} {amount} {phone}',
+            Text('These words fill in for each customer: {name} {pharmacy} {medicine} {date} {amount} {phone}',
                 style: TextStyle(fontSize: 14, color: Palette.quiet)),
             const SizedBox(height: 12),
             Field('Refill reminder', refill, lines: 3),
-            Text('${refill.text.length} letters, ${smsParts(refill.text)} SMS', style: const TextStyle(fontSize: 13, color: Palette.quiet)),
+            Text('${refill.text.length} letters, ${smsParts(refill.text)} SMS', style: TextStyle(fontSize: 13, color: Palette.quiet)),
             const SizedBox(height: 12),
             Field('Balance reminder', debt, lines: 3),
-            Text('${debt.text.length} letters, ${smsParts(debt.text)} SMS', style: const TextStyle(fontSize: 13, color: Palette.quiet)),
+            Text('${debt.text.length} letters, ${smsParts(debt.text)} SMS', style: TextStyle(fontSize: 13, color: Palette.quiet)),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
@@ -139,7 +139,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
             _refills
                 ? 'Refills from 30 days overdue to 7 days ahead. Set "Repeat every" on a chronic medicine, or refills on a prescription, to see them here.'
                 : 'Customers with a balance, largest first. SMS sending comes with the shared cloud connection; WhatsApp works now.',
-            style: const TextStyle(fontSize: 14, color: Palette.quiet),
+            style: TextStyle(fontSize: 14, color: Palette.quiet),
           ),
         ),
         Expanded(
@@ -161,7 +161,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
                         if (r.daysLate > 0)
                           Tag('${r.daysLate} d late', colour: Palette.bad)
                         else if (r.daysLate == 0)
-                          const Tag('Today', colour: Palette.amber)
+                          Tag('Today', colour: Palette.amber)
                         else
                           Tag('in ${-r.daysLate} d'),
                       ]),

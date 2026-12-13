@@ -218,7 +218,7 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
                   ),
               ]),
               if (dirty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Text('Save changes before opening the drawer.', style: TextStyle(fontSize: 14, color: Palette.quiet)),
                 ),

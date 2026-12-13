@@ -149,7 +149,7 @@ class _DeliveryDialogState extends ConsumerState<DeliveryDialog> {
                   Text(
                     'Received ${date.format(d.at)}${d.invoiceNo.isEmpty ? '' : ' · invoice ${d.invoiceNo} of ${d.invoiceDate}'}'
                     '${d.total != d.receivedTotal ? ' · UGX ${shillings(d.receivedTotal)} when received' : ''}',
-                    style: const TextStyle(fontSize: 14, color: Palette.quiet),
+                    style: TextStyle(fontSize: 14, color: Palette.quiet),
                   ),
                 ]),
               ),
@@ -171,12 +171,12 @@ class _DeliveryDialogState extends ConsumerState<DeliveryDialog> {
                   child: Text(
                     '${c.number} · ${DateFormat('d MMM, HH:mm').format(c.at)} · ${c.user} · '
                     '${c.totalChange == 0 ? 'total unchanged' : 'total ${c.totalChange > 0 ? 'up' : 'down'} UGX ${shillings(c.totalChange.abs())}'} · ${c.reason}',
-                    style: const TextStyle(fontSize: 13.5, color: Palette.quiet),
+                    style: TextStyle(fontSize: 13.5, color: Palette.quiet),
                   ),
                 ),
             ],
             if (_problem != null)
-              Padding(padding: const EdgeInsets.only(top: 10), child: Text(_problem!, style: const TextStyle(fontSize: 14, color: Palette.bad))),
+              Padding(padding: const EdgeInsets.only(top: 10), child: Text(_problem!, style: TextStyle(fontSize: 14, color: Palette.bad))),
             const SizedBox(height: 14),
             Row(children: [
               if (edits != null) ...[
@@ -212,7 +212,7 @@ class _DeliveryDialogState extends ConsumerState<DeliveryDialog> {
         rowHeight: 44,
         cells: (l) => [
           Row(children: [
-            Flexible(child: cellText(l.name, style: l.removed ? const TextStyle(fontSize: 14.5, color: Palette.faint, decoration: TextDecoration.lineThrough) : cellStyle)),
+            Flexible(child: cellText(l.name, style: l.removed ? TextStyle(fontSize: 14.5, color: Palette.faint, decoration: TextDecoration.lineThrough) : cellStyle)),
             if (l.corrected) ...[const SizedBox(width: 6), Tag(l.removed ? 'Taken off' : 'Corrected', colour: Palette.amber)],
           ]),
           cellText(l.batchNo.isEmpty ? '-' : l.batchNo, style: quietCell),
@@ -284,7 +284,7 @@ class _DeliveryDialogState extends ConsumerState<DeliveryDialog> {
       Text(
         'Only the difference moves stock. Units already sold are never taken back, so a line can only come down by what its batch '
         'still holds. Today is ${dayOf(ref.read(clockProvider)())}.',
-        style: const TextStyle(fontSize: 13, color: Palette.quiet),
+        style: TextStyle(fontSize: 13, color: Palette.quiet),
       ),
     ]);
   }
@@ -314,7 +314,7 @@ class _SupplierPricesViewState extends ConsumerState<SupplierPricesView> {
       Row(children: [
         SearchBox(controller: _search, hint: 'Medicine', onChanged: (_) => setState(() {})),
         const SizedBox(width: 16),
-        const Expanded(
+        Expanded(
           child: Text('The last price each supplier charged a unit, cheapest first. A gap of 10% or more is marked.',
               style: TextStyle(fontSize: 14, color: Palette.quiet)),
         ),

@@ -197,10 +197,10 @@ class TillPageState extends ConsumerState<TillPage> {
               for (final f in s.findings.where((f) => f.level == SafetyLevel.major))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(f.text, style: const TextStyle(fontSize: 16, color: Palette.bad)),
+                  child: Text(f.text, style: TextStyle(fontSize: 16, color: Palette.bad)),
                 ),
               const SizedBox(height: 6),
-              const Text('To go ahead, say why. It is kept with the sale.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+              Text('To go ahead, say why. It is kept with the sale.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
               const SizedBox(height: 8),
               TextField(
                 controller: reason,
@@ -308,7 +308,7 @@ class TillPageState extends ConsumerState<TillPage> {
             if (others.isEmpty)
               const Text('Nothing else on the shelf has the same active ingredient.', style: TextStyle(fontSize: 16))
             else ...[
-              const Text('In stock with the same active ingredient', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+              Text('In stock with the same active ingredient', style: TextStyle(fontSize: 15, color: Palette.quiet)),
               const SizedBox(height: 6),
               for (final o in others)
                 ListTile(
@@ -432,7 +432,7 @@ class TillPageState extends ConsumerState<TillPage> {
         content: SizedBox(
           width: 520,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('For this sale only: the kit stays as it is.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+            Text('For this sale only: the kit stays as it is.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
             const SizedBox(height: 10),
             if (choices.isEmpty) const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
@@ -851,7 +851,7 @@ class TillPageState extends ConsumerState<TillPage> {
               child: Container(
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: Palette.rail, borderRadius: BorderRadius.circular(14)),
-                child: const Text('The till waits while you take payment\nEsc goes back to the sale',
+                child: Text('The till waits while you take payment\nEsc goes back to the sale',
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 17, color: Palette.quiet, height: 1.6)),
               ),
             ),
@@ -969,7 +969,7 @@ class FKeyBar extends StatelessWidget {
                   child: Row(children: [
                     KeyCap(k),
                     const SizedBox(width: 10),
-                    Text(label, style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+                    Text(label, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
                   ]),
                 ),
               ),
@@ -991,7 +991,7 @@ class TrainingBanner extends StatelessWidget {
         color: Palette.amberSoft,
         padding: const EdgeInsets.fromLTRB(28, 8, 18, 8),
         child: Row(children: [
-          const Icon(Icons.school_outlined, color: Palette.amber),
+          Icon(Icons.school_outlined, color: Palette.amber),
           const SizedBox(width: 12),
           const Expanded(
             child: Text('Training mode · practice only: nothing is saved (no sale, stock, money or sync)',
@@ -1034,9 +1034,9 @@ class TillOptions extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         child: Row(children: [
-          Badge(isLabelVisible: practising, smallSize: 9, backgroundColor: Palette.amber, child: const Icon(Icons.tune, color: Palette.quiet)),
+          Badge(isLabelVisible: practising, smallSize: 9, backgroundColor: Palette.amber, child: Icon(Icons.tune, color: Palette.quiet)),
           const SizedBox(width: 10),
-          const Text('Options', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
+          Text('Options', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
         ]),
       ),
     );
@@ -1055,7 +1055,7 @@ Future<void> showPracticeReceipts(BuildContext context, WidgetRef ref) async {
         child: list.isEmpty
             ? const Text('No practice sales yet. Start training from Options to practise without saving anything.')
             : ListView(shrinkWrap: true, children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 8),
                   child: Text('The last 20 stay on this till. None of them is a sale.', style: TextStyle(color: Palette.quiet)),
                 ),

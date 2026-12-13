@@ -166,7 +166,7 @@ class _DirectionsDialogState extends State<_DirectionsDialog> {
                     Expanded(child: TextField(controller: patient, decoration: _box('Patient'), onChanged: (_) => setState(() {}))),
                   ]),
                   const SizedBox(height: 14),
-                  const Text('Warnings', style: TextStyle(fontSize: 13, color: Palette.quiet, fontWeight: FontWeight.w600)),
+                  Text('Warnings', style: TextStyle(fontSize: 13, color: Palette.quiet, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final (key, text) in directionWarnings)
@@ -182,10 +182,10 @@ class _DirectionsDialogState extends State<_DirectionsDialog> {
                   TextField(controller: note, decoration: _box('Note', hint: 'Anything else for the label'), onChanged: (_) => setState(() {})),
                   if (error != null) ...[
                     const SizedBox(height: 10),
-                    Text(error!, style: const TextStyle(color: Palette.bad, fontSize: 14)),
+                    Text(error!, style: TextStyle(color: Palette.bad, fontSize: 14)),
                   ] else if (printed != null) ...[
                     const SizedBox(height: 10),
-                    Text(printed!, style: const TextStyle(color: Palette.good, fontSize: 14)),
+                    Text(printed!, style: TextStyle(color: Palette.good, fontSize: 14)),
                   ],
                 ]),
               ),
@@ -195,7 +195,7 @@ class _DirectionsDialogState extends State<_DirectionsDialog> {
               flex: 2,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const SizedBox(height: 6),
-                const Text('Label', style: TextStyle(fontSize: 13, color: Palette.quiet, fontWeight: FontWeight.w600)),
+                Text('Label', style: TextStyle(fontSize: 13, color: Palette.quiet, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 AnimatedSize(
                   duration: Motion.fast,
@@ -224,7 +224,7 @@ class _DirectionsDialogState extends State<_DirectionsDialog> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text('The directions also print on the receipt, under this medicine.',
+                Text('The directions also print on the receipt, under this medicine.',
                     style: TextStyle(fontSize: 12, color: Palette.faint)),
               ]),
             ),

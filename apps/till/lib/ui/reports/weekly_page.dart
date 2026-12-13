@@ -173,14 +173,14 @@ class _Rows extends StatelessWidget {
   final Color? tone;
   @override
   Widget build(BuildContext context) => rows.isEmpty
-      ? Text(empty, style: const TextStyle(color: Palette.quiet))
+      ? Text(empty, style: TextStyle(color: Palette.quiet))
       : Column(children: [
           for (final (name, note, value) in rows)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(children: [
                 Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5))),
-                if (note.isNotEmpty) Text(note, style: const TextStyle(fontSize: 13, color: Palette.quiet)),
+                if (note.isNotEmpty) Text(note, style: TextStyle(fontSize: 13, color: Palette.quiet)),
                 const SizedBox(width: 12),
                 SizedBox(
                   width: 110,
@@ -227,14 +227,14 @@ class _PairBars extends StatelessWidget {
                     bar(now[i], Palette.accent, '${weekdayNames[i]}: ${shillings(now[i])}'),
                   ]),
                   const SizedBox(height: 4),
-                  Text(weekdayNames[i].substring(0, 3), style: const TextStyle(fontSize: 12, color: Palette.quiet)),
+                  Text(weekdayNames[i].substring(0, 3), style: TextStyle(fontSize: 12, color: Palette.quiet)),
                 ]),
               ),
             ),
         ]),
       ),
       const SizedBox(height: 6),
-      const Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+      Row(mainAxisAlignment: MainAxisAlignment.end, children: [
         _Key(Palette.accent, 'This week'),
         SizedBox(width: 14),
         _Key(Palette.line, 'Week before'),
@@ -251,6 +251,6 @@ class _Key extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 10, height: 10, decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(2))),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 12.5, color: Palette.quiet)),
+        Text(label, style: TextStyle(fontSize: 12.5, color: Palette.quiet)),
       ]);
 }

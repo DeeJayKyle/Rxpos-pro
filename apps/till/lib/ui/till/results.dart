@@ -50,21 +50,21 @@ class SearchArea extends ConsumerWidget {
         autofocus: true,
         style: const TextStyle(fontSize: 19),
         decoration: InputDecoration(
-          prefixIcon: const Padding(
+          prefixIcon: Padding(
             padding: EdgeInsets.only(left: 14, right: 8),
             child: Icon(Icons.search, size: 26, color: Palette.quiet),
           ),
-          suffix: const Text('Scan or type', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+          suffix: Text('Scan or type', style: TextStyle(fontSize: 15, color: Palette.quiet)),
           hintText: 'Medicine name, generic name or barcode',
-          hintStyle: const TextStyle(fontSize: 17, color: Palette.faint),
+          hintStyle: TextStyle(fontSize: 17, color: Palette.faint),
           contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Palette.line, width: 1.5),
+            borderSide: BorderSide(color: Palette.line, width: 1.5),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Palette.accent, width: 2.2),
+            borderSide: BorderSide(color: Palette.accent, width: 2.2),
           ),
         ),
       ),
@@ -86,21 +86,21 @@ class SearchArea extends ConsumerWidget {
               ),
       ),
       const Divider(),
-      const Padding(
+      Padding(
         padding: EdgeInsets.symmetric(vertical: 10),
         child: Text('Up and Down choose · Enter adds 1 · then type 5 and Enter to make it 5 · + and − change it',
             style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
       ),
       if (favourites.isNotEmpty) ...[
         const SizedBox(height: 6),
-        const Text('Favourites', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+        Text('Favourites', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
         const SizedBox(height: 8),
         Wrap(spacing: 10, runSpacing: 8, children: [
           for (final f in favourites)
             ActionChip(
               label: Text(f.name, style: const TextStyle(fontSize: 15.5)),
               backgroundColor: Palette.page,
-              side: const BorderSide(color: Palette.line),
+              side: BorderSide(color: Palette.line),
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               onPressed: () => state.addProduct(f),
@@ -145,7 +145,7 @@ const _stockW = 80.0, _expiryW = 130.0, _priceW = 100.0;
 class _ResultsHeader extends StatelessWidget {
   const _ResultsHeader();
   @override
-  Widget build(BuildContext context) => const Padding(
+  Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
         child: Row(children: [
           Expanded(child: Text('Medicine', style: TextStyle(fontSize: 15, color: Palette.quiet))),
@@ -169,7 +169,7 @@ class _ResultRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final out = hit.stock <= 0;
     return Container(
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
       child: Material(
         color: highlighted ? Palette.accentWash : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
@@ -186,7 +186,7 @@ class _ResultRow extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(color: Palette.accentSoft, borderRadius: BorderRadius.circular(6)),
-                        child: const Text('KIT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Palette.accent)),
+                        child: Text('KIT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Palette.accent)),
                       ),
                       const SizedBox(width: 8),
                     ],
@@ -198,7 +198,7 @@ class _ResultRow extends StatelessWidget {
                     ),
                   ]),
                   const SizedBox(height: 3),
-                  Text(hit.detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+                  Text(hit.detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: Palette.quiet)),
                 ]),
               ),
               SizedBox(
@@ -212,7 +212,7 @@ class _ResultRow extends StatelessWidget {
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(out ? '—' : expiryLabel(hit.nextExpiry),
                       style: TextStyle(fontSize: 17, color: soon ? Palette.warn : Palette.ink)),
-                  if (soon && !out) const Text('Expires soon', style: TextStyle(fontSize: 14, color: Palette.warn)),
+                  if (soon && !out) Text('Expires soon', style: TextStyle(fontSize: 14, color: Palette.warn)),
                 ]),
               ),
               SizedBox(
@@ -243,7 +243,7 @@ class _EmptyResults extends StatelessWidget {
     final canNote = t.length > 2 && !RegExp(r'^\d+$').hasMatch(t);
     return Center(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(message, style: const TextStyle(fontSize: 16, color: Palette.quiet)),
+        Text(message, style: TextStyle(fontSize: 16, color: Palette.quiet)),
         if (canNote) ...[
           const SizedBox(height: 8),
           TextButton(onPressed: onAsked, child: const Text('Customer asked for it? Note it')),

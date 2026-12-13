@@ -61,7 +61,7 @@ class _NamesState extends ConsumerState<_Names> {
             ? 'Every name already follows the house style.'
             : '${fixes.length} ${fixes.length == 1 ? 'name differs' : 'names differ'} from the house style, such as "Amoxicillin 500 mg". '
                 'The old name stays as another name, so search still finds it.',
-        style: const TextStyle(fontSize: 14, color: Palette.quiet),
+        style: TextStyle(fontSize: 14, color: Palette.quiet),
       ),
       const SizedBox(height: 10),
       Expanded(
@@ -132,13 +132,13 @@ class _DuplicatesState extends ConsumerState<_Duplicates> {
   Widget build(BuildContext context) {
     final groups = mergeGroups(widget.check.items());
     if (groups.isEmpty) {
-      return const Center(child: Text('No medicine is on the list twice.', style: TextStyle(fontSize: 16, color: Palette.quiet)));
+      return Center(child: Text('No medicine is on the list twice.', style: TextStyle(fontSize: 16, color: Palette.quiet)));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(
         '${groups.length} ${groups.length == 1 ? 'group looks' : 'groups look'} like one medicine under different names: the same words, '
         'strength and form. Merging moves all the stock to the one you keep, and the other names stay so search still finds them.',
-        style: const TextStyle(fontSize: 14, color: Palette.quiet),
+        style: TextStyle(fontSize: 14, color: Palette.quiet),
       ),
       const SizedBox(height: 10),
       Expanded(
@@ -158,14 +158,14 @@ class _DuplicatesState extends ConsumerState<_Duplicates> {
                       SizedBox(
                         width: 90,
                         child: p.id == keep
-                            ? const Tag('Keep', colour: Palette.good)
+                            ? Tag('Keep', colour: Palette.good)
                             : Checkbox(
                                 value: _ticked.contains(p.id),
                                 onChanged: (v) => setState(() => v == true ? _ticked.add(p.id) : _ticked.remove(p.id)),
                               ),
                       ),
                       Expanded(child: Text(p.name, style: const TextStyle(fontSize: 15))),
-                      SizedBox(width: 140, child: Text(p.form, style: const TextStyle(fontSize: 14, color: Palette.quiet))),
+                      SizedBox(width: 140, child: Text(p.form, style: TextStyle(fontSize: 14, color: Palette.quiet))),
                       SizedBox(width: 90, child: Text('${p.stock} in stock', textAlign: TextAlign.right, style: const TextStyle(fontSize: 14))),
                       const SizedBox(width: 12),
                       SizedBox(

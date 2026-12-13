@@ -72,7 +72,7 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
           ),
           const SizedBox(height: 12),
           Field('Note', note, hint: 'What happened'),
-          const Text('The adjustment is kept for good, with your name, in the stock card and the audit log.',
+          Text('The adjustment is kept for good, with your name, in the stock card and the audit log.',
               style: TextStyle(fontSize: 14, color: Palette.quiet)),
         ]),
       ),

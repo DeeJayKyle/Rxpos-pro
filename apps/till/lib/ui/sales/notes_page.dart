@@ -164,7 +164,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
               child: Text(p.shownTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 14.5, fontWeight: selected ? FontWeight.w600 : null, color: Palette.ink)),
             ),
-            if (all > 0) Text('$done/$all', style: const TextStyle(fontSize: 12, color: Palette.quiet)),
+            if (all > 0) Text('$done/$all', style: TextStyle(fontSize: 12, color: Palette.quiet)),
           ]),
         ),
       );
@@ -196,13 +196,13 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                   for (final p in found) pageRow(p, 0, flat: true),
                 ] else ...[
                   if (starred.isNotEmpty) ...[
-                    const Padding(padding: EdgeInsets.fromLTRB(4, 0, 0, 4), child: Text('Starred', style: quietCell)),
+                    Padding(padding: EdgeInsets.fromLTRB(4, 0, 0, 4), child: Text('Starred', style: quietCell)),
                     for (final (p, _) in tree)
                       if (starred.contains(p.id)) pageRow(p, 0, flat: true),
                     const Divider(height: 16),
                   ],
                   if (tree.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(4),
                       child: Text('No pages yet. Start one from a template, such as the opening checklist.', style: quietCell),
                     ),
@@ -215,7 +215,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
         const VerticalDivider(width: 28),
         Expanded(
           child: open == null
-              ? const Center(child: Text('Pick a page, or start a new one', style: quietCell))
+              ? Center(child: Text('Pick a page, or start a new one', style: quietCell))
               : _NoteEditor(
                   key: ValueKey(open.id),
                   page: open,
@@ -574,7 +574,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
                 ]),
               ),
             const PopupMenuDivider(),
-            const PopupMenuItem(value: 'delete', child: Text('Delete this page', style: TextStyle(color: Palette.bad))),
+            PopupMenuItem(value: 'delete', child: Text('Delete this page', style: TextStyle(color: Palette.bad))),
           ],
         ),
       ]),
@@ -596,7 +596,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
             Text('$done/$all done', style: quietCell),
           ]),
         ),
-      const Padding(
+      Padding(
         padding: EdgeInsets.fromLTRB(8, 0, 8, 6),
         child: Text('Type / for a block, or start a line with # , [] , - , 1. or > . Saved as you type.',
             style: TextStyle(fontSize: 12.5, color: Palette.faint)),
@@ -623,13 +623,13 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
     final grip = Row(mainAxisSize: MainAxisSize.min, children: [
       ReorderableDragStartListener(
         index: i,
-        child: const MouseRegion(cursor: SystemMouseCursors.grab, child: Icon(Icons.drag_indicator, size: 18, color: Palette.faint)),
+        child: MouseRegion(cursor: SystemMouseCursors.grab, child: Icon(Icons.drag_indicator, size: 18, color: Palette.faint)),
       ),
       PopupMenuButton<String>(
         tooltip: 'Block',
         padding: EdgeInsets.zero,
         iconSize: 18,
-        icon: const Icon(Icons.more_horiz, size: 18, color: Palette.faint),
+        icon: Icon(Icons.more_horiz, size: 18, color: Palette.faint),
         onSelected: (v) => _blockAction(b.id, v),
         itemBuilder: (c) => [
           for (final t in blockTypes)
@@ -649,7 +649,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
       'h1' => const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
       'h2' => const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
       'h3' => const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-      'quote' => const TextStyle(fontSize: 15.5, fontStyle: FontStyle.italic, color: Palette.quiet),
+      'quote' => TextStyle(fontSize: 15.5, fontStyle: FontStyle.italic, color: Palette.quiet),
       _ => TextStyle(
           fontSize: 15.5,
           color: b.type == 'todo' && b.checked ? Palette.faint : Palette.ink,
@@ -671,7 +671,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
           'toggle' => 'Toggle: the first line shows when folded',
           _ => i == 0 ? 'Type / for a block' : null,
         },
-        hintStyle: const TextStyle(color: Palette.faint),
+        hintStyle: TextStyle(color: Palette.faint),
       ),
     );
     final lead = switch (b.type) {
@@ -693,7 +693,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
           },
           icon: AnimatedRotation(turns: b.open ? 0.25 : 0, duration: Motion.fast, child: const Icon(Icons.play_arrow, size: 16)),
         ),
-      'callout' => const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.lightbulb_outline, size: 20, color: Palette.amber)),
+      'callout' => Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.lightbulb_outline, size: 20, color: Palette.amber)),
       _ => null,
     };
     if (lead != null) field = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [lead, const SizedBox(width: 4), Expanded(child: field)]);
@@ -706,7 +706,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
     } else if (b.type == 'quote') {
       field = Container(
         padding: const EdgeInsets.only(left: 12),
-        decoration: const BoxDecoration(border: Border(left: BorderSide(color: Palette.line, width: 3))),
+        decoration: BoxDecoration(border: Border(left: BorderSide(color: Palette.line, width: 3))),
         child: field,
       );
     }

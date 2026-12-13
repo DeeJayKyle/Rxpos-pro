@@ -214,12 +214,12 @@ class _Detail extends ConsumerWidget {
       const SizedBox(height: 6),
       Expanded(
         child: lines.isEmpty
-            ? const Text('Nothing on credit yet. Pick the customer on the till (F3) and pay by Credit.', style: quietCell)
+            ? Text('Nothing on credit yet. Pick the customer on the till (F3) and pay by Credit.', style: quietCell)
             : ListView(children: [
                 for (final l in lines)
                   Container(
                     padding: const EdgeInsets.symmetric(vertical: 6),
-                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
                     child: Row(children: [
                       SizedBox(width: 80, child: cellText(date.format(l.at), style: quietCell)),
                       Expanded(child: cellText('${l.what} ${l.document}')),

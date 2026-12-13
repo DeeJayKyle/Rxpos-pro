@@ -74,7 +74,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
     final today = dayOf(ref.watch(clockProvider)());
     final open = quotes.where((q) => q.status == 'open' && !q.expiredOn(today)).toList();
     final date = DateFormat('d MMM, HH:mm');
-    const head = TextStyle(fontSize: 15, color: Palette.quiet);
+    final head = TextStyle(fontSize: 15, color: Palette.quiet);
     String until(String d) => DateFormat('d MMM').format(DateTime.parse(d));
     return PageFrame(
       title: 'Quotations',
@@ -96,7 +96,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
         ),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
             SizedBox(width: 150, child: Text('Quotation', style: head)),
@@ -111,7 +111,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
         const Divider(),
         Expanded(
           child: quotes.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text('No quotations yet. On the till, F10 saves the sale as a quotation.',
                       style: TextStyle(fontSize: 16, color: Palette.quiet)))
               : ListView.builder(
@@ -126,7 +126,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
                       _ => expired ? ('Expired ${until(q.validUntil)}', Palette.bad) : ('Open until ${until(q.validUntil)}', Palette.ink),
                     };
                     return Container(
-                      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
                       child: Row(children: [
                         SizedBox(width: 150, child: Text(q.number, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                         SizedBox(width: 130, child: Text(date.format(q.at), style: const TextStyle(fontSize: 15.5))),

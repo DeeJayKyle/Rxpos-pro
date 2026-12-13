@@ -152,7 +152,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(session.pharmacy, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
-                  Text('${session.branch} · Till ${session.tillCode}', style: const TextStyle(fontSize: 16, color: Palette.quiet)),
+                  Text('${session.branch} · Till ${session.tillCode}', style: TextStyle(fontSize: 16, color: Palette.quiet)),
                   const SizedBox(height: 26),
                   const Text('Who is signing in?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 12),
@@ -176,7 +176,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     Text(
                       'Sample PINs while the sample data is in use: '
                       '${SampleData.samplePins.entries.map((e) => '${e.key} ${e.value}').join(', ')}.',
-                      style: const TextStyle(fontSize: 14.5, color: Palette.quiet),
+                      style: TextStyle(fontSize: 14.5, color: Palette.quiet),
                     ),
                   ],
                 ]),
@@ -187,7 +187,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 child: AnimatedSwitcher(
                   duration: Motion.normal,
                   child: picked == null
-                      ? const Padding(
+                      ? Padding(
                           key: ValueKey('none'),
                           padding: EdgeInsets.only(top: 80),
                           child: Text('Pick your name, then type your PIN.',
@@ -308,7 +308,7 @@ class _PinPad extends StatelessWidget {
       Row(mainAxisSize: MainAxisSize.min, children: [
         _key(const Icon(Icons.backspace_outlined, size: 22), onBack),
         digit('0'),
-        _key(Text('Sign in', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: canEnter ? Colors.white : Palette.quiet)),
+        _key(Text('Sign in', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: canEnter ? Palette.onAccent : Palette.quiet)),
             canEnter ? onEnter : null,
             primary: true),
       ]),

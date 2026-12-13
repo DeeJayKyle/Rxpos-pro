@@ -32,7 +32,7 @@ class ModulesPage extends ConsumerWidget {
     return PageFrame(
       title: 'Modules on or off',
       child: ListView(children: [
-        const Text('Turn off what this pharmacy does not use, and its page leaves the menu for everyone on every till. '
+        Text('Turn off what this pharmacy does not use, and its page leaves the menu for everyone on every till. '
             'Nothing is deleted, and turning it back on brings everything back.',
             style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
         const SizedBox(height: 18),

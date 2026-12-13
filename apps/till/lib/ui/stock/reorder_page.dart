@@ -64,7 +64,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
     return PageFrame(
       title: 'Reorder list',
       trailing: Row(children: [
-        Text('${counted(rows.length, 'medicine')} · about UGX ${shillings(value)} at last cost', style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+        Text('${counted(rows.length, 'medicine')} · about UGX ${shillings(value)} at last cost', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
         const SizedBox(width: 16),
         OutlinedButton.icon(
           icon: const Icon(Icons.copy),
@@ -208,7 +208,7 @@ extension on _ReorderPageState {
                       SizedBox(width: 110, child: Text('${r.qty} ${r.unit}', style: const TextStyle(fontSize: 15))),
                       Expanded(child: Text(r.name, style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis)),
                       source[r.productId]!.cost == null
-                          ? const Tag('No price', colour: Palette.amber)
+                          ? Tag('No price', colour: Palette.amber)
                           : Text(shillings(source[r.productId]!.cost! * r.qty), style: const TextStyle(fontSize: 15)),
                     ]),
                   ),
@@ -217,9 +217,9 @@ extension on _ReorderPageState {
               if (noSupplier.isNotEmpty)
                 Text('${counted(noSupplier.length, 'medicine has', 'medicines have')} no supplier yet and ${noSupplier.length == 1 ? 'is' : 'are'} '
                     'left out: ${noSupplier.map((r) => r.name).join(', ')}. Pick a supplier in the Buy from column.',
-                    style: const TextStyle(fontSize: 14.5, color: Palette.amber)),
+                    style: TextStyle(fontSize: 14.5, color: Palette.amber)),
               if (bySupplier.isNotEmpty && !draft)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Text('They are made as requests, for someone who may approve to approve.', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
                 ),
@@ -279,7 +279,7 @@ class _BuyFrom extends StatelessWidget {
               style: TextStyle(fontSize: 15, color: choice.name == null ? Palette.amber : Palette.ink),
             ),
           ),
-          const Icon(Icons.arrow_drop_down, color: Palette.quiet),
+          Icon(Icons.arrow_drop_down, color: Palette.quiet),
         ]),
       ),
     );

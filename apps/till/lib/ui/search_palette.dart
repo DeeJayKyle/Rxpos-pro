@@ -104,11 +104,11 @@ Future<void> showSearchPalette(BuildContext context, WidgetRef ref) {
                       trailing: 'UGX ${shillings(m.retailPrice)}',
                       onTap: () => choose(pageHits.length + j),
                     ),
-                  if (count == 0) const Padding(padding: EdgeInsets.all(20), child: Text('Nothing matches', style: TextStyle(color: Palette.quiet))),
+                  if (count == 0) Padding(padding: EdgeInsets.all(20), child: Text('Nothing matches', style: TextStyle(color: Palette.quiet))),
                 ]),
               ),
               const Divider(),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 child: Text('Enter opens the page or adds the medicine to the sale · Esc closes',
                     style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
@@ -127,7 +127,7 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
-        child: Text(text, style: const TextStyle(fontSize: 13, color: Palette.quiet, fontWeight: FontWeight.w600)),
+        child: Text(text, style: TextStyle(fontSize: 13, color: Palette.quiet, fontWeight: FontWeight.w600)),
       );
 }
 
@@ -159,10 +159,10 @@ class _Row extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                  Text(subtitle, style: const TextStyle(fontSize: 13.5, color: Palette.quiet)),
+                  Text(subtitle, style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
                 ]),
               ),
-              Text(trailing, style: const TextStyle(fontSize: 14, color: Palette.quiet)),
+              Text(trailing, style: TextStyle(fontSize: 14, color: Palette.quiet)),
             ]),
           ),
         ),

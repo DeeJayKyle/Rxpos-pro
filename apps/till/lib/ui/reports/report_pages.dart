@@ -47,7 +47,7 @@ class Bars extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(labels[i], maxLines: 1, overflow: TextOverflow.clip, style: const TextStyle(fontSize: 12, color: Palette.quiet)),
+                Text(labels[i], maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: 12, color: Palette.quiet)),
               ]),
             ),
           ),
@@ -107,23 +107,23 @@ class DashboardPage extends ConsumerWidget {
       if (mayOpen(session, page)) ref.read(pageProvider.notifier).open(page);
     }
 
-    Widget warn(String text, int n, String page, {Color colour = Palette.amber}) => InkWell(
+    Widget warn(String text, int n, String page, {Color? colour}) => InkWell(
           onTap: () => open(page),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 7),
             child: Row(children: [
-              Container(width: 8, height: 8, decoration: BoxDecoration(color: n == 0 ? Palette.good : colour, shape: BoxShape.circle)),
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: n == 0 ? Palette.good : colour ?? Palette.amber, shape: BoxShape.circle)),
               const SizedBox(width: 10),
               Expanded(child: Text(text, style: const TextStyle(fontSize: 15.5))),
               Text('$n', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
-              const Icon(Icons.chevron_right, color: Palette.faint),
+              Icon(Icons.chevron_right, color: Palette.faint),
             ]),
           ),
         );
 
     return PageFrame(
       title: 'Dashboard',
-      trailing: Text(DateFormat('EEEE d MMMM').format(now), style: const TextStyle(fontSize: 16, color: Palette.quiet)),
+      trailing: Text(DateFormat('EEEE d MMMM').format(now), style: TextStyle(fontSize: 16, color: Palette.quiet)),
       child: ListView(children: [
         FigureRow([
           Figure('Sales today', 'UGX ${shillings(t.net)}', note: '${counted(t.sales, 'sale')} · yesterday ${shillings(yt.net)}'),
@@ -163,7 +163,7 @@ class DashboardPage extends ConsumerWidget {
           title: 'Best sellers, last 7 days',
           action: TextButton(onPressed: () => open('reports.sales'), child: const Text('Sales and profit')),
           child: top.isEmpty
-              ? const Text('No sales in the last 7 days', style: quietCell)
+              ? Text('No sales in the last 7 days', style: quietCell)
               : Column(children: [
                   for (final i in top)
                     Padding(
@@ -307,7 +307,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
             'hour' => Builder(builder: (context) {
                 final hours = reports.byHour(from: from, to: to);
                 final first = hours.indexWhere((h) => h > 0), last = hours.lastIndexWhere((h) => h > 0);
-                if (first < 0) return const Center(child: Text('No sales in this time', style: TextStyle(fontSize: 16, color: Palette.quiet)));
+                if (first < 0) return Center(child: Text('No sales in this time', style: TextStyle(fontSize: 16, color: Palette.quiet)));
                 final range = [for (var h = first; h <= last; h++) h];
                 return Padding(
                   padding: const EdgeInsets.only(top: 20),
@@ -428,7 +428,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
                   Text(_ugx(closing - opening), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
                 ]),
                 if (moves.fold(0, (a, m) => a + m.value) != closing - opening)
-                  const Text('The movements and the values disagree. Tell the support team.', style: TextStyle(color: Palette.bad)),
+                  Text('The movements and the values disagree. Tell the support team.', style: TextStyle(color: Palette.bad)),
               ]),
             ),
           ),
@@ -454,7 +454,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
         _Box(
           title: 'Not sold in 90 days',
           child: slow.isEmpty
-              ? const Text('Everything in stock has sold in the last 90 days', style: quietCell)
+              ? Text('Everything in stock has sold in the last 90 days', style: quietCell)
               : Column(children: [
                   for (final (name, qty, value, last) in slow.take(15))
                     Padding(

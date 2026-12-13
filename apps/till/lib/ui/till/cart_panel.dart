@@ -79,11 +79,11 @@ class CartPanel extends StatelessWidget {
             onPressed: onCustomer,
             style: OutlinedButton.styleFrom(
               shape: const StadiumBorder(),
-              side: const BorderSide(color: Palette.line),
+              side: BorderSide(color: Palette.line),
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
             ),
             child: Text('${cart.customer?.name ?? 'Walk-in'} · F3',
-                style: const TextStyle(fontSize: 15.5, color: Palette.ink, fontWeight: FontWeight.w400)),
+                style: TextStyle(fontSize: 15.5, color: Palette.ink, fontWeight: FontWeight.w400)),
           ),
         ]),
         const SizedBox(height: 10),
@@ -91,7 +91,7 @@ class CartPanel extends StatelessWidget {
         if (safety != null && cart.isNotEmpty) SafetyPill(result: safety!),
         Expanded(
           child: cart.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text('Items you add appear here', style: TextStyle(fontSize: 16, color: Palette.quiet)),
                 )
               : ListView.builder(
@@ -131,7 +131,7 @@ class CartPanel extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(children: [
-                const Text('Insurance', style: TextStyle(fontSize: 16, color: Palette.quiet)),
+                Text('Insurance', style: TextStyle(fontSize: 16, color: Palette.quiet)),
                 const Spacer(),
                 Flexible(
                   child: Text(
@@ -218,7 +218,7 @@ class _RewardRow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(children: [
-          Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, color: Palette.accent))),
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: Palette.accent))),
           if (onRemove != null)
             TextButton(
               onPressed: onRemove,
@@ -226,7 +226,7 @@ class _RewardRow extends StatelessWidget {
               child: const Text('remove', style: TextStyle(fontSize: 14)),
             ),
           const Spacer(),
-          Text(shillings(-amount), style: const TextStyle(fontSize: 16, color: Palette.accent)),
+          Text(shillings(-amount), style: TextStyle(fontSize: 16, color: Palette.accent)),
         ]),
       );
 }
@@ -243,7 +243,7 @@ class _LoyaltyStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final small = OutlinedButton.styleFrom(
       shape: const StadiumBorder(),
-      side: const BorderSide(color: Palette.line),
+      side: BorderSide(color: Palette.line),
       minimumSize: const Size(0, 34),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       textStyle: const TextStyle(fontSize: 14),
@@ -257,7 +257,7 @@ class _LoyaltyStrip extends StatelessWidget {
           child: Text(
             info.member ? '${shillings(info.points)} points · earns ${shillings(info.earns)}' : 'Walk-in: no points',
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, color: Palette.quiet),
+            style: TextStyle(fontSize: 15, color: Palette.quiet),
           ),
         ),
         if (info.canUse > 0 && cart.pointsUsed == 0) ...[
@@ -281,7 +281,7 @@ class _TotalRow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(children: [
-          Text(label, style: const TextStyle(fontSize: 16, color: Palette.quiet)),
+          Text(label, style: TextStyle(fontSize: 16, color: Palette.quiet)),
           const Spacer(),
           Text(value, style: const TextStyle(fontSize: 16)),
         ]),
@@ -339,7 +339,7 @@ class _LineRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
           child: IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               AnimatedContainer(
@@ -367,7 +367,7 @@ class _LineRow extends StatelessWidget {
                     ]),
                     const SizedBox(height: 3),
                     Row(children: [
-                      Expanded(child: Text(detail, style: const TextStyle(fontSize: 15, color: Palette.quiet))),
+                      Expanded(child: Text(detail, style: TextStyle(fontSize: 15, color: Palette.quiet))),
                       if (selected && onPack != null && line.choices.length > 1) ...[
                         _PackChooser(line: line, onPack: onPack!),
                         const SizedBox(width: 6),
@@ -385,7 +385,7 @@ class _LineRow extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(line.directions!.lines.join(' · '),
-                            maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: Palette.good)),
+                            maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Palette.good)),
                       ),
                     if (line.kit == null && selected && (onDirections != null || onDrugInfo != null))
                       Padding(
@@ -497,8 +497,8 @@ class _PackChooser extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(6)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(_label(current), style: const TextStyle(fontSize: 13.5, color: Palette.quiet)),
-            const Icon(Icons.arrow_drop_down, size: 18, color: Palette.quiet),
+            Text(_label(current), style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+            Icon(Icons.arrow_drop_down, size: 18, color: Palette.quiet),
           ]),
         ),
       ),
@@ -517,7 +517,7 @@ class _KitDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const small = TextStyle(fontSize: 14, color: Palette.quiet);
+    final small = TextStyle(fontSize: 14, color: Palette.quiet);
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -558,15 +558,15 @@ class _KitDetail extends StatelessWidget {
                   onTap: onTold == null ? null : () => onTold!(!told),
                   child: Row(children: [
                     Checkbox(value: told, onChanged: onTold == null ? null : (v) => onTold!(v ?? false), visualDensity: VisualDensity.compact),
-                    Expanded(child: Text('I told the client: ${kit.warning.trim()}', style: const TextStyle(fontSize: 14, color: Palette.amber))),
+                    Expanded(child: Text('I told the client: ${kit.warning.trim()}', style: TextStyle(fontSize: 14, color: Palette.amber))),
                   ]),
                 )
               : Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.info_outline, size: 16, color: Palette.amber),
+                    Icon(Icons.info_outline, size: 16, color: Palette.amber),
                     const SizedBox(width: 6),
-                    Expanded(child: Text(kit.warning.trim(), style: const TextStyle(fontSize: 14, color: Palette.amber))),
+                    Expanded(child: Text(kit.warning.trim(), style: TextStyle(fontSize: 14, color: Palette.amber))),
                   ]),
                 ),
       ]),

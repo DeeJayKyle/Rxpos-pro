@@ -229,7 +229,7 @@ class _CategoriesDialogState extends ConsumerState<_CategoriesDialog> {
             const SizedBox(width: 10),
             FilledButton(onPressed: () => _save(id: _editing), child: Text(_editing == null ? 'Add' : 'Rename')),
           ]),
-          if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, style: const TextStyle(color: Palette.bad))),
+          if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, style: TextStyle(color: Palette.bad))),
           const SizedBox(height: 12),
           Expanded(
             child: ListView(children: [

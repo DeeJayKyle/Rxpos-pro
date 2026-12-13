@@ -210,7 +210,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Field('Working days in the month', days, digits: true),
             tickField('Take off pay for days absent', deduct, (v) => set(() => deduct = v)),
-            const Text('Overtime, open advances, PAYE and NSSF come from the attendance and advances already recorded.',
+            Text('Overtime, open advances, PAYE and NSSF come from the attendance and advances already recorded.',
                 style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
           ]),
         ),
@@ -253,7 +253,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
                     })),
             if (method != 'cash' && choices.length > 1)
               pickField('Account', account ?? choices.first.id, [for (final a in choices) (a.id, a.name)], (v) => set(() => account = v)),
-            const Text('Both amounts go into the expenses. Attendance and advances for the month are locked after this.',
+            Text('Both amounts go into the expenses. Attendance and advances for the month are locked after this.',
                 style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
           ]),
         );
@@ -356,8 +356,8 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
     final locked = payroll.run(day.substring(0, 7))?.paid ?? false;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Text('${marks.length} of ${people.length} marked', style: const TextStyle(fontSize: 15, color: Palette.quiet)),
-        if (locked) ...[const SizedBox(width: 10), const Tag('month paid, locked', colour: Palette.amber)],
+        Text('${marks.length} of ${people.length} marked', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+        if (locked) ...[const SizedBox(width: 10), Tag('month paid, locked', colour: Palette.amber)],
         const Spacer(),
         if (!locked && marks.length < people.length)
           OutlinedButton(
@@ -435,7 +435,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
             cellText(a.day),
             cellText(a.name),
             cellText(a.note, style: quietCell),
-            a.takenBackIn == null ? const Align(alignment: Alignment.centerLeft, child: Tag('open', colour: Palette.amber)) : cellText('in ${a.takenBackIn}'),
+            a.takenBackIn == null ? Align(alignment: Alignment.centerLeft, child: Tag('open', colour: Palette.amber)) : cellText('in ${a.takenBackIn}'),
             cellText(shillings(a.amount), right: true, style: strongCell),
           ],
         ),
@@ -448,7 +448,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
     if (r == null) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Pay for $month is not worked out yet', style: const TextStyle(fontSize: 16, color: Palette.quiet)),
+          Text('Pay for $month is not worked out yet', style: TextStyle(fontSize: 16, color: Palette.quiet)),
           const SizedBox(height: 14),
           FilledButton(onPressed: () => _prepare(month, null), child: const Text('Work it out')),
         ]),
@@ -469,7 +469,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
           Tag('paid on ${r.paidDay}, locked', colour: Palette.good)
         else
           Text('${r.workingDays} working days${r.deductAbsence ? ', absent days taken off' : ''}',
-              style: const TextStyle(fontSize: 14, color: Palette.quiet)),
+              style: TextStyle(fontSize: 14, color: Palette.quiet)),
         const Spacer(),
         TextButton.icon(
             onPressed: () => _saveCsv('Payroll $month.csv', payroll.runCsv(r)), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Save as CSV')),

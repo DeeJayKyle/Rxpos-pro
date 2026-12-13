@@ -135,12 +135,12 @@ class _PersonRow extends StatelessWidget {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: p.active ? Palette.ink : Palette.faint)),
           ),
           SizedBox(width: 140, child: Text(roleLabel(p.role), style: const TextStyle(fontSize: 15.5))),
-          SizedBox(width: 200, child: Text('Discount up to ${p.maxDiscountPct}%', style: const TextStyle(fontSize: 15, color: Palette.quiet))),
+          SizedBox(width: 200, child: Text('Discount up to ${p.maxDiscountPct}%', style: TextStyle(fontSize: 15, color: Palette.quiet))),
           Expanded(
             child: Text(p.active ? pin : 'Turned off',
                 style: TextStyle(fontSize: 15, color: !p.active || !p.hasPin || locked ? Palette.bad : Palette.quiet)),
           ),
-          const Icon(Icons.chevron_right, color: Palette.quiet),
+          Icon(Icons.chevron_right, color: Palette.quiet),
         ]),
       ),
     );
@@ -249,7 +249,7 @@ class _PersonDialogState extends ConsumerState<_PersonDialog> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Text(_error!, style: const TextStyle(color: Palette.bad, fontSize: 15)),
+              child: Text(_error!, style: TextStyle(color: Palette.bad, fontSize: 15)),
             ),
         ]),
       ),
@@ -284,7 +284,7 @@ class _RoleMatrix extends ConsumerWidget {
       title: 'What each role may do',
       note: 'Changes apply at once. Pages a person may not use are hidden from their menu.',
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
             Expanded(child: Text('', style: head)),
@@ -381,7 +381,7 @@ class _ChangePinDialogState extends ConsumerState<_ChangePinDialog> {
             FormRow(label: 'Current PIN', controlWidth: 180, child: _field(_old)),
             FormRow(label: 'New PIN', controlWidth: 180, child: _field(_new)),
             FormRow(label: 'New PIN again', controlWidth: 180, child: _field(_again)),
-            if (_error != null) Text(_error!, style: const TextStyle(color: Palette.bad, fontSize: 15)),
+            if (_error != null) Text(_error!, style: TextStyle(color: Palette.bad, fontSize: 15)),
           ]),
         ),
         actions: [

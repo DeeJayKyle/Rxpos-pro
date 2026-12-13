@@ -72,7 +72,7 @@ class _DrugInfoPageState extends ConsumerState<DrugInfoPage> {
         const SizedBox(height: 16),
         Expanded(
           child: _terms == null
-              ? const Center(
+              ? Center(
                   child: Text('Type a medicine and pick it, or search the words as typed.',
                       style: TextStyle(fontSize: 16, color: Palette.quiet)))
               : DrugInfoView(key: ValueKey(_terms!.join('|')), terms: _terms!, asked: _shown),
@@ -158,7 +158,7 @@ class _DrugInfoViewState extends ConsumerState<DrugInfoView> {
     final label = r?.label;
     if (label == null) {
       if (_busy) {
-        return const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5)),
           SizedBox(height: 12),
           Text('Looking it up…', style: TextStyle(fontSize: 15, color: Palette.quiet)),
@@ -171,7 +171,7 @@ class _DrugInfoViewState extends ConsumerState<DrugInfoView> {
       };
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+          Text(message, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: Palette.quiet)),
           const SizedBox(height: 12),
           OutlinedButton(onPressed: () => _run(refresh: true), child: Text(button)),
           const SizedBox(height: 18),
@@ -205,7 +205,7 @@ class _DrugInfoViewState extends ConsumerState<DrugInfoView> {
       ]),
       if (_printed != null) Padding(
         padding: const EdgeInsets.only(top: 6),
-        child: Text(_printed!, style: const TextStyle(fontSize: 13, color: Palette.good)),
+        child: Text(_printed!, style: TextStyle(fontSize: 13, color: Palette.good)),
       ),
       const SizedBox(height: 10),
       Expanded(
@@ -233,7 +233,7 @@ class _DrugInfoViewState extends ConsumerState<DrugInfoView> {
           const SizedBox(height: 10),
           _Links(term: label.title),
           const SizedBox(height: 10),
-          const Text('A summary of the US FDA label. Check local guidelines and the prescriber.',
+          Text('A summary of the US FDA label. Check local guidelines and the prescriber.',
               style: TextStyle(fontSize: 12, color: Palette.faint)),
         ]),
       ),
@@ -246,7 +246,7 @@ class _Links extends StatelessWidget {
   final String term;
   @override
   Widget build(BuildContext context) => Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        const Text('Read more:', style: TextStyle(fontSize: 13, color: Palette.quiet)),
+        Text('Read more:', style: TextStyle(fontSize: 13, color: Palette.quiet)),
         for (final (name, uri) in drugInfoLinks(term))
           TextButton(
             style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),

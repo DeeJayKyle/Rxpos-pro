@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/audit.dart';
+import '../../state/app_state.dart';
+import '../../state/look.dart';
+import '../theme.dart';
+import '../widgets/page_frame.dart';
+
+/// Settings > Look and colours: the looks this pharmacy's tills may use and the one a new computer starts on.
+/// Each person still picks light, dark or Windows' setting, and a look, on their own computer from the top bar.
+class LookPage extends ConsumerWidget {
+  const LookPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(dataVersionProvider);
+    final db = ref.watch(databaseProvider);
+    final pharmacy = PharmacyLooks.read(db);
+    final choice = ref.watch(lookChoiceProvider);
+    final allowed = pharmacy.allowed.isEmpty ? [for (final f in Looks.families) f.id] : pharmacy.allowed;
+
+    void save(List<String> ids, String def) {
+      final problem = PharmacyLooks.save(db, ids, def);
+      if (problem != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+        return;
+      }
+      final s = ref.read(sessionProvider);
+      audit(db, userId: s.userId, action: 'settings.looks', summary: 'Looks allowed: ${ids.length}; new computers start on '
+          '${Looks.family(def).name}', now: ref.read(clockProvider)());
+      ref.read(dataVersionProvider.notifier).bump();
+    }
+
+    final groups = <String, List<LookFamily>>{};
+    for (final f in Looks.families) {
+      groups.putIfAbsent(f.group, () => []).add(f);
+    }
+
+    return PageFrame(
+      title: 'Look and colours',
+      child: ListView(children: [
+        Text('Choose the looks people on this pharmacy\'s tills may pick, and the one a new computer starts on. '
+            'Everyone picks light, dark or Windows\' own setting from the top bar, on their own computer.',
+            style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
+        const SizedBox(height: 8),
+        Row(children: [
+          TextButton(onPressed: () => save([for (final f in Looks.families) f.id], pharmacy.defaultId), child: const Text('Allow every look')),
+          TextButton(
+            onPressed: () => save(['blue', 'teal', 'contrast', if (!['blue', 'teal', 'contrast'].contains(pharmacy.defaultId)) pharmacy.defaultId],
+                pharmacy.defaultId),
+            child: const Text('Only the clinic looks'),
+          ),
+        ]),
+        for (final g in groups.entries) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 14, bottom: 8),
+            child: Text(g.key, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          ),
+          Wrap(spacing: 14, runSpacing: 14, children: [
+            for (final f in g.value)
+              _LookCard(
+                family: f,
+                allowed: allowed.contains(f.id),
+                isDefault: pharmacy.defaultId == f.id,
+                mine: choice.family == f.id,
+                onAllowed: (v) => save(v ? [...allowed, f.id] : [for (final x in allowed) if (x != f.id) x], pharmacy.defaultId),
+                onDefault: () => save(allowed.contains(f.id) ? allowed : [...allowed, f.id], f.id),
+                onUse: () => ref.read(lookChoiceProvider.notifier).pick(f.id),
+              ),
+          ]),
+        ],
+      ]),
+    );
+  }
+}
+
+class _LookCard extends StatelessWidget {
+  const _LookCard(
+      {required this.family, required this.allowed, required this.isDefault, required this.mine, required this.onAllowed, required this.onDefault,
+      required this.onUse});
+  final LookFamily family;
+  final bool allowed;
+  final bool isDefault;
+  final bool mine;
+  final ValueChanged<bool> onAllowed;
+  final VoidCallback onDefault;
+  final VoidCallback onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: Motion.normal,
+      width: 300,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: mine ? Palette.accent : Palette.line, width: mine ? 2 : 1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: _Mini(look: family.light)),
+          const SizedBox(width: 8),
+          Expanded(child: _Mini(look: family.dark)),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: Text(family.name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600))),
+          if (isDefault)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: Palette.accentWash, borderRadius: BorderRadius.circular(6)),
+              child: Text('New computers', style: TextStyle(fontSize: 12.5, color: Palette.accent, fontWeight: FontWeight.w600)),
+            ),
+        ]),
+        Row(children: [
+          Checkbox(value: allowed, onChanged: (v) => onAllowed(v ?? false)),
+          const Text('Allowed'),
+          const Spacer(),
+          if (!isDefault) TextButton(onPressed: onDefault, child: const Text('Start new ones on it')),
+          if (!mine && allowed) TextButton(onPressed: onUse, child: const Text('Use here')),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// A small picture of a page in this look: the menu, a list, and a button.
+class _Mini extends StatelessWidget {
+  const _Mini({required this.look});
+  final Look look;
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 74,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: look.page, borderRadius: BorderRadius.circular(8), border: Border.all(color: look.line)),
+        child: Row(children: [
+          Container(width: 26, color: look.rail, child: Column(children: [
+            const SizedBox(height: 8),
+            for (var i = 0; i < 4; i++)
+              Container(margin: const EdgeInsets.symmetric(vertical: 3), width: 12, height: 4,
+                  decoration: BoxDecoration(color: i == 1 ? look.accent : look.faint, borderRadius: BorderRadius.circular(2))),
+          ])),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(width: 46, height: 6, decoration: BoxDecoration(color: look.ink, borderRadius: BorderRadius.circular(3))),
+                const SizedBox(height: 6),
+                for (var i = 0; i < 3; i++)
+                  Container(margin: const EdgeInsets.only(bottom: 4), height: 4, decoration: BoxDecoration(color: look.line, borderRadius: BorderRadius.circular(2))),
+                const Spacer(),
+                Container(width: 34, height: 12, decoration: BoxDecoration(color: look.accent, borderRadius: BorderRadius.circular(4))),
+              ]),
+            ),
+          ),
+        ]),
+      );
+}

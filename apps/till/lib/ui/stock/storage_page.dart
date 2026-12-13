@@ -196,7 +196,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
               ListTile(
                 dense: true,
                 title: Text(p.name),
-                trailing: p == picked ? const Icon(Icons.check, color: Palette.good) : null,
+                trailing: p == picked ? Icon(Icons.check, color: Palette.good) : null,
                 onTap: () => set(() {
                   picked = p;
                   place.text = p.name;
@@ -291,7 +291,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
             cells: (r) {
               final struck = r.struckWhy != null;
               final style = struck
-                  ? const TextStyle(fontSize: 15.5, color: Palette.faint, decoration: TextDecoration.lineThrough)
+                  ? TextStyle(fontSize: 15.5, color: Palette.faint, decoration: TextDecoration.lineThrough)
                   : TextStyle(fontSize: 15.5, color: r.inRange ? Palette.ink : Palette.bad, fontWeight: r.inRange ? null : FontWeight.w600);
               return [
                 cellText(time.format(r.at), style: quietCell),
@@ -303,7 +303,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
                 if (!struck && session.can('stock_edit'))
                   Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _strike(r), child: const Text('Strike out')))
                 else if (!r.inRange && !struck)
-                  const Align(alignment: Alignment.centerRight, child: Tag('Out of range', colour: Palette.bad))
+                  Align(alignment: Alignment.centerRight, child: Tag('Out of range', colour: Palette.bad))
                 else
                   const SizedBox.shrink(),
               ];
@@ -353,7 +353,7 @@ class _WeatherCard extends StatelessWidget {
           for (final a in advice)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(a, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: Palette.amber)),
+              child: Text(a, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Palette.amber)),
             ),
         ],
       ]),
@@ -370,7 +370,7 @@ class _Trend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (readings.length < 2) {
-      return const Center(child: Text('The line appears after two readings', style: quietCell));
+      return Center(child: Text('The line appears after two readings', style: quietCell));
     }
     return CustomPaint(painter: _TrendPainter(readings, band), size: Size.infinite);
   }
@@ -401,7 +401,7 @@ class _TrendPainter extends CustomPainter {
     final label = TextPainter(textDirection: TextDirection.ltr);
     void axis(int v) {
       label
-        ..text = TextSpan(text: tenths(v), style: const TextStyle(fontSize: 11, color: Palette.quiet))
+        ..text = TextSpan(text: tenths(v), style: TextStyle(fontSize: 11, color: Palette.quiet))
         ..layout();
       label.paint(canvas, Offset(left - 6 - label.width, y(v) - label.height / 2));
     }

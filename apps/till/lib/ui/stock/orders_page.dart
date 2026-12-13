@@ -143,22 +143,22 @@ class _Detail extends ConsumerWidget {
         Tag(o.statusLabel, colour: statusColour(o.status)),
       ]),
       const SizedBox(height: 4),
-      Text('${o.supplier} · made by ${o.createdBy}, ${when.format(o.createdAt)}', style: const TextStyle(fontSize: 14.5, color: Palette.quiet)),
-      if (o.sentAt != null) Text('Sent ${when.format(o.sentAt!)}', style: const TextStyle(fontSize: 14.5, color: Palette.quiet)),
+      Text('${o.supplier} · made by ${o.createdBy}, ${when.format(o.createdAt)}', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+      if (o.sentAt != null) Text('Sent ${when.format(o.sentAt!)}', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
       if (o.receivedAt != null)
-        Text('Received ${when.format(o.receivedAt!)} on delivery ${o.delivery}', style: const TextStyle(fontSize: 14.5, color: Palette.quiet)),
+        Text('Received ${when.format(o.receivedAt!)} on delivery ${o.delivery}', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
       const SizedBox(height: 12),
       Expanded(
         child: ListView(children: [
           for (final l in lines)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
               child: Row(children: [
                 SizedBox(width: 90, child: Text('${shillings(l.qty)} ${l.unit}', style: const TextStyle(fontSize: 15.5))),
                 Expanded(child: Text(l.name, style: const TextStyle(fontSize: 15.5))),
                 l.total == null
-                    ? const Tag('No price', colour: Palette.amber)
+                    ? Tag('No price', colour: Palette.amber)
                     : Text(shillings(l.total!), style: const TextStyle(fontSize: 15.5)),
               ]),
             ),
@@ -171,11 +171,11 @@ class _Detail extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text('${counted(o.unpriced, 'line has', 'lines have')} no price yet, so the total leaves them out.',
-                  style: const TextStyle(fontSize: 14.5, color: Palette.amber)),
+                  style: TextStyle(fontSize: 14.5, color: Palette.amber)),
             ),
           if (o.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(o.note, style: const TextStyle(fontSize: 15))),
           if (o.status == 'requested')
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 10),
               child: Text('Someone who may approve has to approve this request before it is sent.', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
             ),
@@ -323,7 +323,7 @@ Future<String?> editOrder(BuildContext context, WidgetRef ref, String? id) async
           ),
           const SizedBox(height: 8),
           if (lines.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
               child: Text('Find each medicine to order above.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
             ),

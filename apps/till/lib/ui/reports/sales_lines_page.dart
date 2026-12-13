@@ -142,14 +142,14 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
               cellText(date.format(r.at), style: quietCell),
               cellText(r.customer.isEmpty ? 'Walk-in' : r.customer),
               cellText(r.cashier),
-              Row(children: [Flexible(child: cellText(r.receipt)), if (r.isReturn) ...[const SizedBox(width: 6), const Tag('return', colour: Palette.amber)]]),
+              Row(children: [Flexible(child: cellText(r.receipt)), if (r.isReturn) ...[const SizedBox(width: 6), Tag('return', colour: Palette.amber)]]),
               cellText(r.generic.isEmpty ? r.name : '${r.name} · ${r.generic}', style: strongCell),
               cellText('${r.qty}', right: true),
               cellText(upFirst(r.payment)),
               cellText(shillings(r.amount), right: true, style: strongCell),
               moneyText(r.profit),
               r.belowCost
-                  ? const Align(alignment: Alignment.centerRight, child: Tag('loss', colour: Palette.bad))
+                  ? Align(alignment: Alignment.centerRight, child: Tag('loss', colour: Palette.bad))
                   : cellText(_pct(r.marginBp), right: true, style: quietCell),
             ],
           ),

@@ -116,6 +116,7 @@ const sections = <NavSection>[
     NavPage('settings.receipt', 'Receipt, tax and payments', needs: 'settings', built: true),
     NavPage('settings.cloud', 'Cloud and backups', needs: 'settings', built: true),
     NavPage('settings.modules', 'Modules on or off', needs: 'settings', built: true),
+    NavPage('settings.look', 'Look and colours', needs: 'settings', built: true),
   ]),
 ];
 

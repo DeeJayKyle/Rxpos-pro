@@ -23,7 +23,7 @@ class WeeklyGlance extends StatelessWidget {
       content: SizedBox(
         width: 460,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('${week.monday} to ${week.sunday}', style: const TextStyle(fontSize: 13.5, color: Palette.quiet)),
+          Text('${week.monday} to ${week.sunday}', style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
           const SizedBox(height: 12),
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text('UGX ${shillings(n.sales)}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
@@ -38,7 +38,7 @@ class WeeklyGlance extends StatelessWidget {
           Text([
             '${n.count} sales',
             if (best != null) 'best day ${weekdayNames[best]}',
-          ].join(' · '), style: const TextStyle(fontSize: 14, color: Palette.quiet)),
+          ].join(' · '), style: TextStyle(fontSize: 14, color: Palette.quiet)),
           const SizedBox(height: 14),
           Bars(values: [for (var i = 0; i < 7; i++) n.dayValue(i)], labels: [for (final d in weekdayNames) d.substring(0, 3)], height: 80, highlightLast: false),
           const SizedBox(height: 10),
@@ -62,7 +62,7 @@ class WeeklyGlance extends StatelessWidget {
   Widget _line(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(children: [
-          SizedBox(width: 90, child: Text(label, style: const TextStyle(fontSize: 14, color: Palette.quiet))),
+          SizedBox(width: 90, child: Text(label, style: TextStyle(fontSize: 14, color: Palette.quiet))),
           Expanded(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600))),
         ]),
       );

@@ -190,7 +190,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                       shape: BoxShape.circle,
                       border: Border.all(color: Palette.good, width: 2.5),
                     ),
-                    child: const Icon(Icons.check, size: 44, color: Palette.good),
+                    child: Icon(Icons.check, size: 44, color: Palette.good),
                   ),
                 ),
               ),
@@ -202,7 +202,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                   _practice
                       ? '${s.number} · nothing was saved · served by ${widget.cashier}'
                       : 'Sale ${s.number} · paid in $paidBy · served by ${widget.cashier}',
-                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, color: Palette.quiet)),
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 17, color: Palette.quiet)),
               const SizedBox(height: 22),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
@@ -219,7 +219,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                         s.insurerShare > 0
                             ? 'Received ${shillings(s.received)} · Client pays ${shillings(s.total - s.insurerShare)} · ${s.insurerName} pays ${shillings(s.insurerShare)}'
                             : 'Received ${shillings(s.received)} · Total ${shillings(s.total)}',
-                        style: const TextStyle(fontSize: 17, color: Palette.quiet)),
+                        style: TextStyle(fontSize: 17, color: Palette.quiet)),
                   ]),
                   const Spacer(),
                   Text('UGX ${shillings(s.change)}', style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w700, letterSpacing: -1)),
@@ -230,7 +230,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                 Text(
                   'Sold more ${s.short.join(', ')} than the system showed in stock. Count the shelf when you can: '
                   'it shows in stock problems.',
-                  style: const TextStyle(fontSize: 15.5, color: Palette.warn),
+                  style: TextStyle(fontSize: 15.5, color: Palette.warn),
                 ),
               ],
               if (rxItems != null) ...[
@@ -239,7 +239,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                   padding: const EdgeInsets.fromLTRB(22, 10, 12, 10),
                   decoration: BoxDecoration(border: Border.all(color: Palette.amber), borderRadius: BorderRadius.circular(12)),
                   child: Row(children: [
-                    const Icon(Icons.medical_information_outlined, color: Palette.amber),
+                    Icon(Icons.medical_information_outlined, color: Palette.amber),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Text('Prescription needed: $rxItems. Record it now or later.',
@@ -269,7 +269,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                 ),
               ]),
               const SizedBox(height: 18),
-              const Text('Send the receipt again', style: TextStyle(fontSize: 16, color: Palette.quiet)),
+              Text('Send the receipt again', style: TextStyle(fontSize: 16, color: Palette.quiet)),
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(child: TillButton(label: 'Reprint (P)', height: 56, fontSize: 17, onPressed: busy ? null : _reprint)),
@@ -288,7 +288,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
               const SizedBox(height: 22),
               TillButton(label: 'New sale (Enter)', primary: true, height: 66, fontSize: 23, onPressed: widget.onNewSale),
               const SizedBox(height: 12),
-              const Text('Or scan the next item: a new sale starts by itself',
+              Text('Or scan the next item: a new sale starts by itself',
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
             ]),
           ),

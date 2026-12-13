@@ -80,9 +80,9 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
           Align(
             alignment: Alignment.centerLeft,
             child: switch (r.state) {
-              TransferState.inTransit => const Tag('In transit', colour: Palette.amber),
-              TransferState.received => const Tag('Received', colour: Palette.good),
-              TransferState.short => const Tag('Received (short)', colour: Palette.bad),
+              TransferState.inTransit => Tag('In transit', colour: Palette.amber),
+              TransferState.received => Tag('Received', colour: Palette.good),
+              TransferState.short => Tag('Received (short)', colour: Palette.bad),
             },
           ),
           if (!_sent && r.state == TransferState.inTransit && canMove)
@@ -196,12 +196,12 @@ class _NewTransferState extends ConsumerState<_NewTransfer> {
                 ),
             ]),
           ),
-          if (_lines.isEmpty) const Text('Find medicines to send. Batches go by expiry, never expired ones.', style: quietCell),
+          if (_lines.isEmpty) Text('Find medicines to send. Batches go by expiry, never expired ones.', style: quietCell),
           const SizedBox(height: 10),
           TextField(controller: _note, decoration: const InputDecoration(labelText: 'Note (optional)', isDense: true, border: OutlineInputBorder())),
           if (_problem != null) ...[
             const SizedBox(height: 10),
-            Text(_problem!, style: const TextStyle(color: Palette.bad, fontSize: 15)),
+            Text(_problem!, style: TextStyle(color: Palette.bad, fontSize: 15)),
           ],
         ]),
       ),
@@ -303,7 +303,7 @@ class _TransferViewState extends ConsumerState<_TransferView> {
           ),
           if (_problem != null) ...[
             const SizedBox(height: 10),
-            Text(_problem!, style: const TextStyle(color: Palette.bad, fontSize: 15)),
+            Text(_problem!, style: TextStyle(color: Palette.bad, fontSize: 15)),
           ],
         ]),
       ),

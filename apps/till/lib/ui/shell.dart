@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/device_prefs.dart';
 import '../data/weekly.dart';
 import '../state/app_state.dart';
+import '../state/look.dart';
 import '../state/sync_state.dart';
 import 'money/accounts_page.dart';
 import 'money/cash_book_page.dart';
@@ -33,6 +34,7 @@ import 'sales/quotes_page.dart';
 import 'sales/reminders_page.dart';
 import 'sales/returns_page.dart';
 import 'settings/cloud_page.dart';
+import 'settings/look_page.dart';
 import 'settings/modules_page.dart';
 import 'settings/people_page.dart';
 import 'settings/printers_page.dart';
@@ -185,7 +187,7 @@ class _ShellState extends ConsumerState<Shell> {
                   Expanded(
                     child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       SideMenu(folded: folded),
-                      const VerticalDivider(width: 1, color: Palette.line),
+                      VerticalDivider(width: 1, color: Palette.line),
                       Expanded(
                         child: AnimatedSwitcher(
                           duration: Motion.fast,
@@ -232,6 +234,7 @@ class _ShellState extends ConsumerState<Shell> {
         'team.reminders' => const RemindersPage(),
         'team.calendar' => const CalendarPage(),
         'team.notes' => const NotesPage(),
+        'settings.look' => const LookPage(),
         'stock.import' => const ImportPage(),
         'stock.names' => const NamesPage(),
         'stock.shelves' => const ShelvesPage(),
@@ -270,14 +273,16 @@ class TopBar extends ConsumerWidget {
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(s.pharmacy, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
-            Text(s.branch, style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+            Text(s.branch, style: TextStyle(fontSize: 15, color: Palette.quiet)),
           ]),
         ),
         const Spacer(),
         if (showSearch) const _SearchPill(),
         const SizedBox(width: 24),
         const _SavedStatus(),
-        const SizedBox(width: 24),
+        const SizedBox(width: 12),
+        const LookMenu(),
+        const SizedBox(width: 12),
         const _UserMenu(),
       ]),
     );
@@ -299,7 +304,7 @@ class _SearchPill extends ConsumerWidget {
             height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(10)),
-            child: const Row(children: [
+            child: Row(children: [
               Icon(Icons.search, size: 24, color: Palette.quiet),
               SizedBox(width: 10),
               Expanded(
@@ -320,7 +325,7 @@ class _Kbd extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(5)),
-        child: Text(text, style: const TextStyle(fontSize: 13, color: Palette.quiet)),
+        child: Text(text, style: TextStyle(fontSize: 13, color: Palette.quiet)),
       );
 }
 
@@ -367,7 +372,7 @@ class _SavedStatus extends ConsumerWidget {
           child: Row(children: [
             Icon(Icons.circle, size: 11, color: dot),
             const SizedBox(width: 8),
-            Text(text, style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+            Text(text, style: TextStyle(fontSize: 15, color: Palette.quiet)),
           ]),
         ),
       ),
@@ -395,7 +400,7 @@ class _UserMenu extends ConsumerWidget {
       child: Row(children: [
         Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(s.userName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-          Text(s.roleLabel, style: const TextStyle(fontSize: 14.5, color: Palette.quiet)),
+          Text(s.roleLabel, style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
         ]),
         const SizedBox(width: 14),
         Container(
@@ -442,7 +447,7 @@ class SideMenu extends ConsumerWidget {
                   const SizedBox(height: 6),
                   IconButton(
                     tooltip: 'Open the menu',
-                    icon: const Icon(Icons.menu, color: Palette.quiet),
+                    icon: Icon(Icons.menu, color: Palette.quiet),
                     onPressed: () => ref.read(menuOpenProvider.notifier).toggle(),
                   ),
                   for (final s in visible)
@@ -481,7 +486,7 @@ class SideMenu extends ConsumerWidget {
                       ],
                     ]),
                   ),
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(28, 8, 16, 18),
                     child: Text('RxPos Pro $appVersion · Windows', style: TextStyle(fontSize: 14, color: Palette.quiet)),
                   ),
@@ -569,7 +574,7 @@ class _PageRow extends StatelessWidget {
           color: selected ? Palette.accentSoft : Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
-            side: selected ? const BorderSide(color: Palette.accent, width: 1.5) : BorderSide.none,
+            side: selected ? BorderSide(color: Palette.accent, width: 1.5) : BorderSide.none,
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
@@ -591,10 +596,91 @@ class _PageRow extends StatelessWidget {
                     decoration: BoxDecoration(color: Palette.accentSoft, borderRadius: BorderRadius.circular(10)),
                     child: Text(badge!, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
                   ),
-                if (page.key != null) Text(page.key!, style: const TextStyle(fontSize: 13.5, color: Palette.quiet)),
+                if (page.key != null) Text(page.key!, style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
               ]),
             ),
           ),
         ),
       );
+}
+
+/// Light, dark or following Windows, and the look itself. Resting the mouse on a look shows it; leaving puts the chosen one back.
+class LookMenu extends ConsumerWidget {
+  const LookMenu({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final choice = ref.watch(lookChoiceProvider);
+    final look = ref.watch(lookProvider);
+    final pharmacy = PharmacyLooks.read(ref.watch(databaseProvider));
+    final families = [for (final f in Looks.families) if (pharmacy.allows(f.id)) f];
+    final notifier = ref.read(lookChoiceProvider.notifier);
+    return PopupMenuButton<String>(
+      tooltip: 'Look: light, dark and colours',
+      position: PopupMenuPosition.under,
+      icon: Icon(look.dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, color: Palette.quiet),
+      onCanceled: () => notifier.preview(null),
+      onSelected: (v) {
+        notifier.preview(null);
+        if (v.startsWith('mode:')) {
+          notifier.setMode(LookMode.values.byName(v.substring(5)));
+        } else if (v.startsWith('look:')) {
+          notifier.pick(v.substring(5));
+        } else if (v == 'settings') {
+          ref.read(pageProvider.notifier).open('settings.look');
+        }
+      },
+      itemBuilder: (_) => [
+        for (final m in LookMode.values)
+          PopupMenuItem(
+            value: 'mode:${m.name}',
+            height: 40,
+            child: Row(children: [
+              Icon(m == choice.mode ? Icons.radio_button_checked : Icons.radio_button_off, size: 18,
+                  color: m == choice.mode ? Palette.accent : Palette.quiet),
+              const SizedBox(width: 10),
+              Text(m.label),
+            ]),
+          ),
+        const PopupMenuDivider(),
+        for (final f in families)
+          PopupMenuItem(
+            value: 'look:${f.id}',
+            height: 38,
+            child: MouseRegion(
+              onEnter: (_) => notifier.preview(f.id),
+              child: Row(children: [
+                _Swatch(f),
+                const SizedBox(width: 10),
+                Expanded(child: Text(f.name)),
+                if (f.id == choice.family) Icon(Icons.check, size: 18, color: Palette.accent),
+              ]),
+            ),
+          ),
+        if (ref.read(sessionProvider).can('settings')) ...[
+          const PopupMenuDivider(),
+          const PopupMenuItem(value: 'settings', height: 40, child: Text('Looks this pharmacy may use…')),
+        ],
+      ],
+    );
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch(this.family);
+  final LookFamily family;
+  @override
+  Widget build(BuildContext context) {
+    final l = family.light, d = family.dark;
+    return Container(
+      width: 34,
+      height: 20,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), border: Border.all(color: Palette.line)),
+      child: Row(children: [
+        Expanded(child: ColoredBox(color: l.page, child: Center(child: Container(width: 8, height: 8, color: l.accent)))),
+        Expanded(child: ColoredBox(color: d.page, child: Center(child: Container(width: 8, height: 8, color: d.accent)))),
+      ]),
+    );
+  }
 }

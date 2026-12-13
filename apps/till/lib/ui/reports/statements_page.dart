@@ -102,7 +102,7 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Text('Expired stock worth UGX ${shillings(b.expiredStock)} at cost is left out of what the pharmacy owns.',
-                style: const TextStyle(fontSize: 14, color: Palette.quiet)),
+                style: TextStyle(fontSize: 14, color: Palette.quiet)),
           ),
       ]);
 
@@ -127,11 +127,11 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
 
   Widget _block(String title, List<StatementLine> lines, int total) => Container(
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: Palette.page, border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(12)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Palette.ink)),
+          Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Palette.ink)),
           const SizedBox(height: 10),
-          if (lines.isEmpty) const Text('Nothing', style: TextStyle(color: Palette.quiet)),
+          if (lines.isEmpty) Text('Nothing', style: TextStyle(color: Palette.quiet)),
           for (final l in lines)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),

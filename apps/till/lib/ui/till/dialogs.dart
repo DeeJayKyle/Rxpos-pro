@@ -47,7 +47,7 @@ Future<Customer?> showCustomerPicker(BuildContext context, WidgetRef ref) {
                     ),
                 ]),
               ),
-              const Text('Adding customers comes with Customers and credit.', style: TextStyle(color: Palette.quiet)),
+              Text('Adding customers comes with Customers and credit.', style: TextStyle(color: Palette.quiet)),
             ]),
           ),
         );
@@ -98,7 +98,7 @@ Future<Cart?> showDiscountDialog(BuildContext context, Cart cart, int maxPct) {
           content: SizedBox(
             width: 440,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Percent off ${cart.lines[line].name}', style: const TextStyle(color: Palette.quiet)),
+              Text('Percent off ${cart.lines[line].name}', style: TextStyle(color: Palette.quiet)),
               TextField(
                 controller: pct,
                 autofocus: true,
@@ -107,7 +107,7 @@ Future<Cart?> showDiscountDialog(BuildContext context, Cart cart, int maxPct) {
                 onSubmitted: (_) => apply(),
               ),
               const SizedBox(height: 18),
-              const Text('Amount off the whole sale', style: TextStyle(color: Palette.quiet)),
+              Text('Amount off the whole sale', style: TextStyle(color: Palette.quiet)),
               TextField(
                 controller: amount,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -210,7 +210,7 @@ Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart
                 style: TextStyle(fontSize: 15, color: cart.customer == null ? Palette.amber : Palette.quiet),
               ),
             ],
-            if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Palette.bad))),
+            if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: TextStyle(color: Palette.bad))),
           ]),
         ),
         actions: [

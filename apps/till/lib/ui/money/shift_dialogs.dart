@@ -156,9 +156,9 @@ class _CashMoveState extends ConsumerState<_CashMove> {
               border: const OutlineInputBorder(),
             ),
           ),
-          if (_error != null) Text(_error!, style: const TextStyle(color: Palette.bad, fontSize: 14.5)),
+          if (_error != null) Text(_error!, style: TextStyle(color: Palette.bad, fontSize: 14.5)),
           const SizedBox(height: 4),
-          const Text('An expense paid from the drawer is recorded here, once.', style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+          Text('An expense paid from the drawer is recorded here, once.', style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
         ]),
       ),
       actions: [
@@ -264,7 +264,7 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
                 style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
             const Spacer(),
             if (!widget.blind) ...[
-              Text('Expected  UGX ${shillings(expected)}', style: const TextStyle(fontSize: 16, color: Palette.quiet)),
+              Text('Expected  UGX ${shillings(expected)}', style: TextStyle(fontSize: 16, color: Palette.quiet)),
               const SizedBox(width: 16),
               if (diff != null)
                 Text(diff == 0 ? 'Balanced' : (diff > 0 ? 'Over ${shillings(diff)}' : 'Short ${shillings(-diff)}'),
@@ -273,7 +273,7 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
                         fontWeight: FontWeight.w600,
                         color: diff == 0 ? Palette.good : (diff > 0 ? Palette.accent : Palette.bad))),
             ] else
-              const Text('A manager sees whether the drawer balances', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+              Text('A manager sees whether the drawer balances', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
           ]),
           const SizedBox(height: 14),
           TextField(
@@ -281,7 +281,7 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
             maxLength: 300,
             decoration: const InputDecoration(labelText: 'Note (optional)', border: OutlineInputBorder()),
           ),
-          if (_error != null) Text(_error!, style: const TextStyle(color: Palette.bad, fontSize: 14.5)),
+          if (_error != null) Text(_error!, style: TextStyle(color: Palette.bad, fontSize: 14.5)),
         ]),
       ),
       actions: [

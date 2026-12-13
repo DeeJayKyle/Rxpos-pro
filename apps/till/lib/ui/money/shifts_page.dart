@@ -51,7 +51,7 @@ class _NoShift extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Panel(
         child: Row(children: [
-          const Icon(Icons.lock_clock_outlined, size: 30, color: Palette.quiet),
+          Icon(Icons.lock_clock_outlined, size: 30, color: Palette.quiet),
           const SizedBox(width: 14),
           const Expanded(
             child: Text('No shift is open on this till. Start one with the cash already in the drawer.',
@@ -85,7 +85,7 @@ class _OpenShift extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(color: Palette.rail, borderRadius: BorderRadius.circular(10)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(fontSize: 13.5, color: Palette.quiet)),
+              Text(label, style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
               const SizedBox(height: 2),
               Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             ]),
@@ -110,7 +110,7 @@ class _OpenShift extends ConsumerWidget {
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Container(width: 10, height: 10, decoration: const BoxDecoration(color: Palette.good, shape: BoxShape.circle)),
+          Container(width: 10, height: 10, decoration: BoxDecoration(color: Palette.good, shape: BoxShape.circle)),
           const SizedBox(width: 10),
           Expanded(
             child: Text('Shift open since ${time.format(shift.openedAt)} · ${shift.userName} · float UGX ${shillings(shift.float)}',
@@ -144,7 +144,7 @@ class _OpenShift extends ConsumerWidget {
         const SizedBox(height: 14),
         if (blind)
           Text('Blind cash-up: count the cash when you close. ${counted(f.salesCount, 'sale')} so far.',
-              style: const TextStyle(fontSize: 15.5, color: Palette.quiet))
+              style: TextStyle(fontSize: 15.5, color: Palette.quiet))
         else ...[
           Row(children: [
             tile('Sales this shift', '${f.salesCount}'),
@@ -159,7 +159,7 @@ class _OpenShift extends ConsumerWidget {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('By payment method', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                Text('By payment method', style: TextStyle(fontSize: 14, color: Palette.quiet)),
                 const SizedBox(height: 4),
                 if (f.byMethod.isEmpty) const Text('No sales yet', style: TextStyle(fontSize: 15)),
                 for (final m in const ['cash', 'mobile_money', 'card', 'credit', 'insurance'])
@@ -170,7 +170,7 @@ class _OpenShift extends ConsumerWidget {
             const SizedBox(width: 32),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('Cash in the drawer', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                Text('Cash in the drawer', style: TextStyle(fontSize: 14, color: Palette.quiet)),
                 const SizedBox(height: 4),
                 ...cashRows,
               ]),
@@ -192,20 +192,20 @@ class _ShiftList extends ConsumerWidget {
     final mine = session.can('money') ? all : all.where((s) => s.userId == session.userId).toList();
     final date = DateFormat('d MMM HH:mm');
     final time = DateFormat('HH:mm');
-    const head = TextStyle(fontSize: 14, color: Palette.quiet);
+    final head = TextStyle(fontSize: 14, color: Palette.quiet);
     if (mine.isEmpty) {
-      return const Center(child: Text('Closed shifts show here.', style: TextStyle(fontSize: 15, color: Palette.quiet)));
+      return Center(child: Text('Closed shifts show here.', style: TextStyle(fontSize: 15, color: Palette.quiet)));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        const SizedBox(width: 140, child: Text('Cashier', style: head)),
-        const SizedBox(width: 170, child: Text('Open', style: head)),
+        SizedBox(width: 140, child: Text('Cashier', style: head)),
+        SizedBox(width: 170, child: Text('Open', style: head)),
         if (seeMoney) ...[
-          const Expanded(child: Text('Expected', textAlign: TextAlign.right, style: head)),
-          const Expanded(child: Text('Counted', textAlign: TextAlign.right, style: head)),
-          const SizedBox(width: 150, child: Text('Over or short', textAlign: TextAlign.right, style: head)),
+          Expanded(child: Text('Expected', textAlign: TextAlign.right, style: head)),
+          Expanded(child: Text('Counted', textAlign: TextAlign.right, style: head)),
+          SizedBox(width: 150, child: Text('Over or short', textAlign: TextAlign.right, style: head)),
         ] else
-          const Expanded(child: Text('Counted', textAlign: TextAlign.right, style: head)),
+          Expanded(child: Text('Counted', textAlign: TextAlign.right, style: head)),
         const SizedBox(width: 60),
       ]),
       const Divider(),
@@ -265,7 +265,7 @@ class _Days extends ConsumerWidget {
             if (s.returnsCount > 0) Text('${s.returnsCount} returns, UGX ${shillings(s.returnsTotal)}', style: const TextStyle(fontSize: 16)),
             Text('Cash for the day: UGX ${shillings(s.cashNet)}', style: const TextStyle(fontSize: 16)),
             const SizedBox(height: 12),
-            const Text('After closing, no sale, return or stock change can be saved on this day.',
+            Text('After closing, no sale, return or stock change can be saved on this day.',
                 style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
           ]),
         ),
@@ -311,7 +311,7 @@ class _Days extends ConsumerWidget {
                 decoration: InputDecoration(labelText: 'Why', hintText: 'For example: closed before the last customer paid',
                     isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
               ),
-              if (problem != null) Text(problem!, style: const TextStyle(fontSize: 15, color: Palette.bad)),
+              if (problem != null) Text(problem!, style: TextStyle(fontSize: 15, color: Palette.bad)),
             ]),
           ),
           actions: [
@@ -352,14 +352,14 @@ class _Days extends ConsumerWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Close the day', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
-        const Text('Close every shift first. A closed day keeps its figures.', style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+        Text('Close every shift first. A closed day keeps its figures.', style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
         const SizedBox(height: 8),
         Expanded(
           child: ListView(children: [
             for (final d in days)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -368,7 +368,7 @@ class _Days extends ConsumerWidget {
                         '${d.snapshot.salesCount} ${d.snapshot.salesCount == 1 ? 'sale' : 'sales'} · UGX ${shillings(d.snapshot.net)}'
                         '${d.closed ? ' · closed ${time.format(d.closedAt!)}${d.closedBy == null ? '' : ' by ${d.closedBy}'}' : ''}'
                         '${!d.closed && d.reopens.isNotEmpty ? ' · reopened by ${d.reopens.last.by}' : ''}',
-                        style: const TextStyle(fontSize: 13.5, color: Palette.quiet),
+                        style: TextStyle(fontSize: 13.5, color: Palette.quiet),
                       ),
                     ]),
                   ),

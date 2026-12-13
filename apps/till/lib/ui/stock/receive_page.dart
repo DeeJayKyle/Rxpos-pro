@@ -311,7 +311,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
               const _Head(),
               Expanded(
                 child: _lines.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text('Find each medicine on the invoice above, then type the quantity, cost, batch and expiry.',
                             style: TextStyle(fontSize: 16, color: Palette.quiet)))
                     : ListView.builder(
@@ -331,7 +331,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                     TextSpan(children: [
                       TextSpan(text: 'Total UGX ${shillings(total)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
                       TextSpan(text: '   ${_lines.length} lines · ${_lines.fold(0, (a, l) => a + l.qty)} units',
-                          style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+                          style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
                     ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -359,7 +359,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 const SizedBox(width: 16),
                 FilledButton(onPressed: _lines.isEmpty ? null : _save, child: const Text('Save delivery')),
               ]),
-              if (_problem != null) Text(_problem!, style: const TextStyle(fontSize: 15, color: Palette.bad)),
+              if (_problem != null) Text(_problem!, style: TextStyle(fontSize: 15, color: Palette.bad)),
             ]),
     );
   }
@@ -371,14 +371,14 @@ class _Head extends StatelessWidget {
   const _Head();
   @override
   Widget build(BuildContext context) {
-    const s = TextStyle(fontSize: 14, color: Palette.quiet);
+    final s = TextStyle(fontSize: 14, color: Palette.quiet);
     Widget h(String t, double w, {bool right = false}) =>
         SizedBox(width: w, child: Text(t, textAlign: right ? TextAlign.right : TextAlign.left, style: s));
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
       child: Row(children: [
-        const Expanded(child: Text('Medicine', style: s)),
+        Expanded(child: Text('Medicine', style: s)),
         h('Packs', _w.packs),
         h('Per pack', _w.size),
         h('Line cost', _w.total),
@@ -418,7 +418,7 @@ class _LineRow extends StatelessWidget {
     final exp = readExpiry(line.expiry.text);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -469,7 +469,7 @@ class _OrderPicker extends ConsumerWidget {
       final ordered = lines.where((l) => l.ordered != null).length;
       final checked = lines.where((l) => l.ordered != null && l.scanned > 0 && l.scanned >= (int.tryParse(l.packs.text) ?? 0)).length;
       return Row(children: [
-        const Icon(Icons.assignment_outlined, color: Palette.accent),
+        Icon(Icons.assignment_outlined, color: Palette.accent),
         const SizedBox(width: 8),
         Flexible(
           child: Text('Order $orderNumber · $checked of $ordered lines checked by scan',
@@ -482,7 +482,7 @@ class _OrderPicker extends ConsumerWidget {
     return Row(children: [
       Flexible(
         child: Text('${counted(open.length, 'open purchase order')}${supplierId == null ? '' : ' for this supplier'}',
-            overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+            overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: Palette.quiet)),
       ),
       const SizedBox(width: 8),
       PopupMenuButton<String>(
@@ -492,7 +492,7 @@ class _OrderPicker extends ConsumerWidget {
           for (final o in open)
             PopupMenuItem(value: o.id, child: Text('${o.number} · ${o.supplier} · ${counted(o.lines, 'line')}')),
         ],
-        child: const Padding(
+        child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Text('Fill from an order', style: TextStyle(fontSize: 15, color: Palette.accent, fontWeight: FontWeight.w600)),
         ),

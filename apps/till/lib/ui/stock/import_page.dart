@@ -127,7 +127,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
           ),
         if (_error != null) _Banner(colour: Palette.bad, text: _error!),
         if (_file == null && _done == null)
-          const Expanded(
+          Expanded(
             child: Center(
               child: SizedBox(
                 width: 560,
@@ -142,7 +142,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
             ),
           ),
         if (_file != null && _rows.isNotEmpty) ...[
-          Text('$_file · ${_rows.length - headerRow(_rows) - 1} rows', style: const TextStyle(fontSize: 14, color: Palette.quiet)),
+          Text('$_file · ${_rows.length - headerRow(_rows) - 1} rows', style: TextStyle(fontSize: 14, color: Palette.quiet)),
           const SizedBox(height: 12),
           _Mapping(
             headings: _headings,
@@ -194,13 +194,13 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                   cellText(r.name.isEmpty ? '(no name)' : r.name),
                   cellText(r.price == null ? '' : shillings(r.price!), right: true),
                   cellText(r.stock == 0 ? '' : '${r.stock}', right: true),
-                  cellText(r.expiry ?? '', style: r.expired ? const TextStyle(fontSize: 14.5, color: Palette.amber) : quietCell),
+                  cellText(r.expiry ?? '', style: r.expired ? TextStyle(fontSize: 14.5, color: Palette.amber) : quietCell),
                   r.ok
                       ? Tag(r.matchId == null
                           ? 'New'
                           : (_mode == ImportMode.update ? 'Updates ${r.matchName}' : 'Already there: left'),
                           colour: r.matchId == null ? Palette.accent : Palette.quiet)
-                      : cellText(r.problems.join(' · '), style: const TextStyle(fontSize: 14, color: Palette.bad)),
+                      : cellText(r.problems.join(' · '), style: TextStyle(fontSize: 14, color: Palette.bad)),
                 ],
               ),
             ),
@@ -241,7 +241,7 @@ class _Mapping extends StatelessWidget {
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
               items: [
-                const DropdownMenuItem<int?>(value: null, child: Text('Not in the file', style: TextStyle(color: Palette.faint))),
+                DropdownMenuItem<int?>(value: null, child: Text('Not in the file', style: TextStyle(color: Palette.faint))),
                 for (var i = 0; i < headings.length; i++)
                   if (headings[i].isNotEmpty) DropdownMenuItem<int?>(value: i, child: Text(headings[i], overflow: TextOverflow.ellipsis)),
               ],
@@ -260,7 +260,7 @@ class _Count extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Text('$n', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: colour)),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 14, color: Palette.quiet)),
+        Text(label, style: TextStyle(fontSize: 14, color: Palette.quiet)),
       ]);
 }
 
