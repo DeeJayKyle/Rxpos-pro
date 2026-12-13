@@ -18,6 +18,7 @@ import '../money/shift_dialogs.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'cart_panel.dart';
+import 'command_bar.dart';
 import 'dialogs.dart';
 import 'pay_panel.dart';
 import 'results.dart';
@@ -645,6 +646,7 @@ class TillPageState extends ConsumerState<TillPage> {
               const SingleActivator(LogicalKeyboardKey.f8): openReturns,
               const SingleActivator(LogicalKeyboardKey.f10): saveQuote,
               const SingleActivator(LogicalKeyboardKey.f12): openPay,
+              const SingleActivator(LogicalKeyboardKey.keyJ, control: true): () => showCommandBar(context, this),
             }
           : const {},
       child: Column(children: [
@@ -769,11 +771,14 @@ class TillOptions extends ConsumerWidget {
             practising ? state.stopTraining() : state.startTraining();
           case 'practice':
             showPracticeReceipts(context, ref);
+          case 'commands':
+            showCommandBar(context, state);
         }
       },
       itemBuilder: (_) => [
         PopupMenuItem(value: 'training', child: Text(practising ? 'Stop training' : 'Start training (practice sales)')),
         const PopupMenuItem(value: 'practice', child: Text('Practice receipts')),
+        const PopupMenuItem(value: 'commands', child: Text('Command bar  ·  Ctrl+J')),
       ],
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),

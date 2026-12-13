@@ -273,8 +273,8 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
             Expanded(
               child: RowList<SupplierReturnRow>(
                 cols: [
-                  const Col('Date', width: 110),
-                  const Col('Return', width: 140),
+                  if (picked == null) const Col('Date', width: 110),
+                  const Col('Return', width: 130),
                   const Col('Supplier', flex: 2),
                   if (picked == null) const Col('Items', flex: 3),
                   if (picked == null) const Col('Settled by', flex: 2),
@@ -285,7 +285,7 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
                 onTap: (r) => setState(() => _picked = _picked == r.id ? null : r.id),
                 empty: 'No returns yet. Expired, damaged or wrong stock goes back here, with a credit note or money back.',
                 cells: (r) => [
-                  cellText(DateFormat('d MMM yyyy').format(r.at), style: quietCell),
+                  if (picked == null) cellText(DateFormat('d MMM yyyy').format(r.at), style: quietCell),
                   cellText(r.number),
                   cellText(r.supplier, style: strongCell),
                   if (picked == null) cellText(r.itemsShort, style: quietCell),
@@ -339,7 +339,7 @@ class _Detail extends StatelessWidget {
         const SizedBox(height: 12),
         FigureRow([
           Figure(r.settled == 'credit' ? 'Off what you owe' : 'Money back', shillings(r.total), tone: Palette.good),
-          Figure('Settled by', r.settledWords),
+          Figure(r.settled == 'credit' ? 'Credit note' : 'Refund', r.settled == 'credit' ? (r.creditNoteNo.isEmpty ? 'Waiting' : r.creditNoteNo) : methodWords(r.refundMethod)),
         ]),
         const SizedBox(height: 14),
         for (final l in lines)

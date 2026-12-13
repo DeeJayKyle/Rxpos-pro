@@ -227,6 +227,7 @@ class Cart {
   final int? lastAdded; // index of the line added or changed last
 
   bool get isEmpty => lines.isEmpty;
+  bool get isNotEmpty => lines.isNotEmpty;
 
   /// What the insurer pays (0 when not insured).
   int get insurerShare {
