@@ -219,7 +219,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                     const Icon(Icons.medical_information_outlined, color: Palette.amber),
                     const SizedBox(width: 14),
                     Expanded(
-                      child: Text('A prescription is needed for $rxItems. Record it now, or later from Prescriptions.',
+                      child: Text('Prescription needed: $rxItems. Record it now or later.',
                           style: const TextStyle(fontSize: 16.5)),
                     ),
                     TextButton(onPressed: _recordRx, child: const Text('Record it (F9)', style: TextStyle(fontSize: 16))),
