@@ -6,17 +6,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_state.dart';
 import '../state/sync_state.dart';
+import 'money/expenses_page.dart';
 import 'money/shifts_page.dart';
 import 'nav.dart';
 import 'pages.dart';
 import 'reports/audit_page.dart';
+import 'reports/report_pages.dart';
+import 'sales/customers_page.dart';
+import 'sales/prescriptions_page.dart';
 import 'sales/quotes_page.dart';
 import 'sales/returns_page.dart';
 import 'settings/cloud_page.dart';
+import 'settings/modules_page.dart';
 import 'settings/people_page.dart';
 import 'settings/printers_page.dart';
 import 'settings/receipt_page.dart';
 import 'search_palette.dart';
+import 'stock/count_page.dart';
+import 'stock/expiry_page.dart';
+import 'stock/medicines_page.dart';
+import 'stock/receive_page.dart';
+import 'stock/reorder_page.dart';
+import 'stock/suppliers.dart';
 import 'sign_in.dart';
 import 'theme.dart';
 import 'till/till_page.dart';
@@ -140,6 +151,20 @@ class _ShellState extends ConsumerState<Shell> {
         'settings.tills' => const PrintersPage(),
         'settings.cloud' => const CloudPage(),
         'settings.receipt' => const ReceiptSettingsPage(),
+        'settings.modules' => const ModulesPage(),
+        'sales.customers' => const CustomersPage(),
+        'sales.prescriptions' => const PrescriptionsPage(),
+        'sales.controlled' => const ControlledPage(),
+        'stock.medicines' => const MedicinesPage(),
+        'stock.receive' => const ReceivePage(),
+        'stock.count' => const CountPage(),
+        'stock.reorder' => const ReorderPage(),
+        'stock.expiry' => const ExpiryPage(),
+        'money.expenses' => const ExpensesPage(),
+        'money.suppliers' => const SuppliersPage(),
+        'reports.dashboard' => const DashboardPage(),
+        'reports.sales' => const SalesReportPage(),
+        'reports.stock' => const StockReportPage(),
         _ => PlannedPage(page: pageOf(id)),
       };
 }

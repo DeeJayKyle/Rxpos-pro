@@ -10,11 +10,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/app.dart';
 import 'package:rxpos_pro/core/clock.dart';
+import 'package:rxpos_pro/data/backoffice.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/quotes.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/data/shifts.dart';
+import 'package:rxpos_pro/data/stock.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/state/sync_state.dart';
@@ -218,6 +220,24 @@ void main() {
     container.read(pageProvider.notifier).open('settings.cloud');
     await _settle(tester);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/18-cloud.png'));
+
+    // 19 to 31. Stock, back office and reports, as the owner
+    final ownerSession = container.read(sessionProvider);
+    Expenses(db).add(ownerSession, category: 'Transport', amount: 15000, method: 'cash', payee: 'Boda rider', note: 'Delivery from the wholesaler', now: now);
+    Expenses(db).add(ownerSession, category: 'Electricity and water', amount: 85000, method: 'mobile_money', payee: 'UMEME', reference: 'Token', now: now);
+    final supplierId = Purchasing(db).saveSupplier(ownerSession, name: 'Quality Chemicals', phone: '0772 000 111', now: now);
+    expect(supplierId, isNotEmpty);
+    container.read(dataVersionProvider.notifier).bump();
+    for (final (n, page) in [
+      (19, 'reports.dashboard'), (20, 'stock.medicines'), (21, 'stock.receive'), (22, 'stock.count'), (23, 'stock.expiry'),
+      (24, 'stock.reorder'), (25, 'sales.customers'), (26, 'sales.prescriptions'), (27, 'sales.controlled'), (28, 'money.expenses'),
+      (29, 'money.suppliers'), (30, 'reports.sales'), (31, 'reports.stock'), (32, 'settings.modules'),
+    ]) {
+      container.read(pageProvider.notifier).open(page);
+      await _settle(tester);
+      expect(tester.takeException(), isNull, reason: page);
+      await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/$n-${page.replaceAll('.', '-')}.png'));
+    }
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

@@ -305,6 +305,15 @@ class Prescriptions {
     });
   }
 
+  /// The prescription-only or controlled medicines in [saleId] while it has no prescription recorded, or null.
+  String? needs(String saleId) {
+    final r = db.select('''
+      SELECT GROUP_CONCAT(l.name, ', ') AS items FROM sale_line l JOIN product p ON p.id = l.product_id
+      WHERE l.sale_id = ? AND (p.rx_only = 1 OR p.controlled = 1)
+      AND NOT EXISTS (SELECT 1 FROM prescription WHERE sale_id = ?)''', [saleId, saleId]);
+    return r.isEmpty ? null : r.first['items'] as String?;
+  }
+
   /// Sales of prescription-only medicines that have no prescription recorded yet, newest first.
   List<(String saleId, String number, DateTime at, String items)> missing({int limit = 100}) => [
         for (final r in db.select('''

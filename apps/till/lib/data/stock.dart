@@ -722,6 +722,17 @@ class StockControl {
     });
   }
 
+  /// Adjustments made, newest first, with how many batches and their worth at cost (negative: taken off).
+  List<(String number, DateTime at, String reason, String note, String user, int batches, int value)> adjustments({int limit = 100}) => [
+        for (final r in db.select('''
+          SELECT a.number, a.at, a.reason, a.note, u.name AS user_name, COUNT(m.id) AS n, COALESCE(SUM(m.qty * b.cost), 0) AS v
+          FROM stock_adjust a JOIN app_user u ON u.id = a.user_id
+          LEFT JOIN stock_movement m ON m.doc_type = 'adjust' AND m.doc_id = a.id LEFT JOIN batch b ON b.id = m.batch_id
+          GROUP BY a.id ORDER BY a.at DESC LIMIT ?''', [limit]))
+          (r['number']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['reason']! as String, r['note']! as String,
+            r['user_name']! as String, r['n']! as int, r['v']! as int),
+      ];
+
   /// Batches that expire on or before [until] and still have stock, soonest first.
   List<ExpiryRow> expiring(String until) => [
         for (final r in db.select('''

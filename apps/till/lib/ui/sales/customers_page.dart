@@ -1,0 +1,233 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/money.dart';
+import '../../data/backoffice.dart';
+import '../../data/stock.dart' show StockRefused;
+import '../../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/page_frame.dart';
+import '../widgets/table.dart';
+
+/// Sales > Customers and credit: named customers, what each owes, payments against it and a statement.
+class CustomersPage extends ConsumerStatefulWidget {
+  const CustomersPage({super.key});
+  @override
+  ConsumerState<CustomersPage> createState() => _CustomersPageState();
+}
+
+class _CustomersPageState extends ConsumerState<CustomersPage> {
+  final _search = TextEditingController();
+  bool _owing = false;
+  String? _picked;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _edit(CustomerRow? c) async {
+    final name = TextEditingController(text: c?.name ?? '');
+    final phone = TextEditingController(text: c?.phone ?? '');
+    final limit = TextEditingController(text: c == null || c.creditLimit == 0 ? '' : '${c.creditLimit}');
+    final note = TextEditingController(text: c?.note ?? '');
+    var active = c?.active ?? true;
+    String? id;
+    await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SaveDialog(
+          title: c == null ? 'New customer' : 'Edit ${c.name}',
+          onSave: () {
+            final l = limit.text.trim().isEmpty ? 0 : amountOf(limit.text);
+            if (l == null) return 'The credit limit is not a number';
+            try {
+              id = Customers(ref.read(databaseProvider)).save(ref.read(sessionProvider),
+                  id: c?.id, name: name.text, phone: phone.text, creditLimit: l, note: note.text, active: active, now: ref.read(clockProvider)());
+              ref.read(dataVersionProvider.notifier).bump();
+              return null;
+            } on StockRefused catch (e) {
+              return e.message;
+            }
+          },
+          body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Field('Name', name, autofocus: c == null),
+            Field('Phone', phone, hint: '07xx xxx xxx'),
+            Field('Credit limit, UGX', limit, digits: true, hint: 'Leave empty for no limit'),
+            Field('Note', note),
+            if (c != null)
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Still a customer'), value: active, onChanged: (v) => set(() => active = v)),
+          ]),
+        ),
+      ),
+    );
+    for (final t in [name, phone, limit, note]) {
+      t.dispose();
+    }
+    if (id != null) setState(() => _picked = id);
+  }
+
+  Future<void> _pay(CustomerRow c) async {
+    final amount = TextEditingController(text: '${c.owed}');
+    final reference = TextEditingController();
+    var method = 'cash';
+    await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SaveDialog(
+          title: '${c.name} pays',
+          saveLabel: 'Record the payment',
+          onSave: () {
+            final a = amountOf(amount.text);
+            if (a == null) return 'Enter the amount';
+            try {
+              final number = Customers(ref.read(databaseProvider)).pay(ref.read(sessionProvider),
+                  customerId: c.id, amount: a, method: method, reference: reference.text, now: ref.read(clockProvider)());
+              ref.read(dataVersionProvider.notifier).bump();
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Payment $number recorded')));
+              return null;
+            } on StockRefused catch (e) {
+              return e.message;
+            }
+          },
+          body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Owes now: UGX ${shillings(c.owed)}', style: const TextStyle(fontSize: 16)),
+            const SizedBox(height: 12),
+            Field('Amount, UGX', amount, digits: true, autofocus: true),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'cash', label: Text('Cash')),
+                ButtonSegment(value: 'mobile_money', label: Text('Mobile money')),
+                ButtonSegment(value: 'card', label: Text('Card')),
+                ButtonSegment(value: 'bank', label: Text('Bank')),
+              ],
+              selected: {method},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => set(() => method = v.first),
+            ),
+            const SizedBox(height: 12),
+            Field('Reference', reference),
+          ]),
+        ),
+      ),
+    );
+    amount.dispose();
+    reference.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(dataVersionProvider);
+    final customers = Customers(ref.watch(databaseProvider));
+    final rows = customers.list(query: _search.text, owing: _owing, withInactive: true);
+    final picked = rows.where((c) => c.id == _picked).firstOrNull;
+    final date = DateFormat('d MMM yyyy');
+    return PageFrame(
+      title: 'Customers and credit',
+      trailing: Row(children: [
+        Text('Owed to the pharmacy UGX ${shillings(customers.totalOwed())}', style: const TextStyle(fontSize: 16.5)),
+        const SizedBox(width: 20),
+        FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New customer')),
+      ]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          SearchBox(controller: _search, hint: 'Name or phone', autofocus: true, onChanged: (_) => setState(() {})),
+          const SizedBox(width: 16),
+          SegmentedButton<bool>(
+            segments: const [ButtonSegment(value: false, label: Text('Everyone')), ButtonSegment(value: true, label: Text('Owing'))],
+            selected: {_owing},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => setState(() => _owing = s.first),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Expanded(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: RowList<CustomerRow>(
+                cols: const [Col('Customer', flex: 2), Col('Phone', width: 150), Col('Last sale', width: 130),
+                  Col('Limit', width: 110, right: true), Col('Owes', width: 120, right: true)],
+                rows: rows,
+                selected: (c) => c.id == _picked,
+                onTap: (c) => setState(() => _picked = _picked == c.id ? null : c.id),
+                empty: _owing ? 'Nobody owes anything' : 'No customers yet',
+                cells: (c) => [
+                  cellText(c.active ? c.name : '${c.name} (no longer)', style: c.active ? strongCell : quietCell),
+                  cellText(c.phone),
+                  cellText(c.lastSale == null ? '-' : date.format(c.lastSale!)),
+                  cellText(c.creditLimit == 0 ? '-' : shillings(c.creditLimit), right: true, style: quietCell),
+                  cellText(c.owed == 0 ? '-' : shillings(c.owed), right: true,
+                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600,
+                          color: c.creditLimit > 0 && c.owed > c.creditLimit ? Palette.bad : Palette.ink)),
+                ],
+              ),
+            ),
+            SidePanel(
+              open: picked != null,
+              width: 500,
+              child: picked == null ? const SizedBox() : _Detail(c: picked, onPay: () => _pay(picked), onEdit: () => _edit(picked),
+                  onClose: () => setState(() => _picked = null)),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Detail extends ConsumerWidget {
+  const _Detail({required this.c, required this.onPay, required this.onEdit, required this.onClose});
+  final CustomerRow c;
+  final VoidCallback onPay;
+  final VoidCallback onEdit;
+  final VoidCallback onClose;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lines = Customers(ref.watch(databaseProvider)).statement(c.id).reversed.toList();
+    final date = DateFormat('d MMM yy');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: Text(c.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
+        IconButton(tooltip: 'Close', onPressed: onClose, icon: const Icon(Icons.close)),
+      ]),
+      if (c.phone.isNotEmpty || c.note.isNotEmpty) Text([c.phone, c.note].where((x) => x.isNotEmpty).join(' · '), style: quietCell),
+      const SizedBox(height: 12),
+      FigureRow([
+        Figure('Owes', shillings(c.owed), tone: c.owed > 0 ? Palette.ink : Palette.good),
+        Figure('Credit limit', c.creditLimit == 0 ? 'None set' : shillings(c.creditLimit),
+            note: c.creditLimit == 0 ? null : 'UGX ${shillings((c.creditLimit - c.owed).clamp(0, c.creditLimit))} left'),
+      ]),
+      const SizedBox(height: 12),
+      Row(children: [
+        FilledButton(onPressed: c.owed > 0 ? onPay : null, child: const Text('Take a payment')),
+        const SizedBox(width: 8),
+        OutlinedButton(onPressed: onEdit, child: const Text('Edit')),
+      ]),
+      const SizedBox(height: 16),
+      const Text('Statement', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      Expanded(
+        child: lines.isEmpty
+            ? const Text('Nothing on credit yet. Pick the customer on the till (F3) and pay by Credit.', style: quietCell)
+            : ListView(children: [
+                for (final l in lines)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+                    child: Row(children: [
+                      SizedBox(width: 80, child: cellText(date.format(l.at), style: quietCell)),
+                      Expanded(child: cellText('${l.what} ${l.document}')),
+                      SizedBox(
+                          width: 90,
+                          child: cellText(l.debit > 0 ? '+${shillings(l.debit)}' : '-${shillings(l.credit)}', right: true,
+                              style: TextStyle(fontSize: 15.5, color: l.debit > 0 ? Palette.ink : Palette.good))),
+                      SizedBox(width: 90, child: cellText(shillings(l.balance), right: true, style: strongCell)),
+                    ]),
+                  ),
+              ]),
+      ),
+    ]);
+  }
+}

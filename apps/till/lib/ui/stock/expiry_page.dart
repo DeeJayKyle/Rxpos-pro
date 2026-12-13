@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/clock.dart';
+import '../../core/money.dart';
+import '../../data/stock.dart';
+import '../../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/page_frame.dart';
+import '../widgets/table.dart';
+import 'adjust_dialog.dart';
+
+/// Stock > Expiry and adjustments: what expires soon, taking expired stock off in one step, and every adjustment made.
+class ExpiryPage extends ConsumerStatefulWidget {
+  const ExpiryPage({super.key});
+  @override
+  ConsumerState<ExpiryPage> createState() => _ExpiryPageState();
+}
+
+class _ExpiryPageState extends ConsumerState<ExpiryPage> {
+  int _months = 3; // 0: already expired
+  bool _history = false;
+
+  Future<void> _writeOff(List<ExpiryRow> expired) async {
+    final value = expired.fold(0, (a, r) => a + r.value);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Take expired stock off?'),
+        content: Text('${expired.length} expired batches, worth UGX ${shillings(value)} at cost, come off the stock in one adjustment. '
+            'Take them off the shelf too, and keep them aside for disposal.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Take them off')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final number = StockControl(ref.read(databaseProvider)).writeOffExpired(ref.read(sessionProvider), now: ref.read(clockProvider)());
+      ref.read(dataVersionProvider.notifier).bump();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(number == null ? 'Nothing has expired' : 'Taken off on $number')));
+    } on StockRefused catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(dataVersionProvider);
+    final control = StockControl(ref.watch(databaseProvider));
+    final now = ref.watch(clockProvider)();
+    final today = dayOf(now);
+    final yesterday = dayOf(now.subtract(const Duration(days: 1)));
+    final until = _months == 0 ? yesterday : dayOf(DateTime(now.year, now.month + _months, now.day));
+    final rows = control.expiring(until);
+    final expired = control.expiring(yesterday);
+    final canEdit = ref.watch(sessionProvider).can('stock_edit');
+    final month = DateFormat('d MMM yyyy');
+    return PageFrame(
+      title: 'Expiry and adjustments',
+      trailing: SegmentedButton<bool>(
+        segments: const [ButtonSegment(value: false, label: Text('Expiring')), ButtonSegment(value: true, label: Text('Adjustments made'))],
+        selected: {_history},
+        showSelectedIcon: false,
+        onSelectionChanged: (s) => setState(() => _history = s.first),
+      ),
+      child: _history
+          ? _Adjustments(rows: control.adjustments())
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('Expired')),
+                    ButtonSegment(value: 1, label: Text('1 month')),
+                    ButtonSegment(value: 3, label: Text('3 months')),
+                    ButtonSegment(value: 6, label: Text('6 months')),
+                    ButtonSegment(value: 12, label: Text('12 months')),
+                  ],
+                  selected: {_months},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) => setState(() => _months = s.first),
+                ),
+                const Spacer(),
+                Text('${rows.length} batches · UGX ${shillings(rows.fold(0, (a, r) => a + r.value))} at cost',
+                    style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+                const SizedBox(width: 16),
+                if (canEdit)
+                  FilledButton.tonal(
+                    onPressed: expired.isEmpty ? null : () => _writeOff(expired),
+                    child: Text(expired.isEmpty ? 'Nothing expired' : 'Take ${expired.length} expired off'),
+                  ),
+              ]),
+              const SizedBox(height: 12),
+              Expanded(
+                child: RowList<ExpiryRow>(
+                  cols: const [Col('Medicine', flex: 3), Col('Shelf', width: 80), Col('Batch', width: 120), Col('Expires', width: 140),
+                    Col('Left', width: 90, right: true), Col('Worth at cost', width: 130, right: true), Col('', width: 110, right: true)],
+                  rows: rows,
+                  empty: _months == 0 ? 'Nothing on the shelves has expired' : 'Nothing expires in that time',
+                  cells: (r) {
+                    final gone = r.expiry.compareTo(today) < 0;
+                    final days = DateTime.parse(r.expiry).difference(DateTime.parse(today)).inDays;
+                    return [
+                      cellText(r.name, style: strongCell),
+                      cellText(r.shelf),
+                      cellText(r.batchNo.isEmpty ? '-' : r.batchNo),
+                      Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        cellText(month.format(DateTime.parse(r.expiry)), style: TextStyle(fontSize: 15.5, color: gone ? Palette.bad : Palette.ink)),
+                        cellText(gone ? 'expired' : 'in $days days', style: quietCell),
+                      ]),
+                      cellText('${r.qty} ${r.unit}', right: true),
+                      cellText(shillings(r.value), right: true),
+                      if (canEdit) TextButton(onPressed: () => showAdjust(context, ref, r.productId), child: const Text('Adjust')) else const SizedBox(),
+                    ];
+                  },
+                ),
+              ),
+            ]),
+    );
+  }
+}
+
+class _Adjustments extends StatelessWidget {
+  const _Adjustments({required this.rows});
+  final List<(String, DateTime, String, String, String, int, int)> rows;
+  @override
+  Widget build(BuildContext context) {
+    final date = DateFormat('d MMM yyyy, HH:mm');
+    return RowList<(String, DateTime, String, String, String, int, int)>(
+      cols: const [Col('Adjustment', width: 150), Col('When', width: 170), Col('Reason', width: 170), Col('Note', flex: 2),
+        Col('By', width: 120), Col('Batches', width: 80, right: true), Col('At cost', width: 120, right: true)],
+      rows: rows,
+      empty: 'No adjustments yet',
+      cells: (a) => [
+        cellText(a.$1, style: strongCell),
+        cellText(date.format(a.$2)),
+        cellText(a.$3),
+        cellText(a.$4, style: quietCell),
+        cellText(a.$5),
+        cellText('${a.$6}', right: true),
+        cellText(a.$7 < 0 ? '-${shillings(-a.$7)}' : '+${shillings(a.$7)}', right: true,
+            style: TextStyle(fontSize: 15.5, color: a.$7 < 0 ? Palette.bad : Palette.good)),
+      ],
+    );
+  }
+}

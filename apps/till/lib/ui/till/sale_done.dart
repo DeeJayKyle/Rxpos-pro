@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
+import '../../data/backoffice.dart';
 import '../../data/sales.dart';
 import '../../print/print_jobs.dart';
 import '../../state/app_state.dart';
+import '../sales/prescriptions_page.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'share_receipt.dart';
@@ -36,10 +38,24 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
   bool busy = false;
   PrintOutcome? outcome;
   bool copy = false;
+  String? rxItems;
+
+  void _checkRx() {
+    final session = ref.read(sessionProvider);
+    rxItems = session.modulesOff.contains('sales.prescriptions') ? null : Prescriptions(ref.read(databaseProvider)).needs(widget.sale.id);
+  }
+
+  Future<void> _recordRx() async {
+    final saved = await recordPrescription(context, ref, saleId: widget.sale.id, saleNumber: widget.sale.number, items: rxItems ?? '');
+    if (!mounted) return;
+    if (saved) setState(_checkRx);
+    focus.requestFocus();
+  }
 
   @override
   void initState() {
     super.initState();
+    _checkRx();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) focus.requestFocus();
     });
@@ -95,6 +111,10 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.f9 && rxItems != null) {
+      _recordRx();
+      return KeyEventResult.handled;
+    }
     if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter || k == LogicalKeyboardKey.escape) {
       widget.onNewSale();
       return KeyEventResult.handled;
@@ -188,6 +208,22 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                   'Sold more ${s.short.join(', ')} than the system showed in stock. Count the shelf when you can: '
                   'it shows in stock problems.',
                   style: const TextStyle(fontSize: 15.5, color: Palette.warn),
+                ),
+              ],
+              if (rxItems != null) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(22, 10, 12, 10),
+                  decoration: BoxDecoration(border: Border.all(color: Palette.amber), borderRadius: BorderRadius.circular(12)),
+                  child: Row(children: [
+                    const Icon(Icons.medical_information_outlined, color: Palette.amber),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text('A prescription is needed for $rxItems. Record it now, or later from Prescriptions.',
+                          style: const TextStyle(fontSize: 16.5)),
+                    ),
+                    TextButton(onPressed: _recordRx, child: const Text('Record it (F9)', style: TextStyle(fontSize: 16))),
+                  ]),
                 ),
               ],
               const SizedBox(height: 18),
