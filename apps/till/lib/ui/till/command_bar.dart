@@ -6,7 +6,6 @@ import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/catalog.dart';
 import '../../state/app_state.dart';
-import '../../state/cart.dart';
 import '../../state/commands.dart';
 import '../theme.dart';
 import 'till_page.dart';
