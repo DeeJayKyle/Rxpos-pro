@@ -9,6 +9,7 @@ import '../state/cart.dart';
 import 'audit.dart';
 import 'database.dart';
 import 'docs.dart' show owedSql, recordChange, rowOf;
+import 'loyalty.dart';
 import 'people.dart' show permissionsOf;
 
 const _uuid = Uuid();
@@ -82,7 +83,11 @@ class SavedSale {
     required this.short,
     this.insurerShare = 0,
     this.insurerName,
+    this.pointsEarned = 0,
+    this.pointsBalance,
   });
+  final int pointsEarned;
+  final int? pointsBalance; // null: not a loyalty client
   final int insurerShare;
   final String? insurerName;
   final String id;
@@ -317,12 +322,69 @@ class Sales {
         db.execute("UPDATE quote SET status = 'sold', sale_id = ? WHERE id = ?", [id, cart.quoteId]);
       }
 
+      // Rewards: the voucher is checked again (another till may have used it), then the points against the balance.
+      final rewardJson = <Map<String, Object?>>[];
+      final loyaltyJson = <Map<String, Object?>>[];
+      final v = cart.voucher;
+      if (v != null) {
+        try {
+          final fresh = Loyalty(db).check(v.code, customer: cart.customer, today: day);
+          if (fresh.id != v.id || fresh.worth != v.worth) throw LoyaltyRefused('${v.code} changed');
+        } on LoyaltyRefused catch (e) {
+          throw SaleRefused('${e.message}. Remove it from the sale and charge again.');
+        }
+        final off = cart.voucherOff;
+        db.execute('INSERT INTO voucher_use (voucher_id, sale_id, at) VALUES (?, ?, ?)', [v.id, id, at]);
+        if (off > 0) {
+          db.execute("INSERT INTO sale_reward (sale_id, kind, amount, voucher_id, code) VALUES (?, 'voucher', ?, ?, ?)", [id, off, v.id, v.code]);
+        }
+        rewardJson.add({'kind': 'voucher', 'amount': off, 'voucherId': v.id, 'code': v.code});
+        audit(db, userId: session.userId, action: 'voucher_used', summary: '${v.code}: UGX ${shillings(off)} off $number',
+            entity: 'sale', entityId: id, now: t);
+      }
+      final client = cart.customer;
+      var balance = client == null ? 0 : Loyalty(db).balance(client.id);
+      final spent = cart.pointsSpent;
+      if (cart.pointsUsed > 0) {
+        if (client == null) throw SaleRefused('Loyalty points are only for registered clients');
+        if (!settings.loyaltyOn) throw SaleRefused('Loyalty points are switched off. Take them off the sale.');
+        if (cart.pointWorth != settings.loyaltyWorth) {
+          throw SaleRefused('What a point is worth has changed. Take the points off the sale and add them again.');
+        }
+        if (spent > 0 && spent < settings.loyaltyMin) throw SaleRefused('At least ${settings.loyaltyMin} points are spent at a time');
+        if (spent > balance) throw SaleRefused('${client.name} has $balance points, not $spent');
+        if (spent > 0) {
+          final eid = newId();
+          db.execute("INSERT INTO loyalty_entry (id, customer_id, sale_id, at, kind, points) VALUES (?, ?, ?, ?, 'spend', ?)",
+              [eid, client.id, id, at, -spent]);
+          db.execute("INSERT INTO sale_reward (sale_id, kind, amount, points) VALUES (?, 'points', ?, ?)", [id, cart.pointsOff, spent]);
+          rewardJson.add({'kind': 'points', 'amount': cart.pointsOff, 'points': spent});
+          loyaltyJson.add({'id': eid, 'customerId': client.id, 'kind': 'spend', 'points': -spent});
+          balance -= spent;
+          audit(db, userId: session.userId, action: 'loyalty_spent',
+              summary: '${client.name}: $spent points, UGX ${shillings(cart.pointsOff)} off $number', entity: 'sale', entityId: id, now: t);
+        }
+      }
+      var earned = 0;
+      if (client != null && settings.loyaltyOn) {
+        earned = Loyalty.earned(figures.total - share, settings);
+        if (earned > 0) {
+          final eid = newId();
+          db.execute("INSERT INTO loyalty_entry (id, customer_id, sale_id, at, kind, points) VALUES (?, ?, ?, ?, 'earn', ?)",
+              [eid, client.id, id, at, earned]);
+          loyaltyJson.add({'id': eid, 'customerId': client.id, 'kind': 'earn', 'points': earned});
+          balance += earned;
+        }
+      }
+
       _record(at, session.tillCode, 'sale', id, {
         'id': id, 'number': number, 'at': at, 'day': day, 'branchId': session.branchId, 'userId': session.userId,
         'customerId': cart.customer?.id, 'shiftId': shiftId, 'priceList': cart.priceList.name, 'subtotal': figures.subtotal,
         'discount': figures.discount, 'vat': figures.vat, 'total': figures.total,
         'lines': lineJson, 'payments': paymentJson, 'movements': movementJson, 'quoteId': cart.quoteId,
         if (insuranceJson != null) 'insurance': insuranceJson,
+        if (rewardJson.isNotEmpty) 'rewards': rewardJson,
+        if (loyaltyJson.isNotEmpty) 'loyalty': loyaltyJson,
       });
 
       return SavedSale(
@@ -335,6 +397,8 @@ class Sales {
         short: short,
         insurerShare: insuranceJson == null ? 0 : share,
         insurerName: insuranceJson?['insurerName'] as String?,
+        pointsEarned: earned,
+        pointsBalance: client != null && settings.loyaltyOn ? balance : null,
       );
     });
   }

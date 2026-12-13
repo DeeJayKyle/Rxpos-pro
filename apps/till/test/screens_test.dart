@@ -413,11 +413,11 @@ void main() {
     await _settle(tester);
 
     // 48. Safety check at the till: a client with a penicillin allergy, amoxicillin and ibuprofen in the sale
-    final grace = Customers(db).save(ownerSession, name: 'Grace Nansubuga', phone: '0772100200', allergies: 'Penicillin (rash)', now: now);
+    final allergic = Customers(db).save(ownerSession, name: 'Grace Nansubuga', phone: '0772100200', allergies: 'Penicillin (rash)', now: now);
     container.read(cartProvider.notifier).set(const Cart()
         .add(hit('Amoxicillin 500 mg'), 1)
         .add(hit('Ibuprofen 400 mg'), 1)
-        .copyWith(customer: Customer(grace, 'Grace Nansubuga')));
+        .copyWith(customer: Customer(allergic, 'Grace Nansubuga')));
     container.read(pageProvider.notifier).open('sell.till');
     await _settle(tester);
     await tester.tap(find.textContaining('safety check'));

@@ -9,6 +9,18 @@ import '../theme.dart';
 import '../widgets/common.dart';
 
 /// The right side of the till: the sale as it builds up, its totals and Pay.
+/// What the till shows about loyalty for this sale.
+class LoyaltyInfo {
+  const LoyaltyInfo({required this.member, required this.points, required this.earns, required this.canUse, required this.useWorth,
+      required this.vouchers});
+  final bool member; // a registered client, with loyalty on
+  final int points; // their balance now
+  final int earns; // what this sale earns them
+  final int canUse; // the most points they can spend on it (0: none)
+  final int useWorth; // what those points take off
+  final bool vouchers; // any voucher could be used, so the Voucher button shows
+}
+
 class CartPanel extends StatelessWidget {
   const CartPanel({
     super.key,
@@ -23,7 +35,18 @@ class CartPanel extends StatelessWidget {
     this.onSwap,
     this.onTold,
     this.safety,
+    this.loyalty,
+    this.onUsePoints,
+    this.onRemovePoints,
+    this.onVoucher,
+    this.onRemoveVoucher,
   });
+
+  final LoyaltyInfo? loyalty;
+  final VoidCallback? onUsePoints;
+  final VoidCallback? onRemovePoints;
+  final VoidCallback? onVoucher;
+  final VoidCallback? onRemoveVoucher;
 
   final SafetyResult? safety; // the live safety check of this sale
 
@@ -89,7 +112,11 @@ class CartPanel extends StatelessWidget {
         const Divider(),
         const SizedBox(height: 10),
         _TotalRow('Subtotal', shillings(f.subtotal)),
-        _TotalRow('Discount', f.discount == 0 ? '0' : shillings(-f.discount)),
+        if (loyalty != null && cart.isNotEmpty) _LoyaltyStrip(info: loyalty!, cart: cart, onUse: onUsePoints, onVoucher: onVoucher),
+        _TotalRow('Discount', f.discount - cart.rewards == 0 ? '0' : shillings(-(f.discount - cart.rewards))),
+        if (cart.voucher != null)
+          _RewardRow('Voucher ${cart.voucher!.code}', cart.voucherOff, onRemoveVoucher),
+        if (cart.pointsSpent > 0) _RewardRow('Loyalty points (${cart.pointsSpent})', cart.pointsOff, onRemovePoints),
         _TotalRow('VAT', vat == 0 ? 'Exempt' : '${shillings(vat)} included'),
         if (onInsurance != null)
           InkWell(
@@ -174,6 +201,67 @@ class _KeepInViewState extends State<_KeepInView> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+class _RewardRow extends StatelessWidget {
+  const _RewardRow(this.label, this.amount, this.onRemove);
+  final String label;
+  final int amount;
+  final VoidCallback? onRemove;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(children: [
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, color: Palette.accent))),
+          if (onRemove != null)
+            TextButton(
+              onPressed: onRemove,
+              style: TextButton.styleFrom(minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 8)),
+              child: const Text('remove', style: TextStyle(fontSize: 14)),
+            ),
+          const Spacer(),
+          Text(shillings(-amount), style: const TextStyle(fontSize: 16, color: Palette.accent)),
+        ]),
+      );
+}
+
+/// "320 points · earns 12", with buttons to spend points and to take a voucher.
+class _LoyaltyStrip extends StatelessWidget {
+  const _LoyaltyStrip({required this.info, required this.cart, this.onUse, this.onVoucher});
+  final LoyaltyInfo info;
+  final Cart cart;
+  final VoidCallback? onUse;
+  final VoidCallback? onVoucher;
+
+  @override
+  Widget build(BuildContext context) {
+    final small = OutlinedButton.styleFrom(
+      shape: const StadiumBorder(),
+      side: const BorderSide(color: Palette.line),
+      minimumSize: const Size(0, 34),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      textStyle: const TextStyle(fontSize: 14),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(children: [
+        Icon(Icons.loyalty_outlined, size: 18, color: info.member ? Palette.accent : Palette.quiet),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            info.member ? '${shillings(info.points)} points · earns ${shillings(info.earns)}' : 'Walk-in: no points',
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 15, color: Palette.quiet),
+          ),
+        ),
+        if (info.canUse > 0 && cart.pointsUsed == 0) ...[
+          OutlinedButton(onPressed: onUse, style: small, child: Text('Use ${shillings(info.canUse)} points (− ${shillings(info.useWorth)})')),
+          const SizedBox(width: 6),
+        ],
+        if (info.vouchers && cart.voucher == null) OutlinedButton(onPressed: onVoucher, style: small, child: const Text('Voucher')),
+      ]),
+    );
+  }
 }
 
 class _TotalRow extends StatelessWidget {

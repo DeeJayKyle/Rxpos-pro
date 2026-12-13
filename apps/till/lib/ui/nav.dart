@@ -40,6 +40,8 @@ const sections = <NavSection>[
         about: 'Named customers, selling on credit, payments and statements.'),
     NavPage('sales.insurers', 'Insurers', needs: 'customers', built: true, optional: true,
         about: 'Bill part of a sale to an insurer scheme at the till (F6), then track what each insurer owes and pays.'),
+    NavPage('sales.loyalty', 'Loyalty and vouchers', needs: 'vouchers', built: true, optional: true,
+        about: 'Clients earn points on what they pay and spend them at the till; vouchers with a code take money off a sale.'),
     NavPage('sales.prescriptions', 'Prescriptions', needs: 'prescriptions', built: true, optional: true,
         about: 'The prescription behind each sale of a prescription-only medicine.'),
     NavPage('sales.controlled', 'Controlled-drug register', needs: 'prescriptions', built: true, optional: true,

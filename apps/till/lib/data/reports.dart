@@ -67,10 +67,13 @@ class Reports {
   Reports(this.db);
   final AppDatabase db;
 
+  /// Rewards (loyalty points and vouchers) sit inside a sale's discount but are not staff discount.
+  static const _reward = '(SELECT COALESCE(SUM(w.amount), 0) FROM sale_reward w WHERE w.sale_id = sale.id)';
+
   int _one(String sql, List<Object?> args) => (db.select(sql, args).first.values.first as int?) ?? 0;
 
   Totals totals({required String from, required String to}) {
-    final s = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS v, COALESCE(SUM(vat), 0) AS t, COALESCE(SUM(discount), 0) AS d '
+    final s = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS v, COALESCE(SUM(vat), 0) AS t, COALESCE(SUM(discount - $_reward), 0) AS d '
         'FROM sale WHERE day >= ? AND day <= ?', [from, to]).first;
     final r = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS v, COALESCE(SUM(vat), 0) AS t FROM sale_return '
         'WHERE day >= ? AND day <= ?', [from, to]).first;
@@ -130,7 +133,7 @@ class Reports {
 
   List<PersonLine> byPerson({required String from, required String to}) => [
         for (final r in db.select('''
-          SELECT u.name, COUNT(*) AS n, SUM(s.total) AS v, SUM(s.discount) AS d FROM sale s JOIN app_user u ON u.id = s.user_id
+          SELECT u.name, COUNT(*) AS n, SUM(s.total) AS v, SUM(s.discount - (SELECT COALESCE(SUM(w.amount), 0) FROM sale_reward w WHERE w.sale_id = s.id)) AS d FROM sale s JOIN app_user u ON u.id = s.user_id
           WHERE s.day >= ? AND s.day <= ? GROUP BY u.id ORDER BY v DESC''', [from, to]))
           PersonLine(r['name']! as String, r['n']! as int, r['v']! as int, r['d']! as int),
       ];

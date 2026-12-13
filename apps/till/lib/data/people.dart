@@ -25,6 +25,7 @@ enum Permission {
   money('money', 'Expenses, suppliers and payments'),
   reports('reports', 'Reports and the dashboard'),
   audit('audit', 'See the audit log'),
+  vouchers('vouchers', 'Issue and cancel loyalty vouchers'),
   settings('settings', 'Change settings, users and roles');
 
   const Permission(this.code, this.label);
@@ -40,7 +41,7 @@ String roleLabel(String role) => role[0].toUpperCase() + role.substring(1);
 const defaultPermissions = <String, Set<String>>{
   'admin': {
     'sell', 'wholesale', 'discount', 'quotes', 'refund', 'approve', 'sales_view', 'customers', 'prescriptions', 'stock_view',
-    'stock_edit', 'receive', 'count', 'shifts', 'day_close', 'day_reopen', 'money', 'reports', 'audit', 'settings',
+    'stock_edit', 'receive', 'count', 'shifts', 'day_close', 'day_reopen', 'money', 'reports', 'audit', 'vouchers', 'settings',
   },
   'pharmacist': {
     'sell', 'wholesale', 'discount', 'quotes', 'refund', 'approve', 'sales_view', 'customers', 'prescriptions', 'stock_view',

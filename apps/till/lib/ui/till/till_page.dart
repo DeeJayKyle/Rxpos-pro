@@ -8,6 +8,7 @@ import '../../core/money.dart';
 import '../../data/catalog.dart';
 import '../../data/clinical_check.dart';
 import '../../data/insurers.dart';
+import '../../data/loyalty.dart';
 import '../../data/missed.dart';
 import '../../data/quotes.dart';
 import '../../data/sales.dart';
@@ -58,6 +59,83 @@ class TillPageState extends ConsumerState<TillPage> {
       _safety = checkSale(ref.read(databaseProvider), c);
     }
     return _safety;
+  }
+
+  Cart? _loyaltyCart;
+  LoyaltyInfo? _loyaltyInfo;
+
+  /// Points and vouchers for this sale, worked out again only when the sale changes.
+  LoyaltyInfo? get loyalty {
+    final c = cart;
+    if (!identical(c, _loyaltyCart)) {
+      _loyaltyCart = c;
+      _loyaltyInfo = _workOutLoyalty(c);
+    }
+    return _loyaltyInfo;
+  }
+
+  LoyaltyInfo? _workOutLoyalty(Cart c) {
+    if (training || c.isEmpty) return null;
+    final st = ref.read(settingsProvider);
+    final l = Loyalty(ref.read(databaseProvider));
+    final member = st.loyaltyOn && c.customer != null;
+    final vouchers = c.voucher != null || l.anyActiveVoucher(dayOf(ref.read(clockProvider)()));
+    if (!member && !vouchers) return null;
+    final points = member ? l.balance(c.customer!.id) : 0;
+    final canUse = member ? Loyalty.maxRedeem(points, c.beforeRewards - c.voucherOff, st) : 0;
+    return LoyaltyInfo(
+      member: member,
+      points: points,
+      earns: member ? Loyalty.earned(c.clientDue, st) : 0,
+      canUse: canUse,
+      useWorth: canUse * st.loyaltyWorth,
+      vouchers: vouchers,
+    );
+  }
+
+  void usePoints() {
+    final info = loyalty;
+    if (info == null || info.canUse <= 0) return;
+    setCart(cart.withPoints(info.canUse, ref.read(settingsProvider).loyaltyWorth));
+    focusSearch();
+  }
+
+  Future<void> enterVoucher() async {
+    final code = TextEditingController();
+    String? error;
+    final picked = await showDialog<CartVoucher>(
+      context: context,
+      builder: (d) => StatefulBuilder(builder: (d, set) {
+        void check() {
+          try {
+            Navigator.pop(d, Loyalty(ref.read(databaseProvider)).check(code.text, customer: cart.customer, today: dayOf(ref.read(clockProvider)())));
+          } on LoyaltyRefused catch (e) {
+            set(() => error = e.message);
+          }
+        }
+
+        return AlertDialog(
+          title: const Text('Voucher'),
+          content: SizedBox(
+            width: 420,
+            child: TextField(
+              controller: code,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(hintText: 'Type or scan the voucher code', errorText: error),
+              onSubmitted: (_) => check(),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+            FilledButton(onPressed: check, child: const Text('Use voucher')),
+          ],
+        );
+      }),
+    );
+    code.dispose();
+    if (picked != null && mounted) setCart(cart.withVoucher(picked));
+    focusSearch();
   }
 
   String get _majorKey => safety.findings.where((f) => f.level == SafetyLevel.major).map((f) => f.text).join('|');
@@ -591,6 +669,10 @@ class TillPageState extends ConsumerState<TillPage> {
       notify(context, 'Your role may not make quotations', problem: true);
       return;
     }
+    if (c.hasRewards) {
+      notify(context, 'Take the loyalty points or voucher off first, then save the quotation');
+      return;
+    }
     if (c.quoteId != null) {
       notify(context, 'This sale came from a quotation. Take payment to sell it, or Esc to clear it.');
       return;
@@ -711,6 +793,11 @@ class TillPageState extends ConsumerState<TillPage> {
                 },
                 onTold: (i, v) => setCart(c.setTold(i, v)),
                 safety: safety,
+                loyalty: loyalty,
+                onUsePoints: usePoints,
+                onRemovePoints: () => setCart(c.withPoints(0, 0)),
+                onVoucher: enterVoucher,
+                onRemoveVoucher: () => setCart(c.withVoucher(null)),
               ),
             ),
           ],

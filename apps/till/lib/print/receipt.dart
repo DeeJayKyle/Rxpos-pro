@@ -25,7 +25,15 @@ class ReceiptData {
     this.memberNo = '',
     this.insurerShare = 0,
     this.training = false,
+    this.rewards = const [],
+    this.pointsEarned = 0,
+    this.pointsBalance,
   });
+
+  /// Loyalty points and vouchers taken off, each with its own line: ("Voucher V-7K2M9P", 5000).
+  final List<(String, int)> rewards;
+  final int pointsEarned;
+  final int? pointsBalance; // null: no points line
 
   /// A practice sale in training mode: printed as "TRAINING – NOT A SALE".
   final bool training;
@@ -54,12 +62,15 @@ class ReceiptData {
   ReceiptData asPractice(String practiceNumber) => ReceiptData(
         pharmacy: pharmacy, branch: branch, number: practiceNumber, at: at, cashier: cashier, customer: customer,
         lines: lines, subtotal: subtotal, discount: discount, vat: vat, total: total, payments: payments,
-        voided: false, insurer: insurer, memberNo: memberNo, insurerShare: insurerShare, training: true);
+        voided: false, insurer: insurer, memberNo: memberNo, insurerShare: insurerShare, training: true,
+        rewards: rewards, pointsEarned: pointsEarned, pointsBalance: pointsBalance);
 
   Map<String, Object?> toJson() => {
         'pharmacy': pharmacy, 'branch': branch, 'number': number, 'at': at.millisecondsSinceEpoch, 'cashier': cashier,
         'customer': customer, 'subtotal': subtotal, 'discount': discount, 'vat': vat, 'total': total,
         'insurer': insurer, 'member_no': memberNo, 'insurer_share': insurerShare, 'training': training,
+        'rewards': [for (final (l, a) in rewards) {'label': l, 'amount': a}],
+        'points_earned': pointsEarned, 'points_balance': pointsBalance,
         'lines': [
           for (final l in lines)
             {'name': l.name, 'unit': l.unit, 'qty': l.qty, 'unit_price': l.unitPrice, 'discount': l.discount, 'total': l.total, 'contains': l.contains},
@@ -85,6 +96,12 @@ class ReceiptData {
         insurerShare: j['insurer_share']! as int,
         training: j['training']! as bool,
         voided: false,
+        rewards: [
+          for (final r in (j['rewards'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
+            (r['label']! as String, r['amount']! as int),
+        ],
+        pointsEarned: (j['points_earned'] as int?) ?? 0,
+        pointsBalance: j['points_balance'] as int?,
         lines: [
           for (final l in (j['lines']! as List<Object?>).cast<Map<String, Object?>>())
             ReceiptItem(
@@ -109,7 +126,22 @@ class ReceiptData {
     final lines = db.select('SELECT * FROM sale_line WHERE sale_id = ? ORDER BY line_no', [saleId]);
     final pays = db.select('SELECT * FROM payment WHERE sale_id = ? ORDER BY rowid', [saleId]);
     final ins = db.select('SELECT insurer_name, scheme_name, member_no, share FROM sale_insurance WHERE sale_id = ?', [saleId]);
+    final rewards = [
+      for (final w in db.select("SELECT kind, amount, points, code FROM sale_reward WHERE sale_id = ? ORDER BY kind = 'points'", [saleId]))
+        (w['kind'] == 'voucher' ? 'Voucher ${w['code']}' : 'Loyalty points (${w['points']})', w['amount']! as int),
+    ];
+    final own = db.select('SELECT kind, points FROM loyalty_entry WHERE sale_id = ? AND return_id IS NULL', [saleId]);
+    int? balance;
+    if (own.isNotEmpty && r['customer_id'] != null) {
+      // The balance as it stood once this sale was saved: every entry of theirs made up to it.
+      balance = db.select('SELECT COALESCE(SUM(points), 0) AS p FROM loyalty_entry WHERE customer_id = ? '
+          'AND rowid <= (SELECT MAX(rowid) FROM loyalty_entry WHERE sale_id = ? AND return_id IS NULL)',
+          [r['customer_id'], saleId]).first['p']! as int;
+    }
     return ReceiptData(
+      rewards: rewards,
+      pointsEarned: own.where((e) => e['kind'] == 'earn').fold(0, (a, e) => a + (e['points']! as int)),
+      pointsBalance: balance,
       insurer: ins.isEmpty ? null : '${ins.first['insurer_name']} (${ins.first['scheme_name']})',
       memberNo: ins.isEmpty ? '' : ins.first['member_no'] as String,
       insurerShare: ins.isEmpty ? 0 : ins.first['share'] as int,
@@ -279,9 +311,13 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
   // Line discounts already include each line's share of a whole-sale discount, so the sum is the whole discount.
   final gross = r.lines.fold(0, (a, l) => a + l.qty * l.unitPrice);
   final discount = gross - r.total;
+  final rewarded = r.rewards.fold(0, (a, x) => a + x.$2);
   if (discount > 0) {
     out.add(PrintLine(spread('Subtotal', shillings(gross), w)));
-    out.add(PrintLine(spread('Discount', shillings(-discount), w)));
+    if (discount > rewarded) out.add(PrintLine(spread('Discount', shillings(-(discount - rewarded)), w)));
+    for (final (label, amount) in r.rewards) {
+      out.add(PrintLine(spread(label, shillings(-amount), w)));
+    }
   }
   final totalText = 'UGX ${shillings(r.total)}';
   out.add(totalText.length * 2 + 6 <= w
@@ -301,6 +337,10 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
     if (p.reference.isNotEmpty) out.add(PrintLine('  Ref ${p.reference}'));
   }
   if (r.change > 0) out.add(PrintLine(spread('Change', shillings(r.change), w), bold: true));
+  if (r.pointsBalance != null) {
+    out.add(rule);
+    out.addAll([for (final t in wrap('Points earned: ${r.pointsEarned} · Points balance: ${r.pointsBalance}', w)) PrintLine(t)]);
+  }
   out.add(rule);
   out.addAll([for (final l in wrap(st.footer, w)) PrintLine(l, align: Align.center)]);
   return out;

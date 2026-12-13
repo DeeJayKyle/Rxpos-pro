@@ -206,6 +206,15 @@ class CartInsurance {
   }
 }
 
+/// A voucher put on the sale. It is checked again when the sale is saved.
+class CartVoucher {
+  const CartVoucher({required this.id, required this.code, required this.worth, this.customerId});
+  final String id;
+  final String code;
+  final int worth;
+  final String? customerId; // set when the voucher is for one client only
+}
+
 /// The sale being rung up. Immutable: every change makes a new cart.
 class Cart {
   const Cart({
@@ -216,7 +225,16 @@ class Cart {
     this.lastAdded,
     this.quoteId,
     this.insurance,
+    this.voucher,
+    this.pointsUsed = 0,
+    this.pointWorth = 0,
   });
+
+  /// Rewards come off after the discounts and before tax: the voucher first, then the points. They are kept apart
+  /// from the staff discount, so role limits and discount reports never count them. Never kept with a held sale.
+  final CartVoucher? voucher;
+  final int pointsUsed; // loyalty points the client chose to spend
+  final int pointWorth; // what one point takes off, as the rules stood when they were applied
 
   final CartInsurance? insurance; // null: not insured
   final String? quoteId; // set when the sale was loaded from a quotation, which is marked sold with it
@@ -239,10 +257,32 @@ class Cart {
   /// What the client pays at the till: the whole total, or what the insurer leaves.
   int get clientDue => figures.total - insurerShare;
 
-  SaleFigures get figures => saleFigures(
-        [for (final l in lines) LineInput(qty: l.qty, unitPrice: l.price(priceList), pctOff: l.pctOff, vatRateBp: l.vatRateBp)],
-        saleDiscount: saleDiscount,
-      );
+  List<LineInput> get _inputs =>
+      [for (final l in lines) LineInput(qty: l.qty, unitPrice: l.price(priceList), pctOff: l.pctOff, vatRateBp: l.vatRateBp)];
+
+  /// What the sale comes to after the discounts and before any reward.
+  int get beforeRewards => saleFigures(_inputs, saleDiscount: saleDiscount).total;
+
+  /// What the voucher takes off: its worth, never more than the sale. Any value left over is lost.
+  int get voucherOff {
+    final v = voucher;
+    if (v == null) return 0;
+    final base = beforeRewards;
+    return v.worth < base ? v.worth : base;
+  }
+
+  /// The points actually spent: never more than what is left of the sale after the voucher.
+  int get pointsSpent {
+    if (pointsUsed <= 0 || pointWorth <= 0) return 0;
+    final room = (beforeRewards - voucherOff) ~/ pointWorth;
+    return pointsUsed < room ? pointsUsed : room;
+  }
+
+  int get pointsOff => pointsSpent * pointWorth;
+  int get rewards => voucherOff + pointsOff;
+  bool get hasRewards => voucher != null || pointsUsed > 0;
+
+  SaleFigures get figures => saleFigures(_inputs, saleDiscount: saleDiscount + rewards);
 
   Cart copyWith({
     List<CartLine>? lines,
@@ -255,16 +295,32 @@ class Cart {
     String? quoteId,
     CartInsurance? insurance,
     bool notInsured = false,
-  }) =>
-      Cart(
-        lines: lines ?? this.lines,
-        priceList: priceList ?? this.priceList,
-        customer: walkIn ? null : (customer ?? this.customer),
-        saleDiscount: saleDiscount ?? this.saleDiscount,
-        lastAdded: clearLast ? null : (lastAdded ?? this.lastAdded),
-        quoteId: quoteId ?? this.quoteId,
-        insurance: notInsured ? null : (insurance ?? this.insurance),
-      );
+    CartVoucher? voucher,
+    bool noVoucher = false,
+    int? pointsUsed,
+    int? pointWorth,
+  }) {
+    final nextCustomer = walkIn ? null : (customer ?? this.customer);
+    // A new client never spends the last one's points, nor a voucher that was for someone else.
+    final sameClient = nextCustomer?.id == this.customer?.id;
+    var v = noVoucher ? null : (voucher ?? this.voucher);
+    if (!sameClient && v?.customerId != null && v!.customerId != nextCustomer?.id) v = null;
+    return Cart(
+      lines: lines ?? this.lines,
+      priceList: priceList ?? this.priceList,
+      customer: nextCustomer,
+      saleDiscount: saleDiscount ?? this.saleDiscount,
+      lastAdded: clearLast ? null : (lastAdded ?? this.lastAdded),
+      quoteId: quoteId ?? this.quoteId,
+      insurance: notInsured ? null : (insurance ?? this.insurance),
+      voucher: v,
+      pointsUsed: sameClient ? (pointsUsed ?? this.pointsUsed) : 0,
+      pointWorth: pointWorth ?? this.pointWorth,
+    );
+  }
+
+  Cart withVoucher(CartVoucher? v) => v == null ? copyWith(noVoucher: true) : copyWith(voucher: v);
+  Cart withPoints(int points, int worth) => copyWith(pointsUsed: points < 0 ? 0 : points, pointWorth: worth);
 
   /// Adds [qty] of [p], by [pack] when given; the same medicine sold the same way twice makes one line.
   Cart add(ProductHit p, int qty, {Pack? pack}) {

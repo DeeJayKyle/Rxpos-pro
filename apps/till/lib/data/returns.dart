@@ -4,6 +4,7 @@ import '../core/clock.dart';
 import '../core/money.dart';
 import 'audit.dart';
 import 'database.dart';
+import 'loyalty.dart';
 import 'people.dart';
 import 'sales.dart';
 
@@ -419,11 +420,17 @@ class Returns {
         db.execute('INSERT INTO refund_payment (id, return_id, method, amount) VALUES (?, ?, ?, ?)', [pid, id, m.code, a]);
         refundJson.add({'id': pid, 'method': m.code, 'amount': a});
       }
+      loyaltyAfterReturn(db, saleId: saleId, returnId: id, at: at, userId: session.userId, now: t);
+      final loyaltyJson = [
+        for (final e in db.select('SELECT id, customer_id, kind, points FROM loyalty_entry WHERE return_id = ?', [id]))
+          {'id': e['id'], 'customerId': e['customer_id'], 'kind': e['kind'], 'points': e['points']},
+      ];
       _record(at, session.tillCode, id, {
         'id': id, 'number': number, 'saleId': saleId, 'at': at, 'day': day, 'userId': session.userId,
         'approverId': approver, 'reason': reason, 'note': n, 'amount': f.amount, 'vat': f.vat,
         'lines': lineJson, 'refunds': refundJson, 'movements': movementJson,
         if (f.insurerOff > 0) 'insurerOff': f.insurerOff,
+        if (loyaltyJson.isNotEmpty) 'loyalty': loyaltyJson,
       });
       final money = f.moneyBack > 0 ? 'UGX ${shillings(f.moneyBack)} back' : 'no money back';
       audit(db,

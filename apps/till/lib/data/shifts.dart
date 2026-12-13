@@ -188,7 +188,7 @@ class Shifts {
 
   ShiftFigures figures(String shiftId) {
     final float = db.select('SELECT opening_float FROM shift WHERE id = ?', [shiftId]).first['opening_float']! as int;
-    final sales = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS t, COALESCE(SUM(discount), 0) AS d '
+    final sales = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS t, COALESCE(SUM(discount - (SELECT COALESCE(SUM(w.amount), 0) FROM sale_reward w WHERE w.sale_id = sale.id)), 0) AS d '
         'FROM sale WHERE shift_id = ?', [shiftId]).first;
     final byMethod = <String, int>{
       for (final r in db.select('SELECT p.method, SUM(p.amount) AS a FROM payment p JOIN sale s ON s.id = p.sale_id '

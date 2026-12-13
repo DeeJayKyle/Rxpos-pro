@@ -163,7 +163,18 @@ class Settings {
     this.refundApproveAbove = 100000,
     this.shiftRequired = true,
     this.blindCashUp = false,
+    this.loyaltyOn = true,
+    this.loyaltySpend = 1000,
+    this.loyaltyWorth = 10,
+    this.loyaltyMin = 100,
   });
+
+  /// Registered clients earn a point for every [loyaltySpend] shillings they pay,
+  /// and each point takes [loyaltyWorth] off a later sale once they have [loyaltyMin].
+  final bool loyaltyOn;
+  final int loyaltySpend;
+  final int loyaltyWorth;
+  final int loyaltyMin;
 
   /// The till asks for a shift (with its opening float) before the first sale.
   final bool shiftRequired;
@@ -210,6 +221,13 @@ class Settings {
       refundApproveAbove: pick('refund.approve_above', d.refundApproveAbove),
       shiftRequired: pick('shift.required', d.shiftRequired),
       blindCashUp: pick('shift.blind', d.blindCashUp),
+      loyaltyOn: pick('loyalty.on', d.loyaltyOn),
+      loyaltySpend: _positive(db.setting('loyalty.spend'), d.loyaltySpend),
+      loyaltyWorth: _positive(db.setting('loyalty.worth'), d.loyaltyWorth),
+      loyaltyMin: _positive(db.setting('loyalty.min'), d.loyaltyMin),
     );
   }
 }
+
+/// A missing, zero or negative setting falls back to its default.
+int _positive(Object? v, int fallback) => v is int && v > 0 ? v : fallback;
