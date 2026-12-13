@@ -330,7 +330,10 @@ void main() {
       expect(old.any, isTrue);
       expect(old.search().length, 4);
       expect(old.search(query: old.search().first.number).length, 1);
-      expect(old.search().every((s) => s.lines.isNotEmpty), isTrue);
+      final withLines = old.search().where((s) => s.lines.isNotEmpty).toList();
+      expect(withLines, hasLength(1));
+      expect(withLines.single.lines.first.name, 'Paracetamol 500mg');
+      expect(old.search(query: 'paracetamol').single.number, withLines.single.number);
     });
 
     test('leaves nothing behind when the backup cannot come over', () {

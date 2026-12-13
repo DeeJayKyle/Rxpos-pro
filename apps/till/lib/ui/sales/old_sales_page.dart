@@ -57,7 +57,8 @@ class _OldSalesPageState extends ConsumerState<OldSalesPage> {
               cellText(s.number, style: strongCell),
               cellText(when.format(s.at)),
               cellText(s.customer.isEmpty ? 'Walk-in' : s.customer),
-              cellText(s.refunded ? 'Refunded' : s.methods, style: s.refunded ? cellStyle.copyWith(color: Palette.bad) : cellStyle),
+              cellText(s.refunded ? 'Refunded' : (s.isReturn ? 'Return' : s.methods),
+                  style: s.refunded || s.isReturn ? cellStyle.copyWith(color: Palette.bad) : cellStyle),
               cellText(s.cashier),
               cellText(shillings(s.total), right: true, style: strongCell),
             ],
@@ -93,6 +94,7 @@ class _Detail extends StatelessWidget {
       Row(children: [
         Expanded(child: Text('Sale ${sale.number}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
         if (sale.refunded) const Tag('Refunded', colour: Palette.bad),
+        if (sale.isReturn) const Tag('Return', colour: Palette.bad),
       ]),
       const SizedBox(height: 4),
       Text('$when · ${sale.customer.isEmpty ? 'Walk-in' : sale.customer} · served by ${sale.cashier}',

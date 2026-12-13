@@ -37,7 +37,8 @@ class OldSale {
   final String status;
   final List<OldSaleLine> lines;
   bool get refunded => status == 'refunded';
-  int get owed => total - paid > 0 && !refunded ? total - paid : 0;
+  bool get isReturn => status == 'return';
+  int get owed => total - paid > 0 && !refunded && !isReturn ? total - paid : 0;
 }
 
 /// The sales brought over from RxPOS, newest first.
