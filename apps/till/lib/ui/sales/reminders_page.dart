@@ -154,6 +154,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
                     cols: const [Col('Customer', flex: 3), Col('Medicine', flex: 3), Col('Due', width: 180), Col('Last reminded', width: 120),
                       Col('', width: 170)],
                     rows: refills,
+                    emptyIcon: Icons.event_repeat,
                     empty: 'No refills due this week',
                     cells: (r) => [
                       cellText(r.customer, style: strongCell),
@@ -184,6 +185,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
                     cols: const [Col('Customer', flex: 3), Col('Phone', width: 150), Col('Owes, UGX', width: 130, right: true),
                       Col('Last reminded', width: 120), Col('', width: 170)],
                     rows: debtors,
+                    emptyIcon: Icons.handshake_outlined,
                     empty: 'Nobody owes the pharmacy',
                     cells: (d) => [
                       cellText(d.name, style: strongCell),

@@ -159,6 +159,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
                 rows: rows,
                 selected: (s) => s.id == _picked,
                 onTap: (s) => setState(() => _picked = _picked == s.id ? null : s.id),
+                emptyIcon: Icons.store_outlined,
                 empty: 'No suppliers yet. Add one, or add it while receiving a delivery.',
                 cells: (s) => [
                   cellText(s.active ? s.name : '${s.name} (not supplying)', style: s.active ? strongCell : quietCell),

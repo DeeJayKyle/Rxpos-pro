@@ -517,6 +517,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
               child: Wrap(spacing: 4, runSpacing: 4, children: [
                 for (final i in pageIcons)
                   IconButton(
+                    tooltip: i,
                     onPressed: () => Navigator.pop(c, i),
                     icon: Icon(pageIcon(i), color: i == _page.icon ? Palette.accent : Palette.ink),
                   ),
@@ -687,6 +688,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
       'bullet' => const SizedBox(width: 24, child: Center(child: Text('•', style: TextStyle(fontSize: 18)))),
       'number' => SizedBox(width: 28, child: Text('$number.', textAlign: TextAlign.right, style: const TextStyle(fontSize: 15.5))),
       'toggle' => IconButton(
+          tooltip: b.open ? 'Fold' : 'Open',
           visualDensity: VisualDensity.compact,
           onPressed: () {
             final idx = _index(b.id);

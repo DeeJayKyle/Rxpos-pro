@@ -159,6 +159,8 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                 rows: rows,
                 selected: (c) => c.id == _picked,
                 onTap: (c) => setState(() => _picked = _picked == c.id ? null : c.id),
+                emptyIcon: Icons.people_outline,
+                emptyAction: _owing ? null : OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New customer')),
                 empty: _owing ? 'Nobody owes anything' : 'No customers yet',
                 cells: (c) => [
                   cellText(c.active ? c.name : '${c.name} (closed)', style: c.active ? strongCell : quietCell),

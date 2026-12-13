@@ -67,7 +67,7 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
         Checkbox(value: _whole, onChanged: (v) => setState(() => _whole = v ?? false)),
         const Text('Include medicines with no stock', style: TextStyle(fontSize: 15)),
         const SizedBox(width: 16),
-        OutlinedButton.icon(onPressed: _export, icon: const Icon(Icons.download_outlined), label: const Text('Save as CSV')),
+        BusyButton(onPressed: _export, icon: Icons.download_outlined, label: 'Save as CSV', busyLabel: 'Saving…'),
       ]),
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
@@ -156,7 +156,19 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                OutlinedButton(onPressed: _ticked.isEmpty ? null : () => _put(''), child: const Text('Take off shelf')),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(foregroundColor: Palette.bad),
+                  onPressed: _ticked.isEmpty
+                      ? null
+                      : () async {
+                          if (await confirmDanger(context,
+                              title: 'Take ${_ticked.length == 1 ? 'this medicine' : '${_ticked.length} medicines'} off the shelf?',
+                              body: 'They will show no shelf until one is set again.',
+                              action: 'Take off shelf')) {
+                            _put('');
+                          }
+                        },
+                  child: const Text('Take off shelf')),
                 const SizedBox(width: 10),
                 FilledButton(
                   onPressed: _ticked.isEmpty || _shelf.text.trim().isEmpty ? null : () => _put(_shelf.text),

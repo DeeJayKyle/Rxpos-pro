@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,8 +39,8 @@ Future<void> exportReportPdf(
 /// The small PDF button the report pages share.
 class PdfButton extends StatelessWidget {
   const PdfButton({super.key, required this.onPressed});
-  final VoidCallback onPressed;
+  final FutureOr<void> Function() onPressed;
   @override
   Widget build(BuildContext context) =>
-      OutlinedButton.icon(onPressed: onPressed, icon: const Icon(Icons.picture_as_pdf_outlined, size: 18), label: const Text('PDF'));
+      BusyButton(onPressed: onPressed, icon: Icons.picture_as_pdf_outlined, label: 'PDF', busyLabel: 'Saving…');
 }

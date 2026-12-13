@@ -286,6 +286,8 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
                 rows: rows,
                 selected: (r) => r.id == _picked,
                 onTap: (r) => setState(() => _picked = _picked == r.id ? null : r.id),
+                emptyIcon: Icons.assignment_return_outlined,
+                emptyAction: mayReturn ? OutlinedButton.icon(onPressed: () => _new(), icon: const Icon(Icons.add), label: const Text('New return')) : null,
                 empty: 'No returns yet. Expired, damaged or wrong stock goes back here, with a credit note or money back.',
                 cells: (r) => [
                   if (picked == null) cellText(DateFormat('d MMM yyyy').format(r.at), style: quietCell),

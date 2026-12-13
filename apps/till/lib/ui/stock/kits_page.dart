@@ -242,6 +242,8 @@ class _KitsPageState extends ConsumerState<KitsPage> {
                 rows: rows,
                 selected: (r) => r.id == _picked,
                 onTap: (r) => setState(() => _picked = _picked == r.id ? null : r.id),
+                emptyIcon: Icons.medical_services_outlined,
+                emptyAction: mayChange ? OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New kit')) : null,
                 empty: 'No kits yet. A kit sells several medicines (and services) as one item, from their own stock.',
                 cells: (r) => [
                   Row(children: [

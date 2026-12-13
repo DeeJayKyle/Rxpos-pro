@@ -70,6 +70,7 @@ class _NamesState extends ConsumerState<_Names> {
           cols: const [Col('', width: 44), Col('Now', flex: 3), Col('In the house style', flex: 3), Col('Why', flex: 3)],
           rows: fixes,
           rowHeight: 44,
+          emptyIcon: Icons.spellcheck,
           empty: 'Nothing to tidy',
           onTap: (f) => setState(() => _ticked.contains(f.id) ? _ticked.remove(f.id) : _ticked.add(f.id)),
           cells: (f) => [
@@ -133,7 +134,7 @@ class _DuplicatesState extends ConsumerState<_Duplicates> {
   Widget build(BuildContext context) {
     final groups = mergeGroups(widget.check.items());
     if (groups.isEmpty) {
-      return Center(child: Text('No medicine is on the list twice.', style: TextStyle(fontSize: 16, color: Palette.quiet)));
+      return const EmptyState('No medicine is on the list twice.', icon: Icons.check_circle_outline);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(

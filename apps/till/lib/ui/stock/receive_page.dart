@@ -611,6 +611,7 @@ class _DeliveriesListState extends ConsumerState<DeliveriesList> {
                   Col('Paid then', width: 120, right: true),
                 ],
                 rows: rows,
+                emptyIcon: Icons.local_shipping_outlined,
                 empty: 'No deliveries yet',
                 onTap: (d) => showDelivery(context, d.id),
                 cells: (d) => [

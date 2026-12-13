@@ -41,7 +41,7 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
       trailing: Row(children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p), options: const [Period.week, Period.month, Period.lastMonth, Period.quarter]),
         const SizedBox(width: 12),
-        OutlinedButton.icon(onPressed: () => _save(from, to), icon: const Icon(Icons.download_outlined), label: const Text('Save as CSV')),
+        BusyButton(onPressed: () => _save(from, to), icon: Icons.download_outlined, label: 'Save as CSV', busyLabel: 'Saving…'),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FigureRow([

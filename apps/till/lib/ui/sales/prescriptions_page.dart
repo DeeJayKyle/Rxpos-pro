@@ -115,6 +115,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
           ? RowList<(String, String, DateTime, String)>(
               cols: const [Col('Sale', width: 150), Col('Sold', width: 180), Col('Prescription medicines', flex: 3), Col('', width: 200, right: true)],
               rows: missing,
+              emptyIcon: Icons.task_alt,
               empty: 'Every sale of a prescription medicine has its prescription',
               cells: (m) => [
                 cellText(m.$2, style: strongCell),
@@ -137,6 +138,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
                   cols: const [Col('Sale', width: 140), Col('Patient', flex: 2), Col('Prescriber', flex: 2), Col('Clinic', flex: 2),
                     Col('Dated', width: 110), Col('Medicines', flex: 3)],
                   rows: rx.list(query: _search.text),
+                  emptyIcon: Icons.description_outlined,
                   empty: 'No prescriptions recorded yet',
                   cells: (p) => [
                     cellText(p.saleNumber, style: strongCell),
@@ -186,6 +188,7 @@ class _ControlledPageState extends ConsumerState<ControlledPage> {
               Col('In', width: 60, right: true), Col('Out', width: 60, right: true), Col('Balance', width: 80, right: true),
               Col('Patient and prescriber', flex: 3), Col('By', width: 100)],
             rows: lines,
+            emptyIcon: Icons.lock_outline,
             empty: 'No controlled medicines moved in this time',
             cells: (l) => [
               cellText(date.format(l.at)),

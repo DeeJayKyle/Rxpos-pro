@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
+import 'glass.dart';
 
 import '../theme.dart';
 
@@ -109,3 +113,62 @@ SnackBar noticeBar(String message, {bool problem = false, SnackBarAction? action
       action: action,
       duration: duration ?? Duration(seconds: problem ? 6 : 3),
     );
+
+
+/// An outlined button whose job takes a moment (saving a PDF or CSV, printing). While the job runs it shows a small
+/// spinner in place of its icon and cannot be pressed again, so a second press does not save a second copy.
+class BusyButton extends StatefulWidget {
+  const BusyButton({super.key, required this.label, required this.icon, required this.onPressed, this.busyLabel});
+  final String label;
+  final IconData icon;
+  final FutureOr<void> Function()? onPressed;
+
+  /// Shown while busy, like "Printing…". The label stays when not given.
+  final String? busyLabel;
+
+  @override
+  State<BusyButton> createState() => _BusyButtonState();
+}
+
+class _BusyButtonState extends State<BusyButton> {
+  bool busy = false;
+
+  Future<void> _run() async {
+    setState(() => busy = true);
+    try {
+      await widget.onPressed!();
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+        onPressed: widget.onPressed == null || busy ? null : _run,
+        icon: busy
+            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+            : Icon(widget.icon, size: 18),
+        label: Text(busy ? (widget.busyLabel ?? widget.label) : widget.label),
+      );
+}
+
+
+/// Asks once before something that cannot be undone (stop using, cancel, strike out). The button that does it is red;
+/// "Keep it" is the way out. True when the person said yes.
+Future<bool> confirmDanger(BuildContext context, {required String title, required String body, required String action}) async {
+  final yes = await showGlass<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: SizedBox(width: 420, child: Text(body)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep it')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: Palette.bad), onPressed: () => Navigator.pop(c, true), child: Text(action)),
+      ],
+    ),
+  );
+  return yes == true;
+}
+
+/// Text style for a button that removes or ends something.
+ButtonStyle dangerText() => TextButton.styleFrom(foregroundColor: Palette.bad);

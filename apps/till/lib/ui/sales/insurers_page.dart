@@ -236,6 +236,8 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
                 rows: rows,
                 selected: (r) => r.id == _picked,
                 onTap: (r) => setState(() => _picked = _picked == r.id ? null : r.id),
+                emptyIcon: Icons.health_and_safety_outlined,
+                emptyAction: mayChange ? OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New insurer')) : null,
                 empty: 'No insurers yet. Add one to bill part of a sale to it at the till (F6).',
                 cells: (r) => [
                   cellText(r.archived ? '${r.name} (archived)' : r.name, style: r.archived ? quietCell : strongCell),

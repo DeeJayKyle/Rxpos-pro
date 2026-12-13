@@ -107,6 +107,8 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                 rows: rows,
                 selected: (p) => p.id == _picked,
                 onTap: (p) => setState(() => _picked = _picked == p.id ? null : p.id),
+                emptyIcon: Icons.medication_outlined,
+                emptyAction: canEdit && _search.text.isEmpty ? OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('Add a medicine')) : null,
                 empty: _search.text.isEmpty ? 'No medicines here' : 'No medicine matches "${_search.text}"',
                 cells: (p) => [
                   Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [

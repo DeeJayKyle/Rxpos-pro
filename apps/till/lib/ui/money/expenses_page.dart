@@ -133,6 +133,8 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               Col('How', width: 115), Col('UGX', width: 95, right: true)],
             rowHeight: 58,
             rows: rows,
+            emptyIcon: Icons.receipt_outlined,
+            emptyAction: OutlinedButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: const Text('Record an expense')),
             empty: 'No expenses in this time',
             cells: (e) => [
               cellText(e.number, style: strongCell),
@@ -257,7 +259,17 @@ class _CategoriesDialogState extends ConsumerState<_CategoriesDialog> {
                             }),
                           ),
                           TextButton(
-                            onPressed: () => _save(id: c.id, name: c.name, active: !c.active),
+                            style: c.active ? dangerText() : null,
+                            onPressed: () async {
+                              if (c.active &&
+                                  !await confirmDanger(context,
+                                      title: 'Stop using ${c.name}?',
+                                      body: 'It leaves the list of kinds to pick from. Expenses already recorded under it stay as they are.',
+                                      action: 'Stop using')) {
+                                return;
+                              }
+                              _save(id: c.id, name: c.name, active: !c.active);
+                            },
                             child: Text(c.active ? 'Stop using' : 'Use again'),
                           ),
                         ]),

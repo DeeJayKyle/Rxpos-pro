@@ -328,6 +328,8 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
             Col('Allowances', width: 120, right: true), Col('Taken off', width: 130), Col('Paid by', width: 130)],
           rows: rows,
           onTap: _editStaff,
+          emptyIcon: Icons.badge_outlined,
+          emptyAction: OutlinedButton.icon(onPressed: _editStaff, icon: const Icon(Icons.person_add_alt), label: const Text('Add staff')),
           empty: 'Nobody on the payroll yet',
           footer: rows.isEmpty
               ? null
@@ -432,6 +434,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
           cols: const [Col('Number', width: 140), Col('Day', width: 110), Col('Who', flex: 2), Col('Note', flex: 3), Col('Taken back', width: 130),
             Col('UGX', width: 120, right: true)],
           rows: rows,
+          emptyIcon: Icons.payments_outlined,
           empty: 'No salary advances given',
           cells: (a) => [
             cellText(a.number, style: strongCell),

@@ -140,6 +140,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
               Col('Qty', width: 52, right: true), Col('Payment', width: 100), Col('Amount', width: 96, right: true), Col('Profit', width: 88, right: true),
               Col('Margin', width: 70, right: true)],
             rows: rows,
+            emptyIcon: Icons.show_chart,
             empty: 'No lines sold in this time',
             onTap: (r) => showSaleDetail(context, r.saleId),
             cells: (r) => [

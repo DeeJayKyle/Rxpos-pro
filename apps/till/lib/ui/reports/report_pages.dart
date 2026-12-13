@@ -516,7 +516,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
             'hour' => Builder(builder: (context) {
                 final hours = reports.byHour(from: from, to: to);
                 final first = hours.indexWhere((h) => h > 0), last = hours.lastIndexWhere((h) => h > 0);
-                if (first < 0) return Center(child: Text('No sales in this time', style: TextStyle(fontSize: 16, color: Palette.quiet)));
+                if (first < 0) return const EmptyState('No sales in this time', icon: Icons.show_chart);
                 final range = [for (var h = first; h <= last; h++) h];
                 return Padding(
                   padding: const EdgeInsets.only(top: 20),

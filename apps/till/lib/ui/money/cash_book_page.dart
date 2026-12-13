@@ -70,7 +70,7 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
               ]),
         ),
         const SizedBox(width: 8),
-        OutlinedButton.icon(onPressed: () => _save(money, book), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('CSV')),
+        BusyButton(onPressed: () => _save(money, book), icon: Icons.download_outlined, label: 'CSV', busyLabel: 'Saving…'),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // The account sits above its figures: the header has room only for the period and the exports.
@@ -91,6 +91,7 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
             cols: const [Col('Day', width: 120), Col('What', flex: 4), Col('Kind', width: 150), Col('In', width: 120, right: true),
               Col('Out', width: 120, right: true), Col('Balance', width: 130, right: true)],
             rows: lines,
+            emptyIcon: Icons.menu_book_outlined,
             empty: 'Nothing went in or out of ${book.account.name} in this time',
             cells: (l) => [
               cellText(dayShown(l.entry.day), style: quietCell),

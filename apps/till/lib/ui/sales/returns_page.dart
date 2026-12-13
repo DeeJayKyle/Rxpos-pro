@@ -7,6 +7,7 @@ import '../../core/money.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/table.dart' show EmptyState;
 import 'return_sheet.dart';
 import 'sale_detail.dart';
 
@@ -89,7 +90,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
             const Divider(),
             Expanded(
               child: sales.isEmpty
-                  ? Center(child: Text(q.isEmpty ? 'No sales yet' : 'No sale matches "$q"', style: TextStyle(fontSize: 16, color: Palette.quiet)))
+                  ? EmptyState(q.isEmpty ? 'No sales yet' : 'No sale matches "$q"', icon: Icons.receipt_long_outlined)
                   : ListView.builder(
                       itemCount: sales.length,
                       itemExtent: 54,

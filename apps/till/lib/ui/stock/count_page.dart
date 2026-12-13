@@ -109,7 +109,15 @@ class _CountPageState extends ConsumerState<CountPage> {
               Text('${open.number} · ${open.name}', style: const TextStyle(fontSize: 16.5)),
               const SizedBox(width: 16),
               TextButton(
-                onPressed: () {
+                style: dangerText(),
+                onPressed: () async {
+                  if (!await confirmDanger(context,
+                      title: 'Cancel the count?',
+                      body: 'Everything counted so far is thrown away. Stock stays as it was before the count.',
+                      action: 'Cancel the count')) {
+                    return;
+                  }
+                  if (!context.mounted) return;
                   try {
                     control.cancelCount(ref.read(sessionProvider), open.id, now: ref.read(clockProvider)());
                     _done();
@@ -224,6 +232,7 @@ class _Counting extends ConsumerWidget {
               cols: const [Col('Medicine', flex: 2), Col('Batch', width: 120), Col('Counted', width: 90, right: true),
                 Col('System', width: 90, right: true), Col('Difference', width: 100, right: true), Col('', width: 48)],
               rows: lines,
+              emptyIcon: Icons.fact_check_outlined,
               empty: 'Nothing counted yet',
               cells: (l) => [
                 cellText(l.name, style: strongCell),
@@ -294,6 +303,7 @@ class _History extends StatelessWidget {
       cols: const [Col('Count', width: 140), Col('Name', flex: 2), Col('Started', width: 170), Col('By', width: 120),
         Col('Batches', width: 80, right: true), Col('Result', flex: 2, right: true)],
       rows: counts,
+      emptyIcon: Icons.fact_check_outlined,
       empty: 'No counts yet. Start one above: selling can go on while you count.',
       cells: (c) {
         var result = c.status == 'cancelled' ? 'Cancelled' : 'Open';

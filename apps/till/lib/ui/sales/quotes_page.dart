@@ -56,7 +56,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
         content: const Text('It stays in the list as cancelled and can no longer be sold.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep it')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Cancel the quotation')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Palette.bad), onPressed: () => Navigator.pop(c, true), child: const Text('Cancel the quotation')),
         ],
       ),
     );

@@ -322,6 +322,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       cols: const [Col('Number', width: 140), Col('Day', width: 110), Col('What', width: 110), Col('From', flex: 2), Col('To', flex: 2),
         Col('Slip, note', flex: 3), Col('UGX', width: 120, right: true)],
       rows: rows,
+      emptyIcon: Icons.swap_horiz,
       empty: 'No money moved between accounts in this time',
       cells: (m) => [
         cellText(m.number, style: strongCell),
@@ -352,6 +353,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
           cols: const [Col('Lender', flex: 3), Col('Received', width: 110), Col('Due', width: 110), Col('Into', flex: 2),
             Col('To repay', width: 120, right: true), Col('Repaid', width: 110, right: true), Col('Left', width: 110, right: true), Col('', width: 96)],
           rows: rows,
+          emptyIcon: Icons.account_balance_outlined,
           empty: 'No loans recorded',
           cells: (l) {
             final late = l.balance > 0 && l.dueDay != null && l.dueDay!.compareTo(dayOf(today)) < 0;

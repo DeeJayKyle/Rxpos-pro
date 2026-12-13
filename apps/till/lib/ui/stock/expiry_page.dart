@@ -141,6 +141,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                   cols: const [Col('Medicine', flex: 3), Col('Shelf', width: 80), Col('Batch', width: 120), Col('Expires', width: 140),
                     Col('Left', width: 90, right: true), Col('Worth at cost', width: 130, right: true), Col('', width: 190, right: true)],
                   rows: rows,
+                  emptyIcon: Icons.event_available,
                   empty: _months == 0 ? 'Nothing on the shelves has expired' : 'Nothing expires in that time',
                   cells: (r) {
                     final gone = r.expiry.compareTo(today) < 0;
@@ -185,6 +186,7 @@ class _Adjustments extends StatelessWidget {
       cols: const [Col('Adjustment', width: 150), Col('When', width: 170), Col('Reason', width: 170), Col('Note', flex: 2),
         Col('By', width: 120), Col('Batches', width: 80, right: true), Col('At cost', width: 120, right: true)],
       rows: rows,
+      emptyIcon: Icons.tune,
       empty: 'No adjustments yet',
       cells: (a) => [
         cellText(a.$1, style: strongCell),

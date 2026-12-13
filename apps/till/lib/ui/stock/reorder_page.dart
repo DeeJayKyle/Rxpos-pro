@@ -141,6 +141,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
               Col('Lasts', width: 100, right: true), Col('On order', width: 90, right: true), Col('Order', width: 110, right: true),
               Col('Buy from', flex: 2)],
             rows: rows,
+            emptyIcon: Icons.inventory_2_outlined,
             empty: 'Nothing needs ordering',
             footer: asked.isEmpty
                 ? null

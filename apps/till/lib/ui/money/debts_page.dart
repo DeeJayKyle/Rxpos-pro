@@ -85,13 +85,14 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
               ]),
         ),
         const SizedBox(width: 8),
-        OutlinedButton.icon(
+        BusyButton(
           onPressed: () async {
             final path = await ref.read(returnsOutputProvider)('Debtors and creditors ${dayOf(ref.read(clockProvider)())}.csv', money.debtsCsv(all));
             if (context.mounted) notify(context, 'Saved $path');
           },
-          icon: const Icon(Icons.download_outlined, size: 18),
-          label: const Text('CSV'),
+          icon: Icons.download_outlined,
+          label: 'CSV',
+          busyLabel: 'Saving…',
         ),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -104,6 +105,7 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
           child: RowList<DebtRow>(
             cols: const [Col('Name', flex: 3), Col('Kind', width: 120), Col('Phone', width: 150), Col('UGX', width: 140, right: true)],
             rows: rows,
+            emptyIcon: Icons.handshake_outlined,
             empty: _owedToUs ? 'Nobody owes the pharmacy' : 'The pharmacy owes nobody',
             onTap: (d) => ref.read(pageProvider.notifier).open(_pages[d.kind]!),
             cells: (d) => [

@@ -163,7 +163,7 @@ class _CashMoveState extends ConsumerState<_CashMove> {
         ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Back')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
         FilledButton(onPressed: _save, child: Text(widget.paidIn ? 'Pay in' : 'Pay out')),
       ],
     );

@@ -157,6 +157,22 @@ Every page was looked at, light and dark, in every look, for cut-off text, wrong
 - On a dark look the dashboard's first tile is lifted a little so it stands out; on Bordeaux dark, expenses are drawn
   in amber so they can be told from sales.
 
+## UI refinements (13 Dec 2026, third session)
+
+Herbert accepted 120 refinements, listed in `docs/UI_PLAN.md`. They are being built in batches, in the order of that
+list. The "Done so far" line at the top of `UI_PLAN.md` says which numbers are finished, so a new session can carry on
+from the next one without asking.
+
+- Batch 1 (1–5, 7, 9): page and dialog motion, figures counting up, the drawn tick when a sale is done, glass notices
+  through `notify()` in `widgets/common.dart`, ✕ and Esc to clear search boxes, and the day picker in
+  `widgets/day_picker.dart` (Monday first, Today button).
+- Batch 2 (6, 8, 10–16): `BusyButton` in `widgets/common.dart` for PDF, CSV, print and invoice buttons; Undo after
+  taking a line off the sale; `SaveDialog` says Cancel, saves on Enter (not in a note box), and shows its problem
+  under the box it names (the first `Field` whose label is in the message), going away when that box is typed in;
+  `confirmDanger()` and `dangerText()` for red actions with one question first; `EmptyState` with an icon and a next
+  step on empty lists; money boxes (label names UGX) show commas as you type (`ShillingsFormatter`); one header
+  height on every page; tooltips on every icon-only button.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

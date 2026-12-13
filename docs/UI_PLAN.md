@@ -2,7 +2,7 @@
 
 Every motion here switches off when Windows has animations turned off.
 
-Done so far (batch 1): 1, 2, 3, 4, 5, 7, 9. Clearing the sale already offered Undo (part of 8).
+Done so far: 1–16 (batch 1: 1–5, 7, 9; batch 2: 6, 8, 10–16). Next: batch 3, tables and lists (17–24).
 
 ## Motion and transitions
 1. Page change: the new page fades in and rises 8 px over 180 ms.

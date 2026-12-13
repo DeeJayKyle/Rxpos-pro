@@ -111,7 +111,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
         content: const Text('A repeating event goes from every day it was on.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep it')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Palette.bad), onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
         ],
       ),
     );

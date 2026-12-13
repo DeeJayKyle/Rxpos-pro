@@ -216,12 +216,12 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
           child: done
               ? Center(child: Text('All back', style: TextStyle(fontSize: 15, color: Palette.quiet)))
               : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  IconButton(onPressed: q > 0 ? () => _set(l, q - 1) : null, icon: const Icon(Icons.remove)),
+                  IconButton(tooltip: 'One less', onPressed: q > 0 ? () => _set(l, q - 1) : null, icon: const Icon(Icons.remove)),
                   SizedBox(
                     width: 44,
                     child: Text('$q', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                   ),
-                  IconButton(onPressed: q < l.left ? () => _set(l, q + 1) : null, icon: const Icon(Icons.add)),
+                  IconButton(tooltip: 'One more', onPressed: q < l.left ? () => _set(l, q + 1) : null, icon: const Icon(Icons.add)),
                 ]),
         ),
         SizedBox(

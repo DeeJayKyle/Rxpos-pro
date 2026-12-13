@@ -139,6 +139,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
                 cols: const [Col('Medicine', flex: 3), Col('Price', width: 110, right: true), Col('Barcode', width: 170),
                   Col('Copies', width: 150, right: true)],
                 rows: rows,
+                emptyIcon: Icons.label_outline,
                 empty: 'Find the medicines to label above, or add everything in stock (up to 60).',
                 cells: (i) => [
                   cellText(i.name, style: strongCell),

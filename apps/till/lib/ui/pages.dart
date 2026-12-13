@@ -47,7 +47,7 @@ class HeldSalesPage extends ConsumerWidget {
     return PageFrame(
       title: 'Held sales',
       child: held.isEmpty
-          ? Center(child: Text('No held sales. F2 on the till holds a sale.', style: TextStyle(fontSize: 16, color: Palette.quiet)))
+          ? const EmptyState('No held sales. F2 on the till holds a sale.', icon: Icons.pause_circle_outline)
           : ListView(children: [
               for (final h in held)
                 Container(
@@ -173,6 +173,7 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
               Col('UGX', width: 120, right: true),
             ],
             rows: sales,
+            emptyIcon: Icons.receipt_long_outlined,
             empty: searching ? 'No sale matches "${_query.trim()}"' : (day == today ? 'No sales yet today' : 'No sales on this day'),
             onTap: (s) => showSaleDetail(context, s.id),
             cells: (s) => [

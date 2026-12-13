@@ -506,7 +506,7 @@ class TillPageState extends ConsumerState<TillPage> {
     if (query.text.isEmpty && cart.lastAdded != null) {
       final i = cart.lastAdded!;
       if (k == LogicalKeyboardKey.delete) {
-        setCart(cart.remove(i));
+        removeLine(i);
         return KeyEventResult.handled;
       }
       if (e.character == '+' || k == LogicalKeyboardKey.numpadAdd) {
@@ -514,7 +514,11 @@ class TillPageState extends ConsumerState<TillPage> {
         return KeyEventResult.handled;
       }
       if (e.character == '-' || k == LogicalKeyboardKey.numpadSubtract) {
-        setCart(cart.setQty(i, cart.lines[i].qty - 1));
+        if (cart.lines[i].qty <= 1) {
+          removeLine(i);
+        } else {
+          setCart(cart.setQty(i, cart.lines[i].qty - 1));
+        }
         return KeyEventResult.handled;
       }
       if (e.character == '/' || k == LogicalKeyboardKey.numpadDivide) {
@@ -544,6 +548,15 @@ class TillPageState extends ConsumerState<TillPage> {
     }
     final m = RegExp(r'^\s*(\d{1,4})\s*[*x]').firstMatch(text);
     addProduct(results[highlight.clamp(0, results.length - 1)], m == null ? 1 : int.parse(m.group(1)!));
+  }
+
+  /// Takes line [i] off the sale, offering Undo for a few seconds.
+  void removeLine(int i) {
+    final before = cart;
+    if (i < 0 || i >= before.lines.length) return;
+    final name = before.lines[i].name;
+    setCart(before.remove(i));
+    notify(context, '$name taken off', action: SnackBarAction(label: 'Undo', onPressed: () => setCart(before)), duration: const Duration(seconds: 5));
   }
 
   void clearSale() {
@@ -812,7 +825,11 @@ class TillPageState extends ConsumerState<TillPage> {
                   focusSearch();
                 },
                 onQty: (i, q) {
-                  setCart(c.setQty(i, q));
+                  if (q <= 0) {
+                    removeLine(i);
+                  } else {
+                    setCart(c.setQty(i, q));
+                  }
                   focusSearch();
                 },
                 onPack: (i, k) {

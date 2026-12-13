@@ -113,6 +113,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       builder: (c) => SaveDialog(
         title: 'Strike out this reading',
         saveLabel: 'Strike it out',
+        danger: true,
         onSave: () {
           try {
             StorageLog(ref.read(databaseProvider)).strike(ref.read(sessionProvider), r.id, why: why.text, now: ref.read(clockProvider)());
@@ -296,6 +297,8 @@ class _StoragePageState extends ConsumerState<StoragePage> {
             cols: const [Col('When', width: 130), Col('Where', width: 90), Col('°C', width: 70, right: true), Col('Humidity', width: 90, right: true),
               Col('Recorded by', flex: 2), Col('Note', flex: 3), Col('', width: 120)],
             rows: rows,
+            emptyIcon: Icons.thermostat,
+            emptyAction: OutlinedButton.icon(onPressed: _record, icon: const Icon(Icons.thermostat), label: const Text('Record')),
             empty: 'No readings in this time. Record the fridge and the room at least twice a day.',
             cells: (r) {
               final struck = r.struckWhy != null;
@@ -310,7 +313,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
                 cellText(r.by, style: quietCell),
                 cellText(struck ? 'Struck out: ${r.struckWhy}' : r.note, style: quietCell),
                 if (!struck && session.can('stock_edit'))
-                  Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _strike(r), child: const Text('Strike out')))
+                  Align(alignment: Alignment.centerRight, child: TextButton(style: dangerText(), onPressed: () => _strike(r), child: const Text('Strike out')))
                 else if (!r.inRange && !struck)
                   Align(alignment: Alignment.centerRight, child: Tag('Out of range', colour: Palette.bad))
                 else

@@ -123,8 +123,8 @@ class SaleDetail extends ConsumerWidget {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
-        OutlinedButton.icon(onPressed: reprint, icon: const Icon(Icons.print_outlined), label: const Text('Print a copy')),
-        OutlinedButton.icon(onPressed: invoice, icon: const Icon(Icons.description_outlined), label: const Text('A4 invoice')),
+        BusyButton(onPressed: reprint, icon: Icons.print_outlined, label: 'Print a copy', busyLabel: 'Printing…'),
+        BusyButton(onPressed: invoice, icon: Icons.description_outlined, label: 'A4 invoice', busyLabel: 'Saving…'),
         if (session.can('refund') && Returns.whyNoVoid(sale, dayOf(ref.read(clockProvider)())) == null)
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: Palette.bad),

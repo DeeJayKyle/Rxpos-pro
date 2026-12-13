@@ -249,6 +249,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
               child: RowList<PointsLeader>(
                 cols: const [Col('Client', flex: 3), Col('Points', width: 90, right: true), Col('Worth', width: 110, right: true)],
                 rows: leaders,
+                emptyIcon: Icons.loyalty_outlined,
                 empty: 'No client has points yet',
                 rowHeight: 46,
                 cells: (p) => [
@@ -284,6 +285,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                   Col('', width: 96),
                 ],
                 rows: vouchers,
+                emptyIcon: Icons.confirmation_number_outlined,
                 empty: _only == VoucherState.active ? 'No vouchers can be used now. Issue some with the button above.' : 'No vouchers here',
                 cells: (v) => [
                   Tooltip(

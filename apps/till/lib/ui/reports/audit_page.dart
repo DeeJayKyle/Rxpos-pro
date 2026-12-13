@@ -7,6 +7,7 @@ import '../../data/audit.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/table.dart' show EmptyState;
 
 /// Reports > Audit log: who did what and when, one day at a time, newest first. Nothing here can be changed or removed.
 class AuditPage extends ConsumerStatefulWidget {
@@ -73,7 +74,7 @@ class _AuditPageState extends ConsumerState<AuditPage> {
         const Divider(),
         Expanded(
           child: entries.isEmpty
-              ? Center(child: Text('Nothing recorded on this day', style: TextStyle(fontSize: 16, color: Palette.quiet)))
+              ? const EmptyState('Nothing recorded on this day', icon: Icons.history)
               : ListView.builder(
                   itemCount: entries.length,
                   itemExtent: 46,
