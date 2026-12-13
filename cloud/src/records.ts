@@ -3,7 +3,7 @@
 
 export const ENTITIES = [
   'sale', 'sale_void', 'return', 'quote', 'shift', 'cash_movement', 'day_close', 'purchase', 'supplier_payment', 'stock_adjust',
-  'stock_count', 'expense', 'customer_payment', 'prescription', 'product', 'customer', 'supplier', 'user', 'setting',
+  'stock_count', 'expense', 'customer_payment', 'prescription', 'import', 'product', 'customer', 'supplier', 'user', 'setting',
 ] as const;
 export type Entity = (typeof ENTITIES)[number];
 

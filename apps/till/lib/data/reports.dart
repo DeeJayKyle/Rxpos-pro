@@ -106,10 +106,10 @@ class Reports {
   List<ItemLine> byItem({required String from, required String to, int limit = 500}) {
     final rows = db.select('''
       WITH sold AS (
-        SELECT l.product_id, SUM(l.qty) AS qty, SUM(l.total - l.vat) AS v FROM sale_line l JOIN sale s ON s.id = l.sale_id
+        SELECT l.product_id, SUM(l.qty * l.pack_size) AS qty, SUM(l.total - l.vat) AS v FROM sale_line l JOIN sale s ON s.id = l.sale_id
         WHERE s.day >= ?1 AND s.day <= ?2 GROUP BY l.product_id),
       back AS (
-        SELECT l.product_id, SUM(rl.qty) AS qty, SUM(rl.amount - rl.vat) AS v FROM return_line rl
+        SELECT l.product_id, SUM(rl.qty * l.pack_size) AS qty, SUM(rl.amount - rl.vat) AS v FROM return_line rl
         JOIN sale_return r ON r.id = rl.return_id JOIN sale_line l ON l.id = rl.sale_line_id
         WHERE r.day >= ?1 AND r.day <= ?2 GROUP BY l.product_id),
       cost AS (

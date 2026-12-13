@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../core/money.dart';
+import '../../data/catalog.dart';
 import '../../state/cart.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -16,8 +17,10 @@ class CartPanel extends StatelessWidget {
     required this.onCustomer,
     required this.onSelect,
     required this.onQty,
+    this.onPack,
   });
 
+  final void Function(int index, Pack? pack)? onPack;
   final Cart cart;
   final String number;
   final VoidCallback onPay;
@@ -55,7 +58,7 @@ class CartPanel extends StatelessWidget {
               : ListView.builder(
                   itemCount: cart.lines.length,
                   itemBuilder: (_, i) => _KeepInView(
-                    key: ValueKey(cart.lines[i].productId),
+                    key: ValueKey('${cart.lines[i].productId}/${cart.lines[i].packSize}'),
                     active: cart.lastAdded == i,
                     child: _LineRow(
                       line: cart.lines[i],
@@ -64,6 +67,7 @@ class CartPanel extends StatelessWidget {
                       selected: cart.lastAdded == i,
                       onTap: () => onSelect(i),
                       onQty: (q) => onQty(i, q),
+                      onPack: onPack == null ? null : (k) => onPack!(i, k),
                     ),
                   ),
                 ),
@@ -158,8 +162,10 @@ class _LineRow extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.onQty,
+    this.onPack,
   });
 
+  final ValueChanged<Pack?>? onPack;
   final CartLine line;
   final LineFigures figures;
   final int price;
@@ -167,7 +173,7 @@ class _LineRow extends StatelessWidget {
   final VoidCallback onTap;
   final ValueChanged<int> onQty;
 
-  String get _unitWord => line.qty == 1 ? line.unit : _plural(line.unit);
+  String get _unitWord => line.qty == 1 ? line.unit.toLowerCase() : _plural(line.unit.toLowerCase());
 
   static String _plural(String u) {
     if (u.endsWith('ch') || u.endsWith('sh') || u.endsWith('x') || u.endsWith('s')) return '${u}es';
@@ -178,6 +184,7 @@ class _LineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final detail = [
       '${line.qty} $_unitWord × ${shillings(price)}',
+      if (line.byPack) '${line.units} ${line.units == 1 ? line.baseUnit : _plural(line.baseUnit)}',
       if (line.pctOff > 0) '${line.pctOff}% off',
       if (selected) 'just added',
     ].join(' · ');
@@ -219,6 +226,10 @@ class _LineRow extends StatelessWidget {
                     const SizedBox(height: 3),
                     Row(children: [
                       Expanded(child: Text(detail, style: const TextStyle(fontSize: 15, color: Palette.quiet))),
+                      if (selected && onPack != null && line.choices.length > 1) ...[
+                        _PackChooser(line: line, onPack: onPack!),
+                        const SizedBox(width: 6),
+                      ],
                       if (selected) ...[
                         _QtyButton(icon: Icons.remove, tip: 'One less (−)', onTap: () => onQty(line.qty - 1)),
                         const SizedBox(width: 6),
@@ -257,4 +268,47 @@ class _QtyButton extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Sells the line by the strip, box or single unit: the medicine's own packs (also the / key on the till).
+class _PackChooser extends StatelessWidget {
+  const _PackChooser({required this.line, required this.onPack});
+  final CartLine line;
+  final ValueChanged<Pack?> onPack;
+
+  String _label(Pack? k) => k == null ? upFirst(line.baseUnit) : '${k.name} of ${k.size}';
+
+  @override
+  Widget build(BuildContext context) {
+    Pack? current;
+    for (final k in line.packs) {
+      if (k.size == line.packSize) current = k;
+    }
+    return Tooltip(
+      message: 'Sell by the pack or one at a time (/)',
+      child: PopupMenuButton<int>(
+        tooltip: '',
+        onSelected: (size) {
+          Pack? pick;
+          for (final k in line.packs) {
+            if (k.size == size) pick = k;
+          }
+          onPack(pick);
+        },
+        itemBuilder: (_) => [
+          for (final k in line.choices)
+            PopupMenuItem(value: k?.size ?? 1, child: Text(_label(k), style: const TextStyle(fontSize: 15))),
+        ],
+        child: Container(
+          height: 26,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(6)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(_label(current), style: const TextStyle(fontSize: 13.5, color: Palette.quiet)),
+            const Icon(Icons.arrow_drop_down, size: 18, color: Palette.quiet),
+          ]),
+        ),
+      ),
+    );
+  }
 }

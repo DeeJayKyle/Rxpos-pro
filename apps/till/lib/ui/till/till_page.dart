@@ -74,9 +74,19 @@ class TillPageState extends ConsumerState<TillPage> {
   void setCart(Cart c) => ref.read(cartProvider.notifier).set(c);
 
   void addProduct(ProductHit p, [int qty = 1]) {
-    setCart(cart.add(p, qty));
+    final pack = p.startPack(preferPacks: cart.priceList == PriceList.wholesale);
+    setCart(cart.add(p, qty, pack: pack));
     query.clear();
     focusSearch();
+  }
+
+  /// The next way of selling line [i]: single units, then each pack, round again.
+  void cyclePack(int i) {
+    final l = cart.lines[i];
+    final ways = l.choices;
+    if (ways.length < 2) return;
+    final at = ways.indexWhere((k) => (k?.size ?? 1) == l.packSize);
+    setCart(cart.setPack(i, ways[(at + 1) % ways.length]));
   }
 
   KeyEventResult _onSearchKey(FocusNode node, KeyEvent e) {
@@ -114,6 +124,10 @@ class TillPageState extends ConsumerState<TillPage> {
       }
       if (e.character == '-' || k == LogicalKeyboardKey.numpadSubtract) {
         setCart(cart.setQty(i, cart.lines[i].qty - 1));
+        return KeyEventResult.handled;
+      }
+      if (e.character == '/' || k == LogicalKeyboardKey.numpadDivide) {
+        cyclePack(i);
         return KeyEventResult.handled;
       }
     }
@@ -311,6 +325,10 @@ class TillPageState extends ConsumerState<TillPage> {
                 },
                 onQty: (i, q) {
                   setCart(c.setQty(i, q));
+                  focusSearch();
+                },
+                onPack: (i, k) {
+                  setCart(c.setPack(i, k));
                   focusSearch();
                 },
               ),

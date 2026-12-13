@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
+import '../../data/catalog.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -216,6 +217,12 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
   var rxOnly = p?.rxOnly ?? false;
   var controlled = p?.controlled ?? false;
   var active = p?.active ?? true;
+  var loose = p?.loose ?? true;
+  int? sellAs = p?.sellAs;
+  final db = ref.read(databaseProvider);
+  final packRows = <_PackRow>[
+    for (final k in (p == null ? const <Pack>[] : packsOf(db, [p.id])[p.id] ?? const <Pack>[])) _PackRow.of(k),
+  ];
   String? id;
   await showDialog<bool>(
     context: context,
@@ -232,13 +239,26 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
           if (v == null) return 'VAT is not a number';
           final level = int.tryParse(reorder.text.trim().isEmpty ? '0' : reorder.text.trim());
           if (level == null) return 'The reorder level is not a number';
+          final packs = <Pack>[];
+          for (final r in packRows) {
+            if (r.name.text.trim().isEmpty && r.size.text.trim().isEmpty) continue;
+            final size = int.tryParse(r.size.text.trim());
+            if (size == null) return 'Say how many units are in each pack';
+            final pr = r.price.text.trim().isEmpty ? null : amountOf(r.price.text);
+            if (r.price.text.trim().isNotEmpty && pr == null) return 'A pack price is not a number';
+            final pw = r.wholesale.text.trim().isEmpty ? null : amountOf(r.wholesale.text);
+            if (r.wholesale.text.trim().isNotEmpty && pw == null) return 'A pack wholesale price is not a number';
+            packs.add(Pack(r.name.text, size, retailPrice: pr, wholesalePrice: pw));
+          }
+          if (sellAs != null && !packs.any((k) => k.size == sellAs)) sellAs = null;
           try {
             id = Medicines(ref.read(databaseProvider)).save(
                 ref.read(sessionProvider),
                 ProductInput(
                     id: p?.id, name: name.text, generic: generic.text, form: form, pack: pack.text, unit: unit.text,
                     barcode: barcode.text, retailPrice: retail, wholesalePrice: ws, vatRateBp: (v * 100).round(), reorderLevel: level,
-                    shelf: shelf.text, category: category.text, rxOnly: rxOnly || controlled, controlled: controlled, active: active),
+                    shelf: shelf.text, category: category.text, rxOnly: rxOnly || controlled, controlled: controlled, active: active,
+                    packs: packs, loose: loose, sellAs: sellAs),
                 now: ref.read(clockProvider)());
             ref.read(dataVersionProvider.notifier).bump();
             return null;
@@ -265,14 +285,14 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             ),
           ]),
           Row(children: [
-            Expanded(child: Field('Pack, e.g. strip of 10', pack)),
+            Expanded(child: Field('Pack note, e.g. 100 ml bottle', pack)),
             const SizedBox(width: 12),
-            SizedBox(width: 140, child: Field('Sold by', unit)),
+            SizedBox(width: 140, child: Field('Single unit', unit, hint: 'tablet')),
             const SizedBox(width: 12),
             Expanded(child: Field('Barcode', barcode)),
           ]),
           Row(children: [
-            Expanded(child: Field('Price, UGX', price, digits: true)),
+            Expanded(child: Field('Price of one, UGX', price, digits: true)),
             const SizedBox(width: 12),
             Expanded(child: Field('Wholesale price, UGX', wholesale, digits: true, hint: 'Leave empty for none')),
             const SizedBox(width: 12),
@@ -285,7 +305,58 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             const SizedBox(width: 12),
             Expanded(child: Field('Category', category)),
           ]),
+          const Padding(
+            padding: EdgeInsets.only(top: 2, bottom: 8),
+            child: Text('Packs: sold by the strip or box. Leave a pack price empty to charge the price of one times the units.',
+                style: TextStyle(fontSize: 14, color: Palette.quiet)),
+          ),
+          for (var i = 0; i < packRows.length; i++)
+            Row(children: [
+              SizedBox(width: 150, child: Field('Pack name', packRows[i].name, hint: 'Strip')),
+              const SizedBox(width: 10),
+              SizedBox(width: 100, child: Field('Units in it', packRows[i].size, digits: true)),
+              const SizedBox(width: 10),
+              Expanded(child: Field('Price, UGX', packRows[i].price, digits: true)),
+              const SizedBox(width: 10),
+              Expanded(child: Field('Wholesale, UGX', packRows[i].wholesale, digits: true)),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: IconButton(
+                  tooltip: 'Remove this pack',
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () => set(() => packRows.removeAt(i).dispose()),
+                ),
+              ),
+            ]),
+          Row(children: [
+            TextButton.icon(
+              onPressed: packRows.length >= 4 ? null : () => set(() => packRows.add(_PackRow.of(null))),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add a pack'),
+            ),
+            const Spacer(),
+            if (packRows.isNotEmpty) ...[
+              const Text('Till starts on ', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+              SizedBox(
+                width: 170,
+                child: DropdownButton<int?>(
+                  isExpanded: true,
+                  value: packRows.any((r) => int.tryParse(r.size.text.trim()) == sellAs) ? sellAs : null,
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('One at a time')),
+                    for (final r in packRows)
+                      if ((int.tryParse(r.size.text.trim()) ?? 0) >= 2)
+                        DropdownMenuItem<int?>(
+                            value: int.parse(r.size.text.trim()),
+                            child: Text('${r.name.text.trim().isEmpty ? 'Pack' : r.name.text.trim()} of ${r.size.text.trim()}')),
+                  ],
+                  onChanged: (v) => set(() => sellAs = v),
+                ),
+              ),
+            ],
+          ]),
           Wrap(spacing: 18, children: [
+            if (packRows.isNotEmpty) _Tick('Sold one at a time too', loose, (v) => set(() => loose = v)),
             _Tick('Prescription only', rxOnly || controlled, controlled ? null : (v) => set(() => rxOnly = v)),
             _Tick('Controlled drug', controlled, (v) => set(() => controlled = v)),
             _Tick('On sale', active, (v) => set(() => active = v)),
@@ -297,7 +368,27 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
   for (final t in [name, generic, pack, unit, barcode, price, wholesale, vat, reorder, shelf, category]) {
     t.dispose();
   }
+  for (final r in packRows) {
+    r.dispose();
+  }
   return id;
+}
+
+class _PackRow {
+  _PackRow.of(Pack? k)
+      : name = TextEditingController(text: k?.name ?? ''),
+        size = TextEditingController(text: k == null ? '' : '${k.size}'),
+        price = TextEditingController(text: k?.retailPrice == null ? '' : '${k!.retailPrice}'),
+        wholesale = TextEditingController(text: k?.wholesalePrice == null ? '' : '${k!.wholesalePrice}');
+  final TextEditingController name;
+  final TextEditingController size;
+  final TextEditingController price;
+  final TextEditingController wholesale;
+  void dispose() {
+    for (final t in [name, size, price, wholesale]) {
+      t.dispose();
+    }
+  }
 }
 
 class _Tick extends StatelessWidget {

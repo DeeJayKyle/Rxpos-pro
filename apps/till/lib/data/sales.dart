@@ -190,12 +190,13 @@ class Sales {
         final lineId = newId();
         final price = l.price(cart.priceList);
         db.execute(
-          'INSERT INTO sale_line (id, sale_id, line_no, product_id, name, unit, qty, unit_price, discount, vat_rate_bp, vat, total) '
-          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [lineId, id, i + 1, l.productId, l.name, l.unit, l.qty, price, f.discount, l.vatRateBp, f.vat, f.total],
+          'INSERT INTO sale_line (id, sale_id, line_no, product_id, name, unit, qty, unit_price, discount, vat_rate_bp, vat, total, pack_size) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [lineId, id, i + 1, l.productId, l.name, l.unit, l.qty, price, f.discount, l.vatRateBp, f.vat, f.total, l.packSize],
         );
         lineJson.add({'id': lineId, 'lineNo': i + 1, 'productId': l.productId, 'name': l.name, 'unit': l.unit,
-          'qty': l.qty, 'unitPrice': price, 'discount': f.discount, 'vatRateBp': l.vatRateBp, 'vat': f.vat, 'total': f.total});
+          'qty': l.qty, 'packSize': l.packSize, 'unitPrice': price, 'discount': f.discount, 'vatRateBp': l.vatRateBp, 'vat': f.vat,
+          'total': f.total});
 
         final batches = [
           for (final r in db.select('SELECT id, expiry, qty FROM batch WHERE product_id = ? ORDER BY created_at, id', [l.productId]))
@@ -203,7 +204,7 @@ class Sales {
         ];
         final result = allocate(
           batches: batches,
-          want: l.qty,
+          want: l.units,
           today: day,
           allowNegative: settings.allowNegativeStock,
           allowExpired: settings.allowExpiredSales,
@@ -211,7 +212,7 @@ class Sales {
         if (!result.ok) {
           throw SaleRefused(result.error == 'no_batch'
               ? '${l.name} has no stock that can be sold'
-              : 'Only ${result.available} ${l.unit} of ${l.name} in stock');
+              : 'Only ${result.available} ${l.baseUnit} of ${l.name} in stock');
         }
         if (result.short > 0) short.add(l.name);
         for (final a in result.allocations) {

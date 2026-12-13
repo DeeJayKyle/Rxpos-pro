@@ -227,7 +227,10 @@ class Customers {
           JOIN sale s ON s.id = r.sale_id WHERE s.customer_id = ? AND rp.method = 'credit' GROUP BY r.id
         UNION ALL
         SELECT at, number, 'Paid by ' || method, 0, amount FROM customer_payment WHERE customer_id = ?
-      ) ORDER BY at''', [customerId, customerId, customerId]);
+        UNION ALL
+        SELECT at, 'Opening', 'Owed when the data came over from RxPOS', MAX(amount, 0), MAX(-amount, 0) FROM opening_balance
+          WHERE party = 'customer' AND party_id = ?
+      ) ORDER BY at''', [customerId, customerId, customerId, customerId]);
     var balance = 0;
     final out = <StatementLine>[];
     for (final r in rows) {
@@ -327,7 +330,7 @@ class Prescriptions {
     final q = query.trim();
     return [
       for (final r in db.select('''
-        SELECT x.*, s.number, (SELECT GROUP_CONCAT(name || ' x' || qty, ', ') FROM sale_line WHERE sale_id = s.id) AS items
+        SELECT x.*, s.number, (SELECT GROUP_CONCAT(name || ' x' || qty || CASE WHEN pack_size > 1 THEN ' ' || unit ELSE '' END, ', ') FROM sale_line WHERE sale_id = s.id) AS items
         FROM prescription x JOIN sale s ON s.id = x.sale_id
         WHERE (? = '' OR x.patient LIKE ? OR x.prescriber LIKE ? OR s.number LIKE ?) ORDER BY x.at DESC LIMIT ?''',
           [q, '%$q%', '%$q%', '%$q%', limit]))

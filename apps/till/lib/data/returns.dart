@@ -30,7 +30,9 @@ class ReturnableLine {
     required this.returned,
     required this.returnedAmount,
     required this.returnedVat,
+    this.packSize = 1,
   });
+  final int packSize; // units in one of what was sold
   final String saleLineId;
   final String productId;
   final String name;
@@ -119,6 +121,7 @@ class SaleForReturn {
           returned: l['r_qty'] as int,
           returnedAmount: l['r_amount'] as int,
           returnedVat: l['r_vat'] as int,
+          packSize: l['pack_size'] as int,
         ),
     ];
     PayMethod method(Object? code) => PayMethod.values.firstWhere((m) => m.code == code);
@@ -331,7 +334,7 @@ class Returns {
             MAX(m.rowid) AS last
           FROM stock_movement m WHERE m.line_id = ? AND m.kind IN ('sale', 'sale_return')
           GROUP BY m.batch_id ORDER BY last DESC''', [l.saleLineId]);
-        var left = q;
+        var left = q * l.packSize; // units back on the shelf
         for (final g in gave) {
           if (left == 0) break;
           final room = (g['out_qty'] as int) - (g['back_qty'] as int);

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
+import '../data/catalog.dart';
 import '../data/database.dart';
 
 /// Where this till sends its records. The token is shown once when the owner connects the till, and is kept only here.
@@ -216,7 +217,16 @@ bool applyShared(AppDatabase db, Map<String, Object?> record) {
       );
       return true;
     case 'product':
-      return _upsert(db, 'product', data, skip: const {});
+      if (!_upsert(db, 'product', data, skip: const {})) return false;
+      final packs = data['packs'];
+      if (packs is List) {
+        savePacks(db, data['id']! as String, [
+          for (final k in packs)
+            if (k is Map && k['name'] is String && k['size'] is int && (k['size'] as int) >= 2)
+              Pack(k['name'] as String, k['size'] as int, retailPrice: k['retailPrice'] as int?, wholesalePrice: k['wholesalePrice'] as int?),
+        ]);
+      }
+      return true;
     case 'customer':
       return _upsert(db, 'customer', data, skip: const {});
     case 'supplier':

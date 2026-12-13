@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../core/clock.dart';
 import '../core/money.dart';
 import 'audit.dart';
+import 'catalog.dart';
 import 'database.dart';
 import 'docs.dart';
 import 'sales.dart';
@@ -43,7 +44,11 @@ class ProductRow {
     required this.stock,
     required this.value,
     required this.nextExpiry,
+    this.loose = true,
+    this.sellAs,
   });
+  final bool loose;
+  final int? sellAs;
   final String id;
   final String name;
   final String generic;
@@ -96,7 +101,13 @@ class ProductInput {
     this.rxOnly = false,
     this.controlled = false,
     this.active = true,
+    this.packs = const [],
+    this.loose = true,
+    this.sellAs,
   });
+  final List<Pack> packs;
+  final bool loose; // may be sold one unit at a time
+  final int? sellAs; // pack size a new till line starts on
   final String? id;
   final String name;
   final String generic;
@@ -118,6 +129,7 @@ class ProductInput {
         id: p.id, name: p.name, generic: p.generic, form: p.form, pack: p.pack, unit: p.unit, barcode: p.barcode,
         retailPrice: p.retailPrice, wholesalePrice: p.wholesalePrice, vatRateBp: p.vatRateBp, reorderLevel: p.reorderLevel,
         shelf: p.shelf, category: p.category, rxOnly: p.rxOnly, controlled: p.controlled, active: p.active,
+        loose: p.loose, sellAs: p.sellAs,
       );
 }
 
@@ -148,6 +160,8 @@ class Medicines {
         rxOnly: r['rx_only'] == 1,
         controlled: r['controlled'] == 1,
         active: r['active'] == 1,
+        loose: r['loose'] != 0,
+        sellAs: r['sell_as'] as int?,
         stock: r['stock']! as int,
         value: r['value']! as int,
         nextExpiry: r['next_expiry'] as String?,
@@ -203,6 +217,21 @@ class Medicines {
     if (p.vatRateBp < 0 || p.vatRateBp > 10000) throw StockRefused('VAT must be between 0% and 100%');
     if (p.reorderLevel < 0) throw StockRefused('The reorder level cannot be less than zero');
     final unit = p.unit.trim().isEmpty ? 'pc' : p.unit.trim();
+    final packs = [for (final k in p.packs) Pack(k.name.trim().replaceAll(RegExp(r'\s+'), ' '), k.size, retailPrice: k.retailPrice, wholesalePrice: k.wholesalePrice)]
+      ..sort((a, b) => a.size.compareTo(b.size));
+    for (final k in packs) {
+      if (k.name.isEmpty) throw StockRefused('Give every pack a name, such as Strip or Box');
+      if (k.size < 2) throw StockRefused('A ${k.name} must hold at least 2 ${unit}s');
+      if ((k.retailPrice ?? 0) < 0 || (k.wholesalePrice ?? 0) < 0) throw StockRefused('Pack prices cannot be less than zero');
+      if (k.retailPrice != null && k.wholesalePrice != null && k.wholesalePrice! > k.retailPrice!) {
+        throw StockRefused('The wholesale price of a ${k.name} cannot be more than its retail price');
+      }
+    }
+    for (var i = 1; i < packs.length; i++) {
+      if (packs[i].size == packs[i - 1].size) throw StockRefused('Two packs hold ${packs[i].size}: keep one');
+    }
+    if (!p.loose && packs.isEmpty) throw StockRefused('A medicine not sold one at a time needs at least one pack');
+    if (p.sellAs != null && !packs.any((k) => k.size == p.sellAs)) throw StockRefused('The till can only start on one of its packs');
     final barcode = (p.barcode ?? '').trim().isEmpty ? null : p.barcode!.trim();
     final t = now ?? DateTime.now();
     return db.transaction(() {
@@ -215,13 +244,15 @@ class Medicines {
       }
       final at = t.millisecondsSinceEpoch;
       final values = [name, p.generic.trim(), p.form.trim(), p.pack.trim(), unit, barcode, p.retailPrice, p.wholesalePrice,
-        p.vatRateBp, p.reorderLevel, p.shelf.trim(), p.category.trim(), p.rxOnly ? 1 : 0, p.controlled ? 1 : 0, p.active ? 1 : 0, at];
+        p.vatRateBp, p.reorderLevel, p.shelf.trim(), p.category.trim(), p.rxOnly ? 1 : 0, p.controlled ? 1 : 0, p.active ? 1 : 0,
+        p.loose ? 1 : 0, p.sellAs, at];
       String id;
       if (p.id == null) {
         id = newId();
         db.execute(
             'INSERT INTO product (name, generic, form, pack, unit, barcode, retail_price, wholesale_price, vat_rate_bp, reorder_level, '
-            'shelf, category, rx_only, controlled, active, updated_at, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'shelf, category, rx_only, controlled, active, loose, sell_as, updated_at, id) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [...values, id]);
         audit(db, userId: session.userId, action: 'product_add', summary: 'Medicine added: $name at UGX ${shillings(p.retailPrice)}',
             entity: 'product', entityId: id, now: t);
@@ -232,7 +263,8 @@ class Medicines {
         final old = before.first;
         db.execute(
             'UPDATE product SET name = ?, generic = ?, form = ?, pack = ?, unit = ?, barcode = ?, retail_price = ?, wholesale_price = ?, '
-            'vat_rate_bp = ?, reorder_level = ?, shelf = ?, category = ?, rx_only = ?, controlled = ?, active = ?, updated_at = ? WHERE id = ?',
+            'vat_rate_bp = ?, reorder_level = ?, shelf = ?, category = ?, rx_only = ?, controlled = ?, active = ?, loose = ?, sell_as = ?, '
+            'updated_at = ? WHERE id = ?',
             [...values, id]);
         if (old['retail_price'] != p.retailPrice) {
           audit(db, userId: session.userId, action: 'price_change',
@@ -253,7 +285,16 @@ class Medicines {
               entity: 'product', entityId: id, now: t);
         }
       }
-      recordChange(db, t, session.tillCode, 'product', id, rowOf(db, 'product', id));
+      final had = packsOf(db, [id])[id] ?? const <Pack>[];
+      String show(List<Pack> l) => l.map((k) => '${k.name} of ${k.size}${k.retailPrice == null ? '' : ' at ${shillings(k.retailPrice!)}'}').join(', ');
+      if (show(had) != show(packs)) {
+        savePacks(db, id, packs);
+        if (p.id != null) {
+          audit(db, userId: session.userId, action: 'packs_change',
+              summary: 'Packs of $name: ${packs.isEmpty ? 'none' : show(packs)}', entity: 'product', entityId: id, now: t);
+        }
+      }
+      recordChange(db, t, session.tillCode, 'product', id, productRecord(db, id));
       return id;
     });
   }
@@ -402,7 +443,8 @@ class Purchasing {
 
   static const _owed = '''
     (SELECT COALESCE(SUM(total - paid), 0) FROM purchase WHERE supplier_id = s.id)
-    - (SELECT COALESCE(SUM(amount), 0) FROM supplier_payment WHERE supplier_id = s.id)''';
+    - (SELECT COALESCE(SUM(amount), 0) FROM supplier_payment WHERE supplier_id = s.id)
+    + (SELECT COALESCE(SUM(amount), 0) FROM opening_balance WHERE party = 'supplier' AND party_id = s.id)''';
 
   List<SupplierRow> suppliers({String query = '', bool withInactive = false}) => [
         for (final r in db.select('''
@@ -563,7 +605,7 @@ class Purchasing {
         'note': d.note.trim(), 'lines': lines,
       });
       for (final pid in changed) {
-        recordChange(db, t, session.tillCode, 'product', pid, rowOf(db, 'product', pid));
+        recordChange(db, t, session.tillCode, 'product', pid, productRecord(db, pid));
       }
       audit(db, userId: session.userId, action: 'receive',
           summary: 'Delivery $number from $supplier: ${d.lines.length} lines, UGX ${shillings(total)}'

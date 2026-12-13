@@ -83,11 +83,11 @@ class Quotes {
         final price = l.price(cart.priceList);
         final lid = newId();
         db.execute(
-          'INSERT INTO quote_line (id, quote_id, line_no, product_id, name, unit, qty, unit_price, discount, vat_rate_bp, vat, total) '
-          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [lid, id, i + 1, l.productId, l.name, l.unit, l.qty, price, lf.discount, l.vatRateBp, lf.vat, lf.total],
+          'INSERT INTO quote_line (id, quote_id, line_no, product_id, name, unit, qty, unit_price, discount, vat_rate_bp, vat, total, pack_size) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [lid, id, i + 1, l.productId, l.name, l.unit, l.qty, price, lf.discount, l.vatRateBp, lf.vat, lf.total, l.packSize],
         );
-        lineJson.add({'id': lid, 'lineNo': i + 1, 'productId': l.productId, 'qty': l.qty, 'unitPrice': price, 'discount': lf.discount, 'total': lf.total});
+        lineJson.add({'id': lid, 'lineNo': i + 1, 'productId': l.productId, 'qty': l.qty, 'packSize': l.packSize, 'unitPrice': price, 'discount': lf.discount, 'total': lf.total});
       }
       _record(at, session.tillCode, id, {
         'id': id, 'number': number, 'at': at, 'day': day, 'userId': session.userId, 'customerId': cart.customer?.id,
@@ -136,7 +136,16 @@ class Quotes {
     var cart = Cart(priceList: quoted.priceList, customer: quoted.customer, quoteId: id);
     for (final l in quoted.lines) {
       final p = current(l.productId);
-      if (p != null) cart = cart.add(p, l.qty);
+      if (p == null) continue;
+      Pack? pack;
+      for (final k in p.packs) {
+        if (k.size == l.packSize) pack = k;
+      }
+      if (l.packSize > 1 && pack == null) {
+        cart = cart.add(p, l.units); // that pack no longer exists: the same number of single units
+      } else {
+        cart = cart.add(p, l.qty, pack: pack);
+      }
     }
     return cart;
   }
