@@ -17,9 +17,11 @@ import 'package:rxpos_pro/data/backoffice.dart';
 import 'package:rxpos_pro/data/calendar.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
+import 'package:rxpos_pro/data/device_prefs.dart';
 import 'package:rxpos_pro/data/insurers.dart';
 import 'package:rxpos_pro/data/kits.dart';
 import 'package:rxpos_pro/data/loyalty.dart';
+import 'package:rxpos_pro/data/notes.dart';
 import 'package:rxpos_pro/data/orders.dart';
 import 'package:rxpos_pro/data/quotes.dart';
 import 'package:rxpos_pro/data/sales.dart';
@@ -551,6 +553,25 @@ void main() {
     await _settle(tester);
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/56-calendar.png'));
+
+    // 57. Notes and SOPs: an opening checklist half done, with SOPs under a page
+    final notes = NotePages(db);
+    final opening = notes.create(me, template: noteTemplates.first, now: now);
+    final sops = notes.create(me, title: 'SOPs', now: now);
+    notes.create(me, parentId: sops, template: noteTemplates[1], now: now);
+    notes.create(me, parentId: sops, template: noteTemplates[3], now: now);
+    notes.create(me, template: noteTemplates[2], now: now);
+    final page = notes.byId(opening)!;
+    var ticked = 0;
+    notes.save(me, page.copyWith(blocks: [for (final b in page.blocks) b.type == 'todo' && ticked++ < 3 ? b.copyWith(checked: true) : b]),
+        now: now);
+    setDevicePref(db, 'notes.open', opening);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('team.notes');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text('3/6 done'), findsOneWidget);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/57-notes.png'));
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

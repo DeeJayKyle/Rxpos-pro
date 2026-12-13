@@ -93,6 +93,8 @@ const sections = <NavSection>[
         about: 'Refills falling due and customers who owe, each a WhatsApp message away.'),
     NavPage('team.calendar', 'Calendar', needs: 'sell', built: true, optional: true,
         about: 'Team events with repeats, refills falling due and batches expiring, on one month.'),
+    NavPage('team.notes', 'Notes and SOPs', needs: 'sell', built: true, optional: true,
+        about: 'Procedures, checklists and handovers, with pages under pages, shared by every till.'),
   ]),
   NavSection('reports', 'Reports', Icons.insert_chart_outlined, [
     NavPage('reports.dashboard', 'Dashboard', needs: 'reports', built: true),

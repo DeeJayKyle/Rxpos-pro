@@ -76,7 +76,7 @@ void main() {
       final paulSale = sell(const Cart().add(find('Metformin 500 mg', '2026-11-20'), 10).copyWith(customer: Customer(paul, 'Paul Okello')),
           DateTime(2026, 11, 20, 10));
       final line = SaleForReturn.load(db, paulSale.id)!.lines.single;
-      Returns(db).save(saleId: paulSale.id, qty: {line.saleLineId: 10}, reason: 'Wrong medicine', session: owner, settings: settings,
+      Returns(db).save(saleId: paulSale.id, qty: {line.saleLineId: 10}, reason: 'Wrong medicine or strength', session: owner, settings: settings,
           now: DateTime(2026, 11, 20, 11));
       // A walk-in sale has nobody to remind.
       sell(const Cart().add(find('Metformin 500 mg', '2026-11-12'), 5), DateTime(2026, 11, 12, 10));

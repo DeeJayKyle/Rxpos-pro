@@ -27,6 +27,7 @@ import 'sales/calendar_page.dart';
 import 'sales/customers_page.dart';
 import 'sales/insurers_page.dart';
 import 'sales/loyalty_page.dart';
+import 'sales/notes_page.dart';
 import 'sales/prescriptions_page.dart';
 import 'sales/quotes_page.dart';
 import 'sales/reminders_page.dart';
@@ -230,6 +231,7 @@ class _ShellState extends ConsumerState<Shell> {
         'stock.storage' => const StoragePage(),
         'team.reminders' => const RemindersPage(),
         'team.calendar' => const CalendarPage(),
+        'team.notes' => const NotesPage(),
         'stock.import' => const ImportPage(),
         'stock.names' => const NamesPage(),
         'stock.shelves' => const ShelvesPage(),
@@ -436,7 +438,7 @@ class SideMenu extends ConsumerWidget {
           minWidth: folded ? 100 : 300,
           maxWidth: folded ? 100 : 300,
           child: folded
-              ? Column(children: [
+              ? SingleChildScrollView(child: Column(children: [
                   const SizedBox(height: 6),
                   IconButton(
                     tooltip: 'Open the menu',
@@ -449,7 +451,7 @@ class SideMenu extends ConsumerWidget {
                       selected: s.id == current.id,
                       onTap: () => ref.read(pageProvider.notifier).open(s.pages.first.id),
                     ),
-                ])
+                ]))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Expanded(
                     child: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 8), children: [
@@ -503,7 +505,7 @@ class _RailItem extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            height: 92,
+            height: 84,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               AnimatedContainer(
                 duration: Motion.fast,
