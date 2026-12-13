@@ -26,6 +26,7 @@ import 'package:rxpos_pro/state/sync_state.dart';
 import 'package:rxpos_pro/sync/backup.dart';
 import 'package:rxpos_pro/sync/cloud.dart';
 import 'package:rxpos_pro/ui/shell.dart';
+import 'package:rxpos_pro/ui/stock/labels_page.dart' show labelsToPrintProvider;
 import 'package:rxpos_pro/ui/stock/receive_page.dart' show orderToReceiveProvider;
 import 'package:rxpos_pro/print/printer.dart';
 import 'package:rxpos_pro/ui/till/pay_panel.dart';
@@ -295,6 +296,16 @@ void main() {
     await _settle(tester);
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/38-receive-from-order.png'));
+
+    // 39. Shelf labels: three medicines, two copies of one, on 50 x 30 mm labels with the price and expiry
+    container.read(labelsToPrintProvider.notifier).set([pid('Paracetamol 500 mg'), pid('Cetirizine 10 mg'), pid('ORS sachet')]);
+    container.read(pageProvider.notifier).open('stock.labels');
+    await _settle(tester);
+    await tester.tap(find.byTooltip('One more').first);
+    await tester.tap(find.text('Show the next expiry'));
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/39-shelf-labels.png'));
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

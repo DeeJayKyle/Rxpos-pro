@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
+import 'labels_page.dart' show labelsToPrintProvider;
 
 /// Stock > Medicines and prices: every medicine with its stock, prices and batches. One click shows its batches and
 /// stock card; editing is a dialog, so the list never moves under the person.
@@ -151,12 +152,20 @@ class _Detail extends ConsumerWidget {
             tone: (p.marginPct ?? 1) <= 0 ? Palette.bad : null),
       ]),
       const SizedBox(height: 14),
-      Row(children: [
+      Wrap(spacing: 8, runSpacing: 8, children: [
         if (onEdit != null) OutlinedButton.icon(onPressed: onEdit, icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
-        const SizedBox(width: 8),
         if (canAdjust && batches.isNotEmpty)
           OutlinedButton.icon(
               onPressed: () => showAdjust(context, ref, p.id), icon: const Icon(Icons.tune), label: const Text('Adjust stock')),
+        if (!ref.watch(sessionProvider).modulesOff.contains('stock.labels'))
+          OutlinedButton.icon(
+            onPressed: () {
+              ref.read(labelsToPrintProvider.notifier).set([p.id]);
+              ref.read(pageProvider.notifier).open('stock.labels');
+            },
+            icon: const Icon(Icons.qr_code_2),
+            label: const Text('Shelf label'),
+          ),
       ]),
       const SizedBox(height: 16),
       const Text('Batches', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),

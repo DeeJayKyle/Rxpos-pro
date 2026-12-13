@@ -50,6 +50,8 @@ const sections = <NavSection>[
     NavPage('stock.reorder', 'Reorder list', needs: 'stock_view', built: true, optional: true, about: 'What to order, from the rate of sale.'),
     NavPage('stock.orders', 'Purchase orders', needs: 'receive', built: true, optional: true,
         about: 'Orders to suppliers, made from the reorder list or by hand, then received against.'),
+    NavPage('stock.labels', 'Shelf labels', needs: 'stock_view', built: true, optional: true,
+        about: 'Price and barcode labels for shelves and packs, on a label printer or A4 sheets.'),
     NavPage('stock.expiry', 'Expiry and adjustments', needs: 'stock_view', built: true),
   ]),
   NavSection('money', 'Money', Icons.payments_outlined, [
