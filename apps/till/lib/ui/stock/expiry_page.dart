@@ -86,8 +86,8 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
               Row(children: [
                 SegmentedButton<bool>(
                   segments: const [
-                    ButtonSegment(value: false, icon: Icon(Icons.view_list_outlined), label: Text('List')),
-                    ButtonSegment(value: true, icon: Icon(Icons.calendar_month_outlined), label: Text('Calendar')),
+                    ButtonSegment(value: false, icon: Icon(Icons.view_list_outlined), tooltip: 'List'),
+                    ButtonSegment(value: true, icon: Icon(Icons.calendar_month_outlined), tooltip: 'Calendar'),
                   ],
                   selected: {calendar},
                   showSelectedIcon: false,
@@ -108,8 +108,11 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                   onSelectionChanged: (s) => setState(() => _months = s.first),
                 ),
                 const Spacer(),
-                if (!calendar) Text('${rows.length} batches · UGX ${shillings(rows.fold(0, (a, r) => a + r.value))} at cost',
-                    style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+                if (!calendar)
+                  Flexible(
+                    child: Text('${rows.length} batches · UGX ${shillings(rows.fold(0, (a, r) => a + r.value))} at cost',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+                  ),
                 const SizedBox(width: 16),
                 if (canEdit)
                   FilledButton.tonal(
