@@ -168,8 +168,9 @@ class Reports {
   /// Every kind of stock movement between two days, in units and at cost.
   List<MovementLine> movements({required String from, required String to}) => [
         for (final r in db.select('''
-          SELECT m.kind, SUM(m.qty) AS u, SUM(m.qty * b.cost) AS v FROM stock_movement m JOIN batch b ON b.id = m.batch_id
-          WHERE m.day >= ? AND m.day <= ? GROUP BY m.kind ORDER BY m.kind''', [from, to]))
+          SELECT CASE WHEN m.doc_type = 'supplier_return' THEN 'supplier_return' ELSE m.kind END AS kind, SUM(m.qty) AS u,
+            SUM(m.qty * b.cost) AS v FROM stock_movement m JOIN batch b ON b.id = m.batch_id
+          WHERE m.day >= ? AND m.day <= ? GROUP BY 1 ORDER BY 1''', [from, to]))
           MovementLine(r['kind']! as String, r['u']! as int, r['v']! as int),
       ];
 
@@ -208,6 +209,7 @@ String movementWords(String kind) => switch (kind) {
       'sale_return' => 'Returned by customers',
       'void' => 'Sale voided',
       'adjust' => 'Adjusted by hand',
+      'supplier_return' => 'Returned to suppliers',
       'expire' => 'Expired, taken off',
       'count' => 'Stock count',
       _ => kind,

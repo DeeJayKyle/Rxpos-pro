@@ -161,7 +161,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
                   cellText(s.active ? s.name : '${s.name} (not supplying)', style: s.active ? strongCell : quietCell),
                   cellText(s.phone),
                   cellText(s.lastDelivery == null ? '-' : date.format(s.lastDelivery!)),
-                  cellText(s.owed == 0 ? '-' : shillings(s.owed), right: true, style: s.owed > 0 ? strongCell : quietCell),
+                  cellText(s.owed == 0 ? '-' : s.owed < 0 ? 'Credit ${shillings(-s.owed)}' : shillings(s.owed), right: true, style: s.owed > 0 ? strongCell : quietCell),
                 ],
               ),
             ),
@@ -178,7 +178,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
                       Text([picked.phone, picked.email, picked.address].where((x) => x.isNotEmpty).join(' · '), style: quietCell),
                       const SizedBox(height: 12),
                       Row(children: [
-                        Expanded(child: Figure('Owed', shillings(picked.owed), tone: picked.owed > 0 ? Palette.ink : Palette.good)),
+                        Expanded(child: picked.owed < 0 ? Figure('They owe you in credit', shillings(-picked.owed), tone: Palette.good) : Figure('Owed', shillings(picked.owed), tone: picked.owed > 0 ? Palette.ink : Palette.good)),
                       ]),
                       const SizedBox(height: 12),
                       Row(children: [

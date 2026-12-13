@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
+import 'supplier_returns_page.dart' show batchToReturnProvider;
 
 /// Stock > Expiry and adjustments: what expires soon, taking expired stock off in one step, and every adjustment made.
 class ExpiryPage extends ConsumerStatefulWidget {
@@ -57,6 +58,8 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
     final rows = control.expiring(until);
     final expired = control.expiring(yesterday);
     final canEdit = ref.watch(sessionProvider).can('stock_edit');
+    final canReturn = (ref.watch(sessionProvider).can('receive') || ref.watch(sessionProvider).can('count')) &&
+        !ref.watch(sessionProvider).modulesOff.contains('stock.returns');
     final month = DateFormat('d MMM yyyy');
     return PageFrame(
       title: 'Expiry and adjustments',
@@ -96,7 +99,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
               Expanded(
                 child: RowList<ExpiryRow>(
                   cols: const [Col('Medicine', flex: 3), Col('Shelf', width: 80), Col('Batch', width: 120), Col('Expires', width: 140),
-                    Col('Left', width: 90, right: true), Col('Worth at cost', width: 130, right: true), Col('', width: 110, right: true)],
+                    Col('Left', width: 90, right: true), Col('Worth at cost', width: 130, right: true), Col('', width: 190, right: true)],
                   rows: rows,
                   empty: _months == 0 ? 'Nothing on the shelves has expired' : 'Nothing expires in that time',
                   cells: (r) {
@@ -112,7 +115,17 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                       ]),
                       cellText('${r.qty} ${r.unit}', right: true),
                       cellText(shillings(r.value), right: true),
-                      if (canEdit) TextButton(onPressed: () => showAdjust(context, ref, r.productId), child: const Text('Adjust')) else const SizedBox(),
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (canReturn)
+                          TextButton(
+                            onPressed: () {
+                              ref.read(batchToReturnProvider.notifier).set(r.batchId);
+                              ref.read(pageProvider.notifier).open('stock.returns');
+                            },
+                            child: const Text('Return'),
+                          ),
+                        if (canEdit) TextButton(onPressed: () => showAdjust(context, ref, r.productId), child: const Text('Adjust')),
+                      ]),
                     ];
                   },
                 ),

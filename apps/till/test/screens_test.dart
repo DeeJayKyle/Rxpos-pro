@@ -22,6 +22,7 @@ import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/data/shifts.dart';
 import 'package:rxpos_pro/data/stock.dart';
+import 'package:rxpos_pro/data/supplier_returns.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/state/sync_state.dart';
@@ -374,6 +375,31 @@ void main() {
     await _settle(tester);
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/43-till-kit.png'));
+
+    // 44. Returns to supplier: two returns, the credit note open with its lines
+    container.read(cartProvider.notifier).set(const Cart());
+    final rt = SupplierReturns(db);
+    final qcBatches = rt.batches().where((b) => b.supplierId == supplierId).toList();
+    rt.save(ownerSession,
+        supplierId: supplierId,
+        lines: [SupplierReturnLine(batchId: qcBatches.first.batchId, qty: 6, unitCredit: qcBatches.first.cost, reason: 'Damaged')],
+        settled: 'credit',
+        creditNoteNo: 'QC-CN-118',
+        now: now);
+    final ors = rt.batches(query: 'ORS sachet').first;
+    rt.save(ownerSession,
+        supplierId: abacus,
+        lines: [SupplierReturnLine(batchId: ors.batchId, qty: 20, unitCredit: ors.cost, reason: 'Short expiry')],
+        settled: 'refund',
+        refundMethod: 'bank',
+        now: now);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('stock.returns');
+    await _settle(tester);
+    await tester.tap(find.text('Quality Chemicals').first);
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/44-supplier-returns.png'));
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

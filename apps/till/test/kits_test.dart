@@ -48,8 +48,8 @@ void main() {
       belowCostOk: belowCostOk,
       now: now);
 
-  SavedSale sell(Cart cart) =>
-      sales.complete(cart: cart, tender: Tender(cart.clientDue, [PaymentPart(PayMethod.cash, cart.clientDue)]), session: cashier, settings: settings, now: now);
+  SavedSale sell(Cart cart, {Settings using = settings}) =>
+      sales.complete(cart: cart, tender: Tender(cart.clientDue, [PaymentPart(PayMethod.cash, cart.clientDue)]), session: cashier, settings: using, now: now);
 
   String kitLineOf(String saleId) => db.select('SELECT id FROM sale_line WHERE sale_id = ? ORDER BY line_no LIMIT 1', [saleId]).first['id']! as String;
 
@@ -127,9 +127,12 @@ void main() {
     final para = stockOf('Paracetamol 500 mg');
     final cart = const Cart().add(find('Paracetamol 500 mg'), para - 3).add(find('Diarrhoea kit'), 2);
     expect(cart.unitsOf(idOf('Paracetamol 500 mg')), para + 1);
-    expect(() => sell(cart), throwsA(isA<SaleRefused>()));
+    // With selling below zero turned off, the sale is refused whole.
+    expect(() => sell(cart, using: const Settings(allowNegativeStock: false)), throwsA(isA<SaleRefused>()));
     expect(db.select('SELECT COUNT(*) AS n FROM sale').first['n'], 0);
     expect(sales.recheckStock(), isEmpty);
+    // With it on (the default), the sale goes through and names what went short.
+    expect(sell(cart).short, contains('Paracetamol 500 mg'));
   });
 
   test('a part swapped at the till is what leaves the shelf, and the receipt says so', () {

@@ -304,8 +304,9 @@ class Medicines {
   /// Every movement of one medicine, newest first, with the balance after each.
   List<StockCardLine> card(String productId, {int limit = 300}) {
     final rows = db.select('''
-      SELECT m.at, m.kind, m.qty, m.doc_type, m.doc_id, m.note, b.batch_no, b.expiry, u.name AS user_name,
-        COALESCE(s.number, r.number, pu.number, a.number, c.number, '') AS doc_number,
+      SELECT m.at, CASE WHEN m.doc_type = 'supplier_return' THEN 'supplier_return' ELSE m.kind END AS kind, m.qty, m.doc_type, m.doc_id,
+        m.note, b.batch_no, b.expiry, u.name AS user_name,
+        COALESCE(s.number, r.number, pu.number, a.number, c.number, sr.number, '') AS doc_number,
         SUM(m.qty) OVER (ORDER BY m.at, m.rowid) AS balance
       FROM stock_movement m JOIN batch b ON b.id = m.batch_id JOIN app_user u ON u.id = m.user_id
       LEFT JOIN sale s ON m.doc_type = 'sale' AND s.id = m.doc_id
@@ -313,6 +314,7 @@ class Medicines {
       LEFT JOIN purchase pu ON m.doc_type = 'purchase' AND pu.id = m.doc_id
       LEFT JOIN stock_adjust a ON m.doc_type = 'adjust' AND a.id = m.doc_id
       LEFT JOIN stock_count c ON m.doc_type = 'count' AND c.id = m.doc_id
+      LEFT JOIN supplier_return sr ON m.doc_type = 'supplier_return' AND sr.id = m.doc_id
       WHERE m.product_id = ? ORDER BY m.at DESC, m.rowid DESC LIMIT ?''', [productId, limit]);
     return [
       for (final r in rows)
@@ -358,6 +360,7 @@ class StockCardLine {
         'sale' => 'Sold',
         'sale_return' => 'Returned',
         'adjust' => 'Adjusted',
+        'supplier_return' => 'Back to supplier',
         'count' => 'Counted',
         'expire' => 'Expired',
         'transfer_out' => 'Sent out',
@@ -447,7 +450,8 @@ class Purchasing {
 
   static const _owed = '''
     (SELECT COALESCE(SUM(total - paid), 0) FROM purchase WHERE supplier_id = s.id)
-    - (SELECT COALESCE(SUM(amount), 0) FROM supplier_payment WHERE supplier_id = s.id)''';
+    - (SELECT COALESCE(SUM(amount), 0) FROM supplier_payment WHERE supplier_id = s.id)
+    - (SELECT COALESCE(SUM(total), 0) FROM supplier_return WHERE supplier_id = s.id AND settled = 'credit')''';
 
   List<SupplierRow> suppliers({String query = '', bool withInactive = false}) => [
         for (final r in db.select('''

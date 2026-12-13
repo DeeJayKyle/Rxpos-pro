@@ -50,6 +50,8 @@ const sections = <NavSection>[
     NavPage('stock.kits', 'Kits', needs: 'stock_view', built: true, optional: true,
         about: 'Several medicines and services sold as one item, from their own stock.'),
     NavPage('stock.receive', 'Receive a delivery', needs: 'receive', built: true),
+    NavPage('stock.returns', 'Returns to supplier', needs: 'receive', built: true, optional: true,
+        about: 'Expired, damaged or wrong stock sent back, with a credit note or money back.'),
     NavPage('stock.count', 'Stock count', needs: 'count', built: true, optional: true, about: 'Count shelves while selling goes on.'),
     NavPage('stock.reorder', 'Reorder list', needs: 'stock_view', built: true, optional: true, about: 'What to order, from the rate of sale.'),
     NavPage('stock.orders', 'Purchase orders', needs: 'receive', built: true, optional: true,
