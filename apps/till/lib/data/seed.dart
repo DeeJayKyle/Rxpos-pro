@@ -3,7 +3,7 @@ import 'database.dart';
 import 'people.dart';
 import 'sales.dart';
 
-/// Sample data for a new install, so the till can be tried before real data is brought over from RxPOS.
+/// Sample data for a new install, so the till can be tried before the pharmacy enters its own.
 /// Fictional pharmacy, people and stock.
 class SampleData {
   static const pharmacy = 'Sample Pharmacy';

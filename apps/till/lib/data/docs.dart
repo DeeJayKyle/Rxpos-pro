@@ -41,8 +41,7 @@ const owedSql = '''
   ((SELECT COALESCE(SUM(p.amount), 0) FROM payment p JOIN sale s ON s.id = p.sale_id WHERE s.customer_id = c.id AND p.method = 'credit')
    - (SELECT COALESCE(SUM(rp.amount), 0) FROM refund_payment rp JOIN sale_return r ON r.id = rp.return_id JOIN sale s ON s.id = r.sale_id
         WHERE s.customer_id = c.id AND rp.method = 'credit')
-   - (SELECT COALESCE(SUM(amount), 0) FROM customer_payment WHERE customer_id = c.id)
-   + (SELECT COALESCE(SUM(amount), 0) FROM opening_balance WHERE party = 'customer' AND party_id = c.id))''';
+   - (SELECT COALESCE(SUM(amount), 0) FROM customer_payment WHERE customer_id = c.id))''';
 
 /// This till's code, from its branch record.
 String tillCodeOf(AppDatabase db) {

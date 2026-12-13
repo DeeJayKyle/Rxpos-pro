@@ -446,8 +446,7 @@ class Purchasing {
 
   static const _owed = '''
     (SELECT COALESCE(SUM(total - paid), 0) FROM purchase WHERE supplier_id = s.id)
-    - (SELECT COALESCE(SUM(amount), 0) FROM supplier_payment WHERE supplier_id = s.id)
-    + (SELECT COALESCE(SUM(amount), 0) FROM opening_balance WHERE party = 'supplier' AND party_id = s.id)''';
+    - (SELECT COALESCE(SUM(amount), 0) FROM supplier_payment WHERE supplier_id = s.id)''';
 
   List<SupplierRow> suppliers({String query = '', bool withInactive = false}) => [
         for (final r in db.select('''

@@ -845,7 +845,15 @@ CREATE TRIGGER purchase_order_same_supplier BEFORE UPDATE OF purchase_id ON purc
 WHEN NEW.purchase_id IS NOT NULL AND (SELECT supplier_id FROM purchase WHERE id = NEW.purchase_id) <> NEW.supplier_id
 BEGIN SELECT RAISE(ABORT, 'That delivery is from another supplier'); END;
 ''',
+  // 007-no-bringing-over.sql
+  r'''
+-- RxPos Pro runs alongside RxPOS as its own product, so nothing is brought over from RxPOS. The tables that held an
+-- import, its opening balances and the archive of RxPOS sales are removed (with their triggers).
+DROP TABLE IF EXISTS opening_balance;
+DROP TABLE IF EXISTS old_sale;
+DROP TABLE IF EXISTS import_run;
+''',
 ];
 
 /// The data version a database is at after every step (PRAGMA user_version).
-const schemaVersion = 6;
+const schemaVersion = 7;

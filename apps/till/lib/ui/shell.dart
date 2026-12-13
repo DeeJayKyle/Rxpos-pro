@@ -13,12 +13,10 @@ import 'pages.dart';
 import 'reports/audit_page.dart';
 import 'reports/report_pages.dart';
 import 'sales/customers_page.dart';
-import 'sales/old_sales_page.dart';
 import 'sales/prescriptions_page.dart';
 import 'sales/quotes_page.dart';
 import 'sales/returns_page.dart';
 import 'settings/cloud_page.dart';
-import 'settings/import_page.dart';
 import 'settings/modules_page.dart';
 import 'settings/people_page.dart';
 import 'settings/printers_page.dart';
@@ -155,8 +153,6 @@ class _ShellState extends ConsumerState<Shell> {
         'settings.cloud' => const CloudPage(),
         'settings.receipt' => const ReceiptSettingsPage(),
         'settings.modules' => const ModulesPage(),
-        'settings.import' => const ImportPage(),
-        'sales.old' => const OldSalesPage(),
         'sales.customers' => const CustomersPage(),
         'sales.prescriptions' => const PrescriptionsPage(),
         'sales.controlled' => const ControlledPage(),

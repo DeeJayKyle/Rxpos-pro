@@ -417,7 +417,7 @@ class _LineRow extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             cellText(line.p.name, style: strongCell),
             if (line.ordered != null)
-              cellText('Ordered ${line.ordered} · checked ${line.scanned} of ${int.tryParse(line.packs.text) ?? 0} packs',
+              cellText('Ordered ${line.ordered} · ${line.scanned} checked',
                   style: quietCell.copyWith(color: line.scanned >= (int.tryParse(line.packs.text) ?? 0) && line.scanned > 0 ? Palette.good : Palette.quiet))
             else if (line.scanned > 0)
               cellText('Not on the order · checked ${line.scanned}', style: quietCell.copyWith(color: Palette.amber)),
@@ -465,7 +465,7 @@ class _OrderPicker extends ConsumerWidget {
         const Icon(Icons.assignment_outlined, color: Palette.accent),
         const SizedBox(width: 8),
         Flexible(
-          child: Text('Filling order $orderNumber · scan each pack to check it: $checked of $ordered lines checked',
+          child: Text('Order $orderNumber · $checked of $ordered lines checked by scan',
               overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
         ),
         TextButton(onPressed: () => onPick(null), child: const Text('Not from an order')),

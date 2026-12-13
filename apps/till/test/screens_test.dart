@@ -14,7 +14,6 @@ import 'package:rxpos_pro/core/money.dart';
 import 'package:rxpos_pro/data/backoffice.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
-import 'package:rxpos_pro/data/import_rxpos.dart';
 import 'package:rxpos_pro/data/orders.dart';
 import 'package:rxpos_pro/data/quotes.dart';
 import 'package:rxpos_pro/data/sales.dart';
@@ -26,15 +25,12 @@ import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/state/sync_state.dart';
 import 'package:rxpos_pro/sync/backup.dart';
 import 'package:rxpos_pro/sync/cloud.dart';
-import 'package:rxpos_pro/sync/import_stage.dart';
-import 'package:rxpos_pro/ui/settings/import_page.dart';
 import 'package:rxpos_pro/ui/shell.dart';
 import 'package:rxpos_pro/ui/stock/receive_page.dart' show orderToReceiveProvider;
 import 'package:rxpos_pro/print/printer.dart';
 import 'package:rxpos_pro/ui/till/pay_panel.dart';
 
 import 'support/fonts.dart';
-import 'support/rxpos_backup.dart';
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
@@ -70,8 +66,6 @@ void main() {
         clockProvider.overrideWithValue(() => now),
         printerServiceProvider.overrideWithValue(printer),
         backupFolderProvider.overrideWithValue(backupDir),
-        backupPickerProvider.overrideWithValue(
-            () async => PickedBackup(name: 'rxpos-backup-2026-12-12.json', data: backup(taxRate: 18), hash: 'h')),
       ],
       child: const RxPosApp(),
     ));
@@ -248,6 +242,7 @@ void main() {
     final onCredit = const Cart().add(hit('Metformin 500 mg'), 3).copyWith(customer: Customer(grace, 'Nakato Grace'));
     Sales(db).complete(cart: onCredit, tender: Tender(onCredit.figures.total, [PaymentPart(PayMethod.credit, onCredit.figures.total)]),
         session: ownerSession, settings: const Settings(), now: now);
+    db.execute("UPDATE product SET reorder_level = 100 WHERE name IN ('Cetirizine 10 mg', 'Zinc 20 mg', 'ORS sachet')");
     container.read(dataVersionProvider.notifier).bump();
     final problems = <String>[];
     for (final (n, page) in [
@@ -262,38 +257,6 @@ void main() {
       await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/$n-${page.replaceAll('.', '-')}.png'));
     }
     expect(problems, isEmpty);
-
-    // 33. Bring over from RxPOS: a backup chosen, before anything is written
-    container.read(pageProvider.notifier).open('settings.import');
-    await _settle(tester);
-    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/33-import-steps.png'));
-    await tester.tap(find.text('Choose the backup file'));
-    await _settle(tester);
-    expect(tester.takeException(), isNull);
-    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/34-import-preview.png'));
-
-    // 35. Sales from RxPOS, with one open (built from the same backup into a database of its own)
-    final archive = AppDatabase.memory();
-    addTearDown(archive.close);
-    RxposImport.build(current: db, target: archive, data: backup(), session: ownerSession, fileName: 'rxpos-backup-2026-12-12.json',
-        fileHash: 'h', now: now);
-    for (final r in archive.select('SELECT * FROM import_run')) {
-      db.execute('INSERT INTO import_run (id, at, day, user_id, source, file_hash, summary) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [r['id'], r['at'], r['day'], r['user_id'], r['source'], r['file_hash'], r['summary']]);
-    }
-    for (final r in archive.select('SELECT * FROM old_sale')) {
-      db.execute('INSERT INTO old_sale (id, number, at, day, customer, cashier, total, paid, methods, status, lines, import_id) '
-          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [r['id'], r['number'], r['at'], r['day'], r['customer'], r['cashier'],
-        r['total'], r['paid'], r['methods'], r['status'], r['lines'], r['import_id']]);
-    }
-    container.read(dataVersionProvider.notifier).bump();
-    container.read(pageProvider.notifier).open('sales.old');
-    await _settle(tester);
-    final firstOld = db.select('SELECT number FROM old_sale ORDER BY at DESC LIMIT 1').first['number']! as String;
-    await tester.tap(find.text(firstOld));
-    await _settle(tester);
-    expect(tester.takeException(), isNull);
-    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/35-sales-from-rxpos.png'));
 
     // 36. The till selling syringes by the box of 100 and ORS one sachet at a time
     savePacks(db, pid('Syringe 5 ml'), const [Pack('Box', 100, retailPrice: 45000)]);

@@ -1,6 +1,6 @@
 # RxPos Pro
 
-The new RxPOS, built fresh: Windows first, then Android and the web portal, all from this one repository. The
+RxPos Pro, a pharmacy point of sale built fresh to run alongside RxPOS as its own product: Windows first, then Android and the web portal, all from this one repository. The
 current RxPOS app and its repository are not touched by anything here.
 
 | Folder | What it holds |
@@ -8,7 +8,7 @@ current RxPOS app and its repository are not touched by anything here.
 | `apps/till` | The till app (Flutter): Windows now, Android later from the same code |
 | `packages/schema` | The database tables and the change-record format, shared by every app and the cloud |
 | `packages/test-cases` | Money and stock cases every app must pass |
-| `docs` | The data model and stock ledger rules, and how a pharmacy moves over from RxPOS (`switch-over.md`) |
+| `docs` | The data model and stock ledger rules |
 | `cloud` | The cloud service each till sends its records and backups to (Cloudflare Worker) |
 | `apps/web` | Later phases |
 

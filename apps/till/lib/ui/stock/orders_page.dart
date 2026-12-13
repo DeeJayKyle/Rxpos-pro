@@ -80,7 +80,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: RowList<OrderRow>(
-            cols: [const Col('Order', width: 130), const Col('Supplier', flex: 3), const Col('Status', width: 190),
+            cols: [const Col('Order', width: 130), const Col('Supplier', flex: 3), const Col('Status', width: 120),
               if (open == null) ...const [Col('Lines', width: 70, right: true), Col('Made', width: 130)],
               const Col('UGX', width: 120, right: true)],
             rows: rows,
