@@ -169,9 +169,9 @@ class _ControlledPageState extends ConsumerState<ControlledPage> {
         const SizedBox(height: 12),
         Expanded(
           child: RowList<RegisterLine>(
-            cols: const [Col('When', width: 130), Col('Medicine', flex: 2), Col('Document', width: 140), Col('Batch', width: 100),
+            cols: const [Col('When', width: 130), Col('Medicine', flex: 2), Col('Document', width: 130), Col('Batch', width: 100),
               Col('In', width: 60, right: true), Col('Out', width: 60, right: true), Col('Balance', width: 80, right: true),
-              Col('Patient and prescriber', flex: 2), Col('By', width: 100)],
+              Col('Patient and prescriber', flex: 3), Col('By', width: 100)],
             rows: lines,
             empty: 'No controlled medicines moved in this time',
             cells: (l) => [

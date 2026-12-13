@@ -82,6 +82,24 @@ warning in `lib/data/quiz.dart`, fixed in the handover commit; check that its ru
 - Local check: `flutter analyze --no-fatal-infos` gives infos only; `flutter test` passes all 325, including screens
   58 to 60 (quiz, help, dark till), which were looked at and are fine.
 
+## Polish pass (13 Dec 2026, third session)
+
+Herbert asked that everything else be finished and polished before the cloud connection, which stays last.
+
+- Screen test now covers every page: 14 pages with no picture before (61 to 74), four pages in the dark look (75 to 78)
+  and a warm look (79). It found and fixed: Look and colours ran 72 px off the right; Debtors and creditors and Cash
+  book headers overflowed (the cash book's account picker moved above its figures).
+- Fixed: cramped columns on Returns, Expenses, Controlled-drug register, Sales lines and the Daily stock sheet; the
+  WhatsApp button on Reminders breaking over two lines; text drawn without the app font (cold-chain chart numbers,
+  the till's loyalty buttons); figure cards of uneven height; long figures now shrink to fit their card.
+- Till on a 768-high screen: the cart closes up (smaller gaps, pay button and total, no "Discount 0" row) so the
+  medicines keep room.
+- Motion: page changes respect the system's "show animations" setting where Flutter reports it.
+- Speed: a new test sells a busy year (about 11,000 sales) and times history, reports, sales lines, the weekly summary,
+  the stock sheet and the alerts bell. It found Sales lines at 3.2 s for a month (now 16 ms, migration 022 adds the
+  missing indexes) and the Daily stock sheet at 385 ms (now 14 ms: it rolls stock forward instead of re-reading every
+  movement each day; the test checks every day against the old figure).
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

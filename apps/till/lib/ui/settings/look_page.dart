@@ -113,12 +113,16 @@ class _LookCard extends StatelessWidget {
               child: Text('New computers', style: TextStyle(fontSize: 12.5, color: Palette.accent, fontWeight: FontWeight.w600)),
             ),
         ]),
-        Row(children: [
-          Checkbox(value: allowed, onChanged: (v) => onAllowed(v ?? false)),
-          const Text('Allowed'),
-          const Spacer(),
-          if (!isDefault) TextButton(onPressed: onDefault, child: const Text('Start new ones on it')),
-          if (!mine && allowed) TextButton(onPressed: onUse, child: const Text('Use here')),
+        // The buttons go under the tick box when the card is too narrow for them beside it.
+        Wrap(crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Checkbox(value: allowed, onChanged: (v) => onAllowed(v ?? false)),
+            const Text('Allowed'),
+          ]),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            if (!isDefault) TextButton(onPressed: onDefault, child: const Text('Start new ones on it')),
+            if (!mine && allowed) TextButton(onPressed: onUse, child: const Text('Use here')),
+          ]),
         ]),
       ]),
     );

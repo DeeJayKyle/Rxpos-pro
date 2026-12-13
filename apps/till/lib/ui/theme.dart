@@ -212,4 +212,7 @@ abstract final class Motion {
   static const fast = Duration(milliseconds: 120);
   static const normal = Duration(milliseconds: 180);
   static const curve = Curves.easeOutCubic;
+
+  /// [d], or no motion at all when Windows is set not to show animations (Accessibility, Visual effects).
+  static Duration of(BuildContext context, Duration d) => MediaQuery.maybeDisableAnimationsOf(context) == true ? Duration.zero : d;
 }

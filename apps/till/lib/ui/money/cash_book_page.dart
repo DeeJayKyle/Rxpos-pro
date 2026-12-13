@@ -40,8 +40,6 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
     return PageFrame(
       title: 'Cash book',
       trailing: Row(children: [
-        SizedBox(width: 220, child: pickField('Account', _account, [for (final a in accounts) (a.id, a.name)], (v) => setState(() => _account = v))),
-        const SizedBox(width: 12),
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
         const SizedBox(width: 12),
         PdfButton(
@@ -73,6 +71,12 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
         OutlinedButton.icon(onPressed: () => _save(money, book), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('CSV')),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // The account sits above its figures: the header has room only for the period and the exports.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(width: 260, child: pickField('Account', _account, [for (final a in accounts) (a.id, a.name)], (v) => setState(() => _account = v))),
+        ),
+        const SizedBox(height: 14),
         FigureRow([
           Figure('Opening', 'UGX ${shillings(book.opening)}', note: 'before $from'),
           Figure('Money in', 'UGX ${shillings(book.moneyIn)}', tone: Palette.good),

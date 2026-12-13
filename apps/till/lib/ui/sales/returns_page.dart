@@ -79,11 +79,11 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
             Padding(
               padding: EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [
-                SizedBox(width: 150, child: Text('Sale', style: head)),
-                SizedBox(width: 130, child: Text('When', style: head)),
-                Expanded(child: Text('Customer', style: head)),
-                SizedBox(width: 120, child: Text('UGX', textAlign: TextAlign.right, style: head)),
-                SizedBox(width: 160),
+                SizedBox(width: 125, child: Text('Sale', style: head)),
+                SizedBox(width: 120, child: Text('When', style: head)),
+                Expanded(child: Text('Customer', maxLines: 1, overflow: TextOverflow.ellipsis, style: head)),
+                SizedBox(width: 100, child: Text('UGX', textAlign: TextAlign.right, style: head)),
+                SizedBox(width: 140),
               ]),
             ),
             const Divider(),
@@ -101,12 +101,12 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
                           child: Container(
                             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
                             child: Row(children: [
-                              SizedBox(width: 150, child: Text(s.number, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-                              SizedBox(width: 130, child: Text(date.format(s.at), style: const TextStyle(fontSize: 15.5))),
+                              SizedBox(width: 125, child: Text(s.number, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                              SizedBox(width: 120, child: Text(date.format(s.at), style: const TextStyle(fontSize: 15.5))),
                               Expanded(child: Text(s.customer ?? 'Walk-in', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5))),
-                              SizedBox(width: 120, child: Text(shillings(s.total), textAlign: TextAlign.right, style: const TextStyle(fontSize: 16))),
+                              SizedBox(width: 100, child: Text(shillings(s.total), textAlign: TextAlign.right, style: const TextStyle(fontSize: 16))),
                               SizedBox(
-                                width: 160,
+                                width: 140,
                                 child: Align(
                                   alignment: Alignment.centerRight,
                                   child: done
@@ -124,7 +124,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
         ),
         const SizedBox(width: 28),
         SizedBox(
-          width: 380,
+          width: 340,
           child: Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(14)),

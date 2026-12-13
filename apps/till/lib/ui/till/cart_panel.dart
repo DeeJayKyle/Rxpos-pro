@@ -70,8 +70,13 @@ class CartPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = cart.figures;
     final vat = f.vat;
+    // On a short screen (a 768-high laptop) the figures and the pay button close up, and a discount of 0 is left out,
+    // so the medicines keep room. F4 still adds a discount.
+    return LayoutBuilder(builder: (context, box) {
+    final compact = box.maxHeight < 640;
+    final discount = f.discount - cart.rewards;
     return Panel(
-      padding: const EdgeInsets.fromLTRB(26, 18, 26, 20),
+      padding: EdgeInsets.fromLTRB(26, compact ? 14 : 18, 26, compact ? 14 : 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text('Sale $number', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
@@ -116,20 +121,20 @@ class CartPanel extends StatelessWidget {
                 ),
         ),
         const Divider(),
-        const SizedBox(height: 10),
-        _TotalRow('Subtotal', shillings(f.subtotal)),
+        SizedBox(height: compact ? 4 : 10),
+        _TotalRow('Subtotal', shillings(f.subtotal), compact: compact),
         if (loyalty != null && cart.isNotEmpty) _LoyaltyStrip(info: loyalty!, cart: cart, onUse: onUsePoints, onVoucher: onVoucher),
-        _TotalRow('Discount', f.discount - cart.rewards == 0 ? '0' : shillings(-(f.discount - cart.rewards))),
+        if (!compact || discount != 0) _TotalRow('Discount', discount == 0 ? '0' : shillings(-discount), compact: compact),
         if (cart.voucher != null)
           _RewardRow('Voucher ${cart.voucher!.code}', cart.voucherOff, onRemoveVoucher),
         if (cart.pointsSpent > 0) _RewardRow('Loyalty points (${cart.pointsSpent})', cart.pointsOff, onRemovePoints),
-        _TotalRow('VAT', vat == 0 ? 'Exempt' : '${shillings(vat)} included'),
+        _TotalRow('VAT', vat == 0 ? 'Exempt' : '${shillings(vat)} included', compact: compact),
         if (onInsurance != null)
           InkWell(
             onTap: onInsurance,
             borderRadius: BorderRadius.circular(6),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
+              padding: EdgeInsets.symmetric(vertical: compact ? 2 : 3),
               child: Row(children: [
                 Text('Insurance', style: TextStyle(fontSize: 16, color: Palette.quiet)),
                 const Spacer(),
@@ -144,10 +149,10 @@ class CartPanel extends StatelessWidget {
             ),
           ),
         if (cart.insurance != null) ...[
-          _TotalRow('Sale total', shillings(f.total)),
-          _TotalRow('${cart.insurance!.insurerName} pays', shillings(-cart.insurerShare)),
+          _TotalRow('Sale total', shillings(f.total), compact: compact),
+          _TotalRow('${cart.insurance!.insurerName} pays', shillings(-cart.insurerShare), compact: compact),
         ],
-        const SizedBox(height: 14),
+        SizedBox(height: compact ? 8 : 14),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(cart.insurance == null ? 'Total' : 'Client pays', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
           const Spacer(),
@@ -156,13 +161,14 @@ class CartPanel extends StatelessWidget {
             transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
             child: Text('UGX ${shillings(cart.clientDue)}',
                 key: ValueKey(cart.clientDue),
-                style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w700, letterSpacing: -0.5, height: 1.1)),
+                style: TextStyle(fontSize: compact ? 32 : 38, fontWeight: FontWeight.w700, letterSpacing: -0.5, height: 1.1)),
           ),
         ]),
-        const SizedBox(height: 16),
-        TillButton(label: 'Pay (F12)', primary: true, height: 64, fontSize: 22, onPressed: cart.isEmpty ? null : onPay),
+        SizedBox(height: compact ? 10 : 16),
+        TillButton(label: 'Pay (F12)', primary: true, height: compact ? 54 : 64, fontSize: compact ? 20 : 22, onPressed: cart.isEmpty ? null : onPay),
       ]),
     );
+    });
   }
 }
 
@@ -246,7 +252,7 @@ class _LoyaltyStrip extends StatelessWidget {
       side: BorderSide(color: Palette.line),
       minimumSize: const Size(0, 34),
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      textStyle: const TextStyle(fontSize: 14),
+      textStyle: const TextStyle(fontSize: 14, fontFamily: 'Inter'),
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -274,12 +280,13 @@ class _LoyaltyStrip extends StatelessWidget {
 }
 
 class _TotalRow extends StatelessWidget {
-  const _TotalRow(this.label, this.value);
+  const _TotalRow(this.label, this.value, {this.compact = false});
   final String label;
   final String value;
+  final bool compact;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: EdgeInsets.symmetric(vertical: compact ? 2 : 4),
         child: Row(children: [
           Text(label, style: TextStyle(fontSize: 16, color: Palette.quiet)),
           const Spacer(),

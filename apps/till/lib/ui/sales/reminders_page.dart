@@ -149,7 +149,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
                 ? RowList<RefillDue>(
                     key: const ValueKey('refills'),
                     cols: const [Col('Customer', flex: 3), Col('Medicine', flex: 3), Col('Due', width: 150), Col('Last reminded', width: 120),
-                      Col('', width: 140)],
+                      Col('', width: 170)],
                     rows: refills,
                     empty: 'No refills due this week',
                     cells: (r) => [
@@ -179,7 +179,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
                 : RowList<Debtor>(
                     key: const ValueKey('debts'),
                     cols: const [Col('Customer', flex: 3), Col('Phone', width: 150), Col('Owes, UGX', width: 130, right: true),
-                      Col('Last reminded', width: 120), Col('', width: 140)],
+                      Col('Last reminded', width: 120), Col('', width: 170)],
                     rows: debtors,
                     empty: 'Nobody owes the pharmacy',
                     cells: (d) => [

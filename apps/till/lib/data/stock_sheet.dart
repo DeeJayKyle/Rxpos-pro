@@ -108,10 +108,12 @@ class StockSheet {
     final out = <SheetDay>[];
     var day = DateTime.parse(from);
     final end = DateTime.parse(to);
-    var opening = closingOn(dayOf(day.subtract(const Duration(days: 1))));
+    final stock = _StockRoll(db, from, to);
+    var opening = stock.valueOn(dayOf(day.subtract(const Duration(days: 1))));
     while (!day.isAfter(end)) {
       final d = dayOf(day);
-      final closing = closingOn(d);
+      stock.apply(d);
+      final closing = stock.valueOn(d);
       final m = paid[d] ?? const {};
       out.add(SheetDay(
         day: d,
@@ -145,5 +147,47 @@ class StockSheet {
       ].join(','));
     }
     return '${lines.join('\r\n')}\r\n';
+  }
+}
+
+/// Stock at cost day by day, the same figure as [StockSheet.closingOn] gives, without reading every movement again for
+/// each day: the quantity of each batch before the first day is read once, then each day's movements are added on.
+class _StockRoll {
+  _StockRoll(AppDatabase db, String from, String to) {
+    for (final r in db.select('SELECT id, cost, expiry FROM batch')) {
+      _cost[r['id']! as String] = r['cost']! as int;
+      _expiry[r['id']! as String] = r['expiry'] as String?;
+    }
+    for (final r in db.select('SELECT batch_id, SUM(qty) AS q FROM stock_movement WHERE day < ? GROUP BY batch_id', [from])) {
+      _qty[r['batch_id']! as String] = r['q']! as int;
+    }
+    for (final r in db.select(
+        'SELECT day, batch_id, SUM(qty) AS q FROM stock_movement WHERE day BETWEEN ? AND ? GROUP BY day, batch_id', [from, to])) {
+      (_moves[r['day']! as String] ??= {})[r['batch_id']! as String] = r['q']! as int;
+    }
+  }
+
+  final _cost = <String, int>{};
+  final _expiry = <String, String?>{};
+  final _qty = <String, int>{};
+  final _moves = <String, Map<String, int>>{};
+
+  /// Adds the movements of [day].
+  void apply(String day) {
+    for (final e in (_moves[day] ?? const <String, int>{}).entries) {
+      _qty[e.key] = (_qty[e.key] ?? 0) + e.value;
+    }
+  }
+
+  /// What the stock held now is worth at cost, counting batches not yet expired on [day] that hold something.
+  int valueOn(String day) {
+    var v = 0;
+    for (final e in _qty.entries) {
+      if (e.value <= 0) continue;
+      final x = _expiry[e.key];
+      if (x != null && x.compareTo(day) < 0) continue;
+      v += e.value * (_cost[e.key] ?? 0);
+    }
+    return v;
   }
 }

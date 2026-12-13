@@ -128,8 +128,12 @@ class Figure extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
           const SizedBox(height: 4),
-          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: tone ?? Palette.ink)),
+          // A long figure shrinks to fit its card rather than lose its last digits.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, maxLines: 1, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: tone ?? Palette.ink)),
+          ),
           if (note != null) ...[
             const SizedBox(height: 2),
             Text(note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
@@ -143,12 +147,14 @@ class FigureRow extends StatelessWidget {
   const FigureRow(this.figures, {super.key});
   final List<Figure> figures;
   @override
-  Widget build(BuildContext context) => Row(children: [
-        for (var i = 0; i < figures.length; i++) ...[
-          if (i > 0) const SizedBox(width: 14),
-          Expanded(child: figures[i]),
-        ],
-      ]);
+  Widget build(BuildContext context) => IntrinsicHeight( // every card as tall as the tallest, notes or not
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < figures.length; i++) ...[
+            if (i > 0) const SizedBox(width: 14),
+            Expanded(child: figures[i]),
+          ],
+        ]),
+      );
 }
 
 /// A side panel that slides in beside a list when a row is picked.

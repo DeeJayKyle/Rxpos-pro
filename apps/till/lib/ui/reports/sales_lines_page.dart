@@ -132,9 +132,9 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
         ]),
         Expanded(
           child: RowList<SaleLineRow>(
-            cols: const [Col('Date', width: 104), Col('Customer', flex: 2), Col('Dispenser', width: 110), Col('Receipt', width: 128), Col('Medicine', flex: 3),
-              Col('Qty', width: 64, right: true), Col('Payment', width: 120), Col('Amount', width: 104, right: true), Col('Profit', width: 96, right: true),
-              Col('Margin', width: 84, right: true)],
+            cols: const [Col('Date', width: 112), Col('Customer', flex: 2), Col('Dispenser', width: 90), Col('Receipt', width: 108), Col('Medicine', flex: 3),
+              Col('Qty', width: 52, right: true), Col('Payment', width: 100), Col('Amount', width: 96, right: true), Col('Profit', width: 88, right: true),
+              Col('Margin', width: 70, right: true)],
             rows: rows,
             empty: 'No lines sold in this time',
             onTap: (r) => ref.read(pageProvider.notifier).open('sales.history'),

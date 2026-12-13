@@ -43,7 +43,7 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
     return PageFrame(
       title: 'Debtors and creditors',
       trailing: Row(children: [
-        SearchBox(controller: _search, hint: 'Name or phone', width: 240, onChanged: (_) => setState(() {})),
+        SearchBox(controller: _search, hint: 'Name or phone', width: 200, onChanged: (_) => setState(() {})),
         const SizedBox(width: 12),
         SegmentedButton<bool>(
           segments: const [ButtonSegment(value: true, label: Text('Owe the pharmacy')), ButtonSegment(value: false, label: Text('The pharmacy owes'))],

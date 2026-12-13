@@ -184,7 +184,7 @@ class _ShellState extends ConsumerState<Shell> {
       onPointerSignal: (_) => _resetIdle(),
       child: Scaffold(
         body: AnimatedSwitcher(
-          duration: Motion.normal,
+          duration: Motion.of(context, Motion.normal),
           switchInCurve: Motion.curve,
           child: locked
               ? const SignInScreen(key: ValueKey('locked'))
@@ -197,7 +197,7 @@ class _ShellState extends ConsumerState<Shell> {
                       VerticalDivider(width: 1, color: Palette.line),
                       Expanded(
                         child: AnimatedSwitcher(
-                          duration: Motion.fast,
+                          duration: Motion.of(context, Motion.fast),
                           switchInCurve: Motion.curve,
                           child: KeyedSubtree(key: ValueKey(page), child: _pageFor(page)),
                         ),

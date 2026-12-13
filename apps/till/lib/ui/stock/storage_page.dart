@@ -401,7 +401,7 @@ class _TrendPainter extends CustomPainter {
     final label = TextPainter(textDirection: TextDirection.ltr);
     void axis(int v) {
       label
-        ..text = TextSpan(text: tenths(v), style: TextStyle(fontSize: 11, color: Palette.quiet))
+        ..text = TextSpan(text: tenths(v), style: TextStyle(fontSize: 11, fontFamily: 'Inter', color: Palette.quiet))
         ..layout();
       label.paint(canvas, Offset(left - 6 - label.width, y(v) - label.height / 2));
     }

@@ -610,6 +610,37 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/59-help.png'));
 
+    // 61 to 74. The pages with no picture of their own yet, so each is checked for overflow and errors
+    final more = <String>[];
+    for (final (n, page) in [
+      (61, 'sell.held'), (62, 'money.debts'), (63, 'money.accounts'), (64, 'money.cashbook'), (65, 'money.payroll'),
+      (66, 'reports.lines'), (67, 'reports.weekly'), (68, 'reports.sheet'), (69, 'reports.statements'), (70, 'stock.names'),
+      (71, 'stock.import'), (72, 'stock.transfers'), (73, 'stock.shelves'), (74, 'settings.look'),
+    ]) {
+      container.read(pageProvider.notifier).open(page);
+      await _settle(tester);
+      final problem = tester.takeException();
+      if (problem != null) more.add('$page: $problem');
+      await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/$n-${page.replaceAll('.', '-')}.png'));
+    }
+    expect(more, isEmpty);
+
+    // 75 to 78. Busy pages in the dark look, and one in a warm look, to check every colour reads on its background
+    container.read(lookChoiceProvider.notifier).setMode(LookMode.dark);
+    for (final (n, page) in [(75, 'reports.dashboard'), (76, 'stock.medicines'), (77, 'reports.sales'), (78, 'team.calendar')]) {
+      container.read(pageProvider.notifier).open(page);
+      await _settle(tester);
+      expect(tester.takeException(), isNull, reason: page);
+      await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/$n-dark-${page.replaceAll('.', '-')}.png'));
+    }
+    container.read(lookChoiceProvider.notifier).setMode(LookMode.light);
+    container.read(lookChoiceProvider.notifier).pick('terracotta');
+    container.read(pageProvider.notifier).open('sell.till');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/79-terracotta-till.png'));
+    container.read(lookChoiceProvider.notifier).pick('blue');
+
     // 60. The till in the dark look
     container.read(lookChoiceProvider.notifier).setMode(LookMode.dark);
     container.read(pageProvider.notifier).open('sell.till');
