@@ -1,9 +1,18 @@
 # RxPos Pro
 
-A fresh build of RxPos Pro starts here, Windows first, then Android and web.
+The new RxPOS, built fresh: Windows first, then Android and the web portal, all from this one repository. The
+current RxPOS app and its repository are not touched by anything here.
 
-The earlier port (a copy of the retired Flutter app) was cleared on 12 Dec 2026.
-It is still in this repository's history at commit 71a02b4, and on the
-branches `windows` and `catch-up-143`.
+| Folder | What it holds |
+| --- | --- |
+| `apps/till` | The till app (Flutter): Windows now, Android later from the same code |
+| `packages/schema` | The database tables and the change-record format, shared by every app and the cloud |
+| `packages/test-cases` | Money and stock cases every app must pass |
+| `docs` | The data model and stock ledger rules |
+| `apps/web`, `cloud` | Later phases |
 
-The current RxPOS repository is separate and is not changed by this project.
+Each push runs `.github/workflows/till.yml`: analysis, tests, pictures of the main screens, and the Windows app with
+its installer as downloadable artifacts. Nothing is released from here.
+
+The earlier ported code is in this repository's history (commit 71a02b4) and on the `windows` and `catch-up-143`
+branches.

@@ -1,0 +1,20 @@
+/// The local day of [t] as YYYY-MM-DD (the till's own time zone).
+String dayOf(DateTime t) {
+  final l = t.toLocal();
+  return '${l.year.toString().padLeft(4, '0')}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
+}
+
+/// 2027-03-01 -> 03/2027
+String expiryLabel(String? expiry) {
+  if (expiry == null || expiry.length < 7) return '—';
+  return '${expiry.substring(5, 7)}/${expiry.substring(0, 4)}';
+}
+
+/// True when [expiry] falls within [warnDays] of [today] (and has not passed).
+bool expiresSoon(String? expiry, DateTime today, int warnDays) {
+  if (expiry == null) return false;
+  final e = DateTime.tryParse(expiry);
+  if (e == null) return false;
+  final d = DateTime(today.year, today.month, today.day);
+  return !e.isBefore(d) && e.difference(d).inDays <= warnDays;
+}

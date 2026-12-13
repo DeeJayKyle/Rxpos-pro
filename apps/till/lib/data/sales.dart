@@ -1,0 +1,278 @@
+import 'dart:convert';
+
+import 'package:uuid/uuid.dart';
+
+import '../core/allocate.dart';
+import '../core/clock.dart';
+import '../core/money.dart';
+import '../state/cart.dart';
+import 'database.dart';
+
+const _uuid = Uuid();
+String newId() => _uuid.v7();
+
+/// Who is selling, where.
+class Session {
+  const Session({
+    required this.branchId,
+    required this.pharmacy,
+    required this.branch,
+    required this.tillCode,
+    required this.userId,
+    required this.userName,
+    required this.role,
+    required this.maxDiscountPct,
+  });
+
+  final String branchId;
+  final String pharmacy;
+  final String branch;
+  final String tillCode;
+  final String userId;
+  final String userName;
+  final String role;
+  final int maxDiscountPct;
+
+  bool get isAdmin => role == 'owner' || role == 'admin';
+  String get roleLabel => role[0].toUpperCase() + role.substring(1);
+}
+
+class SaleRefused implements Exception {
+  SaleRefused(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+class SavedSale {
+  const SavedSale({
+    required this.id,
+    required this.number,
+    required this.total,
+    required this.change,
+    required this.received,
+    required this.methods,
+    required this.short,
+  });
+  final String id;
+  final String number;
+  final int total;
+  final int change;
+  final int received;
+  final List<PayMethod> methods;
+  final List<String> short; // medicines sold beyond what the system showed
+}
+
+class SaleSummary {
+  const SaleSummary(this.id, this.number, this.at, this.total, this.methods, this.lines, this.userName, this.voided);
+  final String id;
+  final String number;
+  final DateTime at;
+  final int total;
+  final String methods;
+  final int lines;
+  final String userName;
+  final bool voided;
+}
+
+class HeldSale {
+  const HeldSale(this.id, this.at, this.label, this.cart);
+  final String id;
+  final DateTime at;
+  final String label;
+  final Cart cart;
+}
+
+class Sales {
+  Sales(this.db);
+  final AppDatabase db;
+
+  /// The number the next sale on this till will get (shown on the till before it is saved).
+  String peekNumber(String tillCode) {
+    final rows = db.select('SELECT next FROM doc_counter WHERE doc_type = ? AND till_code = ?', ['sale', tillCode]);
+    return formatNumber(tillCode, rows.isEmpty ? 1 : rows.first['next'] as int);
+  }
+
+  static String formatNumber(String tillCode, int n) => '$tillCode-${n.toString().padLeft(6, '0')}';
+
+  String _takeNumber(String tillCode) {
+    db.execute(
+      'INSERT INTO doc_counter (doc_type, till_code, next) VALUES (?, ?, 1) ON CONFLICT DO NOTHING',
+      ['sale', tillCode],
+    );
+    final n = db.select('SELECT next FROM doc_counter WHERE doc_type = ? AND till_code = ?', ['sale', tillCode]).first['next'] as int;
+    db.execute('UPDATE doc_counter SET next = next + 1 WHERE doc_type = ? AND till_code = ?', ['sale', tillCode]);
+    return formatNumber(tillCode, n);
+  }
+
+  /// Saves the sale, its lines, payments, stock movements and change record in one transaction.
+  SavedSale complete({
+    required Cart cart,
+    required Tender tender,
+    required Session session,
+    required Settings settings,
+    DateTime? now,
+  }) {
+    if (cart.isEmpty) throw SaleRefused('The sale has no items');
+    final figures = cart.figures;
+    if (tender.total != figures.total) throw SaleRefused('The payment does not match the total');
+    if (tender.nonCashTooMuch) throw SaleRefused('Mobile money, card and credit cannot be more than the total');
+    if (!tender.paid) throw SaleRefused('UGX ${shillings(tender.due)} is still due');
+    if (cart.customer == null && tender.parts.any((p) => p.method == PayMethod.credit)) {
+      throw SaleRefused('Pick a customer (F3) before selling on credit');
+    }
+    final t = now ?? DateTime.now();
+    final at = t.millisecondsSinceEpoch;
+    final day = dayOf(t);
+
+    return db.transaction(() {
+      final id = newId();
+      final number = _takeNumber(session.tillCode);
+      db.execute(
+        'INSERT INTO sale (id, number, at, day, branch_id, user_id, customer_id, price_list, subtotal, discount, vat, total) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, number, at, day, session.branchId, session.userId, cart.customer?.id, cart.priceList.name,
+          figures.subtotal, figures.discount, figures.vat, figures.total],
+      );
+      final lineJson = <Map<String, Object?>>[];
+      final movementJson = <Map<String, Object?>>[];
+      final short = <String>[];
+      for (var i = 0; i < cart.lines.length; i++) {
+        final l = cart.lines[i];
+        final f = figures.lines[i];
+        final lineId = newId();
+        final price = l.price(cart.priceList);
+        db.execute(
+          'INSERT INTO sale_line (id, sale_id, line_no, product_id, name, unit, qty, unit_price, discount, vat_rate_bp, vat, total) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [lineId, id, i + 1, l.productId, l.name, l.unit, l.qty, price, f.discount, l.vatRateBp, f.vat, f.total],
+        );
+        lineJson.add({'id': lineId, 'lineNo': i + 1, 'productId': l.productId, 'name': l.name, 'unit': l.unit,
+          'qty': l.qty, 'unitPrice': price, 'discount': f.discount, 'vatRateBp': l.vatRateBp, 'vat': f.vat, 'total': f.total});
+
+        final batches = [
+          for (final r in db.select('SELECT id, expiry, qty FROM batch WHERE product_id = ? ORDER BY created_at, id', [l.productId]))
+            BatchStock(id: r['id']! as String, expiry: r['expiry'] as String?, qty: r['qty']! as int),
+        ];
+        final result = allocate(
+          batches: batches,
+          want: l.qty,
+          today: day,
+          allowNegative: settings.allowNegativeStock,
+          allowExpired: settings.allowExpiredSales,
+        );
+        if (!result.ok) {
+          throw SaleRefused(result.error == 'no_batch'
+              ? '${l.name} has no stock that can be sold'
+              : 'Only ${result.available} ${l.unit} of ${l.name} in stock');
+        }
+        if (result.short > 0) short.add(l.name);
+        for (final a in result.allocations) {
+          final mid = newId();
+          db.execute(
+            'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, line_id, user_id) '
+            "VALUES (?, ?, ?, ?, ?, ?, 'sale', 'sale', ?, ?, ?)",
+            [mid, at, day, a.batchId, l.productId, -a.qty, id, lineId, session.userId],
+          );
+          movementJson.add({'id': mid, 'batchId': a.batchId, 'productId': l.productId, 'qty': -a.qty, 'lineId': lineId});
+        }
+      }
+
+      final paymentJson = <Map<String, Object?>>[];
+      final amounts = tender.amounts();
+      final ordered = tender.ordered;
+      for (var i = 0; i < ordered.length; i++) {
+        final p = ordered[i];
+        final amount = amounts[i];
+        if (amount <= 0) continue;
+        final pid = newId();
+        final tendered = p.method == PayMethod.cash ? p.tendered : amount;
+        db.execute(
+          'INSERT INTO payment (id, sale_id, method, amount, tendered, reference) VALUES (?, ?, ?, ?, ?, ?)',
+          [pid, id, p.method.code, amount, tendered, p.reference],
+        );
+        paymentJson.add({'id': pid, 'method': p.method.code, 'amount': amount, 'tendered': tendered, 'reference': p.reference});
+      }
+
+      _record(at, session.tillCode, 'sale', id, {
+        'id': id, 'number': number, 'at': at, 'day': day, 'branchId': session.branchId, 'userId': session.userId,
+        'customerId': cart.customer?.id, 'priceList': cart.priceList.name, 'subtotal': figures.subtotal,
+        'discount': figures.discount, 'vat': figures.vat, 'total': figures.total,
+        'lines': lineJson, 'payments': paymentJson, 'movements': movementJson,
+      });
+
+      return SavedSale(
+        id: id,
+        number: number,
+        total: figures.total,
+        change: tender.change,
+        received: tender.received,
+        methods: [for (final p in ordered) p.method],
+        short: short,
+      );
+    });
+  }
+
+  void _record(int at, String till, String entity, String entityId, Map<String, Object?> data) {
+    final id = newId();
+    db.execute(
+      'INSERT INTO change_record (id, at, entity, entity_id, payload) VALUES (?, ?, ?, ?, ?)',
+      [id, at, entity, entityId, jsonEncode({
+        'id': id, 'at': at, 'till': till, 'entity': entity, 'entityId': entityId, 'schemaVersion': 1, 'data': data,
+      })],
+    );
+  }
+
+  List<SaleSummary> recent({String? day, int limit = 200}) {
+    final rows = db.select('''
+      SELECT s.id, s.number, s.at, s.total, u.name AS user_name,
+        (SELECT COUNT(*) FROM sale_line l WHERE l.sale_id = s.id) AS lines,
+        (SELECT GROUP_CONCAT(method, ',') FROM payment p WHERE p.sale_id = s.id) AS methods,
+        EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id) AS voided
+      FROM sale s JOIN app_user u ON u.id = s.user_id
+      WHERE (?1 IS NULL OR s.day = ?1)
+      ORDER BY s.at DESC LIMIT ?2''', [day, limit]);
+    String label(String? codes) => (codes ?? '')
+        .split(',')
+        .where((c) => c.isNotEmpty)
+        .toSet()
+        .map((c) => PayMethod.values.firstWhere((m) => m.code == c, orElse: () => PayMethod.cash).label)
+        .join(' + ');
+    return [
+      for (final r in rows)
+        SaleSummary(r['id']! as String, r['number']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int),
+            r['total']! as int, label(r['methods'] as String?), r['lines']! as int, r['user_name']! as String,
+            (r['voided']! as int) == 1),
+    ];
+  }
+
+  // Held sales touch no stock and no money until they are paid.
+  void hold(Cart cart, Session session, String label) {
+    db.execute('INSERT INTO held_sale (id, at, user_id, label, cart) VALUES (?, ?, ?, ?, ?)',
+        [newId(), DateTime.now().millisecondsSinceEpoch, session.userId, label, jsonEncode(cart.toJson())]);
+  }
+
+  List<HeldSale> held() => [
+        for (final r in db.select('SELECT id, at, label, cart FROM held_sale ORDER BY at'))
+          HeldSale(r['id']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['label']! as String,
+              Cart.fromJson((jsonDecode(r['cart']! as String) as Map<String, Object?>))),
+      ];
+
+  int get heldCount => db.select('SELECT COUNT(*) AS n FROM held_sale').first['n'] as int;
+
+  /// Takes a held sale back to the till (it leaves the held list).
+  Cart resume(String id) {
+    final rows = db.select('SELECT cart FROM held_sale WHERE id = ?', [id]);
+    if (rows.isEmpty) throw SaleRefused('That held sale was already taken back');
+    db.execute('DELETE FROM held_sale WHERE id = ?', [id]);
+    return Cart.fromJson(jsonDecode(rows.first['cart']! as String) as Map<String, Object?>);
+  }
+
+  /// The difference between each batch's running quantity and the sum of its movements. Always empty when all is well.
+  List<String> recheckStock() => [
+        for (final r in db.select('''
+          SELECT b.id FROM batch b
+          WHERE b.qty <> COALESCE((SELECT SUM(m.qty) FROM stock_movement m WHERE m.batch_id = b.id), 0)'''))
+          r['id']! as String,
+      ];
+}

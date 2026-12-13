@@ -1,0 +1,214 @@
+import 'package:flutter/material.dart';
+
+import '../../core/money.dart';
+import '../../state/cart.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+
+/// The right side of the till: the sale as it builds up, its totals and Pay.
+class CartPanel extends StatelessWidget {
+  const CartPanel({
+    super.key,
+    required this.cart,
+    required this.number,
+    required this.onPay,
+    required this.onCustomer,
+    required this.onSelect,
+    required this.onQty,
+  });
+
+  final Cart cart;
+  final String number;
+  final VoidCallback onPay;
+  final VoidCallback onCustomer;
+  final ValueChanged<int> onSelect;
+  final void Function(int index, int qty) onQty;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = cart.figures;
+    final vat = f.vat;
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(26, 18, 26, 20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('Sale $number', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
+          OutlinedButton(
+            onPressed: onCustomer,
+            style: OutlinedButton.styleFrom(
+              shape: const StadiumBorder(),
+              side: const BorderSide(color: Palette.line),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+            ),
+            child: Text('${cart.customer?.name ?? 'Walk-in'} · F3',
+                style: const TextStyle(fontSize: 15.5, color: Palette.ink, fontWeight: FontWeight.w400)),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        const Divider(),
+        Expanded(
+          child: cart.isEmpty
+              ? const Center(
+                  child: Text('Items you add appear here', style: TextStyle(fontSize: 16, color: Palette.quiet)),
+                )
+              : ListView.builder(
+                  itemCount: cart.lines.length,
+                  itemBuilder: (_, i) => _LineRow(
+                    key: ValueKey(cart.lines[i].productId),
+                    line: cart.lines[i],
+                    figures: f.lines[i],
+                    price: cart.lines[i].price(cart.priceList),
+                    selected: cart.lastAdded == i,
+                    onTap: () => onSelect(i),
+                    onQty: (q) => onQty(i, q),
+                  ),
+                ),
+        ),
+        const Divider(),
+        const SizedBox(height: 10),
+        _TotalRow('Subtotal', shillings(f.subtotal)),
+        _TotalRow('Discount', f.discount == 0 ? '0' : shillings(-f.discount)),
+        _TotalRow('VAT', vat == 0 ? 'Exempt' : '${shillings(vat)} included'),
+        const SizedBox(height: 14),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          const Text('Total', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          AnimatedSwitcher(
+            duration: Motion.fast,
+            transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
+            child: Text('UGX ${shillings(f.total)}',
+                key: ValueKey(f.total),
+                style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w700, letterSpacing: -0.5, height: 1.1)),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        TillButton(label: 'Pay (F12)', primary: true, height: 64, fontSize: 22, onPressed: cart.isEmpty ? null : onPay),
+      ]),
+    );
+  }
+}
+
+class _TotalRow extends StatelessWidget {
+  const _TotalRow(this.label, this.value);
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Text(label, style: const TextStyle(fontSize: 16, color: Palette.quiet)),
+          const Spacer(),
+          Text(value, style: const TextStyle(fontSize: 16)),
+        ]),
+      );
+}
+
+class _LineRow extends StatelessWidget {
+  const _LineRow({
+    super.key,
+    required this.line,
+    required this.figures,
+    required this.price,
+    required this.selected,
+    required this.onTap,
+    required this.onQty,
+  });
+
+  final CartLine line;
+  final LineFigures figures;
+  final int price;
+  final bool selected;
+  final VoidCallback onTap;
+  final ValueChanged<int> onQty;
+
+  String get _unitWord => line.qty == 1 ? line.unit : _plural(line.unit);
+
+  static String _plural(String u) {
+    if (u.endsWith('ch') || u.endsWith('sh') || u.endsWith('x') || u.endsWith('s')) return '${u}es';
+    return '${u}s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = [
+      '${line.qty} $_unitWord × ${shillings(price)}',
+      if (line.pctOff > 0) '${line.pctOff}% off',
+      if (selected) 'just added',
+    ].join(' · ');
+    return TweenAnimationBuilder<double>(
+      // a new line slides in and fades up, quickly
+      tween: Tween(begin: 0, end: 1),
+      duration: Motion.normal,
+      curve: Motion.curve,
+      builder: (_, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, (1 - t) * 6), child: child)),
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              AnimatedContainer(
+                duration: Motion.fast,
+                width: 4,
+                margin: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: selected ? Palette.accent : Colors.transparent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(
+                        child: Text(line.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                      ),
+                      Text(shillings(figures.total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                    ]),
+                    const SizedBox(height: 3),
+                    Row(children: [
+                      Expanded(child: Text(detail, style: const TextStyle(fontSize: 15, color: Palette.quiet))),
+                      if (selected) ...[
+                        _QtyButton(icon: Icons.remove, tip: 'One less (−)', onTap: () => onQty(line.qty - 1)),
+                        const SizedBox(width: 6),
+                        _QtyButton(icon: Icons.add, tip: 'One more (+)', onTap: () => onQty(line.qty + 1)),
+                        const SizedBox(width: 6),
+                        _QtyButton(icon: Icons.close, tip: 'Remove (Delete)', onTap: () => onQty(0)),
+                      ],
+                    ]),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QtyButton extends StatelessWidget {
+  const _QtyButton({required this.icon, required this.tip, required this.onTap});
+  final IconData icon;
+  final String tip;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tip,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap,
+          child: Container(
+            width: 30,
+            height: 26,
+            decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(6)),
+            child: Icon(icon, size: 16, color: Palette.quiet),
+          ),
+        ),
+      );
+}

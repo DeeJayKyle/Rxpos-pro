@@ -1,0 +1,399 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../state/app_state.dart';
+import 'nav.dart';
+import 'pages.dart';
+import 'search_palette.dart';
+import 'theme.dart';
+import 'till/till_page.dart';
+
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '3.0');
+
+/// The window: top bar, the menu on the left and the page on show.
+class Shell extends ConsumerStatefulWidget {
+  const Shell({super.key});
+
+  @override
+  ConsumerState<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends ConsumerState<Shell> {
+  bool _paletteOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  /// Ctrl+K and F1 work wherever the focus is.
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent) return false;
+    if (e.logicalKey == LogicalKeyboardKey.keyK && HardwareKeyboard.instance.isControlPressed) {
+      if (!_paletteOpen) {
+        _paletteOpen = true;
+        showSearchPalette(context, ref).whenComplete(() => _paletteOpen = false);
+      }
+      return true;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.f1 && !_paletteOpen) {
+      ref.read(pageProvider.notifier).open('sell.till');
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = ref.watch(pageProvider);
+    final folded = page == 'sell.till' && !ref.watch(menuOpenProvider);
+    return Scaffold(
+      body: Column(children: [
+        const TopBar(),
+        const Divider(),
+        Expanded(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SideMenu(folded: folded),
+            const VerticalDivider(width: 1, color: Palette.line),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: Motion.fast,
+                switchInCurve: Motion.curve,
+                child: KeyedSubtree(key: ValueKey(page), child: _pageFor(page)),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _pageFor(String id) => switch (id) {
+        'sell.till' => const TillPage(),
+        'sell.held' => const HeldSalesPage(),
+        'sales.history' => const SalesHistoryPage(),
+        _ => PlannedPage(page: pageOf(id)),
+      };
+}
+
+class TopBar extends ConsumerWidget {
+  const TopBar({super.key, this.showSearch = true});
+  final bool showSearch;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(sessionProvider);
+    return Container(
+      height: 76,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Row(children: [
+        SizedBox(
+          width: 300,
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(s.pharmacy, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text(s.branch, style: const TextStyle(fontSize: 15, color: Palette.quiet)),
+          ]),
+        ),
+        const Spacer(),
+        if (showSearch) const _SearchPill(),
+        const SizedBox(width: 24),
+        const _SavedStatus(),
+        const SizedBox(width: 24),
+        const _UserMenu(),
+      ]),
+    );
+  }
+}
+
+class _SearchPill extends ConsumerWidget {
+  const _SearchPill();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Material(
+        color: Palette.rail,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => showSearchPalette(context, ref),
+          child: Container(
+            width: 440,
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(10)),
+            child: const Row(children: [
+              Icon(Icons.search, size: 24, color: Palette.quiet),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text('Search medicines, pages, sales…',
+                    overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
+              ),
+              _Kbd('Ctrl+K'),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _Kbd extends StatelessWidget {
+  const _Kbd(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(5)),
+        child: Text(text, style: const TextStyle(fontSize: 13, color: Palette.quiet)),
+      );
+}
+
+class _SavedStatus extends StatelessWidget {
+  const _SavedStatus();
+  @override
+  Widget build(BuildContext context) => const Tooltip(
+        message: 'Every sale is saved on this PC the moment it is completed. Sending to the cloud comes in phase 3.',
+        child: Row(children: [
+          Icon(Icons.circle, size: 11, color: Palette.good),
+          SizedBox(width: 8),
+          Text('Saved on this PC', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+        ]),
+      );
+}
+
+class _UserMenu extends ConsumerWidget {
+  const _UserMenu();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(sessionProvider);
+    final users = ref.watch(databaseProvider).select('SELECT id, name, role FROM app_user WHERE active = 1 ORDER BY name');
+    return PopupMenuButton<String>(
+      tooltip: 'Switch person',
+      position: PopupMenuPosition.under,
+      onSelected: (id) {
+        ref.read(sessionProvider.notifier).switchTo(id);
+        final now = ref.read(sessionProvider);
+        if (!now.isAdmin && sectionOf(ref.read(pageProvider)).adminOnly) {
+          ref.read(pageProvider.notifier).open('sell.till');
+        }
+      },
+      itemBuilder: (_) => [
+        for (final u in users)
+          PopupMenuItem(
+            value: u['id'] as String,
+            child: Text('${u['name']} · ${u['role']}'),
+          ),
+      ],
+      child: Row(children: [
+        Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(s.userName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          Text(s.roleLabel, style: const TextStyle(fontSize: 14.5, color: Palette.quiet)),
+        ]),
+        const SizedBox(width: 14),
+        Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Palette.accentWash,
+            shape: BoxShape.circle,
+            border: Border.all(color: Palette.accent, width: 1.5),
+          ),
+          child: Text(s.userName.isEmpty ? '?' : s.userName[0],
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The menu: six sections. Folded to icons on the till, so the till gets the room; open everywhere else.
+class SideMenu extends ConsumerWidget {
+  const SideMenu({super.key, required this.folded});
+  final bool folded;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final page = ref.watch(pageProvider);
+    final session = ref.watch(sessionProvider);
+    final held = ref.watch(heldCountProvider);
+    final visible = sections.where((s) => !s.adminOnly || session.isAdmin).toList();
+    final current = sectionOf(page);
+    return AnimatedContainer(
+      duration: Motion.normal,
+      curve: Motion.curve,
+      width: folded ? 100 : 300,
+      color: Palette.rail,
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: folded ? 100 : 300,
+          maxWidth: folded ? 100 : 300,
+          child: folded
+              ? Column(children: [
+                  const SizedBox(height: 6),
+                  IconButton(
+                    tooltip: 'Open the menu',
+                    icon: const Icon(Icons.menu, color: Palette.quiet),
+                    onPressed: () => ref.read(menuOpenProvider.notifier).toggle(),
+                  ),
+                  for (final s in visible)
+                    _RailItem(
+                      section: s,
+                      selected: s == current,
+                      onTap: () => ref.read(pageProvider.notifier).open(s.pages.first.id),
+                    ),
+                ])
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(
+                    child: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 8), children: [
+                      if (page == 'sell.till')
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () => ref.read(menuOpenProvider.notifier).toggle(),
+                            icon: const Icon(Icons.chevron_left),
+                            label: const Text('Fold the menu'),
+                          ),
+                        ),
+                      for (final s in visible) ...[
+                        _SectionRow(
+                          section: s,
+                          open: s == current,
+                          onTap: () => ref.read(pageProvider.notifier).open(s.pages.first.id),
+                        ),
+                        if (s == current)
+                          for (final p in s.pages)
+                            _PageRow(
+                              page: p,
+                              selected: p.id == page,
+                              badge: p.id == 'sell.held' && held > 0 ? '$held' : null,
+                              onTap: () => ref.read(pageProvider.notifier).open(p.id),
+                            ),
+                      ],
+                    ]),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(28, 8, 16, 18),
+                    child: Text('RxPos Pro $appVersion · Windows', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                  ),
+                ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _RailItem extends StatelessWidget {
+  const _RailItem({required this.section, required this.selected, required this.onTap});
+  final NavSection section;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: section.title,
+        waitDuration: const Duration(milliseconds: 600),
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 92,
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              AnimatedContainer(
+                duration: Motion.fast,
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: selected ? Palette.accentSoft : Colors.transparent,
+                  border: Border.all(color: selected ? Palette.accent : Palette.line, width: selected ? 2 : 1.2),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(section.icon, size: 22, color: selected ? Palette.accent : Palette.quiet),
+              ),
+              const SizedBox(height: 7),
+              Text(section.railLabel,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected ? Palette.ink : Palette.quiet,
+                  )),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _SectionRow extends StatelessWidget {
+  const _SectionRow({required this.section, required this.open, required this.onTap});
+  final NavSection section;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Row(children: [
+            Icon(section.icon, size: 22, color: open ? Palette.accent : Palette.quiet),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(section.title,
+                  style: TextStyle(fontSize: 17, fontWeight: open ? FontWeight.w600 : FontWeight.w400)),
+            ),
+          ]),
+        ),
+      );
+}
+
+class _PageRow extends StatelessWidget {
+  const _PageRow({required this.page, required this.selected, required this.onTap, this.badge});
+  final NavPage page;
+  final bool selected;
+  final VoidCallback onTap;
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 36, bottom: 4),
+        child: Material(
+          color: selected ? Palette.accentSoft : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: selected ? const BorderSide(color: Palette.accent, width: 1.5) : BorderSide.none,
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(children: [
+                Expanded(
+                  child: Text(page.title,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                        color: page.built ? Palette.ink : Palette.quiet,
+                      )),
+                ),
+                if (badge != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                    decoration: BoxDecoration(color: Palette.accentSoft, borderRadius: BorderRadius.circular(10)),
+                    child: Text(badge!, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                  ),
+                if (page.key != null) Text(page.key!, style: const TextStyle(fontSize: 13.5, color: Palette.quiet)),
+              ]),
+            ),
+          ),
+        ),
+      );
+}

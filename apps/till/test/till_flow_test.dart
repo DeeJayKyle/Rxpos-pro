@@ -1,0 +1,52 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos_pro/app.dart';
+import 'package:rxpos_pro/data/database.dart';
+import 'package:rxpos_pro/data/seed.dart';
+import 'package:rxpos_pro/state/app_state.dart';
+import 'package:rxpos_pro/ui/shell.dart';
+
+/// A whole sale from the keyboard alone: search, Enter, quantity, F12, exact cash, Enter.
+void main() {
+  testWidgets('a sale from the keyboard alone', (tester) async {
+    tester.view.physicalSize = const Size(1366, 768);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final now = DateTime(2026, 12, 13, 9);
+    final db = AppDatabase.memory();
+    SampleData.install(db, now: now);
+    addTearDown(db.close);
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [databaseProvider.overrideWithValue(db), clockProvider.overrideWithValue(() => now)],
+      child: const RxPosApp(),
+    ));
+    await tester.pump();
+    final container = ProviderScope.containerOf(tester.element(find.byType(Shell)));
+    expect(container.read(pageProvider), 'sell.till'); // cashiers start on the till
+
+    await tester.enterText(find.byType(TextField).first, 'ors');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter); // adds 1
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, '4');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter); // makes it 4
+    await tester.pump();
+    expect(container.read(cartProvider).lines.single.qty, 4);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter); // empty box: exact cash
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Sale complete'), findsOneWidget);
+    expect(db.select('SELECT total FROM sale').single['total'], 2000);
+    expect(container.read(cartProvider).isEmpty, isTrue);
+
+    // typing the next item starts the next sale with it
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Sale complete'), findsNothing);
+  });
+}

@@ -1,0 +1,55 @@
+{
+  "vat": [
+    { "name": "exempt", "input": { "total": 11300, "rateBp": 0 }, "expect": 0 },
+    { "name": "18 percent included", "input": { "total": 11800, "rateBp": 1800 }, "expect": 1800 },
+    { "name": "rounds half up", "input": { "total": 59, "rateBp": 1800 }, "expect": 9 },
+    { "name": "rounds down below half", "input": { "total": 50, "rateBp": 1800 }, "expect": 8 },
+    { "name": "zero total", "input": { "total": 0, "rateBp": 1800 }, "expect": 0 }
+  ],
+  "percentOff": [
+    { "name": "10 percent of 2000", "input": { "gross": 2000, "pct": 10 }, "expect": 200 },
+    { "name": "rounds half up", "input": { "gross": 1005, "pct": 10 }, "expect": 101 },
+    { "name": "none", "input": { "gross": 1005, "pct": 0 }, "expect": 0 },
+    { "name": "all", "input": { "gross": 1005, "pct": 100 }, "expect": 1005 }
+  ],
+  "spreadDiscount": [
+    { "name": "nothing to spread", "input": { "lines": [2000, 1500], "discount": 0 }, "expect": [0, 0] },
+    { "name": "even split", "input": { "lines": [1000, 1000], "discount": 200 }, "expect": [100, 100] },
+    { "name": "leftover goes to the largest remainder", "input": { "lines": [1000, 1000, 1000], "discount": 100 }, "expect": [34, 33, 33] },
+    { "name": "by size", "input": { "lines": [6000, 2000, 1500, 1800], "discount": 1130 }, "expect": [600, 200, 150, 180] },
+    { "name": "odd shillings", "input": { "lines": [999, 1, 500], "discount": 7 }, "expect": [5, 0, 2] },
+    { "name": "whole sale free", "input": { "lines": [300, 700], "discount": 1000 }, "expect": [300, 700] }
+  ],
+  "sale": [
+    {
+      "name": "the approved till example",
+      "input": {
+        "lines": [
+          { "qty": 2, "unitPrice": 1000, "pctOff": 0, "vatRateBp": 0 },
+          { "qty": 3, "unitPrice": 500, "pctOff": 0, "vatRateBp": 0 },
+          { "qty": 1, "unitPrice": 2000, "pctOff": 10, "vatRateBp": 0 },
+          { "qty": 2, "unitPrice": 3000, "pctOff": 0, "vatRateBp": 0 }
+        ],
+        "saleDiscount": 0
+      },
+      "expect": { "subtotal": 11500, "discount": 200, "vat": 0, "total": 11300, "lineTotals": [2000, 1500, 1800, 6000] }
+    },
+    {
+      "name": "VAT and a sale discount",
+      "input": {
+        "lines": [
+          { "qty": 1, "unitPrice": 11800, "pctOff": 0, "vatRateBp": 1800 },
+          { "qty": 4, "unitPrice": 250, "pctOff": 0, "vatRateBp": 0 }
+        ],
+        "saleDiscount": 1280
+      },
+      "expect": { "subtotal": 12800, "discount": 1280, "vat": 1620, "total": 11520, "lineTotals": [10620, 900] }
+    }
+  ],
+  "change": [
+    { "name": "cash over", "input": { "total": 11300, "payments": [{ "method": "cash", "tendered": 20000 }] }, "expect": { "change": 8700, "paid": true } },
+    { "name": "exact", "input": { "total": 11300, "payments": [{ "method": "cash", "tendered": 11300 }] }, "expect": { "change": 0, "paid": true } },
+    { "name": "short", "input": { "total": 11300, "payments": [{ "method": "cash", "tendered": 10000 }] }, "expect": { "change": 0, "paid": false } },
+    { "name": "split with mobile money", "input": { "total": 11300, "payments": [{ "method": "mobile_money", "tendered": 5000 }, { "method": "cash", "tendered": 10000 }] }, "expect": { "change": 3700, "paid": true } }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "allocate": [
+    {
+      "name": "first to expire goes first",
+      "input": { "today": "2026-12-13", "want": 5, "allowNegative": true, "allowExpired": false,
+        "batches": [ { "id": "b2", "expiry": "2027-08-01", "qty": 10 }, { "id": "b1", "expiry": "2027-03-01", "qty": 3 } ] },
+      "expect": { "allocations": [ { "batch": "b1", "qty": 3 }, { "batch": "b2", "qty": 2 } ] }
+    },
+    {
+      "name": "expired stock is skipped",
+      "input": { "today": "2026-12-13", "want": 2, "allowNegative": true, "allowExpired": false,
+        "batches": [ { "id": "old", "expiry": "2026-11-30", "qty": 9 }, { "id": "new", "expiry": "2027-05-01", "qty": 9 } ] },
+      "expect": { "allocations": [ { "batch": "new", "qty": 2 } ] }
+    },
+    {
+      "name": "expires today still sells",
+      "input": { "today": "2026-12-13", "want": 1, "allowNegative": false, "allowExpired": false,
+        "batches": [ { "id": "b", "expiry": "2026-12-13", "qty": 1 } ] },
+      "expect": { "allocations": [ { "batch": "b", "qty": 1 } ] }
+    },
+    {
+      "name": "expired stock when allowed",
+      "input": { "today": "2026-12-13", "want": 2, "allowNegative": false, "allowExpired": true,
+        "batches": [ { "id": "old", "expiry": "2026-11-30", "qty": 9 }, { "id": "new", "expiry": "2027-05-01", "qty": 9 } ] },
+      "expect": { "allocations": [ { "batch": "old", "qty": 2 } ] }
+    },
+    {
+      "name": "no expiry goes last",
+      "input": { "today": "2026-12-13", "want": 4, "allowNegative": false, "allowExpired": false,
+        "batches": [ { "id": "none", "expiry": null, "qty": 5 }, { "id": "dated", "expiry": "2028-01-01", "qty": 2 } ] },
+      "expect": { "allocations": [ { "batch": "dated", "qty": 2 }, { "batch": "none", "qty": 2 } ] }
+    },
+    {
+      "name": "selling more than the system shows, allowed",
+      "input": { "today": "2026-12-13", "want": 6, "allowNegative": true, "allowExpired": false,
+        "batches": [ { "id": "b1", "expiry": "2027-03-01", "qty": 2 }, { "id": "b2", "expiry": "2027-08-01", "qty": 1 } ] },
+      "expect": { "allocations": [ { "batch": "b1", "qty": 2 }, { "batch": "b2", "qty": 4 } ], "short": 3 }
+    },
+    {
+      "name": "selling more than the system shows, switched off",
+      "input": { "today": "2026-12-13", "want": 6, "allowNegative": false, "allowExpired": false,
+        "batches": [ { "id": "b1", "expiry": "2027-03-01", "qty": 2 } ] },
+      "expect": { "error": "not_enough_stock", "available": 2 }
+    },
+    {
+      "name": "only expired batches and none allowed",
+      "input": { "today": "2026-12-13", "want": 1, "allowNegative": true, "allowExpired": false,
+        "batches": [ { "id": "old", "expiry": "2026-01-01", "qty": 4 } ] },
+      "expect": { "error": "no_batch", "available": 0 }
+    },
+    {
+      "name": "empty batches still take the shortfall",
+      "input": { "today": "2026-12-13", "want": 2, "allowNegative": true, "allowExpired": false,
+        "batches": [ { "id": "b1", "expiry": "2027-03-01", "qty": 0 }, { "id": "b2", "expiry": "2027-01-01", "qty": -1 } ] },
+      "expect": { "allocations": [ { "batch": "b1", "qty": 2 } ], "short": 2 }
+    }
+  ]
+}

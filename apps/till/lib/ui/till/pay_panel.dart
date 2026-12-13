@@ -1,0 +1,327 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/money.dart';
+import '../../data/database.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+
+/// Taking payment: cash with quick amounts and change, or mobile money, card or credit, and splits between them.
+class PayPanel extends StatefulWidget {
+  const PayPanel({
+    super.key,
+    required this.number,
+    required this.total,
+    required this.hasCustomer,
+    required this.settings,
+    required this.onBack,
+    required this.onComplete,
+  });
+
+  final String number;
+  final int total;
+  final bool hasCustomer;
+  final Settings settings;
+  final VoidCallback onBack;
+
+  /// Saves the sale; returns an error message, or null when saved.
+  final String? Function(Tender tender, {required bool print, required bool drawer}) onComplete;
+
+  @override
+  State<PayPanel> createState() => _PayPanelState();
+}
+
+class _PayPanelState extends State<PayPanel> {
+  final amount = TextEditingController();
+  final reference = TextEditingController();
+  late final FocusNode amountFocus = FocusNode(onKeyEvent: _onKey);
+  PayMethod method = PayMethod.cash;
+  final parts = <PaymentPart>[];
+  late bool print = widget.settings.printReceipt;
+  late bool drawer = widget.settings.openDrawer;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    amount.addListener(() => setState(() => error = null));
+  }
+
+  @override
+  void dispose() {
+    amount.dispose();
+    reference.dispose();
+    amountFocus.dispose();
+    super.dispose();
+  }
+
+  List<int> get _quick => [_left, ...widget.settings.quickCash].take(5).toList();
+
+  int get _committed => parts.fold(0, (a, p) => a + p.tendered);
+  int get _left => widget.total - _committed > 0 ? widget.total - _committed : 0;
+
+  /// What the box holds; empty means the exact amount still due.
+  int get _entered => parseShillings(amount.text) ?? _left;
+
+  PaymentPart get _current => PaymentPart(method, _entered, reference: reference.text.trim());
+  Tender get tender => Tender(widget.total, [...parts, if (_entered > 0) _current]);
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.escape) {
+      widget.onBack();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
+      _complete();
+      return KeyEventResult.handled;
+    }
+    switch (e.character?.toLowerCase()) {
+      case 's':
+        _split();
+        return KeyEventResult.handled;
+      case 'c':
+        _choose(PayMethod.cash);
+        return KeyEventResult.handled;
+      case 'm':
+        _choose(PayMethod.mobileMoney);
+        return KeyEventResult.handled;
+      case 'k':
+        _choose(PayMethod.card);
+        return KeyEventResult.handled;
+      case 'r':
+        _choose(PayMethod.credit);
+        return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _choose(PayMethod m) {
+    setState(() {
+      method = m;
+      amount.text = m == PayMethod.cash ? '' : shillings(_left);
+      reference.clear();
+      error = null;
+    });
+    amountFocus.requestFocus();
+  }
+
+  void _setAmount(int v) {
+    amount.text = shillings(v);
+    amount.selection = TextSelection.collapsed(offset: amount.text.length);
+    amountFocus.requestFocus();
+  }
+
+  /// Keeps what is entered as one part and moves on to the next method for the rest.
+  void _split() {
+    final v = _entered;
+    if (v <= 0 || v >= _left) {
+      setState(() => error = 'To split, enter less than the UGX ${shillings(_left)} still due, then press S');
+      return;
+    }
+    setState(() {
+      parts.add(_current);
+      final used = parts.map((p) => p.method).toSet();
+      method = PayMethod.values.firstWhere((m) => !used.contains(m), orElse: () => PayMethod.cash);
+      amount.text = method == PayMethod.cash ? '' : shillings(_left);
+      reference.clear();
+    });
+    amountFocus.requestFocus();
+  }
+
+  void _complete() {
+    final t = tender;
+    String? problem;
+    if (t.nonCashTooMuch) {
+      problem = 'Mobile money, card and credit cannot be more than the total';
+    } else if (!t.paid) {
+      problem = 'UGX ${shillings(t.due)} is still due';
+    } else if (t.parts.any((p) => p.method == PayMethod.credit) && !widget.hasCustomer) {
+      problem = 'Credit needs a customer: Esc, then F3 to pick one';
+    }
+    problem ??= widget.onComplete(t, print: print, drawer: drawer);
+    if (problem != null) setState(() => error = problem);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tender;
+    final cash = method == PayMethod.cash;
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 22),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('Pay sale ${widget.number}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
+          TextButton(onPressed: widget.onBack, child: const Text('Esc to go back', style: TextStyle(color: Palette.quiet))),
+        ]),
+        const SizedBox(height: 10),
+        const Text('Total due', style: TextStyle(fontSize: 16, color: Palette.quiet)),
+        Text('UGX ${shillings(widget.total)}', style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+        const SizedBox(height: 12),
+        Row(children: [
+          for (final m in PayMethod.values) ...[
+            Expanded(child: TillButton(label: m.label, selected: m == method, height: 48, onPressed: () => _choose(m))),
+            if (m != PayMethod.values.last) const SizedBox(width: 6),
+          ],
+        ]),
+        const SizedBox(height: 14),
+        Text(cash ? 'Cash received' : '${method.label} amount', style: const TextStyle(fontSize: 16, color: Palette.quiet)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: amount,
+          focusNode: amountFocus,
+          autofocus: true,
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9]')), _ThousandsFormatter()],
+          style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600),
+          decoration: InputDecoration(
+            hintText: shillings(_left),
+            hintStyle: const TextStyle(fontSize: 30, color: Palette.faint, fontWeight: FontWeight.w400),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Palette.line, width: 1.5)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Palette.accent, width: 2.2)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (cash)
+          Row(children: [
+            for (final (i, v) in _quick.indexed) ...[
+              Expanded(
+                child: TillButton(
+                  label: i == 0 ? 'Exact' : shillings(v),
+                  height: 48,
+                  selected: parseShillings(amount.text) == v,
+                  onPressed: () => _setAmount(v),
+                ),
+              ),
+              if (i < _quick.length - 1) const SizedBox(width: 10),
+            ],
+          ])
+        else
+          TextField(
+            controller: reference,
+            decoration: InputDecoration(
+              labelText: method == PayMethod.credit ? 'Note (optional)' : 'Transaction reference (optional)',
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onSubmitted: (_) => _complete(),
+          ),
+        const SizedBox(height: 16),
+        AnimatedSwitcher(
+          duration: Motion.fast,
+          child: t.paid
+              ? _MoneyBox(key: const ValueKey('change'), label: 'Change to give', amount: t.change, good: true)
+              : _MoneyBox(key: const ValueKey('due'), label: 'Still due', amount: t.due, good: false),
+        ),
+        const SizedBox(height: 16),
+        const Text('Payment parts', style: TextStyle(fontSize: 16, color: Palette.quiet)),
+        const SizedBox(height: 8),
+        for (final (i, p) in [...parts, if (_entered > 0) _current].indexed)
+          _PartRow(
+            label: p.method.label,
+            amount: p.tendered,
+            onRemove: i < parts.length ? () => setState(() => parts.removeAt(i)) : null,
+          ),
+        const SizedBox(height: 6),
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: _split,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            decoration: BoxDecoration(
+              border: Border.all(color: Palette.line, style: BorderStyle.solid),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Text('+ Split: add mobile money, card or credit (S)', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
+          ),
+        ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(error!, style: const TextStyle(fontSize: 15.5, color: Palette.warn, fontWeight: FontWeight.w500)),
+          ),
+        Row(children: [
+          Expanded(child: _Toggle(label: 'Print receipt', value: print, onChanged: (v) => setState(() => print = v))),
+          Expanded(child: _Toggle(label: 'Open cash drawer', value: drawer, onChanged: (v) => setState(() => drawer = v))),
+        ]),
+        const SizedBox(height: 14),
+        TillButton(label: 'Complete sale (Enter)', primary: true, height: 64, fontSize: 22, onPressed: _complete),
+      ]),
+    );
+  }
+}
+
+class _MoneyBox extends StatelessWidget {
+  const _MoneyBox({super.key, required this.label, required this.amount, required this.good});
+  final String label;
+  final int amount;
+  final bool good;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        decoration: BoxDecoration(
+          color: good ? Palette.goodSoft : const Color(0xFFFBEAE8),
+          border: Border.all(color: good ? Palette.good : Palette.warn, width: 1.6),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(children: [
+          Text(label, style: const TextStyle(fontSize: 17)),
+          const Spacer(),
+          Text('UGX ${shillings(amount)}', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
+        ]),
+      );
+}
+
+class _PartRow extends StatelessWidget {
+  const _PartRow({required this.label, required this.amount, this.onRemove});
+  final String label;
+  final int amount;
+  final VoidCallback? onRemove;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+        decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(10)),
+        child: Row(children: [
+          Text(label, style: const TextStyle(fontSize: 16)),
+          const Spacer(),
+          Text(shillings(amount), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          if (onRemove != null) ...[
+            const SizedBox(width: 8),
+            InkWell(onTap: onRemove, child: const Icon(Icons.close, size: 18, color: Palette.quiet)),
+          ],
+        ]),
+      );
+}
+
+class _Toggle extends StatelessWidget {
+  const _Toggle({required this.label, required this.value, required this.onChanged});
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Switch(value: value, onChanged: onChanged),
+        const SizedBox(width: 8),
+        Text(label, style: const TextStyle(fontSize: 16)),
+      ]);
+}
+
+/// Shows 20000 as 20,000 while it is typed.
+class _ThousandsFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(',', '');
+    if (digits.isEmpty) return newValue.copyWith(text: '');
+    final v = int.tryParse(digits.length > 12 ? digits.substring(0, 12) : digits) ?? 0;
+    final text = shillings(v);
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  }
+}
