@@ -289,6 +289,23 @@ from the next one without asking.
   - `FormRow` now puts the words above the box when the row is too narrow for both side by side.
   - Tests: `invoice_test.dart` grew to 6 tests. Full suite 351 pass; walk 495 presses, 0 problems.
   - The PDFs were checked as pictures (pdftoppm). Printing them on a real A4 printer is still to be checked.
+- Batch 11 (81–84), money and team. Data in `data/day_checks.dart`.
+  - Day close in five steps (`money/day_close_steps.dart`, opened by Close on Money > Shifts): the cash each shift
+    counted (`shiftCounts`), mobile money against the statement, card against the machine's total, the differences
+    (a note is required when any), then the close. What was found goes in the audit log as `day_checks` after the
+    `day_close` entry (`recordDayChecks`).
+  - Mobile money match: `parseMomoStatement` reads a CSV by its column names (date/time, amount or credit,
+    transaction id or reference, from), keeps money in only and skips account lines above the header.
+    `matchMomo` pairs on the reference typed at the till first, then on the same amount at the nearest time (within
+    3 hours); statement lines from other days are left out. The file is picked with `importFileProvider`.
+    Not yet tried on a real MTN or Airtel export: the column names may need adding once Herbert sends one.
+  - Staff sales board (`reports/staff_board_page.dart`, nav `team.board`, `needs: 'owner'`, so only the owner sees
+    it): month by month, best first, with average, discounts, returns and voids (`staffBoard`).
+  - Handover notes: a second box when closing a shift ("Note for the next person"). It is kept in the audit log
+    (`handover`), and the next person to sign in within 24 hours sees it once (`handoverFor`, shown by the shell
+    after sign-in; "Got it" writes `handover_read`).
+  - Tests: `test/day_checks_test.dart` (6). Full suite 357 pass; walk 499 presses on 52 pages, 0 problems.
+    The walk skips "Load the statement".
 
 ## Still to do
 

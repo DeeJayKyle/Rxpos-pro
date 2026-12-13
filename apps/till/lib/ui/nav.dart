@@ -97,6 +97,8 @@ const sections = <NavSection>[
         about: 'Procedures, checklists and handovers, with pages under pages, shared by every till.'),
     NavPage('team.quiz', 'Drug quiz', needs: 'sell', built: true, optional: true,
         about: 'Eight quick questions on the medicines you stock, and a team board for the month.'),
+    NavPage('team.board', 'Staff sales board', needs: 'owner', built: true, optional: true,
+        about: 'Each person\'s sales for the month, best first, with discounts, returns and voids. Only the owner sees it.'),
     NavPage('team.help', 'Get help', needs: '', built: true),
   ]),
   NavSection('reports', 'Reports', Icons.insert_chart_outlined, [

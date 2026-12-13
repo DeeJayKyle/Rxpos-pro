@@ -41,7 +41,7 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 /// Buttons that would end the walk rather than test a page (locking, signing out), or that open Windows' own file box.
-const _skip = ['Lock', 'Sign out', 'Stop training', 'Choose a CSV file', 'Show a test'];
+const _skip = ['Lock', 'Sign out', 'Stop training', 'Choose a CSV file', 'Show a test', 'Load the statement'];
 
 /// What a button says: its text, else its tooltip, else its icon.
 String _label(WidgetTester tester, Element e) {

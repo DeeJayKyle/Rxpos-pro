@@ -25,6 +25,7 @@ const pageHelp = <String, PageHelp>{
   'sell.quotes': PageHelp([
     'Make a quotation on the till with F10; it is kept here with its number.',
     'Open one to turn it into a sale at today\'s prices, or print it again.',
+    'The page icon makes an A4 quotation with its "Valid until" date, to print or send.',
   ]),
   'sales.history': PageHelp([
     'Every sale, newest first. Pick a period at the top, or search by number, customer or medicine.',
@@ -33,6 +34,7 @@ const pageHelp = <String, PageHelp>{
   'sales.customers': PageHelp([
     'Named customers, what they owe and what they bought.',
     'Selling on credit needs a customer picked on the sale (F3). Take payments here and print statements.',
+    'The four boxes under a customer show what they owe by age. "A4 statement" makes the statement to print or send.',
   ]),
   'stock.medicines': PageHelp([
     'Every medicine with its stock, prices and reorder level. Search, or use the chips to narrow the list.',
@@ -64,8 +66,15 @@ const pageHelp = <String, PageHelp>{
   'money.shifts': PageHelp([
     'Open a shift with the float in the drawer before selling.',
     'Close it by counting the cash: RxPos Pro shows what was expected against what you counted.',
-    'At the end of the day, close the day once every shift is closed.',
+    'At the end of the day, close the day once every shift is closed. It goes in five steps: the cash counts, mobile '
+        'money against the statement, card against the machine, the differences with a note, then the close.',
+    'To match mobile money, save the day\'s statement from the MoMo or Airtel portal as CSV and load it in step 2.',
+    'When closing a shift, a note for the next person is shown to them once when they sign in.',
   ], faqs: ['shift']),
+  'team.board': PageHelp([
+    'Each person\'s sales for the month, best first. Only the owner sees this page.',
+    'Use the arrows to go back a month. Voided sales do not count toward a total and show on the right.',
+  ]),
   'money.expenses': PageHelp([
     'Money paid out for the pharmacy: rent, power, transport. Each one says how it was paid.',
     'Cash paid out of the drawer during a shift counts against that shift.',

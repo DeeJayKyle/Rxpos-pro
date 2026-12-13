@@ -12,6 +12,7 @@ import '../../state/sync_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
+import 'day_close_steps.dart';
 import 'shift_dialogs.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
@@ -255,31 +256,13 @@ class _Days extends ConsumerWidget {
   const _Days();
 
   Future<void> _close(BuildContext context, WidgetRef ref, DayState d) async {
-    final s = d.snapshot;
-    final ok = await showGlass<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text('Close ${_dayName(d.day)}?'),
-        content: SizedBox(
-          width: 420,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${counted(s.salesCount, 'sale')}, UGX ${shillings(s.salesTotal)}', style: const TextStyle(fontSize: 16)),
-            if (s.returnsCount > 0) Text('${s.returnsCount} returns, UGX ${shillings(s.returnsTotal)}', style: const TextStyle(fontSize: 16)),
-            Text('Cash for the day: UGX ${shillings(s.cashNet)}', style: const TextStyle(fontSize: 16)),
-            const SizedBox(height: 12),
-            Text('After closing, no sale, return or stock change can be saved on this day.',
-                style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not yet')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Close the day')),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
+    final checks = await showDayCloseSteps(context, d);
+    if (checks == null || !context.mounted) return;
     try {
-      DayClose(ref.read(databaseProvider)).close(ref.read(sessionProvider), d.day, now: ref.read(clockProvider)());
+      final db = ref.read(databaseProvider);
+      final session = ref.read(sessionProvider);
+      DayClose(db).close(session, d.day, now: ref.read(clockProvider)());
+      checks.record(db, userId: session.userId, day: d.day, now: ref.read(clockProvider)());
       ref.read(dataVersionProvider.notifier).bump();
       final o = await ref.read(printJobsProvider).dayReport(DayClose(ref.read(databaseProvider)).state(d.day));
       if (context.mounted) notify(context, '${_dayName(d.day)} closed. ${o.ok ? 'Day report printed.' : o.message}');

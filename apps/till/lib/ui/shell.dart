@@ -10,6 +10,7 @@ import '../core/clock.dart';
 import '../data/alerts.dart';
 import '../data/crash_log.dart';
 import '../data/device_prefs.dart';
+import '../data/day_checks.dart';
 import '../data/shifts.dart';
 import '../data/weekly.dart';
 import '../state/app_state.dart';
@@ -27,6 +28,7 @@ import 'pages.dart';
 import 'reports/audit_page.dart';
 import 'reports/report_pages.dart';
 import 'reports/sales_lines_page.dart';
+import 'reports/staff_board_page.dart';
 import 'reports/statements_page.dart';
 import 'reports/stock_sheet_page.dart';
 import 'reports/weekly_glance.dart';
@@ -213,6 +215,42 @@ class _ShellState extends ConsumerState<Shell> {
     } else {
       notify(context, '$hello, $first. No shift is open on this till yet.');
     }
+    _showHandover();
+  }
+
+  /// A note the last person left at the close of their shift, shown once to each person who signs in after.
+  Future<void> _showHandover() async {
+    final db = ref.read(databaseProvider);
+    final s = ref.read(sessionProvider);
+    final now = ref.read(clockProvider)();
+    final note = handoverFor(db, s.userId, now);
+    if (note == null || !mounted) return;
+    await showGlass<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Row(children: [
+          Icon(Icons.sticky_note_2_outlined, color: Palette.accent),
+          const SizedBox(width: 10),
+          Expanded(child: Text('A note from ${note.from}')),
+        ]),
+        content: SizedBox(
+          width: 460,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Left at the close of their shift, ${DateFormat('EEE HH:mm').format(note.at)}',
+                style: TextStyle(fontSize: 14, color: Palette.quiet)),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: Palette.amberSoft, borderRadius: BorderRadius.circular(10)),
+              child: Text(note.text, style: const TextStyle(fontSize: 17, height: 1.4)),
+            ),
+          ]),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Got it'))],
+      ),
+    );
+    markHandoverRead(db, handoverId: note.id, userId: s.userId, now: ref.read(clockProvider)());
   }
 
   /// Ctrl+K, Ctrl+L and F1 work wherever the focus is.
@@ -356,6 +394,7 @@ class _ShellState extends ConsumerState<Shell> {
         'team.calendar' => const CalendarPage(),
         'team.notes' => const NotesPage(),
         'team.quiz' => const QuizPage(),
+        'team.board' => const StaffBoardPage(),
         'team.help' => const HelpPage(),
         'settings.look' => const LookPage(),
         'stock.import' => const ImportPage(),

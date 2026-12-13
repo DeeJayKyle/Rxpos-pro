@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
+import '../../data/day_checks.dart';
 import '../../data/shifts.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -192,6 +193,7 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
   late final Map<int, TextEditingController> _counts = {for (final v in ugxCount) v: TextEditingController()};
   final _coins = TextEditingController();
   final _note = TextEditingController();
+  final _handover = TextEditingController();
   String? _error;
   bool _askedNote = false;
   final _ticked = <String>{};
@@ -203,6 +205,7 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
     }
     _coins.dispose();
     _note.dispose();
+    _handover.dispose();
     super.dispose();
   }
 
@@ -236,6 +239,7 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
       final closed = Shifts(db).close(ref.read(sessionProvider),
           shiftId: widget.shift.id, counted: counted, note: _note.text, blind: widget.blind, now: now);
       recordChecklist(db, userId: ref.read(sessionProvider).userId, opening: false, ticked: _ticked, now: now);
+      writeHandover(db, userId: ref.read(sessionProvider).userId, text: _handover.text, now: now);
       ref.read(dataVersionProvider.notifier).bump();
       Navigator.pop(context, closed);
     } on ShiftRefused catch (e) {
@@ -287,11 +291,24 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
               Text('A manager sees whether the drawer balances', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
           ]),
           const SizedBox(height: 14),
-          TextField(
-            controller: _note,
-            maxLength: 300,
-            decoration: const InputDecoration(labelText: 'Note (optional)', border: OutlineInputBorder()),
-          ),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: TextField(
+                controller: _note,
+                maxLength: 300,
+                decoration: const InputDecoration(labelText: 'Note on the count (optional)', border: OutlineInputBorder()),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _handover,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                    labelText: 'Note for the next person (optional)', hintText: 'Shown once when they sign in', border: OutlineInputBorder()),
+              ),
+            ),
+          ]),
           ShiftChecklist(title: 'Before you close', items: closingChecklist, ticked: _ticked, onChanged: () => setState(() {})),
           if (_error != null) Text(_error!, style: TextStyle(color: Palette.bad, fontSize: 14.5)),
         ]),
