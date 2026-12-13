@@ -66,11 +66,13 @@ class MissedSales {
   /// What clients asked for between two days, most asked first: names not stocked are grouped as typed (ignoring capitals).
   List<AskedFor> asked({required String from, required String to, bool notStockedOnly = false}) => [
         for (final r in db.select('''
-          SELECT m.product_id, COALESCE(p.name, MIN(m.name)) AS name, SUM(m.qty) AS n, MAX(m.day) AS last,
-            (m.product_id IS NOT NULL OR EXISTS (SELECT 1 FROM product q WHERE q.name = MIN(m.name) COLLATE NOCASE AND q.active = 1)) AS stocked
-          FROM missed_sale m LEFT JOIN product p ON p.id = m.product_id
-          WHERE m.day >= ? AND m.day <= ? AND (? = 0 OR m.product_id IS NULL)
-          GROUP BY COALESCE(m.product_id, lower(m.name)) ORDER BY n DESC, last DESC''', [from, to, notStockedOnly ? 1 : 0]))
+          SELECT g.*, (g.product_id IS NOT NULL OR EXISTS (SELECT 1 FROM product q WHERE q.name = g.name COLLATE NOCASE AND q.active = 1)) AS stocked
+          FROM (
+            SELECT m.product_id, COALESCE(p.name, MIN(m.name)) AS name, SUM(m.qty) AS n, MAX(m.day) AS last
+            FROM missed_sale m LEFT JOIN product p ON p.id = m.product_id
+            WHERE m.day >= ? AND m.day <= ? AND (? = 0 OR m.product_id IS NULL)
+            GROUP BY COALESCE(m.product_id, lower(m.name))
+          ) g ORDER BY g.n DESC, g.last DESC''', [from, to, notStockedOnly ? 1 : 0]))
           AskedFor(r['product_id'] as String?, r['name']! as String, r['n']! as int, r['last']! as String, r['stocked'] == 1),
       ];
 }

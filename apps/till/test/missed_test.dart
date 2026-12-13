@@ -35,12 +35,13 @@ void main() {
 
   test('a note that a client asked goes into the reorder list as demand, and is never changed', () {
     final amoxil = idOf('Amoxil 500 mg');
-    expect(StockControl(db).reorder(today: today).where((r) => r.productId == amoxil), isEmpty);
+    expect(StockControl(db).reorder(today: today).where((r) => r.productId == amoxil && r.missed > 0), isEmpty);
     expect(missed.note(cashier, productId: amoxil, now: now), 'Noted: a customer asked for Amoxil 500 mg. The reorder list shows it.');
     missed.note(cashier, productId: amoxil, now: now);
     final row = StockControl(db).reorder(today: today).firstWhere((r) => r.productId == amoxil);
     expect(row.missed, 2);
     expect(row.qty, greaterThan(0));
+    expect(row.perDay, closeTo(2 / 30, 0.0001));
     expect(() => db.execute('UPDATE missed_sale SET qty = 9'), throwsA(anything));
     expect(() => db.execute('DELETE FROM missed_sale'), throwsA(anything));
     expect(db.select("SELECT COUNT(*) AS n FROM change_record WHERE entity = 'missed_sale'").first['n'], 2);
