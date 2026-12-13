@@ -152,3 +152,9 @@ int? parseShillings(String text) {
   if (t.isEmpty || !RegExp(r'^\d{1,12}$').hasMatch(t)) return null;
   return int.parse(t);
 }
+
+/// "1 sale", "3 sales": a count with the word that fits it, the number grouped like money.
+String counted(int n, String one, [String? many]) => '${shillings(n)} ${n == 1 ? one : (many ?? '${one}s')}';
+
+/// The same words with a capital first letter, for the start of a cell or a line.
+String upFirst(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

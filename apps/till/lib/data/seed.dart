@@ -46,6 +46,21 @@ class SampleData {
     ('Hydrochlorothiazide 25 mg', 'hydrochlorothiazide', 'Tablets', 'strip of 10', 'strip', 1200, 1000, 0, null, [(22, 60)]),
   ];
 
+  // category, shelf, prescription only, medicines
+  static const _groups = <(String, String, bool, List<String>)>[
+    ('Pain and fever', 'A1', false, ['Paracetamol 500 mg', 'Ibuprofen 400 mg', 'Diclofenac gel 30 g']),
+    ('Antibiotics', 'B1', true, ['Amoxicillin 500 mg', 'Amoxicillin 250 mg/5 ml', 'Amoxiclav 625 mg', 'Amoxil 500 mg', 'Metronidazole 400 mg',
+      'Ciprofloxacin 500 mg', 'Cotrimoxazole 960 mg', 'Doxycycline 100 mg']),
+    ('Antimalarials', 'B2', false, ['Artemether/Lumefantrine 20/120 mg']),
+    ('Chronic care', 'C1', true, ['Metformin 500 mg', 'Amlodipine 5 mg', 'Losartan 50 mg', 'Hydrochlorothiazide 25 mg', 'Prednisolone 5 mg',
+      'Salbutamol inhaler 100 mcg']),
+    ('Stomach and gut', 'A2', false, ['Omeprazole 20 mg', 'ORS sachet', 'Zinc 20 mg', 'Albendazole 400 mg']),
+    ('Allergy, cough and cold', 'A3', false, ['Cetirizine 10 mg', 'Cough syrup 100 ml']),
+    ('Vitamins and supplements', 'D1', false, ['Folic acid 5 mg', 'Ferrous sulphate 200 mg', 'Vitamin C 500 mg']),
+    ('Skin and antifungals', 'D2', false, ['Fluconazole 150 mg', 'Clotrimazole cream 20 g']),
+    ('Sundries', 'E1', false, ['Hand sanitiser 500 ml', 'Surgical gloves', 'Syringe 5 ml']),
+  ];
+
   static const _barcodes = <String, String>{
     'Paracetamol 500 mg': '6001234500011',
     'ORS sachet': '6001234500028',
@@ -87,6 +102,12 @@ class SampleData {
             "VALUES (?, ?, ?, ?, ?, ?, 'receive', 'opening_stock', ?, ?, 'Sample opening stock')",
             [newId(), at, day, bid, pid, qty, docId, owner],
           );
+        }
+      }
+      // Categories, shelves and prescription-only flags, as a real pharmacy would have them.
+      for (final (category, shelf, rx, names) in _groups) {
+        for (final n in names) {
+          db.execute('UPDATE product SET category = ?, shelf = ?, rx_only = ? WHERE name = ?', [category, shelf, rx ? 1 : 0, n]);
         }
       }
       db.setSetting('sample_data', true);

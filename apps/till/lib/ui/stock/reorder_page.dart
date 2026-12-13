@@ -36,7 +36,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
     return PageFrame(
       title: 'Reorder list',
       trailing: Row(children: [
-        Text('${rows.length} medicines · about UGX ${shillings(value)} at last cost', style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
+        Text('${counted(rows.length, 'medicine')} · about UGX ${shillings(value)} at last cost', style: const TextStyle(fontSize: 15.5, color: Palette.quiet)),
         const SizedBox(width: 16),
         OutlinedButton.icon(
           icon: const Icon(Icons.copy),

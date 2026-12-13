@@ -125,9 +125,9 @@ class DashboardPage extends ConsumerWidget {
       trailing: Text(DateFormat('EEEE d MMMM').format(now), style: const TextStyle(fontSize: 16, color: Palette.quiet)),
       child: ListView(children: [
         FigureRow([
-          Figure('Sales today', 'UGX ${shillings(t.net)}', note: '${t.sales} sales · yesterday ${shillings(yt.net)}'),
+          Figure('Sales today', 'UGX ${shillings(t.net)}', note: '${counted(t.sales, 'sale')} · yesterday ${shillings(yt.net)}'),
           Figure('Profit today', 'UGX ${_ugx(t.profit)}', note: t.netWithoutVat == 0 ? 'no sales yet' : '${t.marginPct.toStringAsFixed(0)}% margin'),
-          Figure('Average sale', 'UGX ${shillings(t.average)}', note: t.returns == 0 ? 'no returns' : '${t.returns} returns'),
+          Figure('Average sale', 'UGX ${shillings(t.average)}', note: t.returns == 0 ? 'no returns' : counted(t.returns, 'return')),
           Figure('Customers owe', 'UGX ${shillings(owedIn)}', note: 'owed to suppliers ${shillings(owedOut)}'),
         ]),
         const SizedBox(height: 16),
@@ -204,8 +204,8 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
       trailing: PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = p)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FigureRow([
-          Figure('Sales', 'UGX ${shillings(t.salesValue)}', note: '${t.sales} sales · discounts ${shillings(t.discounts)}'),
-          Figure('Returns', 'UGX ${shillings(t.returnsValue)}', note: '${t.returns} credit notes'),
+          Figure('Sales', 'UGX ${shillings(t.salesValue)}', note: '${counted(t.sales, 'sale')} · discounts ${shillings(t.discounts)}'),
+          Figure('Returns', 'UGX ${shillings(t.returnsValue)}', note: counted(t.returns, 'credit note')),
           Figure('Without VAT', 'UGX ${shillings(t.netWithoutVat)}', note: 'VAT ${shillings(t.salesVat - t.returnsVat)}'),
           Figure('Cost of goods', 'UGX ${shillings(t.cost)}', note: 'from the batches sold'),
           Figure('Profit', 'UGX ${_ugx(t.profit)}', note: '${t.marginPct.toStringAsFixed(1)}% margin', tone: t.profit < 0 ? Palette.bad : Palette.good),
@@ -256,7 +256,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
                 cols: const [Col('Paid by', flex: 2), Col('Less refunds', width: 160, right: true)],
                 rows: methods.entries.toList(),
                 empty: 'No sales in this time',
-                cells: (e) => [cellText(methodWords(e.key), style: strongCell), cellText(_ugx(e.value), right: true)],
+                cells: (e) => [cellText(upFirst(methodWords(e.key)), style: strongCell), cellText(_ugx(e.value), right: true)],
               ),
             'hour' => Builder(builder: (context) {
                 final hours = reports.byHour(from: from, to: to);
@@ -321,7 +321,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
           options: const [Period.today, Period.week, Period.month, Period.lastMonth, Period.quarter]),
       child: ListView(children: [
         FigureRow([
-          Figure('Worth now at cost', 'UGX ${shillings(cost)}', note: '$lines medicines in stock'),
+          Figure('Worth now at cost', 'UGX ${shillings(cost)}', note: '${counted(lines, 'medicine')} in stock'),
           Figure('Worth now at price', 'UGX ${shillings(retail)}', note: 'UGX ${shillings(retail - cost)} above cost'),
           Figure('At the start', 'UGX ${shillings(opening)}', note: DateFormat('d MMM').format(DateTime.parse(from))),
           Figure('At the end', 'UGX ${shillings(closing)}', note: DateFormat('d MMM').format(DateTime.parse(to))),
@@ -337,7 +337,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     child: Row(children: [
                       Expanded(child: cellText(movementWords(m.kind))),
-                      SizedBox(width: 110, child: cellText(m.units > 0 ? '+${m.units}' : '${m.units}', right: true, style: quietCell)),
+                      SizedBox(width: 110, child: cellText(m.units > 0 ? '+${shillings(m.units)}' : '-${shillings(-m.units)}', right: true, style: quietCell)),
                       SizedBox(width: 140, child: cellText(_ugx(m.value), right: true, style: strongCell)),
                     ]),
                   ),

@@ -143,7 +143,7 @@ class _OpenShift extends ConsumerWidget {
         ]),
         const SizedBox(height: 14),
         if (blind)
-          Text('Blind cash-up: count the cash when you close. ${f.salesCount} sales so far.',
+          Text('Blind cash-up: count the cash when you close. ${counted(f.salesCount, 'sale')} so far.',
               style: const TextStyle(fontSize: 15.5, color: Palette.quiet))
         else ...[
           Row(children: [
@@ -261,7 +261,7 @@ class _Days extends ConsumerWidget {
         content: SizedBox(
           width: 420,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${s.salesCount} sales, UGX ${shillings(s.salesTotal)}', style: const TextStyle(fontSize: 16)),
+            Text('${counted(s.salesCount, 'sale')}, UGX ${shillings(s.salesTotal)}', style: const TextStyle(fontSize: 16)),
             if (s.returnsCount > 0) Text('${s.returnsCount} returns, UGX ${shillings(s.returnsTotal)}', style: const TextStyle(fontSize: 16)),
             Text('Cash for the day: UGX ${shillings(s.cashNet)}', style: const TextStyle(fontSize: 16)),
             const SizedBox(height: 12),

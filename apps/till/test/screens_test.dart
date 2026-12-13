@@ -10,10 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/app.dart';
 import 'package:rxpos_pro/core/clock.dart';
+import 'package:rxpos_pro/core/money.dart';
 import 'package:rxpos_pro/data/backoffice.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/quotes.dart';
+import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/data/shifts.dart';
 import 'package:rxpos_pro/data/stock.dart';
@@ -227,6 +229,17 @@ void main() {
     Expenses(db).add(ownerSession, category: 'Electricity and water', amount: 85000, method: 'mobile_money', payee: 'UMEME', reference: 'Token', now: now);
     final supplierId = Purchasing(db).saveSupplier(ownerSession, name: 'Quality Chemicals', phone: '0772 000 111', now: now);
     expect(supplierId, isNotEmpty);
+    String pid(String name) => db.select('SELECT id FROM product WHERE name = ?', [name]).first['id']! as String;
+    Purchasing(db).receive(ownerSession, Delivery(supplierId: supplierId, invoiceNo: 'QC-20417', invoiceDate: dayOf(now), paid: 100000,
+        paidWith: 'bank', lines: [
+          ReceiveLine(productId: pid('Amoxil 500 mg'), packs: 5, packSize: 10, total: 165000, batchNo: 'AX2611', expiry: '2028-06-30'),
+          ReceiveLine(productId: pid('Paracetamol 500 mg'), packs: 2, packSize: 100, total: 140000, batchNo: 'PC8812', expiry: '2029-01-31'),
+        ]), now: now);
+    final grace = db.select("SELECT id FROM customer WHERE name = 'Nakato Grace'").first['id']! as String;
+    db.execute('UPDATE customer SET credit_limit = 200000 WHERE id = ?', [grace]);
+    final onCredit = const Cart().add(hit('Metformin 500 mg'), 3).copyWith(customer: Customer(grace, 'Nakato Grace'));
+    Sales(db).complete(cart: onCredit, tender: Tender(onCredit.figures.total, [PaymentPart(PayMethod.credit, onCredit.figures.total)]),
+        session: ownerSession, settings: const Settings(), now: now);
     container.read(dataVersionProvider.notifier).bump();
     final problems = <String>[];
     for (final (n, page) in [

@@ -13,7 +13,11 @@ class Col {
 }
 
 Widget _place(Col c, Widget child) {
-  final aligned = Align(alignment: c.right ? Alignment.centerRight : Alignment.centerLeft, child: child);
+  // Each column keeps 6 px clear on both sides, so neighbouring columns never run together.
+  final aligned = Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    child: Align(alignment: c.right ? Alignment.centerRight : Alignment.centerLeft, child: child),
+  );
   return c.width != null ? SizedBox(width: c.width, child: aligned) : Expanded(flex: c.flex, child: aligned);
 }
 
@@ -50,7 +54,7 @@ class RowList<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
           child: Row(children: [
             for (final c in cols)
@@ -72,7 +76,7 @@ class RowList<T> extends StatelessWidget {
                       child: InkWell(
                         onTap: onTap == null ? null : () => onTap!(r),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
                           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
                           child: Row(children: [for (var j = 0; j < cols.length; j++) _place(cols[j], j < cs.length ? cs[j] : const SizedBox())]),
                         ),

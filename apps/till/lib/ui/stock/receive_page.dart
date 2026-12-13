@@ -190,8 +190,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                   child: DropdownButtonFormField<String>(
                       isExpanded: true,
                     initialValue: suppliers.any((s) => s.id == _supplier) ? _supplier : null,
-                    hint: const Text('Supplier'),
-                    decoration: InputDecoration(isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                    decoration: InputDecoration(labelText: 'Supplier', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
                     items: [for (final s in suppliers) DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis))],
                     onChanged: (v) => setState(() => _supplier = v),
                   ),
@@ -248,7 +247,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 SizedBox(width: 150, child: Field('Paid now, UGX', _paid, digits: true)),
                 const SizedBox(width: 10),
                 SizedBox(
-                  width: 170,
+                  width: 180,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: DropdownButtonFormField<String>(
@@ -256,7 +255,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                       initialValue: _paidWith,
                       decoration: InputDecoration(labelText: 'Paid with', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
                       items: const [
-                        DropdownMenuItem(value: 'cash', child: Text('Cash from drawer')),
+                        DropdownMenuItem(value: 'cash', child: Text('Drawer cash')),
                         DropdownMenuItem(value: 'bank', child: Text('Bank')),
                         DropdownMenuItem(value: 'mobile_money', child: Text('Mobile money')),
                       ],

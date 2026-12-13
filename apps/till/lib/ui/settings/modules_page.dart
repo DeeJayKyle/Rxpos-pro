@@ -43,9 +43,12 @@ class ModulesPage extends ConsumerWidget {
               child: Text(s.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             ),
             for (final p in s.pages.where((p) => p.optional))
-              SizedBox(
-                width: 720,
-                child: FormSwitch(label: p.title, help: p.about, value: !off.contains(p.id), onChanged: (v) => change(p.id, v)),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: 720,
+                  child: FormSwitch(label: p.title, help: p.about, value: !off.contains(p.id), onChanged: (v) => change(p.id, v)),
+                ),
               ),
           ],
       ]),

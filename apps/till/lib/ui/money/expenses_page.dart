@@ -111,7 +111,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               cellText(date.format(e.at)),
               cellText(e.category),
               cellText([e.payee, e.note, 'by ${e.user}'].where((x) => x.isNotEmpty).join(' · ')),
-              cellText(methodWords(e.method)),
+              cellText(upFirst(methodWords(e.method))),
               cellText(shillings(e.amount), right: true, style: strongCell),
             ],
           ),
