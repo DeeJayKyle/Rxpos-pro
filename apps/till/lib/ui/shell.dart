@@ -12,6 +12,7 @@ import 'nav.dart';
 import 'pages.dart';
 import 'reports/audit_page.dart';
 import 'reports/report_pages.dart';
+import 'reports/stock_sheet_page.dart';
 import 'sales/customers_page.dart';
 import 'sales/insurers_page.dart';
 import 'sales/loyalty_page.dart';
@@ -197,6 +198,7 @@ class _ShellState extends ConsumerState<Shell> {
         'reports.dashboard' => const DashboardPage(),
         'reports.sales' => const SalesReportPage(),
         'reports.stock' => const StockReportPage(),
+        'reports.sheet' => const StockSheetPage(),
         _ => PlannedPage(page: pageOf(id)),
       };
 }

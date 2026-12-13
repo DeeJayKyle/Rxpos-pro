@@ -80,6 +80,8 @@ const sections = <NavSection>[
     NavPage('reports.dashboard', 'Dashboard', needs: 'reports', built: true),
     NavPage('reports.sales', 'Sales and profit', needs: 'reports', built: true),
     NavPage('reports.stock', 'Stock value and movements', needs: 'reports', built: true),
+    NavPage('reports.sheet', 'Daily stock sheet', needs: 'reports', built: true, optional: true,
+        about: 'One line a day: sales, stock at the start and end, stock added, cost of what sold, profit and expenses. Saves as CSV.'),
     NavPage('reports.audit', 'Audit log', needs: 'audit', built: true),
   ]),
   NavSection('settings', 'Settings', Icons.settings_outlined, [
