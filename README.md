@@ -9,7 +9,8 @@ current RxPOS app and its repository are not touched by anything here.
 | `packages/schema` | The database tables and the change-record format, shared by every app and the cloud |
 | `packages/test-cases` | Money and stock cases every app must pass |
 | `docs` | The data model and stock ledger rules |
-| `apps/web`, `cloud` | Later phases |
+| `cloud` | The cloud service each till sends its records and backups to (Cloudflare Worker) |
+| `apps/web` | Later phases |
 
 Each push runs `.github/workflows/till.yml`: analysis, tests, pictures of the main screens, and the Windows app with
 its installer as downloadable artifacts. Nothing is released from here.

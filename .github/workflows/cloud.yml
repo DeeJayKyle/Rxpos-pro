@@ -1,0 +1,37 @@
+# RxPos Pro cloud (cloud/): type-check, test on Node's SQLite, and bundle the Worker without deploying it.
+# Deploying needs the owner's Cloudflare account and is never done from here.
+name: Cloud
+
+on:
+  push:
+    paths: ['cloud/**', 'packages/schema/**', '.github/workflows/cloud.yml']
+  pull_request:
+    paths: ['cloud/**', 'packages/schema/**', '.github/workflows/cloud.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Check, test and bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: cloud
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - run: npm run build

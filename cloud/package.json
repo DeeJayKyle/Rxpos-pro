@@ -1,0 +1,20 @@
+{
+  "name": "rxpos-pro-cloud",
+  "private": true,
+  "type": "module",
+  "description": "RxPos Pro cloud: receives each till's change records, hands shared records to the other tills, keeps backups.",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --no-warnings --test test/*.test.ts",
+    "build": "WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --outdir dist"
+  },
+  "dependencies": {
+    "hono": "5.0.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261210.1",
+    "@types/node": "^22.20.8",
+    "typescript": "7.0.2",
+    "wrangler": "4.173.1"
+  }
+}

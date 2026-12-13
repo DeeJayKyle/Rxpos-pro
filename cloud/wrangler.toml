@@ -1,0 +1,18 @@
+# RxPos Pro cloud. Deploying needs the pharmacy owner's Cloudflare account; nothing here is deployed yet.
+name = "rxpos-pro-cloud"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "PHARMACY"
+class_name = "Pharmacy"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Pharmacy"]
+
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "rxpos-pro-backups"
+
+# The owner's admin token is a secret: `wrangler secret put ADMIN_TOKEN`. It is never written in this repository.
