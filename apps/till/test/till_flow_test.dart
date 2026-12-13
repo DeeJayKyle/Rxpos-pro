@@ -50,6 +50,8 @@ void main() {
     // typing the next item starts the next sale with it
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(); // the fade-out ends on this frame and the old screen leaves
+    expect(container.read(pageProvider), 'sell.till');
     expect(find.text('Sale complete'), findsNothing);
   });
 }

@@ -53,7 +53,9 @@ class _SaleDonePanelState extends State<SaleDonePanel> {
       widget.onNewSale();
       return KeyEventResult.handled;
     }
-    final ch = e.character;
+    // Some keyboards and scanners send no character with the key, so fall back to the key's own label.
+    final label = k.keyLabel;
+    final ch = e.character ?? (label.length == 1 ? label.toLowerCase() : null);
     if (ch == 'p' || ch == 'P') {
       _later('Reprinting');
       return KeyEventResult.handled;
