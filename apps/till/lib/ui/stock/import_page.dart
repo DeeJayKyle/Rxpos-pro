@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
@@ -12,6 +13,7 @@ import '../../data/stock.dart';
 import '../../print/pdf_output.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/forms.dart' show Choice;
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 
@@ -49,6 +51,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   String? _error;
   ImportDone? _done;
   bool _busy = false;
+  bool _problemsOnly = false;
 
   void _replan() {
     final today = dayOf(ref.read(clockProvider)());
@@ -182,16 +185,50 @@ class _ImportPageState extends ConsumerState<ImportPage> {
               if (plan.expiredRows > 0) _Count('Already expired', plan.expiredRows, Palette.amber),
               if (plan.bad > 0) _Count('Rows with a problem, left out', plan.bad, Palette.bad),
             ]),
+            if (plan.good.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('On the till they will look like this', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+              const SizedBox(height: 6),
+              Row(children: [
+                for (final (i, r) in plan.good.take(3).indexed) ...[
+                  if (i > 0) const SizedBox(width: 12),
+                  Expanded(child: _TillCard(r)),
+                ],
+                for (var i = plan.good.take(3).length; i < 3; i++) ...[const SizedBox(width: 12), const Expanded(child: SizedBox())],
+              ]),
+            ],
             const SizedBox(height: 10),
+            if (plan.bad > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(children: [
+                  Choice<bool>(
+                    options: [(false, 'Every row'), (true, 'Only the ${plan.bad} with a problem')],
+                    value: _problemsOnly,
+                    onChanged: (v) => setState(() => _problemsOnly = v),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text('Rows with a problem are left out. Fix them in the spreadsheet and choose the file again.',
+                        style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                  ),
+                ]),
+              ),
             Expanded(
               child: RowList<ImportRow>(
                 cols: const [Col('Row', width: 56), Col('Medicine', flex: 3), Col('Price', width: 100, right: true), Col('Stock', width: 80, right: true),
                   Col('Expiry', width: 110), Col('What happens', flex: 3)],
-                rows: plan.rows,
+                rows: _problemsOnly ? [for (final r in plan.rows) if (!r.ok) r] : plan.rows,
                 rowHeight: 44,
                 cells: (r) => [
-                  cellText('${r.line}', style: quietCell),
-                  cellText(r.name.isEmpty ? '(no name)' : r.name),
+                  cellText('${r.line}', style: r.ok ? quietCell : TextStyle(fontSize: 14.5, color: Palette.bad, fontWeight: FontWeight.w600)),
+                  r.ok
+                      ? cellText(r.name.isEmpty ? '(no name)' : r.name)
+                      : Row(children: [
+                          Icon(Icons.error_outline, size: 17, color: Palette.bad),
+                          const SizedBox(width: 6),
+                          Expanded(child: cellText(r.name.isEmpty ? '(no name)' : r.name, style: TextStyle(fontSize: 15.5, color: Palette.bad))),
+                        ]),
                   cellText(r.price == null ? '' : shillings(r.price!), right: true),
                   cellText(r.stock == 0 ? '' : '${r.stock}', right: true),
                   cellText(r.expiry ?? '', style: r.expired ? TextStyle(fontSize: 14.5, color: Palette.amber) : quietCell),
@@ -275,4 +312,40 @@ class _Banner extends StatelessWidget {
         decoration: BoxDecoration(color: colour.withValues(alpha: 0.08), border: Border.all(color: colour.withValues(alpha: 0.4)), borderRadius: BorderRadius.circular(8)),
         child: Text(text, style: TextStyle(fontSize: 15, color: colour)),
       );
+}
+
+/// One row of the file drawn the way the till's search shows a medicine: name, form and generic, price, stock and
+/// expiry.
+class _TillCard extends StatelessWidget {
+  const _TillCard(this.r);
+  final ImportRow r;
+  @override
+  Widget build(BuildContext context) {
+    final form = r.cells[ImportField.form] ?? '';
+    final generic = r.cells[ImportField.generic] ?? '';
+    final strength = r.cells[ImportField.strength] ?? '';
+    final sub = [form, generic, strength].where((x) => x.trim().isNotEmpty).join(' · ');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: Palette.softBox(radius: 12, fill: Palette.card),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+          const SizedBox(width: 10),
+          Text(r.price == null ? 'No price' : shillings(r.price!),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: r.price == null ? Palette.amber : Palette.ink)),
+        ]),
+        const SizedBox(height: 2),
+        Row(children: [
+          if (sub.isNotEmpty) ...[
+            Expanded(child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Palette.quiet))),
+            const SizedBox(width: 10),
+          ] else
+            const Spacer(),
+          Text(r.stock == 0 ? 'No stock' : '${r.stock} in stock${r.expiry == null ? '' : ' · expires ${DateFormat('MMM yyyy').format(DateTime.parse(r.expiry!))}'}',
+              style: TextStyle(fontSize: 13.5, color: r.expired ? Palette.amber : Palette.quiet)),
+        ]),
+      ]),
+    );
+  }
 }

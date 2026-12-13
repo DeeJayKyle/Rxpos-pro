@@ -71,6 +71,7 @@ import 'sign_in.dart';
 import 'theme.dart';
 import 'widgets/problem_note.dart';
 import 'till/till_page.dart';
+import 'setup/setup_wizard.dart' show pageAfterSetup;
 import 'widgets/alert_toast.dart';
 import 'widgets/glass.dart';
 import 'widgets/common.dart';
@@ -102,7 +103,13 @@ class _ShellState extends ConsumerState<Shell> {
     _resetIdle();
     _glance = Timer(const Duration(seconds: 9), _weeklyGlance);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !ref.read(lockedProvider) && ref.read(pageProvider) == 'sell.till') _firstTour();
+      if (!mounted || ref.read(lockedProvider)) return;
+      // Straight from setup, already signed in: open the page the last step chose.
+      if (pageAfterSetup case final page?) {
+        pageAfterSetup = null;
+        ref.read(pageProvider.notifier).open(page);
+      }
+      if (ref.read(pageProvider) == 'sell.till') _firstTour();
     });
     if (ref.read(autoSyncProvider)) {
       // Send to the cloud and make the day's backup every half minute; the first round soon after opening.
@@ -293,6 +300,10 @@ class _ShellState extends ConsumerState<Shell> {
       if (was == true && !now) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _greet();
+          if (pageAfterSetup case final page?) {
+            pageAfterSetup = null;
+            ref.read(pageProvider.notifier).open(page);
+          }
           if (ref.read(pageProvider) == 'sell.till') _firstTour();
         });
       }

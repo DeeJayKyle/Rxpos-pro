@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'state/look.dart';
+import 'ui/setup/setup_wizard.dart';
 import 'ui/widgets/day_picker.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
@@ -57,7 +58,9 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
       Palette.use(look);
       WidgetsBinding.instance.addPostFrameCallback((_) => _repaintAll());
     }
-    final scale = ref.watch(textSizeProvider).scale;
+    // A new computer sets up first: nobody can sign in, and no person's text size applies, until there is a pharmacy.
+    final setup = ref.watch(setupNeededProvider);
+    final scale = setup ? 1.0 : ref.watch(textSizeProvider).scale;
     final app = MaterialApp(
       title: 'RxPos Pro',
       debugShowCheckedModeBanner: false,
@@ -70,7 +73,7 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
         if (scale == 1.0) return child!;
         return MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!);
       },
-      home: const Shell(),
+      home: setup ? const SetupWizard() : const Shell(),
     );
     final before = _before;
     return Directionality(

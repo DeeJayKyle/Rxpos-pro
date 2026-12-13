@@ -113,6 +113,7 @@ String? parseExpiry(String s) {
   final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(t);
   final dmy = RegExp(r'^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$').firstMatch(t);
   final my = RegExp(r'^(\d{1,2})[/.-](\d{2,4})$').firstMatch(t);
+  final ym = RegExp(r'^(\d{4})[/.-](\d{1,2})$').firstMatch(t); // 2027-08: the end of that month
   int year(String y) => y.length == 2 ? 2000 + int.parse(y) : int.parse(y);
   DateTime? d;
   if (iso != null) {
@@ -121,6 +122,8 @@ String? parseExpiry(String s) {
     d = DateTime(year(dmy[3]!), int.parse(dmy[2]!), int.parse(dmy[1]!));
   } else if (my != null) {
     d = DateTime(year(my[2]!), int.parse(my[1]!) + 1, 0);
+  } else if (ym != null && int.parse(ym[2]!) >= 1 && int.parse(ym[2]!) <= 12) {
+    d = DateTime(int.parse(ym[1]!), int.parse(ym[2]!) + 1, 0);
   }
   if (d == null || d.year < 2000 || d.year > 2100) return null;
   // a day that does not exist (31/02) rolls over: refuse it

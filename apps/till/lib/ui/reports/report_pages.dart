@@ -14,6 +14,7 @@ import '../../state/app_state.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/setup_checklist.dart';
 import '../widgets/shift_card.dart';
 import '../widgets/report_export.dart';
 import '../widgets/charts.dart';
@@ -293,6 +294,7 @@ class DashboardPage extends ConsumerWidget {
       title: 'Dashboard',
       trailing: Text(DateFormat('EEEE d MMMM').format(now), style: TextStyle(fontSize: 16, color: Palette.quiet)),
       child: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
+        const SetupChecklistCard(),
         const LiveShiftCard(),
         Row(children: [
           for (final (i, tile) in [

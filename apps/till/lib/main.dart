@@ -7,7 +7,6 @@ import 'package:path_provider/path_provider.dart';
 import 'app.dart';
 import 'data/crash_log.dart';
 import 'data/database.dart';
-import 'data/seed.dart';
 import 'state/app_state.dart';
 import 'state/sync_state.dart';
 import 'state/customer_display.dart';
@@ -30,7 +29,7 @@ Future<void> main(List<String> args) async {
   // A backup the owner chose to go back to is swapped in before the database opens; today's file is kept beside it.
   Backups.applyStagedRestore(path);
   final db = AppDatabase.file(path);
-  if (db.isEmpty) SampleData.install(db);
+  // A new computer opens on the setup wizard: the pharmacy's own details, or the sample data to try it first.
   // Errors the app meets are kept on this computer for support, scrubbed of anything that could name a person.
   final crashes = CrashLog(db);
   final shown = FlutterError.onError;

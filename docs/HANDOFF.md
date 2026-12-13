@@ -318,6 +318,25 @@ from the next one without asking.
   - New alerts slide in at the top right (`widgets/alert_toast.dart`, `showAlertToast`), stay 8 seconds (longer while
     the pointer is on them) and stay in the bell. Still once a day per alert, and quiet from 9 pm to 7 am.
   - Tests: sounds in `till_flow_test.dart`, grouping in `alerts_test.dart`. Full suite 359 pass; walk 499, 0 problems.
+- Batch 13 (90–93), first setup.
+  - `main.dart` no longer puts the sample pharmacy in. An empty database opens on the setup wizard
+    (`ui/setup/setup_wizard.dart`, `setupNeededProvider`) instead of the shell.
+  - Welcome screen: "Set up my pharmacy" or "Try it with sample data first" (`startTrying`, `setup.state=trying`).
+  - Five steps with a menu rail: Your pharmacy, Your PIN, Look, Printer (from the installed printers), Medicines
+    (import a CSV next, or start empty). `startPharmacy` (`data/setup.dart`) writes the branch (till code is the
+    branch's first letter + 1), the owner and PIN, receipt settings, printer, look and `setup.state=live`, and
+    refuses a database that is not empty. After setup the shell opens `pageAfterSetup` (the import page).
+  - Go live from samples: the dashboard's "Go live" opens the same steps; `stageGoLive` builds a fresh database at
+    `<db>.restore` (this computer's own `device.*` choices carried over), and the app restarts so
+    `Backups.applyStagedRestore` swaps it in, keeping the sample database beside it.
+    Needs checking on Windows: the restart (`Process.start` detached, then exit).
+  - Setup checklist card on the owner's dashboard (`widgets/setup_checklist.dart`): six items with a progress bar,
+    a go-live banner while trying, Hide.
+  - Import page: "Every row / Only the N with a problem" filter, problem rows in red, and a preview of the first three good rows as they will
+    look on the till.
+  - The printer step picks the printer that looks like a receipt printer. Imports now take a year and month expiry
+    ("2027-08" means the end of August 2027).
+  - Tests: `test/setup_test.dart` (7). Walk test skips "Go live". Full suite 366 pass; walk 499, 0 problems.
 
 ## Still to do
 

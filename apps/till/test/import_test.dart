@@ -57,6 +57,8 @@ void main() {
       expect(parseExpiry('15/03/2027'), '2027-03-15');
       expect(parseExpiry('03/2027'), '2027-03-31');
       expect(parseExpiry('02/2028'), '2028-02-29');
+      expect(parseExpiry('2027-08'), '2027-08-31', reason: 'year and month, as many stock lists have it');
+      expect(parseExpiry('2027-13'), isNull);
       expect(parseExpiry('31/02/2027'), isNull);
       expect(parseExpiry('soon'), isNull);
     });
