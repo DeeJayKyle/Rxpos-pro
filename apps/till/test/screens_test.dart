@@ -526,7 +526,7 @@ void main() {
 
     // 55. Reminders: a chronic medicine due for Joseph, and money owed
     final metformin = Medicines(db).list(query: 'Metformin 500 mg').first;
-    Medicines(db).save(me, ProductInput(id: metformin.id, name: metformin.name, generic: metformin.generic, form: metformin.form,
+    Medicines(db).save(ownerSession, ProductInput(id: metformin.id, name: metformin.name, generic: metformin.generic, form: metformin.form,
         pack: metformin.pack, unit: metformin.unit, barcode: metformin.barcode, retailPrice: metformin.retailPrice,
         wholesalePrice: metformin.wholesalePrice, reorderLevel: metformin.reorderLevel, shelf: metformin.shelf, category: metformin.category,
         packs: packsOf(db, [metformin.id])[metformin.id] ?? const [], loose: metformin.loose, sellAs: metformin.sellAs, refillDays: 30), now: now);
