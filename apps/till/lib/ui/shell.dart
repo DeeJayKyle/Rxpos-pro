@@ -13,6 +13,7 @@ import 'pages.dart';
 import 'reports/audit_page.dart';
 import 'reports/report_pages.dart';
 import 'sales/customers_page.dart';
+import 'sales/insurers_page.dart';
 import 'sales/prescriptions_page.dart';
 import 'sales/quotes_page.dart';
 import 'sales/returns_page.dart';
@@ -155,6 +156,7 @@ class _ShellState extends ConsumerState<Shell> {
         'settings.receipt' => const ReceiptSettingsPage(),
         'settings.modules' => const ModulesPage(),
         'sales.customers' => const CustomersPage(),
+        'sales.insurers' => const InsurersPage(),
         'sales.prescriptions' => const PrescriptionsPage(),
         'sales.controlled' => const ControlledPage(),
         'stock.medicines' => const MedicinesPage(),

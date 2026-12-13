@@ -696,6 +696,8 @@ String methodWords(String method) => switch (method) {
       'bank' => 'bank',
       'mobile_money' => 'mobile money',
       'card' => 'card',
+      'credit' => 'on credit',
+      'insurance' => 'billed to insurers',
       _ => method,
     };
 

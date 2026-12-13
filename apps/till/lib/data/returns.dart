@@ -82,7 +82,13 @@ class SaleForReturn {
     required this.paid,
     required this.refunded,
     required this.earlier,
+    this.insurerName,
+    this.insurerShare = 0,
+    this.insurerTakenOff = 0,
   });
+  final String? insurerName;
+  final int insurerShare; // billed to the insurer at the sale
+  final int insurerTakenOff; // taken off that bill by earlier returns
   final String saleId;
   final String number;
   final DateTime at;
@@ -134,7 +140,14 @@ class SaleForReturn {
       WHERE r.sale_id = ? GROUP BY rp.method''', [saleId])) {
       refunded[method(p['method'])] = p['amount'] as int;
     }
+    final ins = db.select('''
+      SELECT si.insurer_name, si.share,
+        (SELECT COALESCE(SUM(ri.amount), 0) FROM return_insurance ri JOIN sale_return x ON x.id = ri.return_id WHERE x.sale_id = si.sale_id) AS off
+      FROM sale_insurance si WHERE si.sale_id = ?''', [saleId]);
     return SaleForReturn(
+      insurerName: ins.isEmpty ? null : ins.first['insurer_name'] as String,
+      insurerShare: ins.isEmpty ? 0 : ins.first['share'] as int,
+      insurerTakenOff: ins.isEmpty ? 0 : ins.first['off'] as int,
       saleId: saleId,
       number: r['number'] as String,
       at: DateTime.fromMillisecondsSinceEpoch(r['at'] as int),
@@ -162,7 +175,9 @@ class SaleForReturn {
 
 /// What a return comes to before it is saved, so the cashier sees the money before pressing the button.
 class ReturnFigures {
-  const ReturnFigures({required this.lines, required this.amount, required this.vat, required this.creditCancelled, required this.back, required this.rest});
+  const ReturnFigures({required this.lines, required this.amount, required this.vat, required this.creditCancelled, required this.back, required this.rest,
+      this.insurerOff = 0});
+  final int insurerOff; // taken off the insurer's bill
   final List<(ReturnableLine line, int qty, int amount, int vat)> lines;
   final int amount; // the value taken back
   final int vat;
@@ -214,19 +229,43 @@ ReturnFigures figureReturn(SaleForReturn sale, Map<String, int> qty) {
   final amount = lines.fold(0, (a, l) => a + l.$3);
   final vat = lines.fold(0, (a, l) => a + l.$4);
 
+  final rest = lines.isNotEmpty && sale.lines.every((l) => (qty[l.saleLineId] ?? 0) >= l.left);
+
+  // The insurer's part comes off its bill first, in proportion to the value returned, worked out on the running total
+  // so that returning everything brings the bill exactly to nothing.
+  var insurer = 0;
+  final insurerLeft = sale.insurerShare - sale.insurerTakenOff;
+  if (insurerLeft > 0 && amount > 0) {
+    if (rest) {
+      insurer = insurerLeft;
+    } else {
+      final soFar = sale.returnedSoFar + amount;
+      insurer = sale.total <= 0 ? 0 : sale.insurerShare * soFar ~/ sale.total - sale.insurerTakenOff;
+    }
+    if (insurer < 0) insurer = 0;
+    if (insurer > insurerLeft) insurer = insurerLeft;
+    if (insurer > amount) insurer = amount;
+  }
   // The customer's credit on this sale is cancelled first; only the rest is paid back, the way it was paid.
   final creditPaid = sale.paid.where((p) => p.$1 == PayMethod.credit).fold(0, (a, p) => a + p.$2);
   final creditLeft = creditPaid - (sale.refunded[PayMethod.credit] ?? 0);
-  final credit = amount < creditLeft ? amount : creditLeft;
   final tenders = <PayMethod, int>{};
   for (final (m, a) in sale.paid) {
     if (m != PayMethod.credit) tenders[m] = (tenders[m] ?? 0) + a;
   }
   final methods = tenders.keys.toList();
   final caps = [for (final m in methods) tenders[m]! - (sale.refunded[m] ?? 0)];
-  final shares = splitInProportion(amount - credit, caps);
-  final rest = lines.isNotEmpty && sale.lines.every((l) => (qty[l.saleLineId] ?? 0) >= l.left);
+  // Rounding can never leave the client owed more than they paid: any shilling over comes off the insurer's bill.
+  final clientRoom = creditLeft + caps.fold(0, (a, c) => a + c);
+  if (amount - insurer > clientRoom && insurer < insurerLeft) {
+    final more = amount - insurer - clientRoom;
+    insurer += more < insurerLeft - insurer ? more : insurerLeft - insurer;
+  }
+  final clientPart = amount - insurer;
+  final credit = clientPart < creditLeft ? clientPart : creditLeft;
+  final shares = splitInProportion(clientPart - credit, caps);
   return ReturnFigures(
+    insurerOff: insurer,
     lines: lines,
     amount: amount,
     vat: vat,
@@ -356,6 +395,12 @@ class Returns {
         }
         if (left != 0) throw ReturnRefused('The stock records for ${l.name} do not add up, so nothing was changed');
       }
+      if (f.insurerOff + f.creditCancelled + f.moneyBack != f.amount) {
+        throw ReturnRefused('The money on this return does not add up, so nothing was changed');
+      }
+      if (f.insurerOff > 0) {
+        db.execute('INSERT INTO return_insurance (return_id, amount) VALUES (?, ?)', [id, f.insurerOff]);
+      }
       final refundJson = <Map<String, Object?>>[];
       final parts = [
         if (f.creditCancelled > 0) (PayMethod.credit, f.creditCancelled),
@@ -370,6 +415,7 @@ class Returns {
         'id': id, 'number': number, 'saleId': saleId, 'at': at, 'day': day, 'userId': session.userId,
         'approverId': approver, 'reason': reason, 'note': n, 'amount': f.amount, 'vat': f.vat,
         'lines': lineJson, 'refunds': refundJson, 'movements': movementJson,
+        if (f.insurerOff > 0) 'insurerOff': f.insurerOff,
       });
       final money = f.moneyBack > 0 ? 'UGX ${shillings(f.moneyBack)} back' : 'no money back';
       audit(db,

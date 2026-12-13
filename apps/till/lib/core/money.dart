@@ -36,6 +36,19 @@ List<int> spreadDiscount(List<int> lines, int discount) {
   return shares;
 }
 
+/// How an insured sale of [total] splits between the insurer and the client. The co-pay is the greater of [copayFixed]
+/// and [copayBp] basis points of the total (rounded half up), never more than the total. The insurer pays the rest, up
+/// to [limit] a sale (0: no limit); the client pays anything above the limit as well.
+({int insurer, int client}) insuranceSplit(int total, {required int copayBp, int copayFixed = 0, int limit = 0}) {
+  if (total <= 0) return (insurer: 0, client: total < 0 ? total : 0);
+  final pct = copayBp <= 0 ? 0 : (2 * total * copayBp + 10000) ~/ 20000;
+  var copay = pct > copayFixed ? pct : copayFixed;
+  if (copay > total) copay = total;
+  var insurer = total - copay;
+  if (limit > 0 && insurer > limit) insurer = limit;
+  return (insurer: insurer, client: total - insurer);
+}
+
 /// One line of a sale before it is saved.
 class LineInput {
   const LineInput({required this.qty, required this.unitPrice, this.pctOff = 0, this.vatRateBp = 0});

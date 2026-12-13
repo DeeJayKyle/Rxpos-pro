@@ -51,5 +51,15 @@
     { "name": "exact", "input": { "total": 11300, "payments": [{ "method": "cash", "tendered": 11300 }] }, "expect": { "change": 0, "paid": true } },
     { "name": "short", "input": { "total": 11300, "payments": [{ "method": "cash", "tendered": 10000 }] }, "expect": { "change": 0, "paid": false } },
     { "name": "split with mobile money", "input": { "total": 11300, "payments": [{ "method": "mobile_money", "tendered": 5000 }, { "method": "cash", "tendered": 10000 }] }, "expect": { "change": 3700, "paid": true } }
+  ],
+  "insurance": [
+    { "name": "10 percent co-pay", "input": { "total": 20000, "copayBp": 1000, "copayFixed": 0, "limit": 0 }, "expect": { "insurer": 18000, "client": 2000 } },
+    { "name": "fixed co-pay is more than the percentage", "input": { "total": 20000, "copayBp": 1000, "copayFixed": 5000, "limit": 0 }, "expect": { "insurer": 15000, "client": 5000 } },
+    { "name": "percentage is more than the fixed co-pay", "input": { "total": 100000, "copayBp": 1000, "copayFixed": 5000, "limit": 0 }, "expect": { "insurer": 90000, "client": 10000 } },
+    { "name": "co-pay rounds half up", "input": { "total": 1005, "copayBp": 1000, "copayFixed": 0, "limit": 0 }, "expect": { "insurer": 904, "client": 101 } },
+    { "name": "co-pay never more than the total", "input": { "total": 3000, "copayBp": 1000, "copayFixed": 5000, "limit": 0 }, "expect": { "insurer": 0, "client": 3000 } },
+    { "name": "limit: client pays above it", "input": { "total": 100000, "copayBp": 1000, "copayFixed": 0, "limit": 50000 }, "expect": { "insurer": 50000, "client": 50000 } },
+    { "name": "no co-pay, fully covered", "input": { "total": 12000, "copayBp": 0, "copayFixed": 0, "limit": 0 }, "expect": { "insurer": 12000, "client": 0 } },
+    { "name": "whole co-pay", "input": { "total": 12000, "copayBp": 10000, "copayFixed": 0, "limit": 0 }, "expect": { "insurer": 0, "client": 12000 } }
   ]
 }

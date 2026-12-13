@@ -195,6 +195,9 @@ class Shifts {
           'WHERE s.shift_id = ? GROUP BY p.method', [shiftId]))
         r['method']! as String: r['a']! as int,
     };
+    final billedShift = db.select('SELECT COALESCE(SUM(i.share), 0) AS a FROM sale_insurance i JOIN sale s ON s.id = i.sale_id '
+        'WHERE s.shift_id = ?', [shiftId]).first['a']! as int;
+    if (billedShift > 0) byMethod['insurance'] = billedShift;
     final refunds = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS t FROM sale_return WHERE shift_id = ?',
         [shiftId]).first;
     final cashBack = db.select('SELECT COALESCE(SUM(p.amount), 0) AS a FROM refund_payment p JOIN sale_return r ON r.id = p.return_id '
@@ -365,6 +368,9 @@ class DayClose {
           'WHERE s.day = ? GROUP BY p.method', [day]))
         r['method']! as String: r['a']! as int,
     };
+    final billedDay = db.select('SELECT COALESCE(SUM(i.share), 0) AS a FROM sale_insurance i JOIN sale s ON s.id = i.sale_id '
+        'WHERE s.day = ?', [day]).first['a']! as int;
+    if (billedDay > 0) byMethod['insurance'] = billedDay;
     final returns = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS t FROM sale_return WHERE day = ?', [day]).first;
     final cashBack = db.select('SELECT COALESCE(SUM(p.amount), 0) AS a FROM refund_payment p JOIN sale_return r ON r.id = p.return_id '
         "WHERE r.day = ? AND p.method = 'cash'", [day]).first['a']! as int;

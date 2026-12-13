@@ -140,6 +140,52 @@ class Customer {
   final String name;
 }
 
+/// The insurer and scheme a sale is billed to, with the scheme's terms as they stood when it was chosen.
+class CartInsurance {
+  const CartInsurance({
+    required this.insurerId,
+    required this.insurerName,
+    required this.schemeId,
+    required this.schemeName,
+    required this.copayBp,
+    this.copayFixed = 0,
+    this.limit = 0,
+    this.memberNo = '',
+  });
+  final String insurerId;
+  final String insurerName;
+  final String schemeId;
+  final String schemeName;
+  final int copayBp;
+  final int copayFixed;
+  final int limit;
+  final String memberNo;
+
+  CartInsurance withMemberNo(String no) => CartInsurance(
+      insurerId: insurerId, insurerName: insurerName, schemeId: schemeId, schemeName: schemeName,
+      copayBp: copayBp, copayFixed: copayFixed, limit: limit, memberNo: no);
+
+  Map<String, Object?> toJson() => {
+        'insurerId': insurerId, 'insurerName': insurerName, 'schemeId': schemeId, 'schemeName': schemeName,
+        'copayBp': copayBp, 'copayFixed': copayFixed, 'limit': limit, 'memberNo': memberNo,
+      };
+
+  static CartInsurance? fromJson(Object? o) {
+    if (o is! Map) return null;
+    final j = o.cast<String, Object?>();
+    return CartInsurance(
+      insurerId: j['insurerId']! as String,
+      insurerName: (j['insurerName'] as String?) ?? '',
+      schemeId: j['schemeId']! as String,
+      schemeName: (j['schemeName'] as String?) ?? '',
+      copayBp: (j['copayBp'] as int?) ?? 0,
+      copayFixed: (j['copayFixed'] as int?) ?? 0,
+      limit: (j['limit'] as int?) ?? 0,
+      memberNo: (j['memberNo'] as String?) ?? '',
+    );
+  }
+}
+
 /// The sale being rung up. Immutable: every change makes a new cart.
 class Cart {
   const Cart({
@@ -149,8 +195,10 @@ class Cart {
     this.saleDiscount = 0,
     this.lastAdded,
     this.quoteId,
+    this.insurance,
   });
 
+  final CartInsurance? insurance; // null: not insured
   final String? quoteId; // set when the sale was loaded from a quotation, which is marked sold with it
   final List<CartLine> lines;
   final PriceList priceList;
@@ -159,6 +207,16 @@ class Cart {
   final int? lastAdded; // index of the line added or changed last
 
   bool get isEmpty => lines.isEmpty;
+
+  /// What the insurer pays (0 when not insured).
+  int get insurerShare {
+    final i = insurance;
+    if (i == null) return 0;
+    return insuranceSplit(figures.total, copayBp: i.copayBp, copayFixed: i.copayFixed, limit: i.limit).insurer;
+  }
+
+  /// What the client pays at the till: the whole total, or what the insurer leaves.
+  int get clientDue => figures.total - insurerShare;
 
   SaleFigures get figures => saleFigures(
         [for (final l in lines) LineInput(qty: l.qty, unitPrice: l.price(priceList), pctOff: l.pctOff, vatRateBp: l.vatRateBp)],
@@ -174,6 +232,8 @@ class Cart {
     int? lastAdded,
     bool clearLast = false,
     String? quoteId,
+    CartInsurance? insurance,
+    bool notInsured = false,
   }) =>
       Cart(
         lines: lines ?? this.lines,
@@ -182,6 +242,7 @@ class Cart {
         saleDiscount: saleDiscount ?? this.saleDiscount,
         lastAdded: clearLast ? null : (lastAdded ?? this.lastAdded),
         quoteId: quoteId ?? this.quoteId,
+        insurance: notInsured ? null : (insurance ?? this.insurance),
       );
 
   /// Adds [qty] of [p], by [pack] when given; the same medicine sold the same way twice makes one line.
@@ -248,6 +309,7 @@ class Cart {
         'customerName': customer?.name,
         'saleDiscount': saleDiscount,
         if (quoteId != null) 'quoteId': quoteId,
+        if (insurance != null) 'insurance': insurance!.toJson(),
       };
 
   factory Cart.fromJson(Map<String, Object?> j) {
@@ -261,6 +323,7 @@ class Cart {
       customer: cid == null ? null : Customer(cid, (j['customerName'] as String?) ?? ''),
       saleDiscount: (j['saleDiscount'] as int?) ?? 0,
       quoteId: j['quoteId'] as String?,
+      insurance: CartInsurance.fromJson(j['insurance']),
     );
   }
 }

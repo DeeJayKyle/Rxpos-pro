@@ -16,7 +16,10 @@ class PayPanel extends StatefulWidget {
     required this.settings,
     required this.onBack,
     required this.onComplete,
+    this.dueLabel = 'Total due',
   });
+
+  final String dueLabel; // "Client pays" when an insurer pays part
 
   final String number;
   final int total;
@@ -167,7 +170,7 @@ class _PayPanelState extends State<PayPanel> {
           TextButton(onPressed: widget.onBack, child: const Text('Esc to go back', style: TextStyle(color: Palette.quiet))),
         ]),
         const SizedBox(height: 10),
-        const Text('Total due', style: TextStyle(fontSize: 16, color: Palette.quiet)),
+        Text(widget.dueLabel, style: const TextStyle(fontSize: 16, color: Palette.quiet)),
         Text('UGX ${shillings(widget.total)}', style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
         const SizedBox(height: 12),
         Row(children: [

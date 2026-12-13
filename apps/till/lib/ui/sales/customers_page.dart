@@ -33,6 +33,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     final phone = TextEditingController(text: c?.phone ?? '');
     final limit = TextEditingController(text: c == null || c.creditLimit == 0 ? '' : '${c.creditLimit}');
     final note = TextEditingController(text: c?.note ?? '');
+    final insNo = TextEditingController(text: c?.insuranceNo ?? '');
     var active = c?.active ?? true;
     String? id;
     await showDialog<bool>(
@@ -45,7 +46,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             if (l == null) return 'The credit limit is not a number';
             try {
               id = Customers(ref.read(databaseProvider)).save(ref.read(sessionProvider),
-                  id: c?.id, name: name.text, phone: phone.text, creditLimit: l, note: note.text, active: active, now: ref.read(clockProvider)());
+                  id: c?.id, name: name.text, phone: phone.text, creditLimit: l, note: note.text, active: active, insuranceNo: insNo.text, now: ref.read(clockProvider)());
               ref.read(dataVersionProvider.notifier).bump();
               return null;
             } on StockRefused catch (e) {
@@ -56,6 +57,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             Field('Name', name, autofocus: c == null),
             Field('Phone', phone, hint: '07xx xxx xxx'),
             Field('Credit limit, UGX', limit, digits: true, hint: 'Leave empty for no limit'),
+            Field('Insurance member number', insNo, hint: 'Filled in at the till when they are insured'),
             Field('Note', note),
             if (c != null)
               SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Still a customer'), value: active, onChanged: (v) => set(() => active = v)),
@@ -63,7 +65,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         ),
       ),
     );
-    for (final t in [name, phone, limit, note]) {
+    for (final t in [name, phone, limit, note, insNo]) {
       t.dispose();
     }
     if (id != null) setState(() => _picked = id);

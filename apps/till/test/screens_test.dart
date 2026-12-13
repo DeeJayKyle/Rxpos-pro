@@ -14,6 +14,7 @@ import 'package:rxpos_pro/core/money.dart';
 import 'package:rxpos_pro/data/backoffice.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
+import 'package:rxpos_pro/data/insurers.dart';
 import 'package:rxpos_pro/data/orders.dart';
 import 'package:rxpos_pro/data/quotes.dart';
 import 'package:rxpos_pro/data/sales.dart';
@@ -306,6 +307,39 @@ void main() {
     await _settle(tester);
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/39-shelf-labels.png'));
+
+    // 40. Insurers: two insurers, one insured sale billed to Jubilee, Jubilee open with its schemes and sales
+    final ins = Insurers(db);
+    final jubilee = ins.save(ownerSession, name: 'Jubilee Health', phone: '0414 123456', email: 'claims@jubilee.example',
+        schemes: const [SchemeInput(name: 'Corporate', copayBp: 1000), SchemeInput(name: 'Family', copayBp: 2000, copayFixed: 5000, limit: 300000)],
+        now: now);
+    ins.save(ownerSession, name: 'AAR Insurance', schemes: const [SchemeInput(name: 'Gold', copayBp: 0)], now: now);
+    final corporate = ins.forTill().firstWhere((s) => s.insurerId == jubilee && s.schemeName == 'Corporate');
+    final insured = const Cart()
+        .add(hit('Amoxil 500 mg'), 21)
+        .add(hit('Paracetamol 500 mg'), 10)
+        .copyWith(customer: Customer(grace, 'Nakato Grace'))
+        .copyWith(insurance: corporate.withMemberNo('JUB-20931'));
+    Sales(db).complete(
+        cart: insured,
+        tender: Tender(insured.clientDue, [PaymentPart(PayMethod.cash, insured.clientDue)]),
+        session: ownerSession,
+        settings: const Settings(),
+        now: now);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('sales.insurers');
+    await _settle(tester);
+    await tester.tap(find.text('Jubilee Health').first);
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/40-insurers.png'));
+
+    // 41. The till with an insured sale: the client pays the 10% co-pay, Jubilee is billed the rest
+    container.read(cartProvider.notifier).set(insured.copyWith(insurance: corporate.withMemberNo('JUB-20931')));
+    container.read(pageProvider.notifier).open('sell.till');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/41-till-insured.png'));
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

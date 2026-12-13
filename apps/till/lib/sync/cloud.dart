@@ -198,7 +198,7 @@ class CloudSync {
       };
 }
 
-/// Applies one shared record from another till: medicines, customers, suppliers, staff and settings. The newer change wins.
+/// Applies one shared record from another till: medicines, customers, suppliers, insurers, staff and settings. The newer change wins.
 /// Returns true when it changed something here.
 bool applyShared(AppDatabase db, Map<String, Object?> record) {
   final data = record['data'];
@@ -231,6 +231,15 @@ bool applyShared(AppDatabase db, Map<String, Object?> record) {
       return _upsert(db, 'customer', data, skip: const {});
     case 'supplier':
       return _upsert(db, 'supplier', data, skip: const {});
+    case 'insurer':
+      if (!_upsert(db, 'insurer', data, skip: const {})) return false;
+      final schemes = data['schemes'];
+      if (schemes is List) {
+        for (final sc in schemes) {
+          if (sc is Map<String, Object?> && sc['insurer_id'] == data['id']) _upsert(db, 'insurer_scheme', sc, skip: const {});
+        }
+      }
+      return true;
     case 'user':
       // Wrong tries and lock-outs stay with the till where they happened.
       return _upsert(db, 'app_user', data, skip: const {'pin_failures', 'locked_until'});

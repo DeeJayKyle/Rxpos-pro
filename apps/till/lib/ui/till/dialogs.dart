@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
+import '../../data/insurers.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
 import '../theme.dart';
@@ -126,4 +127,97 @@ Future<Cart?> showDiscountDialog(BuildContext context, Cart cart, int maxPct) {
       });
     },
   );
+}
+
+/// F6: bill the sale to an insurer's scheme, with the client's member number, or take the insurance off. Returns the
+/// cart to use, or null when closed without a change.
+Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart) {
+  final db = ref.read(databaseProvider);
+  final schemes = Insurers(db).forTill();
+  String savedNo() {
+    final id = cart.customer?.id;
+    if (id == null) return '';
+    final r = db.select('SELECT insurance_no FROM customer WHERE id = ?', [id]);
+    return r.isEmpty ? '' : r.first['insurance_no']! as String;
+  }
+
+  final member = TextEditingController(text: cart.insurance?.memberNo.isNotEmpty == true ? cart.insurance!.memberNo : savedNo());
+  var picked = cart.insurance == null ? null : schemes.indexWhere((s) => s.schemeId == cart.insurance!.schemeId);
+  if (picked != null && picked < 0) picked = null;
+  String? error;
+  return showDialog<Cart>(
+    context: context,
+    builder: (context) => StatefulBuilder(builder: (context, setState) {
+      final total = cart.figures.total;
+      final choice = picked == null ? null : schemes[picked!];
+      final split = choice == null
+          ? null
+          : insuranceSplit(total, copayBp: choice.copayBp, copayFixed: choice.copayFixed, limit: choice.limit);
+      void apply() {
+        if (choice == null) {
+          Navigator.pop(context, cart.copyWith(notInsured: true));
+          return;
+        }
+        if (cart.customer == null) {
+          setState(() => error = 'Choose the insured client for this sale first (F3)');
+          return;
+        }
+        if (member.text.trim().isEmpty) {
+          setState(() => error = "Enter the client's ${choice.insurerName} member number");
+          return;
+        }
+        Navigator.pop(context, cart.copyWith(insurance: choice.withMemberNo(member.text.trim())));
+      }
+
+      return AlertDialog(
+        title: const Text('Insurance'),
+        content: SizedBox(
+          width: 520,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 300),
+              child: ListView(shrinkWrap: true, children: [
+                ListTile(
+                  dense: true,
+                  leading: Icon(picked == null ? Icons.radio_button_checked : Icons.radio_button_off, color: Palette.accent),
+                  title: const Text('Not insured', style: TextStyle(fontSize: 16)),
+                  onTap: () => setState(() => picked = null),
+                ),
+                for (var i = 0; i < schemes.length; i++)
+                  ListTile(
+                    dense: true,
+                    leading: Icon(picked == i ? Icons.radio_button_checked : Icons.radio_button_off, color: Palette.accent),
+                    title: Text('${schemes[i].insurerName} · ${schemes[i].schemeName}', style: const TextStyle(fontSize: 16)),
+                    subtitle: Text(schemeTerms(schemes[i].copayBp, schemes[i].copayFixed, schemes[i].limit)),
+                    onTap: () => setState(() => picked = i),
+                  ),
+              ]),
+            ),
+            if (choice != null) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: member,
+                autofocus: true,
+                decoration: InputDecoration(labelText: '${choice.insurerName} member number'),
+                onSubmitted: (_) => apply(),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                cart.customer == null
+                    ? 'Choose the client (F3) before billing an insurer.'
+                    : 'For ${cart.customer!.name}: ${choice.insurerName} pays UGX ${shillings(split!.insurer)}, '
+                        'the client pays UGX ${shillings(split.client)}.',
+                style: TextStyle(fontSize: 15, color: cart.customer == null ? Palette.amber : Palette.quiet),
+              ),
+            ],
+            if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Palette.bad))),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: apply, child: const Text('Use this')),
+        ],
+      );
+    }),
+  ).whenComplete(member.dispose);
 }

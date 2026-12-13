@@ -21,8 +21,14 @@ class ReceiptData {
     required this.total,
     required this.payments,
     required this.voided,
+    this.insurer,
+    this.memberNo = '',
+    this.insurerShare = 0,
   });
 
+  final String? insurer; // "<Insurer> (<Scheme>)" when insured
+  final String memberNo;
+  final int insurerShare;
   final String pharmacy;
   final String branch;
   final String number;
@@ -38,7 +44,8 @@ class ReceiptData {
   final bool voided;
 
   int get received => payments.fold(0, (a, p) => a + p.tendered);
-  int get change => received - total;
+  int get clientPart => total - insurerShare;
+  int get change => received - clientPart;
 
   static ReceiptData? load(AppDatabase db, String saleId) {
     final s = db.select('''
@@ -50,7 +57,11 @@ class ReceiptData {
     final r = s.first;
     final lines = db.select('SELECT * FROM sale_line WHERE sale_id = ? ORDER BY line_no', [saleId]);
     final pays = db.select('SELECT * FROM payment WHERE sale_id = ? ORDER BY rowid', [saleId]);
+    final ins = db.select('SELECT insurer_name, scheme_name, member_no, share FROM sale_insurance WHERE sale_id = ?', [saleId]);
     return ReceiptData(
+      insurer: ins.isEmpty ? null : '${ins.first['insurer_name']} (${ins.first['scheme_name']})',
+      memberNo: ins.isEmpty ? '' : ins.first['member_no'] as String,
+      insurerShare: ins.isEmpty ? 0 : ins.first['share'] as int,
       pharmacy: r['pharmacy'] as String,
       branch: r['branch'] as String,
       number: r['number'] as String,
@@ -212,6 +223,12 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
       ? PrintLine(spread('TOTAL', totalText, w ~/ 2), bold: true, big: true)
       : PrintLine(spread('TOTAL', totalText, w), bold: true));
   out.add(PrintLine(spread(r.vat > 0 ? 'VAT included' : 'VAT', r.vat > 0 ? shillings(r.vat) : 'Exempt', w)));
+  if (r.insurer != null) {
+    out.addAll([for (final t in wrap(r.insurer!, w - 12)) PrintLine(t)]);
+    out.add(PrintLine(spread('  Insurer pays', shillings(r.insurerShare), w)));
+    out.add(PrintLine(spread('  Member no.', r.memberNo, w)));
+    out.add(PrintLine(spread('Client pays', 'UGX ${shillings(r.clientPart)}', w), bold: true));
+  }
   out.add(rule);
   for (final p in r.payments) {
     final label = p.method == PayMethod.cash ? 'Cash received' : p.method.label;
@@ -240,7 +257,11 @@ class CreditNoteData {
     required this.amount,
     required this.vat,
     required this.refunds,
+    this.insurer,
+    this.insurerOff = 0,
   });
+  final String? insurer;
+  final int insurerOff;
   final String pharmacy;
   final String branch;
   final String number;
@@ -263,7 +284,12 @@ class CreditNoteData {
     if (rows.isEmpty) return null;
     final r = rows.first;
     final note = r['note'] as String;
+    final ins = db.select('''
+      SELECT si.insurer_name, ri.amount FROM return_insurance ri JOIN sale_return x ON x.id = ri.return_id
+      JOIN sale_insurance si ON si.sale_id = x.sale_id WHERE ri.return_id = ?''', [returnId]);
     return CreditNoteData(
+      insurer: ins.isEmpty ? null : ins.first['insurer_name'] as String,
+      insurerOff: ins.isEmpty ? 0 : ins.first['amount'] as int,
       pharmacy: r['pharmacy'] as String,
       branch: r['branch'] as String,
       number: r['number'] as String,
@@ -314,6 +340,7 @@ List<PrintLine> layoutCreditNote(CreditNoteData r, ReceiptStyle st, {bool copy =
     rule,
     PrintLine(spread('RETURNED', 'UGX ${shillings(r.amount)}', w), bold: true),
     PrintLine(spread(r.vat > 0 ? 'VAT included' : 'VAT', r.vat > 0 ? shillings(r.vat) : 'Exempt', w)),
+    if (r.insurer != null && r.insurerOff > 0) PrintLine(spread('Off ${r.insurer} bill', shillings(r.insurerOff), w)),
     for (final (m, a) in r.refunds)
       PrintLine(spread(m == PayMethod.credit ? 'Credit cancelled' : '${m.label} back', shillings(a), w)),
     rule,
@@ -364,7 +391,7 @@ List<PrintLine>? layoutQuote(AppDatabase db, String quoteId, ReceiptStyle st) {
   ];
 }
 
-const _methodNames = {'cash': 'Cash', 'mobile_money': 'Mobile money', 'card': 'Card', 'credit': 'On credit'};
+const _methodNames = {'cash': 'Cash', 'mobile_money': 'Mobile money', 'card': 'Card', 'credit': 'On credit', 'insurance': 'Billed to insurers'};
 
 /// The shift report (Z). With [money] false (a blind count) it leaves out what was expected.
 List<PrintLine>? layoutShiftReport(AppDatabase db, String shiftId, ReceiptStyle st, {bool money = true}) {
@@ -388,7 +415,7 @@ List<PrintLine>? layoutShiftReport(AppDatabase db, String shiftId, ReceiptStyle 
     rule,
     if (money) ...[
       PrintLine(spread('Sales (${f.salesCount})', shillings(f.salesTotal), w), bold: true),
-      for (final m in const ['cash', 'mobile_money', 'card', 'credit'])
+      for (final m in const ['cash', 'mobile_money', 'card', 'credit', 'insurance'])
         if ((f.byMethod[m] ?? 0) > 0) row('  ${_methodNames[m]}', f.byMethod[m]!),
       if (f.discounts > 0) row('Discounts given', f.discounts),
       if (f.refundsCount > 0) row('Returns (${f.refundsCount})', f.refundsTotal),
@@ -431,7 +458,7 @@ List<PrintLine> layoutDayReport(AppDatabase db, DayState d, ReceiptStyle st) {
         align: Align.center),
     rule,
     PrintLine(spread('Sales (${s.salesCount})', shillings(s.salesTotal), w), bold: true),
-    for (final m in const ['cash', 'mobile_money', 'card', 'credit'])
+    for (final m in const ['cash', 'mobile_money', 'card', 'credit', 'insurance'])
       if ((s.byMethod[m] ?? 0) > 0) row('  ${_methodNames[m]}', s.byMethod[m]!),
     if (s.returnsCount > 0) row('Returns (${s.returnsCount})', -s.returnsTotal),
     PrintLine(spread('After returns', shillings(s.net), w), bold: true),

@@ -97,7 +97,9 @@ class Expenses {
 // Customers and credit
 
 class CustomerRow {
-  const CustomerRow(this.id, this.name, this.phone, this.creditLimit, this.note, this.active, this.owed, this.lastSale);
+  const CustomerRow(this.id, this.name, this.phone, this.creditLimit, this.note, this.active, this.owed, this.lastSale,
+      {this.insuranceNo = ''});
+  final String insuranceNo; // the member number their insurer gave them
   final String id;
   final String name;
   final String phone;
@@ -131,7 +133,8 @@ class Customers {
         WHERE (? = '' OR c.name LIKE ? OR c.phone LIKE ?) AND (? OR c.active = 1)
         ${owing ? 'AND $owedSql > 0 ORDER BY owed DESC' : 'ORDER BY c.name COLLATE NOCASE'}''', [q, '%$q%', '%$q%', withInactive ? 1 : 0]))
         CustomerRow(r['id']! as String, r['name']! as String, r['phone']! as String, r['credit_limit']! as int, r['note']! as String,
-            r['active'] == 1, r['owed']! as int, r['last'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['last']! as int)),
+            r['active'] == 1, r['owed']! as int, r['last'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['last']! as int),
+            insuranceNo: r['insurance_no']! as String),
     ];
   }
 
@@ -140,7 +143,7 @@ class Customers {
   int totalOwed() => db.select('SELECT COALESCE(SUM($owedSql), 0) AS t FROM customer c').first['t']! as int;
 
   String save(Session session, {String? id, required String name, String phone = '', int creditLimit = 0, String note = '',
-      bool active = true, DateTime? now}) {
+      bool active = true, String insuranceNo = '', DateTime? now}) {
     if (!session.can('customers')) throw BackOfficeRefused('Your role may not change customers');
     final n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (n.length < 2) throw BackOfficeRefused('Give the customer a name');
@@ -156,10 +159,10 @@ class Customers {
       final cid = id ?? newId();
       final before = id == null ? null : db.select('SELECT credit_limit FROM customer WHERE id = ?', [id]);
       db.execute(
-          'INSERT INTO customer (id, name, phone, credit_limit, note, active, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) '
+          'INSERT INTO customer (id, name, phone, credit_limit, note, active, insurance_no, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
           'ON CONFLICT (id) DO UPDATE SET name = excluded.name, phone = excluded.phone, credit_limit = excluded.credit_limit, '
-          'note = excluded.note, active = excluded.active, updated_at = excluded.updated_at',
-          [cid, n, ph, creditLimit, note.trim(), active ? 1 : 0, t.millisecondsSinceEpoch]);
+          'note = excluded.note, active = excluded.active, insurance_no = excluded.insurance_no, updated_at = excluded.updated_at',
+          [cid, n, ph, creditLimit, note.trim(), active ? 1 : 0, insuranceNo.trim(), t.millisecondsSinceEpoch]);
       if (id == null) {
         audit(db, userId: session.userId, action: 'customer_add', summary: 'Customer added: $n', entity: 'customer', entityId: cid, now: t);
       } else if (before != null && before.isNotEmpty && before.first['credit_limit'] != creditLimit) {

@@ -14,7 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
 import 'shift_dialogs.dart';
 
-const _methodNames = {'cash': 'Cash', 'mobile_money': 'Mobile money', 'card': 'Card', 'credit': 'On credit'};
+const _methodNames = {'cash': 'Cash', 'mobile_money': 'Mobile money', 'card': 'Card', 'credit': 'On credit', 'insurance': 'Billed to insurers'};
 
 /// Money > Shifts and day close: the shift on this till, cash in and out, closing with a count, past shifts and closing days.
 class ShiftsPage extends ConsumerWidget {
@@ -162,7 +162,7 @@ class _OpenShift extends ConsumerWidget {
                 const Text('By payment method', style: TextStyle(fontSize: 14, color: Palette.quiet)),
                 const SizedBox(height: 4),
                 if (f.byMethod.isEmpty) const Text('No sales yet', style: TextStyle(fontSize: 15)),
-                for (final m in const ['cash', 'mobile_money', 'card', 'credit'])
+                for (final m in const ['cash', 'mobile_money', 'card', 'credit', 'insurance'])
                   if ((f.byMethod[m] ?? 0) > 0) row(_methodNames[m]!, f.byMethod[m]!),
                 if (f.discounts > 0) row('Discounts given', f.discounts),
               ]),

@@ -202,7 +202,11 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
             if (rows.isNotEmpty) _Preview(item: rows.first, options: _options, pharmacy: session.pharmacy),
             const SizedBox(height: 12),
             Text(
-              total == 0 ? 'No labels yet' : '${counted(total, 'label')} on ${counted(pages, _options.size == LabelSize.sheet ? 'sheet' : 'label', _options.size == LabelSize.sheet ? 'sheets' : 'labels')}',
+              total == 0
+                  ? 'No labels yet'
+                  : _options.size == LabelSize.sheet
+                      ? '${counted(total, 'label')} on ${counted(pages, 'A4 page')}'
+                      : '${counted(total, 'label')} to print',
               style: const TextStyle(fontSize: 15, color: Palette.quiet),
             ),
             if (noCode > 0)
@@ -256,9 +260,31 @@ class _Preview extends StatelessWidget {
               Text('Exp ${item.expiry!.substring(5, 7)}/${item.expiry!.substring(2, 4)}', style: TextStyle(fontSize: 8 * k)),
           ]),
           const Spacer(),
-          Container(height: s.heightMm * px * 0.26, color: Palette.ink.withValues(alpha: 0.85)),
+          SizedBox(height: s.heightMm * px * 0.26, width: double.infinity, child: const CustomPaint(painter: _Bars())),
         ]),
       ),
     );
   }
+}
+
+/// Stripes that look like a barcode in the preview (the printed label has the real one).
+class _Bars extends CustomPainter {
+  const _Bars();
+  static const _widths = [2, 1, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 1, 1, 3, 1, 2];
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = Palette.ink;
+    final unit = size.width / (_widths.fold<int>(0, (a, b) => a + b) * 2);
+    var x = 0.0;
+    var i = 0;
+    while (x < size.width) {
+      final w = _widths[i % _widths.length] * unit;
+      if (i.isEven) canvas.drawRect(Rect.fromLTWH(x, 0, w, size.height), paint);
+      x += w + unit;
+      i++;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Bars oldDelegate) => false;
 }

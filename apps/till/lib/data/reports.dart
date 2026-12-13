@@ -146,6 +146,12 @@ class Reports {
       final m = r['method']! as String;
       out[m] = (out[m] ?? 0) - (r['v']! as int);
     }
+    // the insurers' part of sales, less what returns took off their bills
+    final billed = (db.select('SELECT COALESCE(SUM(i.share), 0) AS v FROM sale_insurance i JOIN sale s ON s.id = i.sale_id '
+            'WHERE s.day >= ? AND s.day <= ?', [from, to]).first['v']! as int) -
+        (db.select('SELECT COALESCE(SUM(i.amount), 0) AS v FROM return_insurance i JOIN sale_return r ON r.id = i.return_id '
+            'WHERE r.day >= ? AND r.day <= ?', [from, to]).first['v']! as int);
+    if (billed != 0) out['insurance'] = billed;
     return out;
   }
 

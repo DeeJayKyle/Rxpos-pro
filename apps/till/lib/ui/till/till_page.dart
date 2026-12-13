@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/catalog.dart';
+import '../../data/insurers.dart';
 import '../../data/quotes.dart';
 import '../../data/sales.dart';
 import '../../data/shifts.dart';
@@ -191,6 +192,16 @@ class TillPageState extends ConsumerState<TillPage> {
     focusSearch();
   }
 
+  Future<void> insurance() async {
+    if (!_insuranceOffered && cart.insurance == null) return;
+    final next = await showInsuranceDialog(context, ref, cart);
+    if (next != null) setCart(next);
+    focusSearch();
+  }
+
+  bool get _insuranceOffered =>
+      !ref.read(sessionProvider).modulesOff.contains('sales.insurers') && Insurers(ref.read(databaseProvider)).anyOffered();
+
   Future<void> discount() async {
     if (cart.isEmpty) return;
     final next = await showDiscountDialog(context, cart, ref.read(sessionProvider).maxDiscountPct);
@@ -319,6 +330,7 @@ class TillPageState extends ConsumerState<TillPage> {
                 number: number,
                 onPay: openPay,
                 onCustomer: pickCustomer,
+                onInsurance: _insuranceOffered || c.insurance != null ? insurance : null,
                 onSelect: (i) {
                   setCart(c.copyWith(lastAdded: i));
                   focusSearch();
@@ -352,7 +364,8 @@ class TillPageState extends ConsumerState<TillPage> {
               width: 600,
               child: PayPanel(
                 number: number,
-                total: c.figures.total,
+                total: c.clientDue,
+                dueLabel: c.insurance == null || c.insurerShare == 0 ? 'Total due' : 'Client pays (${c.insurance!.insurerName} pays ${shillings(c.insurerShare)})',
                 hasCustomer: c.customer != null,
                 settings: ref.watch(settingsProvider),
                 onBack: () => newSale(),
@@ -379,6 +392,7 @@ class TillPageState extends ConsumerState<TillPage> {
               const SingleActivator(LogicalKeyboardKey.f2): hold,
               const SingleActivator(LogicalKeyboardKey.f3): pickCustomer,
               const SingleActivator(LogicalKeyboardKey.f4): discount,
+              const SingleActivator(LogicalKeyboardKey.f6): insurance,
               const SingleActivator(LogicalKeyboardKey.f8): openReturns,
               const SingleActivator(LogicalKeyboardKey.f10): saveQuote,
               const SingleActivator(LogicalKeyboardKey.f12): openPay,
@@ -408,6 +422,7 @@ class TillPageState extends ConsumerState<TillPage> {
             'F2': hold,
             'F3': pickCustomer,
             'F4': discount,
+            'F6': insurance,
             'F8': openReturns,
             'F10': saveQuote,
             'F12': openPay,
@@ -427,6 +442,7 @@ class FKeyBar extends StatelessWidget {
     ('F2', 'Hold'),
     ('F3', 'Customer'),
     ('F4', 'Discount'),
+    ('F6', 'Insurance'),
     ('F8', 'Returns'),
     ('F10', 'Quote'),
     ('F12', 'Pay'),

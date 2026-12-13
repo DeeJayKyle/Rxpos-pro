@@ -7,7 +7,7 @@ import '../core/clock.dart';
 import '../core/money.dart';
 import '../state/cart.dart';
 import 'database.dart';
-import 'docs.dart' show owedSql;
+import 'docs.dart' show owedSql, recordChange, rowOf;
 import 'people.dart' show permissionsOf;
 
 const _uuid = Uuid();
@@ -79,7 +79,11 @@ class SavedSale {
     required this.received,
     required this.methods,
     required this.short,
+    this.insurerShare = 0,
+    this.insurerName,
   });
+  final int insurerShare;
+  final String? insurerName;
   final String id;
   final String number;
   final int total;
@@ -145,7 +149,13 @@ class Sales {
   }) {
     if (cart.isEmpty) throw SaleRefused('The sale has no items');
     final figures = cart.figures;
-    if (tender.total != figures.total) throw SaleRefused('The payment does not match the total');
+    final ins = cart.insurance;
+    final share = cart.insurerShare;
+    if (ins != null) {
+      if (cart.customer == null) throw SaleRefused('Choose the insured client for this sale');
+      if (ins.memberNo.trim().isEmpty) throw SaleRefused("Enter the client's ${ins.insurerName} member number");
+    }
+    if (tender.total != figures.total - share) throw SaleRefused('The payment does not match the total');
     if (tender.nonCashTooMuch) throw SaleRefused('Mobile money, card and credit cannot be more than the total');
     if (!tender.paid) throw SaleRefused('UGX ${shillings(tender.due)} is still due');
     if (cart.customer == null && tender.parts.any((p) => p.method == PayMethod.credit)) {
@@ -242,6 +252,35 @@ class Sales {
         paymentJson.add({'id': pid, 'method': p.method.code, 'amount': amount, 'tendered': tendered, 'reference': p.reference});
       }
 
+      Map<String, Object?>? insuranceJson;
+      if (ins != null && share > 0) {
+        final sc = db.select('''
+          SELECT s.name, s.copay_bp, s.copay_fixed, s.cover_limit, s.archived, i.name AS insurer, i.archived AS i_archived
+          FROM insurer_scheme s JOIN insurer i ON i.id = s.insurer_id WHERE s.id = ? AND i.id = ?''', [ins.schemeId, ins.insurerId]);
+        if (sc.isEmpty || sc.first['archived'] == 1 || sc.first['i_archived'] == 1) {
+          throw SaleRefused('${ins.insurerName} · ${ins.schemeName} is no longer offered. Choose the insurance again.');
+        }
+        final r = sc.first;
+        if (r['copay_bp'] != ins.copayBp || r['copay_fixed'] != ins.copayFixed || r['cover_limit'] != ins.limit) {
+          throw SaleRefused("${ins.insurerName} · ${ins.schemeName} changed its terms. Choose the insurance again to see the client's part.");
+        }
+        insuranceJson = {
+          'insurerId': ins.insurerId, 'schemeId': ins.schemeId, 'insurerName': r['insurer'], 'schemeName': r['name'],
+          'memberNo': ins.memberNo.trim(), 'copayBp': ins.copayBp, 'copayFixed': ins.copayFixed, 'limit': ins.limit, 'share': share,
+        };
+        db.execute(
+          'INSERT INTO sale_insurance (sale_id, insurer_id, scheme_id, insurer_name, scheme_name, member_no, copay_bp, copay_fixed, cover_limit, share) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, ins.insurerId, ins.schemeId, r['insurer'], r['name'], ins.memberNo.trim(), ins.copayBp, ins.copayFixed, ins.limit, share],
+        );
+        // the first member number used for a client is kept on their record, so the till fills it in next time
+        db.execute("UPDATE customer SET insurance_no = ?, updated_at = ? WHERE id = ? AND insurance_no = ''",
+            [ins.memberNo.trim(), at, cart.customer!.id]);
+        if (db.db.updatedRows > 0) {
+          recordChange(db, t, session.tillCode, 'customer', cart.customer!.id, rowOf(db, 'customer', cart.customer!.id));
+        }
+      }
+
       if (cart.quoteId != null) {
         final q = db.select('SELECT number, status FROM quote WHERE id = ?', [cart.quoteId]);
         if (q.isEmpty || q.first['status'] != 'open') throw SaleRefused('That quotation was already sold or cancelled');
@@ -253,6 +292,7 @@ class Sales {
         'customerId': cart.customer?.id, 'shiftId': shiftId, 'priceList': cart.priceList.name, 'subtotal': figures.subtotal,
         'discount': figures.discount, 'vat': figures.vat, 'total': figures.total,
         'lines': lineJson, 'payments': paymentJson, 'movements': movementJson, 'quoteId': cart.quoteId,
+        if (insuranceJson != null) 'insurance': insuranceJson,
       });
 
       return SavedSale(
@@ -263,6 +303,8 @@ class Sales {
         received: tender.received,
         methods: [for (final p in ordered) p.method],
         short: short,
+        insurerShare: insuranceJson == null ? 0 : share,
+        insurerName: insuranceJson?['insurerName'] as String?,
       );
     });
   }

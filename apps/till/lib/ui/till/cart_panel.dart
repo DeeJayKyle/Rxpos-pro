@@ -18,7 +18,10 @@ class CartPanel extends StatelessWidget {
     required this.onSelect,
     required this.onQty,
     this.onPack,
+    this.onInsurance,
   });
+
+  final VoidCallback? onInsurance; // null: no insurer schemes set up, so insurance is not offered
 
   final void Function(int index, Pack? pack)? onPack;
   final Cart cart;
@@ -77,15 +80,38 @@ class CartPanel extends StatelessWidget {
         _TotalRow('Subtotal', shillings(f.subtotal)),
         _TotalRow('Discount', f.discount == 0 ? '0' : shillings(-f.discount)),
         _TotalRow('VAT', vat == 0 ? 'Exempt' : '${shillings(vat)} included'),
+        if (onInsurance != null)
+          InkWell(
+            onTap: onInsurance,
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(children: [
+                const Text('Insurance', style: TextStyle(fontSize: 16, color: Palette.quiet)),
+                const Spacer(),
+                Flexible(
+                  child: Text(
+                    cart.insurance == null ? 'Not insured · F6' : '${cart.insurance!.insurerName} · ${cart.insurance!.schemeName} · F6',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16, color: cart.insurance == null ? Palette.quiet : Palette.accent),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        if (cart.insurance != null) ...[
+          _TotalRow('Sale total', shillings(f.total)),
+          _TotalRow('${cart.insurance!.insurerName} pays', shillings(-cart.insurerShare)),
+        ],
         const SizedBox(height: 14),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          const Text('Total', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+          Text(cart.insurance == null ? 'Total' : 'Client pays', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
           const Spacer(),
           AnimatedSwitcher(
             duration: Motion.fast,
             transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
-            child: Text('UGX ${shillings(f.total)}',
-                key: ValueKey(f.total),
+            child: Text('UGX ${shillings(cart.clientDue)}',
+                key: ValueKey(cart.clientDue),
                 style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w700, letterSpacing: -0.5, height: 1.1)),
           ),
         ]),

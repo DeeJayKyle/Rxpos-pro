@@ -70,6 +70,19 @@ void main() {
     }
   });
 
+  group('insurance co-pay', () {
+    for (final c in _cases(money, 'insurance')) {
+      test(c['name']! as String, () {
+        final i = _m(c['input']);
+        final r = insuranceSplit(i['total']! as int,
+            copayBp: i['copayBp']! as int, copayFixed: i['copayFixed']! as int, limit: i['limit']! as int);
+        final e = _m(c['expect']);
+        expect(r.insurer, e['insurer']);
+        expect(r.client, e['client']);
+      });
+    }
+  });
+
   group('change', () {
     for (final c in _cases(money, 'change')) {
       test(c['name']! as String, () {

@@ -242,7 +242,9 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
     String how() {
       if (f.isEmpty) return '';
       if (f.back.isEmpty) {
-        return f.creditCancelled > 0 ? 'It comes off what the customer owes, so no money goes back.' : 'Nothing was paid, so no money goes back.';
+        if (f.creditCancelled > 0) return 'It comes off what the customer owes, so no money goes back.';
+        if (f.insurerOff > 0) return 'It comes off what ${sale.insurerName} is billed, so no money goes back.';
+        return 'Nothing was paid, so no money goes back.';
       }
       if (f.back.length > 1) {
         return 'Give back ${f.back.map((b) => '${shillings(b.$2)} by ${b.$1.label.toLowerCase()}').join(' and ')}.';
@@ -263,6 +265,7 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
         row('Sale total', shillings(sale.total)),
         if (sale.returnedSoFar > 0) row('Returned before', shillings(sale.returnedSoFar)),
         row(f.rest ? 'The rest of the sale' : 'Part returned', shillings(f.amount)),
+        if (f.insurerOff > 0) row('Off the ${sale.insurerName} bill', shillings(f.insurerOff)),
         if (f.creditCancelled > 0) row('Credit cancelled', shillings(f.creditCancelled)),
         const Divider(height: 18),
         row('Money back', 'UGX ${shillings(f.moneyBack)}', big: true),

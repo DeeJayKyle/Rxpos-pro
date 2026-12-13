@@ -38,6 +38,8 @@ const sections = <NavSection>[
     NavPage('sales.history', 'Sales history', needs: 'sales_view', built: true),
     NavPage('sales.customers', 'Customers and credit', needs: 'customers', built: true, optional: true,
         about: 'Named customers, selling on credit, payments and statements.'),
+    NavPage('sales.insurers', 'Insurers', needs: 'customers', built: true, optional: true,
+        about: 'Bill part of a sale to an insurer scheme at the till (F6), then track what each insurer owes and pays.'),
     NavPage('sales.prescriptions', 'Prescriptions', needs: 'prescriptions', built: true, optional: true,
         about: 'The prescription behind each sale of a prescription-only medicine.'),
     NavPage('sales.controlled', 'Controlled-drug register', needs: 'prescriptions', built: true, optional: true,

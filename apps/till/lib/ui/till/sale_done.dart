@@ -150,7 +150,10 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
   Widget build(BuildContext context) {
     final s = widget.sale;
     final cash = s.methods.contains(PayMethod.cash);
-    final paidBy = s.methods.toSet().map((m) => m.label.toLowerCase()).join(' and ');
+    final paidBy = [
+      ...s.methods.toSet().map((m) => m.label.toLowerCase()),
+      if (s.insurerShare > 0) 'billed to ${s.insurerName}',
+    ].join(' and ');
     return Focus(
       focusNode: focus,
       autofocus: true,
@@ -195,7 +198,10 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(cash ? 'Change to give' : 'Paid in full', style: const TextStyle(fontSize: 22)),
                     const SizedBox(height: 8),
-                    Text('Received ${shillings(s.received)} · Total ${shillings(s.total)}',
+                    Text(
+                        s.insurerShare > 0
+                            ? 'Received ${shillings(s.received)} · Client pays ${shillings(s.total - s.insurerShare)} · ${s.insurerName} pays ${shillings(s.insurerShare)}'
+                            : 'Received ${shillings(s.received)} · Total ${shillings(s.total)}',
                         style: const TextStyle(fontSize: 17, color: Palette.quiet)),
                   ]),
                   const Spacer(),
