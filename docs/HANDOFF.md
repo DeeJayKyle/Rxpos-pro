@@ -259,6 +259,18 @@ from the next one without asking.
     (`widgets/dimmable.dart`, device pref `till.night`).
   - Fixed: the receipt preview from batch 6 cut off the right edge of each line (the theme's letter spacing); it now
     measures the real font and fits 32 or 48 letters exactly.
+- Batch 9 (73–78), stock and shifts:
+  - `widgets/stock_marks.dart`: `expiryTone` (red under 3 months or expired, amber under 6, green over a year),
+    `StockBar` (a thin bar under the stock count, full at twice the reorder level, with a mark at the level) and
+    `showBatches`, a side panel of a medicine's batches with an "Open in Medicines and prices" button.
+  - The stock count on the till results, Medicines and prices, and the Reorder list opens that panel. Expiry dates
+    there are coloured by `expiryTone`.
+  - Dashboard: a live shift card on top (`widgets/shift_card.dart`: float + cash sales − given back + paid in −
+    paid out = expected; hides the expected cash when blind counts are on) and an "On duty today" card
+    (`onDuty` in `data/people.dart`: first and last sign-in from the audit, with that day's shift).
+  - Opening and closing checklists in the start and close shift dialogs (`ShiftChecklist`). Unticked items do not
+    block; they are written to the audit as `checklist_open` / `checklist_close` with `{'missed': [...]}`.
+  - Tests: two new in `shifts_test.dart`. Full suite 346 pass; walk 495 presses, 0 problems.
 
 ## Still to do
 

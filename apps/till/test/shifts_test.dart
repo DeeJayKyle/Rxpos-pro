@@ -231,4 +231,27 @@ void main() {
     expect(day.lastClosed(), dayOf(tomorrow));
     expect(() => day.reopen(owner, today, reason: 'Too late for this one', now: tomorrow), throwsA(isA<ShiftRefused>()));
   });
+
+  test('checklists: what was left unticked goes in the audit log', () {
+    shifts.start(cashier, float: 50000, now: at(1));
+    recordChecklist(db, userId: cashier.userId, opening: true, ticked: {openingChecklist[0], openingChecklist[1]}, now: at(1));
+    final e = db.select("SELECT summary, detail FROM audit_log WHERE action = 'checklist_open'").single;
+    expect(e['summary'], 'Opening checklist: 2 of 4 ticked');
+    expect(e['detail'] as String, contains('fridge temperature'));
+    recordChecklist(db, userId: cashier.userId, opening: false, ticked: closingChecklist.toSet(), now: at(60));
+    expect(db.select("SELECT summary FROM audit_log WHERE action = 'checklist_close'").single['summary'], 'Closing checklist: all 4 ticked');
+  });
+
+  test('on duty today: who signed in, from when, and their shift', () {
+    db.execute("INSERT INTO audit_log (id, at, day, user_id, action, summary) VALUES ('a1', ?, ?, ?, 'sign_in', 'in')",
+        [at(-30).millisecondsSinceEpoch, today, cashier.userId]);
+    db.execute("INSERT INTO audit_log (id, at, day, user_id, action, summary) VALUES ('a2', ?, ?, ?, 'sign_in', 'in')",
+        [at(-5).millisecondsSinceEpoch, today, owner.userId]);
+    shifts.start(cashier, float: 50000, now: at(1));
+    final duty = onDuty(db, today);
+    expect(duty.map((d) => d.userId), [cashier.userId, owner.userId]);
+    expect(duty.first.onShift, isTrue);
+    expect(duty.first.firstIn, at(-30));
+    expect(duty.last.shiftFrom, isNull);
+  });
 }

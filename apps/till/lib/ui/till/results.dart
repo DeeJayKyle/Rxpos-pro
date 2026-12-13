@@ -9,6 +9,7 @@ import '../../state/cart.dart';
 import '../theme.dart';
 import '../widgets/dimmable.dart';
 import '../widgets/page_help_panel.dart';
+import '../widgets/stock_marks.dart';
 import '../widgets/tour.dart';
 import 'till_page.dart';
 
@@ -102,7 +103,9 @@ class SearchArea extends ConsumerWidget {
                   price: results[i].price(list),
                   highlighted: i == state.highlight,
                   soon: expiresSoon(results[i].nextExpiry, now, warnDays),
+                  today: today,
                   onTap: () => state.addProduct(results[i]),
+                  onStock: results[i].kit != null ? null : () => showBatches(context, ref, productId: results[i].id, name: results[i].name),
                 ),
               ),
       ),
@@ -180,8 +183,11 @@ class _ResultsHeader extends StatelessWidget {
 }
 
 class _ResultRow extends StatelessWidget {
-  const _ResultRow({required this.hit, required this.price, required this.highlighted, required this.soon, required this.onTap});
+  const _ResultRow(
+      {required this.hit, required this.price, required this.highlighted, required this.soon, required this.today, required this.onTap, this.onStock});
   final ProductHit hit;
+  final String today;
+  final VoidCallback? onStock; // its batches, in a side panel
   final int price;
   final bool highlighted;
   final bool soon;
@@ -225,15 +231,32 @@ class _ResultRow extends StatelessWidget {
               ),
               SizedBox(
                 width: _stockW,
-                child: Text(out ? (hit.kit != null ? 'None' : 'Out') : hit.kit != null && hit.kit!.canMake == null ? 'Any' : '${hit.stock}',
-                    textAlign: TextAlign.right, style: TextStyle(fontSize: 17, color: out ? Palette.warn : Palette.ink)),
+                child: Tooltip(
+                  message: onStock == null ? '' : 'Click for its batches',
+                  waitDuration: const Duration(milliseconds: 600),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: onStock,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Text(out ? (hit.kit != null ? 'None' : 'Out') : hit.kit != null && hit.kit!.canMake == null ? 'Any' : '${hit.stock}',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                              fontSize: 17,
+                              color: out ? Palette.warn : Palette.ink,
+                              decoration: onStock == null ? null : TextDecoration.underline,
+                              decorationColor: Palette.line,
+                              decorationStyle: TextDecorationStyle.dotted)),
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(width: 20),
               SizedBox(
                 width: _expiryW,
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(out ? '—' : expiryLabel(hit.nextExpiry),
-                      style: TextStyle(fontSize: 17, color: soon ? Palette.warn : Palette.ink)),
+                      style: TextStyle(fontSize: 17, color: out ? Palette.quiet : (soon ? Palette.warn : expiryTone(hit.nextExpiry, today)))),
                   if (soon && !out) Text('Expires soon', style: TextStyle(fontSize: 14, color: Palette.warn)),
                 ]),
               ),

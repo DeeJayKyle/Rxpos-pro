@@ -2,7 +2,7 @@
 
 Every motion here switches off when Windows has animations turned off.
 
-Done so far: 1–72 (batch 1: 1–5, 7, 9; batch 2: 6, 8, 10–16; batch 3: 17–24; batch 4: 25–33; batch 5: 34–41; batch 6: 42–54; batch 7: 55–60; batch 8: 61–72). Next: batch 9, stock, money and team (73–86).
+Done so far: 1–72 (batch 1: 1–5, 7, 9; batch 2: 6, 8, 10–16; batch 3: 17–24; batch 4: 25–33; batch 5: 34–41; batch 6: 42–54; batch 7: 55–60; batch 8: 61–72; batch 9: 73–78). Next: batch 10, A4 papers and team (79–86).
 
 ## Motion and transitions
 1. Page change: the new page fades in and rises 8 px over 180 ms.

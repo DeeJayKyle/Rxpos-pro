@@ -258,3 +258,39 @@ class People {
     });
   }
 }
+
+/// One person who signed in today: when first and last, and their shift on any till today.
+class OnDuty {
+  const OnDuty(this.userId, this.name, this.role, this.firstIn, this.lastIn, this.shiftFrom, this.shiftTo, this.till);
+  final String userId;
+  final String name;
+  final String role;
+  final DateTime firstIn;
+  final DateTime lastIn;
+  final DateTime? shiftFrom; // their latest shift today
+  final DateTime? shiftTo; // null while it is open
+  final String? till;
+  bool get onShift => shiftFrom != null && shiftTo == null;
+}
+
+/// Who signed in on [day], earliest first, from the audit log, with their shift that day.
+List<OnDuty> onDuty(AppDatabase db, String day) => [
+      for (final r in db.select(
+          "SELECT a.user_id, u.name, u.role, MIN(a.at) AS first_in, MAX(a.at) AS last_in, "
+          "(SELECT s.opened_at FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS shift_from, "
+          "(SELECT s.closed_at FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS shift_to, "
+          "(SELECT s.till_code FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS till "
+          "FROM audit_log a JOIN app_user u ON u.id = a.user_id WHERE a.day = ? AND a.action = 'sign_in' "
+          'GROUP BY a.user_id ORDER BY first_in',
+          [day, day, day, day]))
+        OnDuty(
+          r['user_id'] as String,
+          r['name'] as String,
+          r['role'] as String,
+          DateTime.fromMillisecondsSinceEpoch(r['first_in'] as int),
+          DateTime.fromMillisecondsSinceEpoch(r['last_in'] as int),
+          r['shift_from'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['shift_from'] as int),
+          r['shift_to'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['shift_to'] as int),
+          r['till'] as String?,
+        ),
+    ];

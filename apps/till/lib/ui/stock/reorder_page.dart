@@ -10,6 +10,7 @@ import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/stock_marks.dart';
 import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 import '../widgets/glass.dart';
@@ -176,7 +177,11 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
                   ),
             cells: (r) => [
               cellText(r.name, style: strongCell),
-              cellText('${r.stock}', right: true, style: TextStyle(fontSize: 15.5, color: r.stock <= 0 ? Palette.bad : Palette.ink)),
+              InkWell(
+                onTap: () => showBatches(context, ref, productId: r.productId, name: r.name),
+                child: cellText('${r.stock}', right: true, style: TextStyle(fontSize: 15.5, color: r.stock <= 0 ? Palette.bad : Palette.ink,
+                    decoration: TextDecoration.underline, decorationColor: Palette.line, decorationStyle: TextDecorationStyle.dotted)),
+              ),
               cellText(r.missed > 0 ? '${r.sold} · ${r.missed} asked' : '${r.sold}', right: true),
               cellText(switch (r.daysLeft) { null => '–', 0 => 'Out now', 1 => '1 day', final d when d > 365 => 'Over a year', final d => '$d days' }, right: true,
                   style: TextStyle(fontSize: 15.5, color: (r.daysLeft ?? 99) <= _lead ? Palette.bad : Palette.ink)),

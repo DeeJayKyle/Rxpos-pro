@@ -31,6 +31,7 @@ class _StartShift extends ConsumerStatefulWidget {
 
 class _StartShiftState extends ConsumerState<_StartShift> {
   final _float = TextEditingController();
+  final _ticked = <String>{};
   String? _error;
 
   @override
@@ -46,7 +47,10 @@ class _StartShiftState extends ConsumerState<_StartShift> {
       return;
     }
     try {
-      Shifts(ref.read(databaseProvider)).start(ref.read(sessionProvider), float: f, now: ref.read(clockProvider)());
+      final db = ref.read(databaseProvider);
+      final now = ref.read(clockProvider)();
+      Shifts(db).start(ref.read(sessionProvider), float: f, now: now);
+      recordChecklist(db, userId: ref.read(sessionProvider).userId, opening: true, ticked: _ticked, now: now);
       ref.read(dataVersionProvider.notifier).bump();
       Navigator.pop(context, true);
     } on ShiftRefused catch (e) {
@@ -72,6 +76,8 @@ class _StartShiftState extends ConsumerState<_StartShift> {
             style: const TextStyle(fontSize: 22),
             decoration: InputDecoration(prefixText: 'UGX ', hintText: '0', errorText: _error, border: const OutlineInputBorder()),
           ),
+          const SizedBox(height: 16),
+          ShiftChecklist(title: 'Before you start', items: openingChecklist, ticked: _ticked, onChanged: () => setState(() {})),
         ]),
       ),
       actions: [
@@ -188,6 +194,7 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
   final _note = TextEditingController();
   String? _error;
   bool _askedNote = false;
+  final _ticked = <String>{};
 
   @override
   void dispose() {
@@ -224,8 +231,11 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
       return;
     }
     try {
-      final closed = Shifts(ref.read(databaseProvider)).close(ref.read(sessionProvider),
-          shiftId: widget.shift.id, counted: counted, note: _note.text, blind: widget.blind, now: ref.read(clockProvider)());
+      final db = ref.read(databaseProvider);
+      final now = ref.read(clockProvider)();
+      final closed = Shifts(db).close(ref.read(sessionProvider),
+          shiftId: widget.shift.id, counted: counted, note: _note.text, blind: widget.blind, now: now);
+      recordChecklist(db, userId: ref.read(sessionProvider).userId, opening: false, ticked: _ticked, now: now);
       ref.read(dataVersionProvider.notifier).bump();
       Navigator.pop(context, closed);
     } on ShiftRefused catch (e) {
@@ -282,6 +292,7 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
             maxLength: 300,
             decoration: const InputDecoration(labelText: 'Note (optional)', border: OutlineInputBorder()),
           ),
+          ShiftChecklist(title: 'Before you close', items: closingChecklist, ticked: _ticked, onChanged: () => setState(() {})),
           if (_error != null) Text(_error!, style: TextStyle(color: Palette.bad, fontSize: 14.5)),
         ]),
       ),
@@ -291,4 +302,43 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
       ],
     );
   }
+}
+
+/// A short list to tick when a shift opens or closes. Nothing is required; what was left goes in the audit log.
+class ShiftChecklist extends StatelessWidget {
+  const ShiftChecklist({super.key, required this.title, required this.items, required this.ticked, required this.onChanged});
+  final String title;
+  final List<String> items;
+  final Set<String> ticked;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+        decoration: BoxDecoration(color: Palette.accentWash, borderRadius: BorderRadius.circular(10)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+            Text('${ticked.length} of ${items.length}', style: TextStyle(fontSize: 13.5, color: ticked.length == items.length ? Palette.good : Palette.quiet)),
+          ]),
+          const SizedBox(height: 2),
+          for (final i in items)
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () {
+                ticked.contains(i) ? ticked.remove(i) : ticked.add(i);
+                onChanged();
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(children: [
+                  Icon(ticked.contains(i) ? Icons.check_box : Icons.check_box_outline_blank,
+                      size: 20, color: ticked.contains(i) ? Palette.accent : Palette.quiet),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(i, style: const TextStyle(fontSize: 14.5))),
+                ]),
+              ),
+            ),
+        ]),
+      );
 }

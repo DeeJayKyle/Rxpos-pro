@@ -469,3 +469,32 @@ class DayClose {
     });
   }
 }
+
+/// What to check when a shift opens and when it closes. Ticks are not required; what was left unticked goes in the
+/// audit log, so a manager can see it.
+const openingChecklist = [
+  'The float is counted and in the drawer',
+  'The receipt printer has paper',
+  'The fridge temperature is written down',
+  'Today\'s expiring stock is looked at',
+];
+
+const closingChecklist = [
+  'The cash is counted',
+  'The fridge temperature is written down',
+  'The controlled-drugs cabinet is locked',
+  'Held sales are finished or cleared',
+];
+
+/// Writes how much of a checklist was ticked into the audit log.
+void recordChecklist(AppDatabase db, {required String userId, required bool opening, required Set<String> ticked, DateTime? now}) {
+  final all = opening ? openingChecklist : closingChecklist;
+  final missed = [for (final i in all) if (!ticked.contains(i)) i];
+  final what = opening ? 'Opening' : 'Closing';
+  db.transaction(() => audit(db,
+      userId: userId,
+      action: opening ? 'checklist_open' : 'checklist_close',
+      summary: missed.isEmpty ? '$what checklist: all ${all.length} ticked' : '$what checklist: ${all.length - missed.length} of ${all.length} ticked',
+      detail: {'missed': missed},
+      now: now));
+}

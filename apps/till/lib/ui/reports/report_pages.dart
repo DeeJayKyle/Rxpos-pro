@@ -7,12 +7,14 @@ import 'package:intl/intl.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/backoffice.dart';
+import '../../data/people.dart';
 import '../../data/reports.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/shift_card.dart';
 import '../widgets/report_export.dart';
 import '../widgets/charts.dart';
 import '../widgets/count_up.dart';
@@ -204,6 +206,8 @@ class DashboardPage extends ConsumerWidget {
     final expired = expiring.where((e) => e.expiry.compareTo(today) < 0).length;
     final owedIn = Customers(db).totalOwed();
     final waitingRx = Prescriptions(db).missing().length;
+    final duty = onDuty(db, today);
+    final hm = DateFormat('HH:mm');
     final core = Palette.core;
     void open(String page) {
       if (mayOpen(session, page)) ref.read(pageProvider.notifier).open(page);
@@ -289,6 +293,7 @@ class DashboardPage extends ConsumerWidget {
       title: 'Dashboard',
       trailing: Text(DateFormat('EEEE d MMMM').format(now), style: TextStyle(fontSize: 16, color: Palette.quiet)),
       child: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
+        const LiveShiftCard(),
         Row(children: [
           for (final (i, tile) in [
             _Tile(value: 'UGX ${shillings(t.net)}', label: t.sales == 0 ? "Today's sales" : "Today's sales (${t.sales})", fill: core[0],
@@ -349,6 +354,44 @@ class DashboardPage extends ConsumerWidget {
                   ),
           ),
         ),
+        // Who is on duty today: first sign-in, and their shift.
+        if (duty.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _Card(
+            title: 'On duty today',
+            child: Wrap(spacing: 12, runSpacing: 12, children: [
+              for (final d in duty)
+                Container(
+                  width: 300,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(10)),
+                  child: Row(children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: d.onShift ? Palette.accentSoft : Palette.rail,
+                      child: Text(d.name.isEmpty ? '?' : d.name[0], style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${d.name} · ${roleLabel(d.role)}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                        Text('In since ${hm.format(d.firstIn)}', style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+                        Text(
+                          d.shiftFrom == null
+                              ? 'No shift today'
+                              : d.onShift
+                                  ? 'On shift at ${d.till} since ${hm.format(d.shiftFrom!)}'
+                                  : 'Shift ${hm.format(d.shiftFrom!)} to ${hm.format(d.shiftTo!)}',
+                          style: TextStyle(fontSize: 13.5, color: d.onShift ? Palette.good : Palette.quiet, fontWeight: d.onShift ? FontWeight.w600 : null),
+                        ),
+                      ]),
+                    ),
+                  ]),
+                ),
+            ]),
+          ),
+        ],
         const SizedBox(height: 16),
         _Card(
           title: 'Needs attention',

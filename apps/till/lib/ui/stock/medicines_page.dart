@@ -9,6 +9,7 @@ import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/stock_marks.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
 import 'labels_page.dart' show labelsToPrintProvider;
@@ -130,11 +131,11 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                       cellText([p.form, p.generic].where((s) => s.isNotEmpty).join(' · '), style: quietCell),
                   ]),
                   cellText(p.shelf),
-                  cellText(units(p.stock, p.unit), right: true, style: TextStyle(fontSize: 15.5, color: p.stock <= 0 ? Palette.bad : Palette.ink)),
+                  StockBar(stock: p.stock, reorderLevel: p.reorderLevel, label: units(p.stock, p.unit)),
                   cellText(shillings(p.retailPrice), right: true),
                   cellText(p.cost == 0 ? '' : shillings(p.cost), right: true, style: quietCell),
                   cellText(p.nextExpiry == null ? '' : _month(p.nextExpiry!), right: true,
-                      style: TextStyle(fontSize: 15.5, color: p.nextExpiry != null && p.nextExpiry!.compareTo(today) < 0 ? Palette.bad : Palette.ink)),
+                      style: TextStyle(fontSize: 15.5, color: p.stock <= 0 ? Palette.quiet : expiryTone(p.nextExpiry, today))),
                   Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
                     if (p.controlled) Tag('CD', colour: Palette.bad) else if (p.rxOnly) Tag('Rx', colour: Palette.accent),
                     if (p.active && p.stock <= 0) Tag('Out', colour: Palette.bad) else if (p.low) Tag('Low', colour: Palette.amber),
@@ -211,7 +212,7 @@ class _Detail extends ConsumerWidget {
             SizedBox(width: 110, child: cellText(b.batchNo.isEmpty ? 'No number' : b.batchNo)),
             Expanded(
               child: cellText(b.expiry == null ? 'No expiry' : 'Expires ${_month(b.expiry!)}',
-                  style: TextStyle(fontSize: 15.5, color: b.expiry != null && b.expiry!.compareTo(today) < 0 ? Palette.bad : Palette.ink)),
+                  style: TextStyle(fontSize: 15.5, color: expiryTone(b.expiry, today))),
             ),
             SizedBox(width: 70, child: cellText('${b.qty}', right: true, style: strongCell)),
             SizedBox(width: 90, child: cellText('@ ${shillings(b.cost)}', right: true, style: quietCell)),
