@@ -10,6 +10,8 @@ import '../../data/missed.dart';
 import '../../data/quotes.dart';
 import '../../data/sales.dart';
 import '../../data/shifts.dart';
+import '../../data/training.dart';
+import '../../print/receipt.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
 import '../money/shift_dialogs.dart';
@@ -38,6 +40,7 @@ class TillPageState extends ConsumerState<TillPage> {
   int highlight = 0;
   TillMode mode = TillMode.selling;
   SavedSale? lastSale;
+  ReceiptData? lastPractice; // set when the last sale was a practice sale
   bool lastPrint = true;
   bool lastDrawer = true;
 
@@ -359,8 +362,14 @@ class TillPageState extends ConsumerState<TillPage> {
       ));
   }
 
+  bool get training => ref.read(trainingProvider);
+
   void hold() {
     if (cart.isEmpty) return;
+    if (training) {
+      notify(context, 'Practice sales cannot be held. Stop training to hold a real sale.');
+      return;
+    }
     final c = cart;
     final label = '${c.customer?.name ?? 'Walk-in'} · ${c.lines.length} item${c.lines.length == 1 ? '' : 's'} '
         '· UGX ${shillings(c.figures.total)}';
@@ -401,7 +410,7 @@ class TillPageState extends ConsumerState<TillPage> {
   Future<void> openPay() async {
     if (cart.isEmpty) return;
     final session = ref.read(sessionProvider);
-    if (ref.read(settingsProvider).shiftRequired && Shifts(ref.read(databaseProvider)).openOn(session.tillCode) == null) {
+    if (!training && ref.read(settingsProvider).shiftRequired && Shifts(ref.read(databaseProvider)).openOn(session.tillCode) == null) {
       if (!session.can('shifts')) {
         notify(context, 'No shift is open on this till. Ask someone who opens shifts to start one.', problem: true);
         return;
@@ -413,6 +422,28 @@ class TillPageState extends ConsumerState<TillPage> {
 
   /// Saves the sale. Returns an error message, or null when it was saved.
   String? complete(Tender tender, {required bool print, required bool drawer}) {
+    if (training) {
+      try {
+        final p = Training(ref.read(databaseProvider)).practise(
+              cart: cart,
+              tender: tender,
+              session: ref.read(sessionProvider),
+              settings: ref.read(settingsProvider),
+              now: ref.read(clockProvider)(),
+            );
+        ref.read(cartProvider.notifier).clear();
+        setState(() {
+          lastSale = p.sale;
+          lastPractice = p.receipt;
+          lastPrint = print;
+          lastDrawer = false;
+          mode = TillMode.done;
+        });
+        return null;
+      } on SaleRefused catch (e) {
+        return e.message;
+      }
+    }
     try {
       final saved = ref.read(salesProvider).complete(
             cart: cart,
@@ -425,6 +456,7 @@ class TillPageState extends ConsumerState<TillPage> {
       ref.read(dataVersionProvider.notifier).bump();
       setState(() {
         lastSale = saved;
+        lastPractice = null;
         lastPrint = print;
         lastDrawer = drawer;
         mode = TillMode.done;
@@ -451,6 +483,10 @@ class TillPageState extends ConsumerState<TillPage> {
   }
 
   Future<void> saveQuote() async {
+    if (training && cart.isNotEmpty) {
+      notify(context, 'Practice sales cannot be saved as quotations. Stop training first.');
+      return;
+    }
     final c = ref.read(cartProvider);
     if (c.isEmpty) {
       notify(context, 'Add medicines first, then F10 saves them as a quotation');
@@ -490,11 +526,29 @@ class TillPageState extends ConsumerState<TillPage> {
     }
   }
 
+  void startTraining() {
+    if (cart.isNotEmpty) {
+      notify(context, 'Finish or clear the sale first, then start training.');
+      return;
+    }
+    ref.read(trainingProvider.notifier).set(true);
+    focusSearch();
+  }
+
+  void stopTraining() {
+    if (cart.isNotEmpty) ref.read(cartProvider.notifier).clear(); // a practice sale never becomes a real one
+    ref.read(trainingProvider.notifier).set(false);
+    if (mode != TillMode.selling) newSale();
+    notify(context, 'Training stopped. Sales are real again.');
+    focusSearch();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = ref.watch(cartProvider);
     ref.watch(dataVersionProvider);
-    final number = ref.read(salesProvider).peekNumber(ref.watch(sessionProvider).tillCode);
+    final practising = ref.watch(trainingProvider);
+    final number = practising ? 'Practice' : ref.read(salesProvider).peekNumber(ref.watch(sessionProvider).tillCode);
     final selling = mode == TillMode.selling;
 
     final body = switch (mode) {
@@ -572,6 +626,7 @@ class TillPageState extends ConsumerState<TillPage> {
           key: const ValueKey('done'),
           child: SaleDonePanel(
             sale: lastSale!,
+            practice: lastPractice,
             cashier: ref.watch(sessionProvider).userName,
             print: lastPrint,
             drawer: lastDrawer,
@@ -593,6 +648,11 @@ class TillPageState extends ConsumerState<TillPage> {
             }
           : const {},
       child: Column(children: [
+        AnimatedSize(
+          duration: Motion.normal,
+          curve: Motion.curve,
+          child: practising ? TrainingBanner(onStop: stopTraining) : const SizedBox(width: double.infinity),
+        ),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(28, 22, 28, 20),
@@ -612,7 +672,7 @@ class TillPageState extends ConsumerState<TillPage> {
         ),
         if (selling) ...[
           const Divider(),
-          FKeyBar(onTap: {
+          FKeyBar(trailing: TillOptions(state: this), onTap: {
             'F2': hold,
             'F3': pickCustomer,
             'F4': discount,
@@ -629,8 +689,9 @@ class TillPageState extends ConsumerState<TillPage> {
 }
 
 class FKeyBar extends StatelessWidget {
-  const FKeyBar({super.key, required this.onTap});
+  const FKeyBar({super.key, required this.onTap, this.trailing});
   final Map<String, VoidCallback> onTap;
+  final Widget? trailing;
 
   static const _keys = [
     ('F2', 'Hold'),
@@ -662,7 +723,102 @@ class FKeyBar extends StatelessWidget {
                   ]),
                 ),
               ),
+            ?trailing,
           ]),
         ),
       );
+}
+
+
+/// Shown across the till while training is on.
+class TrainingBanner extends StatelessWidget {
+  const TrainingBanner({super.key, required this.onStop});
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        color: Palette.amberSoft,
+        padding: const EdgeInsets.fromLTRB(28, 8, 18, 8),
+        child: Row(children: [
+          const Icon(Icons.school_outlined, color: Palette.amber),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Text('Training mode · practice only: nothing is saved (no sale, stock, money or sync)',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          ),
+          TextButton(onPressed: onStop, child: const Text('Stop training', style: TextStyle(fontSize: 16))),
+        ]),
+      );
+}
+
+/// The till's own options, at the end of the key bar.
+class TillOptions extends ConsumerWidget {
+  const TillOptions({super.key, required this.state});
+  final TillPageState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final practising = ref.watch(trainingProvider);
+    return PopupMenuButton<String>(
+      tooltip: 'Till options',
+      position: PopupMenuPosition.over,
+      onSelected: (v) {
+        switch (v) {
+          case 'training':
+            practising ? state.stopTraining() : state.startTraining();
+          case 'practice':
+            showPracticeReceipts(context, ref);
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 'training', child: Text(practising ? 'Stop training' : 'Start training (practice sales)')),
+        const PopupMenuItem(value: 'practice', child: Text('Practice receipts')),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: Row(children: [
+          Badge(isLabelVisible: practising, smallSize: 9, backgroundColor: Palette.amber, child: const Icon(Icons.tune, color: Palette.quiet)),
+          const SizedBox(width: 10),
+          const Text('Options', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The last practice sales kept on this till.
+Future<void> showPracticeReceipts(BuildContext context, WidgetRef ref) async {
+  final list = Training(ref.read(databaseProvider)).recent();
+  await showDialog<void>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: const Text('Practice receipts'),
+      content: SizedBox(
+        width: 560,
+        child: list.isEmpty
+            ? const Text('No practice sales yet. Start training from Options to practise without saving anything.')
+            : ListView(shrinkWrap: true, children: [
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text('The last 20 stay on this till. None of them is a sale.', style: TextStyle(color: Palette.quiet)),
+                ),
+                for (final r in list)
+                  ListTile(
+                    dense: true,
+                    title: Text('${r.number} · ${r.lines.length} item${r.lines.length == 1 ? '' : 's'} · UGX ${shillings(r.total)}'),
+                    subtitle: Text('${receiptTime(r.at)} · ${r.cashier}'),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        final o = await ref.read(printJobsProvider).practice(r, copy: true);
+                        if (d.mounted) notify(d, o.message);
+                      },
+                      child: const Text('Print'),
+                    ),
+                  ),
+              ]),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Close'))],
+    ),
+  );
 }

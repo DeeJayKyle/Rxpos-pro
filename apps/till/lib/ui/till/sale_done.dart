@@ -6,6 +6,7 @@ import '../../core/money.dart';
 import '../../data/backoffice.dart';
 import '../../data/sales.dart';
 import '../../print/print_jobs.dart';
+import '../../print/receipt.dart';
 import '../../state/app_state.dart';
 import '../sales/prescriptions_page.dart';
 import '../theme.dart';
@@ -21,7 +22,11 @@ class SaleDonePanel extends ConsumerStatefulWidget {
     required this.print,
     required this.drawer,
     required this.onNewSale,
+    this.practice,
   });
+
+  /// The receipt of a practice sale in training mode. Nothing of it was saved.
+  final ReceiptData? practice;
 
   final SavedSale sale;
   final String cashier;
@@ -40,7 +45,10 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
   bool copy = false;
   String? rxItems;
 
+  bool get _practice => widget.practice != null;
+
   void _checkRx() {
+    if (_practice) return;
     final session = ref.read(sessionProvider);
     rxItems = session.modulesOff.contains('sales.prescriptions') ? null : Prescriptions(ref.read(databaseProvider)).needs(widget.sale.id);
   }
@@ -65,7 +73,10 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
   Future<void> _print({required bool print, required bool drawer, bool asCopy = false}) async {
     if (busy) return;
     setState(() => busy = true);
-    final r = await ref.read(printJobsProvider).sale(widget.sale.id, print: print, drawer: drawer, copy: asCopy);
+    final jobs = ref.read(printJobsProvider);
+    final r = _practice
+        ? (print ? await jobs.practice(widget.practice!, copy: asCopy) : const PrintOutcome.skipped('Receipt not printed'))
+        : await jobs.sale(widget.sale.id, print: print, drawer: drawer, copy: asCopy);
     if (!mounted) return;
     setState(() {
       busy = false;
@@ -88,6 +99,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
   bool get _cash => widget.sale.methods.contains(PayMethod.cash);
 
   String get _drawerText {
+    if (_practice) return 'Practice sale: the drawer stays closed';
     if (!widget.drawer) return 'Cash drawer stays closed';
     if (!_cash) return 'No cash taken, so the drawer stays closed';
     if (busy && !copy) return 'Opening the drawer...';
@@ -104,6 +116,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
   }
 
   Future<void> _share(ShareWay way) async {
+    if (_practice) return;
     final error = await shareReceipt(ref.read(databaseProvider), widget.sale.id, way);
     if (error != null && mounted) notify(context, error);
   }
@@ -182,9 +195,13 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text('Sale complete', textAlign: TextAlign.center, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w600)),
+              Text(_practice ? 'Practice sale done' : 'Sale complete',
+                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
-              Text('Sale ${s.number} · paid in $paidBy · served by ${widget.cashier}',
+              Text(
+                  _practice
+                      ? '${s.number} · nothing was saved · served by ${widget.cashier}'
+                      : 'Sale ${s.number} · paid in $paidBy · served by ${widget.cashier}',
                   textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, color: Palette.quiet)),
               const SizedBox(height: 22),
               Container(
@@ -257,10 +274,16 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
               Row(children: [
                 Expanded(child: TillButton(label: 'Reprint (P)', height: 56, fontSize: 17, onPressed: busy ? null : _reprint)),
                 const SizedBox(width: 24),
-                Expanded(child: TillButton(label: 'Email (E)', height: 56, fontSize: 17, onPressed: () => _share(ShareWay.email))),
+                Expanded(
+                    child: TillButton(
+                        label: 'Email (E)', height: 56, fontSize: 17, onPressed: _practice ? null : () => _share(ShareWay.email))),
                 const SizedBox(width: 24),
                 Expanded(
-                    child: TillButton(label: 'WhatsApp (W)', height: 56, fontSize: 17, onPressed: () => _share(ShareWay.whatsapp))),
+                    child: TillButton(
+                        label: 'WhatsApp (W)',
+                        height: 56,
+                        fontSize: 17,
+                        onPressed: _practice ? null : () => _share(ShareWay.whatsapp))),
               ]),
               const SizedBox(height: 22),
               TillButton(label: 'New sale (Enter)', primary: true, height: 66, fontSize: 23, onPressed: widget.onNewSale),

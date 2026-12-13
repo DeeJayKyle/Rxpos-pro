@@ -72,6 +72,18 @@ class PrintJobs {
     }
   }
 
+  /// Prints a practice sale's receipt, marked "TRAINING - NOT A SALE". The drawer never opens for practice.
+  Future<PrintOutcome> practice(ReceiptData r, {bool copy = false}) async {
+    final s = setup;
+    if (!s.ready) return PrintOutcome.none;
+    try {
+      await service.send(s, receiptBytes(layoutReceipt(r, readReceiptStyle(db, width: s.width), copy: copy), cut: s.cut, drawer: false));
+      return PrintOutcome.done('Practice receipt printed on ${s.where}');
+    } on PrintFailed catch (e) {
+      return PrintOutcome.failed(e.message);
+    }
+  }
+
   Future<PrintOutcome> quote(String quoteId) async {
     final s = setup;
     if (!s.ready) return PrintOutcome.none;

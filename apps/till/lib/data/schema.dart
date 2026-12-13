@@ -1092,7 +1092,19 @@ CREATE INDEX missed_sale_product ON missed_sale (product_id, day);
 CREATE TRIGGER missed_sale_no_update BEFORE UPDATE ON missed_sale BEGIN SELECT RAISE(ABORT, 'notes are never changed'); END;
 CREATE TRIGGER missed_sale_no_delete BEFORE DELETE ON missed_sale BEGIN SELECT RAISE(ABORT, 'notes are never changed'); END;
 ''',
+  // 012-practice-sales.sql
+  r'''
+-- Training mode: practice sales stay on this till only. They are never a sale, never move stock or money,
+-- never reach the cloud, and only the last 20 are kept.
+CREATE TABLE practice_sale (
+  n        INTEGER PRIMARY KEY,           -- TRAINING-n
+  at       INTEGER NOT NULL,
+  user_id  TEXT NOT NULL,
+  total    INTEGER NOT NULL CHECK (total >= 0),
+  receipt  TEXT NOT NULL                  -- the receipt as shown, in JSON
+);
+''',
 ];
 
 /// The data version a database is at after every step (PRAGMA user_version).
-const schemaVersion = 11;
+const schemaVersion = 12;

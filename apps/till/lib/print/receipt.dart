@@ -24,8 +24,11 @@ class ReceiptData {
     this.insurer,
     this.memberNo = '',
     this.insurerShare = 0,
+    this.training = false,
   });
 
+  /// A practice sale in training mode: printed as "TRAINING – NOT A SALE".
+  final bool training;
   final String? insurer; // "<Insurer> (<Scheme>)" when insured
   final String memberNo;
   final int insurerShare;
@@ -46,6 +49,54 @@ class ReceiptData {
   int get received => payments.fold(0, (a, p) => a + p.tendered);
   int get clientPart => total - insurerShare;
   int get change => received - clientPart;
+
+  /// The same receipt as a practice sale with its own TRAINING-n number.
+  ReceiptData asPractice(String practiceNumber) => ReceiptData(
+        pharmacy: pharmacy, branch: branch, number: practiceNumber, at: at, cashier: cashier, customer: customer,
+        lines: lines, subtotal: subtotal, discount: discount, vat: vat, total: total, payments: payments,
+        voided: false, insurer: insurer, memberNo: memberNo, insurerShare: insurerShare, training: true);
+
+  Map<String, Object?> toJson() => {
+        'pharmacy': pharmacy, 'branch': branch, 'number': number, 'at': at.millisecondsSinceEpoch, 'cashier': cashier,
+        'customer': customer, 'subtotal': subtotal, 'discount': discount, 'vat': vat, 'total': total,
+        'insurer': insurer, 'member_no': memberNo, 'insurer_share': insurerShare, 'training': training,
+        'lines': [
+          for (final l in lines)
+            {'name': l.name, 'unit': l.unit, 'qty': l.qty, 'unit_price': l.unitPrice, 'discount': l.discount, 'total': l.total, 'contains': l.contains},
+        ],
+        'payments': [
+          for (final p in payments) {'method': p.method.code, 'amount': p.amount, 'tendered': p.tendered, 'reference': p.reference},
+        ],
+      };
+
+  static ReceiptData fromJson(Map<String, Object?> j) => ReceiptData(
+        pharmacy: j['pharmacy']! as String,
+        branch: j['branch']! as String,
+        number: j['number']! as String,
+        at: DateTime.fromMillisecondsSinceEpoch(j['at']! as int),
+        cashier: j['cashier']! as String,
+        customer: j['customer'] as String?,
+        subtotal: j['subtotal']! as int,
+        discount: j['discount']! as int,
+        vat: j['vat']! as int,
+        total: j['total']! as int,
+        insurer: j['insurer'] as String?,
+        memberNo: j['member_no']! as String,
+        insurerShare: j['insurer_share']! as int,
+        training: j['training']! as bool,
+        voided: false,
+        lines: [
+          for (final l in (j['lines']! as List<Object?>).cast<Map<String, Object?>>())
+            ReceiptItem(
+              name: l['name']! as String, unit: l['unit']! as String, qty: l['qty']! as int, unitPrice: l['unit_price']! as int,
+              discount: l['discount']! as int, total: l['total']! as int, contains: l['contains']! as String),
+        ],
+        payments: [
+          for (final p in (j['payments']! as List<Object?>).cast<Map<String, Object?>>())
+            ReceiptPayment(PayMethod.values.firstWhere((m) => m.code == p['method']), p['amount']! as int,
+                p['tendered']! as int, p['reference']! as String),
+        ],
+      );
 
   static ReceiptData? load(AppDatabase db, String saleId) {
     final s = db.select('''
@@ -212,6 +263,7 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
     if (st.tin.isNotEmpty) PrintLine('TIN ${st.tin}', align: Align.center),
     if (copy) const PrintLine('COPY', align: Align.center, bold: true),
     if (r.voided) const PrintLine('VOIDED', align: Align.center, bold: true),
+    if (r.training) const PrintLine('TRAINING - NOT A SALE', align: Align.center, bold: true),
     rule,
     PrintLine(spread('Sale ${r.number}', receiptTime(r.at), w)),
     if (st.showCashier) PrintLine('Served by ${r.cashier}'),

@@ -79,9 +79,20 @@ class _ShellState extends ConsumerState<Shell> {
     _idle?.cancel();
     final minutes = ref.read(settingsProvider).lockAfterMinutes;
     if (minutes <= 0) return;
-    _idle = Timer(Duration(minutes: minutes), () {
-      if (mounted && !ref.read(lockedProvider)) ref.read(lockedProvider.notifier).lock();
-    });
+    _idle = Timer(Duration(minutes: minutes), _idleLock);
+  }
+
+  /// Never in the middle of a sale or with a box open: then it looks again a minute later.
+  void _idleLock() {
+    if (!mounted || ref.read(lockedProvider)) return;
+    final busy = ref.read(cartProvider).lines.isNotEmpty || Navigator.of(context, rootNavigator: true).canPop();
+    if (busy) {
+      _idle = Timer(const Duration(minutes: 1), _idleLock);
+      return;
+    }
+    final name = ref.read(sessionProvider).userName;
+    ref.read(lockedProvider.notifier).lock();
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('$name was signed out: nobody used the till for a while.')));
   }
 
   /// Ctrl+K, Ctrl+L and F1 work wherever the focus is.
@@ -116,6 +127,7 @@ class _ShellState extends ConsumerState<Shell> {
     final folded = page == 'sell.till' && !ref.watch(menuOpenProvider);
     return Listener(
       onPointerDown: (_) => _resetIdle(),
+      onPointerSignal: (_) => _resetIdle(),
       child: Scaffold(
         body: AnimatedSwitcher(
           duration: Motion.normal,

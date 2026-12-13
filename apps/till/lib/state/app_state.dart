@@ -75,6 +75,19 @@ class LockNotifier extends Notifier<bool> {
 
 final lockedProvider = NotifierProvider<LockNotifier, bool>(LockNotifier.new);
 
+/// Training mode on this till: practice sales only. It switches off when someone else signs in.
+class TrainingNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    ref.watch(sessionProvider.select((s) => s.userId));
+    return false;
+  }
+
+  void set(bool on) => state = on;
+}
+
+final trainingProvider = NotifierProvider<TrainingNotifier, bool>(TrainingNotifier.new);
+
 class CartNotifier extends Notifier<Cart> {
   @override
   Cart build() => const Cart();

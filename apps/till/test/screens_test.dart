@@ -401,6 +401,17 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/44-supplier-returns.png'));
 
+    // 45. Training mode: the banner across the till, a practice sale in the cart
+    container.read(trainingProvider.notifier).set(true);
+    container.read(cartProvider.notifier).set(const Cart().add(hit('Paracetamol 500 mg'), 2).add(hit('ORS sachet'), 3));
+    container.read(pageProvider.notifier).open('sell.till');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/45-training.png'));
+    container.read(cartProvider.notifier).set(const Cart());
+    container.read(trainingProvider.notifier).set(false);
+    await _settle(tester);
+
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyL);

@@ -15,6 +15,7 @@ abstract final class Palette {
   static const goodSoft = Color(0xFFE4F3E2);
   static const warn = Color(0xFFD5352B);
   static const amber = Color(0xFFC77700);
+  static const amberSoft = Color(0xFFFFF1D6);
   static const bad = Color(0xFFC62F26);
   static const badSoft = Color(0xFFFBE9E7);
   static const keyCap = Color(0xFFF6F6F4);

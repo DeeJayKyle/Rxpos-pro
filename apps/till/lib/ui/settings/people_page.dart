@@ -20,7 +20,14 @@ class PeoplePage extends ConsumerStatefulWidget {
 class _PeoplePageState extends ConsumerState<PeoplePage> {
   late final _pharmacy = TextEditingController(text: ref.read(sessionProvider).pharmacy);
   late final _branch = TextEditingController(text: ref.read(sessionProvider).branch);
-  late int _lockAfter = ref.read(settingsProvider).lockAfterMinutes;
+  late int _lockAfter = _lockChoice(ref.read(settingsProvider).lockAfterMinutes);
+
+  /// An older setting such as 2 or 10 minutes shows as the nearest choice offered now.
+  static int _lockChoice(int m) {
+    if (m <= 0) return 0;
+    const offered = [5, 15, 30, 60, 120, 240];
+    return offered.firstWhere((o) => o >= m, orElse: () => 240);
+  }
   bool _dirty = false;
 
   @override
@@ -65,10 +72,10 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
           FormRow(label: 'Branch', child: FormText(controller: _branch, onChanged: (_) => setState(() => _dirty = true))),
           FormRow(
             label: 'Lock the till when nobody uses it',
-            help: 'Anyone can lock it at once with Ctrl+L',
-            controlWidth: 420,
+            help: 'Never in the middle of a sale. Anyone can lock it at once with Ctrl+L',
+            controlWidth: 600,
             child: Choice<int>(
-              options: const [(0, 'Never'), (2, '2 min'), (5, '5 min'), (10, '10 min'), (30, '30 min')],
+              options: const [(0, 'Never'), (5, '5 min'), (15, '15 min'), (30, '30 min'), (60, '1 hour'), (120, '2 hours'), (240, '4 hours')],
               value: _lockAfter,
               onChanged: (v) => setState(() {
                 _lockAfter = v;
