@@ -81,7 +81,7 @@ void main() {
   });
 
   test('a batch that expires drops out of the closing stock on its day, as another change', () {
-    final b = db.select('SELECT id, qty, cost FROM batch WHERE qty > 0 AND cost > 0 AND expiry > '2026-12-13' LIMIT 1').first;
+    final b = db.select('SELECT id, qty, cost FROM batch WHERE qty > 0 AND cost > 0 AND expiry > ? LIMIT 1', ['2026-12-13']).first;
     db.execute('UPDATE batch SET expiry = ? WHERE id = ?', ['2026-12-11', b['id']]);
     final days = StockSheet(db).days(from: '2026-12-11', to: '2026-12-12');
     expect(days[1].other, -((b['qty']! as int) * (b['cost']! as int)));
