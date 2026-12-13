@@ -47,7 +47,7 @@ class _OldSalesPageState extends ConsumerState<OldSalesPage> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: RowList<OldSale>(
-            cols: [const Col('Sale', width: 110), const Col('When', width: 150), const Col('Customer', flex: 3),
+            cols: [const Col('Sale', width: 110), const Col('When', width: 165), const Col('Customer', flex: 3),
               if (open == null) ...const [Col('Paid by', flex: 2), Col('Served by', flex: 2)],
               const Col('UGX', width: 100, right: true)],
             rows: rows,
