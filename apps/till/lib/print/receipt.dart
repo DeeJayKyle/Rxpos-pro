@@ -197,14 +197,14 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
   for (final l in r.lines) {
     out.addAll([for (final t in wrap(l.name, w)) PrintLine(t)]);
     out.add(PrintLine(spread('  ${l.qty} ${l.unit} x ${shillings(l.unitPrice)}', shillings(l.qty * l.unitPrice), w)));
-    if (l.discount > 0) out.add(PrintLine(spread('  Discount', shillings(-l.discount), w)));
   }
   out.add(rule);
-  final lineDiscounts = r.lines.fold(0, (a, l) => a + l.discount);
+  // Line discounts already include each line's share of a whole-sale discount, so the sum is the whole discount.
   final gross = r.lines.fold(0, (a, l) => a + l.qty * l.unitPrice);
-  if (r.discount > 0 || lineDiscounts > 0) {
+  final discount = gross - r.total;
+  if (discount > 0) {
     out.add(PrintLine(spread('Subtotal', shillings(gross), w)));
-    out.add(PrintLine(spread('Discount', shillings(-(lineDiscounts + r.discount)), w)));
+    out.add(PrintLine(spread('Discount', shillings(-discount), w)));
   }
   final totalText = 'UGX ${shillings(r.total)}';
   out.add(totalText.length * 2 + 6 <= w

@@ -2,7 +2,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/phone.dart';
 import '../../data/database.dart';
-import '../../print/printer.dart';
 import '../../print/receipt.dart';
 
 enum ShareWay { whatsapp, email }

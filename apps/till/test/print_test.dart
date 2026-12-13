@@ -52,7 +52,7 @@ void main() {
 
     for (final width in [32, 48]) {
       test('a real sale fits $width characters and adds up', () {
-        final saved = sell((t) => [PaymentPart(PayMethod.cash, 10000)]);
+        final saved = sell((t) => const [PaymentPart(PayMethod.cash, 10000)]);
         final r = ReceiptData.load(db, saved.id)!;
         const style = ReceiptStyle(address: 'Plot 12, Kampala Road', phone: '0772 123456', tin: '1000123456');
         final lines = layoutReceipt(r, ReceiptStyle(width: width, address: style.address, phone: style.phone, tin: style.tin));
@@ -69,6 +69,8 @@ void main() {
         expect(text, contains('TIN 1000123456'));
         expect(r.total, 3800); // 2,000 + 2,000 less 10 percent
         expect(text, contains('UGX 3,800'));
+        expect(text, contains('Subtotal'));
+        expect(RegExp(r'Discount +[−-]200').hasMatch(text), isTrue, reason: text);
         expect(text, contains('Change'));
         expect(r.change, 6200);
       });
@@ -121,7 +123,7 @@ void main() {
     test('a cash sale prints once with the drawer kick; copies print more, kick only once', () async {
       const PrinterSetup(mode: PrinterMode.windows, name: 'EPSON TM-T20III', copies: 2).save(db);
       final service = RecordingPrinterService();
-      final saved = sell((t) => [PaymentPart(PayMethod.cash, 5000)]);
+      final saved = sell((t) => const [PaymentPart(PayMethod.cash, 5000)]);
       final r = await PrintJobs(db, service).sale(saved.id, drawer: true);
       expect(r.ok, isTrue);
       expect(service.sent, hasLength(2));
