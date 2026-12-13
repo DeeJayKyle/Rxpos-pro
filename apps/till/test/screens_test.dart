@@ -522,15 +522,15 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/54-cold-chain.png'));
 
-    // 55. Reminders: a chronic medicine due for Grace, and money owed
+    // 55. Reminders: a chronic medicine due for Joseph, and money owed
     final metformin = Medicines(db).list(query: 'Metformin 500 mg').first;
     Medicines(db).save(me, ProductInput(id: metformin.id, name: metformin.name, generic: metformin.generic, form: metformin.form,
         pack: metformin.pack, unit: metformin.unit, barcode: metformin.barcode, retailPrice: metformin.retailPrice,
         wholesalePrice: metformin.wholesalePrice, reorderLevel: metformin.reorderLevel, shelf: metformin.shelf, category: metformin.category,
         packs: packsOf(db, [metformin.id])[metformin.id] ?? const [], loose: metformin.loose, sellAs: metformin.sellAs, refillDays: 30), now: now);
-    final grace = Customers(db).save(me, name: 'Grace Nansubuga', phone: '0772100200', creditLimit: 300000, now: now);
+    final graceId = Customers(db).save(me, name: 'Joseph Kato', phone: '0701555123', creditLimit: 300000, now: now);
     final metHit = catalog.search('Metformin 500 mg', '2026-11-11').firstWhere((h) => h.name == 'Metformin 500 mg');
-    final refillCart = const Cart().add(metHit, 30).copyWith(customer: Customer(grace, 'Grace Nansubuga'));
+    final refillCart = const Cart().add(metHit, 30).copyWith(customer: Customer(graceId, 'Joseph Kato'));
     container.read(salesProvider).complete(cart: refillCart, session: me, settings: const Settings(), now: DateTime(2026, 11, 11, 10),
         tender: Tender(refillCart.figures.total, [PaymentPart(PayMethod.credit, refillCart.figures.total)]));
     container.read(dataVersionProvider.notifier).bump();

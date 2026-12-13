@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../core/clock.dart';
 import '../../data/storage_log.dart';
@@ -228,7 +228,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final (from, to) = _period.range(ref.watch(clockProvider)());
     final rows = log.list(from: from, to: to);
     final latest = log.latest();
-    final today = todayOf(ref);
+    final today = dayOf(ref.watch(clockProvider)());
     final todayCount = rows.where((r) => dayOf(r.at) == today && r.struckWhy == null).length;
     final outCount = rows.where((r) => !r.inRange && r.struckWhy == null).length;
     final time = DateFormat('d MMM, HH:mm');

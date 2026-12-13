@@ -131,7 +131,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
     final cal = TeamCalendar(ref.watch(databaseProvider));
-    final today = todayOf(ref);
+    final today = dayOf(ref.watch(clockProvider)());
     final (start, end) = _grid;
     final items = cal.items(from: dayOf(start), to: dayOf(end), today: today);
     final byDay = <String, List<CalendarItem>>{};

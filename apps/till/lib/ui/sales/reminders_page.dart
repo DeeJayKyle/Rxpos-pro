@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/care.dart';
 import '../../state/app_state.dart';
@@ -99,7 +100,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
     final session = ref.watch(sessionProvider);
     final reminders = Reminders(db);
     final texts = ReminderTexts.read(db);
-    final today = todayOf(ref);
+    final today = dayOf(ref.watch(clockProvider)());
     final q = _search.text.trim().toLowerCase();
     bool hit(String a, [String b = '']) => q.isEmpty || a.toLowerCase().contains(q) || b.toLowerCase().contains(q);
     final refills = reminders.refillsDue(today).where((r) => hit(r.customer, r.medicine)).toList();
