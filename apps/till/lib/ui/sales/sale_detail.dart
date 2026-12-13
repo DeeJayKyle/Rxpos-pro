@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/returns.dart';
+import '../../print/invoice_pdf.dart';
+import '../../print/pdf_output.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -33,6 +35,18 @@ class SaleDetail extends ConsumerWidget {
     Future<void> reprint() async {
       final outcome = await ref.read(printJobsProvider).sale(saleId, copy: true);
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(outcome.message)));
+    }
+
+    Future<void> invoice() async {
+      final data = InvoiceData.load(db, saleId);
+      if (data == null) return;
+      try {
+        final pdf = await invoicePdf(data, readReceiptStyle(db, width: 48));
+        final path = await ref.read(pdfOutputProvider)('invoices', 'invoice-${r.number}.pdf', pdf);
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Invoice ${r.number} opened to print. Saved at $path')));
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('The invoice could not be made: $e')));
+      }
     }
 
     return AlertDialog(
@@ -108,6 +122,7 @@ class SaleDetail extends ConsumerWidget {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
         OutlinedButton.icon(onPressed: reprint, icon: const Icon(Icons.print_outlined), label: const Text('Print a copy')),
+        OutlinedButton.icon(onPressed: invoice, icon: const Icon(Icons.description_outlined), label: const Text('A4 invoice')),
         if (session.can('refund') && Returns.whyNoVoid(sale, dayOf(ref.read(clockProvider)())) == null)
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: Palette.bad),

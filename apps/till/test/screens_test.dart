@@ -3,6 +3,7 @@
 // because a screen looks different.
 
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,7 @@ import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/insurers.dart';
 import 'package:rxpos_pro/data/kits.dart';
+import 'package:rxpos_pro/data/loyalty.dart';
 import 'package:rxpos_pro/data/orders.dart';
 import 'package:rxpos_pro/data/quotes.dart';
 import 'package:rxpos_pro/data/sales.dart';
@@ -426,6 +428,39 @@ void main() {
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/48-till-safety.png'));
     container.read(cartProvider.notifier).set(const Cart());
     await _settle(tester);
+
+    // 49. Loyalty at the till: Grace has points and a voucher; both are taken off the sale
+    db.setSetting('loyalty.spend', 100);
+    db.setSetting('loyalty.min', 20);
+    final earning = const Cart().add(hit('Paracetamol 500 mg'), 60).copyWith(customer: Customer(allergic, 'Grace Nansubuga'));
+    Sales(db).complete(
+        cart: earning,
+        tender: Tender(earning.clientDue, [PaymentPart(PayMethod.cash, earning.clientDue)]),
+        session: ownerSession,
+        settings: Settings.read(db),
+        now: now);
+    final issued = Loyalty(db).issue(session: ownerSession, worth: 2000, count: 3, expires: '2027-03-13', note: 'Christmas offer', now: now, random: Random(3));
+    Loyalty(db).issue(session: ownerSession, worth: 5000, count: 1, customerId: allergic, note: 'Thank you for 20 visits', now: now, random: Random(4));
+    container.read(dataVersionProvider.notifier).bump();
+    final voucher = Loyalty(db).check(issued.first, customer: Customer(allergic, 'Grace Nansubuga'), today: dayOf(now));
+    container.read(cartProvider.notifier).set(const Cart()
+        .add(hit('Metformin 500 mg'), 30)
+        .add(hit('ORS sachet'), 2)
+        .copyWith(customer: Customer(allergic, 'Grace Nansubuga'))
+        .withVoucher(voucher)
+        .withPoints(20, 10));
+    container.read(pageProvider.notifier).open('sell.till');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/49-till-loyalty.png'));
+    container.read(cartProvider.notifier).set(const Cart());
+    await _settle(tester);
+
+    // 50. Loyalty and vouchers page
+    container.read(pageProvider.notifier).open('sales.loyalty');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/50-loyalty.png'));
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
