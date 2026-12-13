@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/catalog.dart';
+import '../../data/quotes.dart';
 import '../../data/sales.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
@@ -217,7 +218,53 @@ class TillPageState extends ConsumerState<TillPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => focusSearch());
   }
 
-  void later(String what) => notify(context, '$what comes in the next part of phase 2.');
+  void openReturns() {
+    if (!ref.read(sessionProvider).can('refund')) {
+      notify(context, 'Your role may not give refunds', problem: true);
+      return;
+    }
+    ref.read(pageProvider.notifier).open('sell.returns');
+  }
+
+  Future<void> saveQuote() async {
+    final c = ref.read(cartProvider);
+    if (c.isEmpty) {
+      notify(context, 'Add medicines first, then F10 saves them as a quotation');
+      return;
+    }
+    if (!ref.read(sessionProvider).can('quotes')) {
+      notify(context, 'Your role may not make quotations', problem: true);
+      return;
+    }
+    if (c.quoteId != null) {
+      notify(context, 'This sale came from a quotation. Take payment to sell it, or Esc to clear it.');
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Save as a quotation?'),
+        content: Text('UGX ${shillings(c.figures.total)} for ${c.lines.length} item${c.lines.length == 1 ? '' : 's'}. '
+            'No stock moves and no money is taken. The till is cleared for the next customer.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep selling')),
+          FilledButton(autofocus: true, onPressed: () => Navigator.pop(d, true), child: const Text('Save quotation')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      final (id, number) = Quotes(ref.read(databaseProvider)).save(c, ref.read(sessionProvider), now: ref.read(clockProvider)());
+      ref.read(cartProvider.notifier).clear();
+      ref.read(dataVersionProvider.notifier).bump();
+      final printed = await ref.read(printJobsProvider).quote(id);
+      if (!mounted) return;
+      notify(context, printed.ok ? 'Quotation $number saved and printed' : 'Quotation $number saved. ${printed.message}');
+      focusSearch();
+    } on QuoteRefused catch (e) {
+      notify(context, e.message, problem: true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -304,8 +351,8 @@ class TillPageState extends ConsumerState<TillPage> {
               const SingleActivator(LogicalKeyboardKey.f2): hold,
               const SingleActivator(LogicalKeyboardKey.f3): pickCustomer,
               const SingleActivator(LogicalKeyboardKey.f4): discount,
-              const SingleActivator(LogicalKeyboardKey.f8): () => later('Returns and refunds'),
-              const SingleActivator(LogicalKeyboardKey.f10): () => later('Quotations'),
+              const SingleActivator(LogicalKeyboardKey.f8): openReturns,
+              const SingleActivator(LogicalKeyboardKey.f10): saveQuote,
               const SingleActivator(LogicalKeyboardKey.f12): openPay,
             }
           : const {},
@@ -333,8 +380,8 @@ class TillPageState extends ConsumerState<TillPage> {
             'F2': hold,
             'F3': pickCustomer,
             'F4': discount,
-            'F8': () => later('Returns and refunds'),
-            'F10': () => later('Quotations'),
+            'F8': openReturns,
+            'F10': saveQuote,
             'F12': openPay,
             'Esc': clearSale,
           }),

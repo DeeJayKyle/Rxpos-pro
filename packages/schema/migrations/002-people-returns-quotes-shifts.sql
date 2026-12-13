@@ -154,7 +154,10 @@ CREATE TABLE quote_line (
 -- A quote's figures never change; only its status moves on, once, from open.
 CREATE TRIGGER quote_status_only BEFORE UPDATE ON quote
 WHEN old.status <> 'open' OR new.total <> old.total OR new.cart <> old.cart OR new.number <> old.number
-  OR new.customer_id IS NOT old.customer_id OR (new.status = 'sold' AND new.sale_id IS NULL) BEGIN
+  OR new.subtotal <> old.subtotal OR new.discount <> old.discount OR new.vat <> old.vat OR new.at <> old.at
+  OR new.day <> old.day OR new.user_id <> old.user_id OR new.price_list <> old.price_list
+  OR new.valid_until <> old.valid_until OR new.customer_id IS NOT old.customer_id
+  OR (new.status = 'sold' AND new.sale_id IS NULL) OR (new.status <> 'sold' AND new.sale_id IS NOT NULL) BEGIN
   SELECT RAISE(ABORT, 'a quote only moves from open to sold or cancelled');
 END;
 CREATE TRIGGER quote_no_delete BEFORE DELETE ON quote BEGIN SELECT RAISE(ABORT, 'quotes are cancelled, never deleted'); END;

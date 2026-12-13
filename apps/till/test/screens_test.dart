@@ -7,7 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/app.dart';
+import 'package:rxpos_pro/core/clock.dart';
+import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
+import 'package:rxpos_pro/data/quotes.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/state/cart.dart';
@@ -144,6 +147,32 @@ void main() {
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/12-return-sheet.png'));
     await tester.tap(find.text('Keep the sale'));
     await _settle(tester);
+
+    // 14. F10 on the till: save the sale as a quotation
+    final cat = Catalog(db);
+    final day = dayOf(now);
+    ProductHit hit(String name) => cat.search(name, day).firstWhere((p) => p.name == name);
+    final session = container.read(sessionProvider);
+    final old = const Cart().add(hit('Cetirizine 10 mg'), 2);
+    final (oldId, _) = Quotes(db).save(old, session, now: now.subtract(const Duration(days: 9)));
+    Quotes(db).cancel(Quotes(db).save(old, session, now: now.subtract(const Duration(days: 3))).$1, session, now: now);
+    expect(oldId, isNotEmpty);
+    container.read(pageProvider.notifier).open('sell.till');
+    container.read(cartProvider.notifier).set(const Cart().add(hit('Amoxicillin 500 mg'), 3).add(hit('Paracetamol 500 mg'), 2));
+    await _settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+    await _settle(tester);
+    expect(find.text('Save as a quotation?'), findsOneWidget);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/14-save-quote.png'));
+    await tester.tap(find.text('Save quotation'));
+    await _settle(tester);
+    expect(container.read(cartProvider).isEmpty, isTrue);
+
+    // 15. The quotations list: open, expired and cancelled
+    container.read(pageProvider.notifier).open('sell.quotes');
+    await _settle(tester);
+    expect(find.text('W1-Q000003'), findsOneWidget);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/15-quotes.png'));
 
     // 13. Locked: Amina picked, two digits of her PIN typed
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

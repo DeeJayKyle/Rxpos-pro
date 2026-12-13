@@ -71,6 +71,19 @@ class PrintJobs {
     }
   }
 
+  Future<PrintOutcome> quote(String quoteId) async {
+    final s = setup;
+    if (!s.ready) return PrintOutcome.none;
+    final lines = layoutQuote(db, quoteId, readReceiptStyle(db, width: s.width));
+    if (lines == null) return const PrintOutcome.failed('That quotation was not found');
+    try {
+      await service.send(s, receiptBytes(lines, cut: s.cut, drawer: false));
+      return const PrintOutcome.done('Quotation printed');
+    } on PrintFailed catch (e) {
+      return PrintOutcome.failed(e.message);
+    }
+  }
+
   Future<PrintOutcome> drawer() async {
     final s = setup;
     if (!s.ready) return const PrintOutcome.failed('The drawer opens through the receipt printer, which is not set up yet');

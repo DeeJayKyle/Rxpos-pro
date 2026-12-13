@@ -320,6 +320,49 @@ List<PrintLine> layoutCreditNote(CreditNoteData r, ReceiptStyle st, {bool copy =
   ];
 }
 
+/// A quotation, printed for the customer to take away.
+List<PrintLine>? layoutQuote(AppDatabase db, String quoteId, ReceiptStyle st) {
+  final rows = db.select('''
+    SELECT q.*, b.name AS branch, b.pharmacy, u.name AS by_name, c.name AS customer
+    FROM quote q JOIN app_user u ON u.id = q.user_id LEFT JOIN customer c ON c.id = q.customer_id
+    CROSS JOIN (SELECT name, pharmacy FROM branch LIMIT 1) b WHERE q.id = ?''', [quoteId]);
+  if (rows.isEmpty) return null;
+  final q = rows.first;
+  final w = st.width;
+  final rule = PrintLine('-' * w);
+  final lines = db.select('SELECT * FROM quote_line WHERE quote_id = ? ORDER BY line_no', [quoteId]);
+  final gross = lines.fold(0, (a, l) => a + (l['qty'] as int) * (l['unit_price'] as int));
+  final total = q['total'] as int;
+  final vu = q['valid_until'] as String; // YYYY-MM-DD
+  return [
+    for (final l in wrap(q['pharmacy'] as String, w ~/ 2)) PrintLine(l, align: Align.center, bold: true, big: true),
+    for (final l in wrap(q['branch'] as String, w)) PrintLine(l, align: Align.center),
+    for (final l in wrap(st.address, w)) PrintLine(l, align: Align.center),
+    if (st.phone.isNotEmpty) PrintLine('Tel ${st.phone}', align: Align.center),
+    if (st.tin.isNotEmpty) PrintLine('TIN ${st.tin}', align: Align.center),
+    const PrintLine('QUOTATION', align: Align.center, bold: true),
+    rule,
+    PrintLine(spread(q['number'] as String, receiptTime(DateTime.fromMillisecondsSinceEpoch(q['at'] as int)), w)),
+    PrintLine('Prepared by ${q['by_name']}'),
+    if (q['customer'] != null) PrintLine('For ${q['customer']}'),
+    rule,
+    for (final l in lines) ...[
+      for (final t in wrap(l['name'] as String, w)) PrintLine(t),
+      PrintLine(spread('  ${l['qty']} ${l['unit']} x ${shillings(l['unit_price'] as int)}', shillings((l['qty'] as int) * (l['unit_price'] as int)), w)),
+    ],
+    rule,
+    if (gross > total) ...[
+      PrintLine(spread('Subtotal', shillings(gross), w)),
+      PrintLine(spread('Discount', shillings(total - gross), w)),
+    ],
+    PrintLine(spread('TOTAL', 'UGX ${shillings(total)}', w), bold: true),
+    PrintLine(spread((q['vat'] as int) > 0 ? 'VAT included' : 'VAT', (q['vat'] as int) > 0 ? shillings(q['vat'] as int) : 'Exempt', w)),
+    rule,
+    PrintLine('Prices hold until ${vu.substring(8, 10)}/${vu.substring(5, 7)}/${vu.substring(0, 4)}.', align: Align.center),
+    const PrintLine('This is not a receipt.', align: Align.center),
+  ];
+}
+
 String plainText(List<PrintLine> lines, int width) {
   final b = StringBuffer();
   for (final l in lines) {

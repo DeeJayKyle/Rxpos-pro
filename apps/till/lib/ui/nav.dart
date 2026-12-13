@@ -29,8 +29,7 @@ const sections = <NavSection>[
     NavPage('sell.till', 'Till', needs: 'sell', key: 'F1', built: true),
     NavPage('sell.held', 'Held sales', needs: 'sell', built: true),
     NavPage('sell.returns', 'Returns and refunds', needs: 'refund', built: true),
-    NavPage('sell.quotes', 'Quotations', needs: 'quotes',
-        holds: 'Price a list of medicines for a customer, print it, and turn it into a sale later.', phase: 'Phase 2, next part'),
+    NavPage('sell.quotes', 'Quotations', needs: 'quotes', built: true),
   ]),
   NavSection('sales', 'Sales and customers', Icons.receipt_long_outlined, short: 'Sales', [
     NavPage('sales.history', 'Sales history', needs: 'sales_view', built: true),

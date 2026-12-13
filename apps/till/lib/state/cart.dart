@@ -82,8 +82,10 @@ class Cart {
     this.customer,
     this.saleDiscount = 0,
     this.lastAdded,
+    this.quoteId,
   });
 
+  final String? quoteId; // set when the sale was loaded from a quotation, which is marked sold with it
   final List<CartLine> lines;
   final PriceList priceList;
   final Customer? customer; // null: walk-in
@@ -105,6 +107,7 @@ class Cart {
     int? saleDiscount,
     int? lastAdded,
     bool clearLast = false,
+    String? quoteId,
   }) =>
       Cart(
         lines: lines ?? this.lines,
@@ -112,6 +115,7 @@ class Cart {
         customer: walkIn ? null : (customer ?? this.customer),
         saleDiscount: saleDiscount ?? this.saleDiscount,
         lastAdded: clearLast ? null : (lastAdded ?? this.lastAdded),
+        quoteId: quoteId ?? this.quoteId,
       );
 
   /// Adds [qty] of [p]; the same medicine twice makes one line.
@@ -155,6 +159,7 @@ class Cart {
         'customerId': customer?.id,
         'customerName': customer?.name,
         'saleDiscount': saleDiscount,
+        if (quoteId != null) 'quoteId': quoteId,
       };
 
   factory Cart.fromJson(Map<String, Object?> j) {
@@ -167,6 +172,7 @@ class Cart {
       priceList: j['priceList'] == 'wholesale' ? PriceList.wholesale : PriceList.retail,
       customer: cid == null ? null : Customer(cid, (j['customerName'] as String?) ?? ''),
       saleDiscount: (j['saleDiscount'] as int?) ?? 0,
+      quoteId: j['quoteId'] as String?,
     );
   }
 }

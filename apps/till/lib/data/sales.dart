@@ -220,11 +220,17 @@ class Sales {
         paymentJson.add({'id': pid, 'method': p.method.code, 'amount': amount, 'tendered': tendered, 'reference': p.reference});
       }
 
+      if (cart.quoteId != null) {
+        final q = db.select('SELECT number, status FROM quote WHERE id = ?', [cart.quoteId]);
+        if (q.isEmpty || q.first['status'] != 'open') throw SaleRefused('That quotation was already sold or cancelled');
+        db.execute("UPDATE quote SET status = 'sold', sale_id = ? WHERE id = ?", [id, cart.quoteId]);
+      }
+
       _record(at, session.tillCode, 'sale', id, {
         'id': id, 'number': number, 'at': at, 'day': day, 'branchId': session.branchId, 'userId': session.userId,
         'customerId': cart.customer?.id, 'priceList': cart.priceList.name, 'subtotal': figures.subtotal,
         'discount': figures.discount, 'vat': figures.vat, 'total': figures.total,
-        'lines': lineJson, 'payments': paymentJson, 'movements': movementJson,
+        'lines': lineJson, 'payments': paymentJson, 'movements': movementJson, 'quoteId': cart.quoteId,
       });
 
       return SavedSale(
