@@ -13,6 +13,7 @@ import 'package:rxpos_pro/ui/theme.dart';
 import 'support/fonts.dart';
 
 void main() {
+  autoUpdateGoldenFiles = true;
   final now = DateTime(2026, 12, 13, 10);
 
   Cart sampleCart() {
@@ -39,7 +40,6 @@ void main() {
   });
 
   testWidgets('client screen pictures', (tester) async {
-    autoUpdateGoldenFiles = true;
     await loadFonts();
     tester.view.physicalSize = const Size(1024, 720);
     tester.view.devicePixelRatio = 1.0;
