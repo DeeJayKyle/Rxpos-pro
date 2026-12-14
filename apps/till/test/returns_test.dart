@@ -103,7 +103,7 @@ void main() {
 
   test('a split payment is paid back in proportion, and never more than each tender took', () {
     final cart = const Cart().add(find('Cetirizine 10 mg'), 3); // 6,000
-    final sale = sell(cart, tender: Tender(6000, [const PaymentPart(PayMethod.mobileMoney, 2000, reference: 'MM1'), const PaymentPart(PayMethod.cash, 4000)]));
+    final sale = sell(cart, tender: Tender(6000, [const PaymentPart(PayMethod.mobileMoney, 2000, reference: 'MM0001'), const PaymentPart(PayMethod.cash, 4000)]));
     final line = linesOf(sale.id).single;
     final r1 = give(sale.id, {line.saleLineId: 1}); // 2,000 back
     expect(r1.figures.back, [(PayMethod.mobileMoney, 666), (PayMethod.cash, 1334)]);
@@ -195,7 +195,7 @@ void main() {
     final before = {'Cetirizine 10 mg': stockOf('Cetirizine 10 mg'), 'Paracetamol 500 mg': stockOf('Paracetamol 500 mg')};
     final sale = sell(cart, tender: Tender(cart.figures.total, [
       const PaymentPart(PayMethod.cash, 3000),
-      PaymentPart(PayMethod.mobileMoney, cart.figures.total - 3000),
+      PaymentPart(PayMethod.mobileMoney, cart.figures.total - 3000, reference: 'MM0002'),
     ]));
     SavedReturn v({Session? by, String reason = 'Rang up the wrong customer', String? approver, String? pin, DateTime? at}) =>
         returns.voidSale(saleId: sale.id, reason: reason, session: by ?? staff, settings: settings, approverId: approver,

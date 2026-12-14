@@ -73,6 +73,11 @@ class SaleRefused implements Exception {
   String toString() => message;
 }
 
+/// Credit would pass the client's limit and the seller may not decide that alone: they must say why.
+class CreditLimitPassed extends SaleRefused {
+  CreditLimitPassed(super.message);
+}
+
 class SavedSale {
   const SavedSale({
     required this.id,
@@ -117,11 +122,12 @@ class SaleSummary {
 }
 
 class HeldSale {
-  const HeldSale(this.id, this.at, this.label, this.cart);
+  const HeldSale(this.id, this.at, this.label, this.cart, [this.by = '']);
   final String id;
   final DateTime at;
   final String label;
   final Cart cart;
+  final String by; // who held it
 }
 
 class Sales {
@@ -155,6 +161,9 @@ class Sales {
     DateTime? now,
   }) {
     if (cart.isEmpty) throw SaleRefused('The sale has no items');
+    if (settings.clientRequired && cart.customer == null) {
+      throw SaleRefused('This pharmacy records the client on every sale: pick or add the client (F3)');
+    }
     final figures = cart.figures;
     final ins = cart.insurance;
     final share = cart.insurerShare;
@@ -165,6 +174,13 @@ class Sales {
     if (tender.total != figures.total - share) throw SaleRefused('The payment does not match the total');
     if (tender.nonCashTooMuch) throw SaleRefused('Mobile money, card and credit cannot be more than the total');
     if (!tender.paid) throw SaleRefused('UGX ${shillings(tender.due)} is still due');
+    if (cart.lines.any((l) => l.priceOverride != null) && !session.can('price_edit')) {
+      throw SaleRefused('Your role may not change prices at the till. Put the list price back.');
+    }
+    // Mobile money is recorded by hand from the client's message: its transaction ID is kept so it can be found again.
+    if (tender.parts.any((p) => p.method == PayMethod.mobileMoney && p.tendered > 0 && p.reference.trim().length < 4)) {
+      throw SaleRefused('Enter the mobile money transaction ID from the message (4 or more characters)');
+    }
     if (cart.customer == null && tender.parts.any((p) => p.method == PayMethod.credit)) {
       throw SaleRefused('Pick a customer (F3) before selling on credit');
     }
@@ -186,6 +202,7 @@ class Sales {
       final id = newId();
       final open = db.select('SELECT id FROM shift WHERE till_code = ? AND closed_at IS NULL', [session.tillCode]);
       final shiftId = open.isEmpty ? null : open.first['id'] as String;
+      String? overLimit;
       final credit = [
         for (var i = 0; i < tender.ordered.length; i++)
           if (tender.ordered[i].method == PayMethod.credit) tender.amounts()[i],
@@ -197,8 +214,12 @@ class Sales {
         final limit = c.first['credit_limit']! as int;
         final owed = c.first['owed']! as int;
         if (limit > 0 && owed + credit > limit) {
-          throw SaleRefused('${c.first['name']} owes UGX ${shillings(owed)}; UGX ${shillings(credit)} more on credit '
-              'would pass their limit of UGX ${shillings(limit)}');
+          final words = '${c.first['name']} owes UGX ${shillings(owed)}; UGX ${shillings(credit)} more on credit '
+              'passes their limit of UGX ${shillings(limit)}';
+          // Someone who looks after the money may go on; anyone else gives a reason. Either way the owner sees it.
+          final why = cart.creditReason?.trim() ?? '';
+          if (!session.can('money') && why.length < 3) throw CreditLimitPassed(words);
+          overLimit = '$words${why.isEmpty ? '' : '. Why: $why'}';
         }
       }
       final number = _takeNumber(session.tillCode);
@@ -401,6 +422,18 @@ class Sales {
         }
       }
 
+      final changed = [
+        for (final l in cart.lines)
+          if (l.priceOverride case final p?) '${l.name} at ${shillings(p)} (list ${shillings(l.listPrice(cart.priceList))})',
+      ];
+      if (changed.isNotEmpty) {
+        audit(db, userId: session.userId, action: 'till_price', entity: 'sale', entityId: id, now: t,
+            summary: 'Price changed at the till on $number: ${changed.join(', ')}');
+      }
+      if (overLimit != null) {
+        audit(db, userId: session.userId, action: 'credit_over_limit', entity: 'sale', entityId: id, now: t,
+            summary: 'Sold over the credit limit on $number: $overLimit');
+      }
       if (soldExpired.isNotEmpty) {
         audit(db, userId: session.userId, action: 'sell_expired', entity: 'sale', entityId: id, now: t,
             summary: 'Expired stock sold on $number: ${soldExpired.join(', ')}. Why: $expiredReason');
@@ -491,10 +524,23 @@ class Sales {
   }
 
   List<HeldSale> held() => [
-        for (final r in db.select('SELECT id, at, label, cart FROM held_sale ORDER BY at'))
+        for (final r in db.select('SELECT h.id, h.at, h.label, h.cart, u.name FROM held_sale h LEFT JOIN app_user u ON u.id = h.user_id ORDER BY h.at'))
           HeldSale(r['id']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['label']! as String,
-              Cart.fromJson((jsonDecode(r['cart']! as String) as Map<String, Object?>))),
+              Cart.fromJson((jsonDecode(r['cart']! as String) as Map<String, Object?>)), (r['name'] as String?) ?? ''),
       ];
+
+  /// Throws a held sale away: nothing was sold, so no stock or money moves; the audit log keeps what it held.
+  void discardHeld(String id, Session session, {DateTime? now}) {
+    final rows = db.select('SELECT label, cart FROM held_sale WHERE id = ?', [id]);
+    if (rows.isEmpty) throw SaleRefused('That held sale was already taken back');
+    final cart = Cart.fromJson(jsonDecode(rows.first['cart']! as String) as Map<String, Object?>);
+    db.transaction(() {
+      db.execute('DELETE FROM held_sale WHERE id = ?', [id]);
+      audit(db, userId: session.userId, action: 'held_discard', now: now,
+          summary: 'Held sale "${rows.first['label']}" thrown away: ${cart.lines.length} item${cart.lines.length == 1 ? '' : 's'}, '
+              'UGX ${shillings(cart.figures.total)}');
+    });
+  }
 
   int get heldCount => db.select('SELECT COUNT(*) AS n FROM held_sale').first['n'] as int;
 

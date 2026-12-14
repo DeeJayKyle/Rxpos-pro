@@ -46,7 +46,7 @@ void main() {
     expect(shifts.openOn(cashier.tillCode)!.id, s.id);
     final para = find('Paracetamol 500 mg'); // 1,000 a strip
     final a = sell(const Cart().add(para, 3), [const PaymentPart(PayMethod.cash, 3000)]);
-    sell(const Cart().add(para, 2), [const PaymentPart(PayMethod.mobileMoney, 2000)], minute: 11);
+    sell(const Cart().add(para, 2), [const PaymentPart(PayMethod.mobileMoney, 2000, reference: 'TX2001')], minute: 11);
     sell(const Cart().add(para, 5), [const PaymentPart(PayMethod.cash, 1500), const PaymentPart(PayMethod.card, 3500)], minute: 12);
     expect(count('SELECT COUNT(*) FROM sale WHERE shift_id = ?', [s.id]), 3);
 

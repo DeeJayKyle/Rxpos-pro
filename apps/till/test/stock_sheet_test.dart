@@ -33,7 +33,7 @@ void main() {
 
   ProductHit find(String name, DateTime t) => Catalog(db).search(name, dayOf(t)).firstWhere((p) => p.name == name);
   SavedSale sell(Cart cart, DateTime t, {PayMethod method = PayMethod.cash}) => Sales(db).complete(
-      cart: cart, tender: Tender(cart.figures.total, [PaymentPart(method, cart.figures.total)]), session: cashier, settings: settings, now: t);
+      cart: cart, tender: Tender(cart.figures.total, [PaymentPart(method, cart.figures.total, reference: 'TX1001')]), session: cashier, settings: settings, now: t);
 
   test('names a day the sheet way', () {
     expect(sheetDayName('2026-10-22'), 'Thur 22nd Oct');

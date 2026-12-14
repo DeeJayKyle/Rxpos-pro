@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
+import '../../data/backoffice.dart';
 import '../../data/insurers.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
@@ -48,9 +49,78 @@ Future<Customer?> showCustomerPicker(BuildContext context, WidgetRef ref) {
                     ),
                 ]),
               ),
-              Text('Adding customers comes with Customers and credit.', style: TextStyle(color: Palette.quiet)),
+              if (ref.read(sessionProvider).can('customers'))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.person_add_alt),
+                    label: const Text('Add a new client'),
+                    onPressed: () async {
+                      final added = await showAddClient(context, ref, typed);
+                      if (added != null && context.mounted) Navigator.pop(context, added);
+                    },
+                  ),
+                )
+              else
+                Text('Your role may not add clients.', style: TextStyle(color: Palette.quiet)),
             ]),
           ),
+        );
+      });
+    },
+  );
+}
+
+/// A new client from the till: name, phone and allergies. Returns the new client, or null when closed.
+Future<Customer?> showAddClient(BuildContext context, WidgetRef ref, [String typed = '']) {
+  final digits = RegExp(r'^[+0-9\s-]+$').hasMatch(typed.trim());
+  final name = TextEditingController(text: digits ? '' : typed.trim());
+  final phone = TextEditingController(text: digits ? typed.trim() : '');
+  final allergies = TextEditingController();
+  return showGlass<Customer>(
+    context: context,
+    builder: (context) {
+      String? error;
+      return StatefulBuilder(builder: (context, setState) {
+        void save() {
+          try {
+            final id = Customers(ref.read(databaseProvider))
+                .save(ref.read(sessionProvider), name: name.text, phone: phone.text, allergies: allergies.text);
+            Navigator.pop(context, Customer(id, name.text.trim().replaceAll(RegExp(r'\s+'), ' ')));
+          } on BackOfficeRefused catch (e) {
+            setState(() => error = e.message);
+          }
+        }
+
+        return AlertDialog(
+          title: const Text('New client'),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              TextField(
+                  controller: name,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  onSubmitted: (_) => save()),
+              TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Phone (optional)'),
+                  onSubmitted: (_) => save()),
+              TextField(
+                  controller: allergies,
+                  decoration: const InputDecoration(labelText: 'Allergies (optional)', hintText: 'For example penicillin'),
+                  onSubmitted: (_) => save()),
+              if (error != null) ...[
+                const SizedBox(height: 10),
+                Text(error!, style: TextStyle(color: Palette.bad)),
+              ],
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            FilledButton(onPressed: save, child: const Text('Add and use')),
+          ],
         );
       });
     },

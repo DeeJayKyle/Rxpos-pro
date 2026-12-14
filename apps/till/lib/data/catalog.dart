@@ -320,9 +320,10 @@ class Catalog {
   List<ProductHit> search(String typed, String today, {int limit = 30}) {
     final t = typed.trim();
     if (t.isEmpty) return const [];
-    if (RegExp(r'^\d{6,}$').hasMatch(t)) {
+    // A barcode (six digits or more) finds its medicine or nothing: the till never guesses from a scan.
+    if (isBarcode(t)) {
       final exact = db.select('SELECT $_columns FROM product p WHERE p.barcode = ?2 AND p.active = 1', [today, t]);
-      if (exact.isNotEmpty) return _withPacks([_hit(exact.first)], today);
+      return exact.isEmpty ? const [] : _withPacks([_hit(exact.first)], today);
     }
     final match = matchExpression(t);
     if (match == null) return const [];
@@ -330,7 +331,43 @@ class Catalog {
       SELECT $_columns FROM product_fts f JOIN product p ON p.rowid = f.rowid
       WHERE product_fts MATCH ?2 AND p.active = 1
       ORDER BY stock <= 0 AND p.is_kit = 0, f.rank, p.name LIMIT ?3''', [today, match, limit]);
-    return _withPacks([for (final r in rows) _hit(r)], today);
+    final hits = [for (final r in rows) _hit(r)];
+    // Few found: look again, forgiving spelling and matching strength, form and category too.
+    if (hits.length < 5) {
+      final have = {for (final h in hits) h.id};
+      final more = [for (final id in _loose(t)) if (!have.contains(id)) id].take(limit - hits.length).toList();
+      if (more.isNotEmpty) {
+        final extra = db.select('''
+          SELECT $_columns FROM product p WHERE p.active = 1 AND p.id IN (${List.filled(more.length, '?').join(', ')})
+          ORDER BY stock <= 0 AND p.is_kit = 0, p.name''', [today, ...more]);
+        hits.addAll([for (final r in extra) _hit(r)]);
+      }
+    }
+    return _withPacks(hits, today);
+  }
+
+  static bool isBarcode(String typed) => RegExp(r'^\d{6,}$').hasMatch(typed.trim());
+
+  /// The medicines whose name, generic name, form, category or other names hold every typed word, spelling forgiven.
+  List<String> _loose(String typed) {
+    final words = fold(typed).split(' ').where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return const [];
+    return [
+      for (final r in db.select("SELECT id, name, generic, form, category, aliases FROM product WHERE active = 1 ORDER BY name"))
+        if (_holdsAll(fold('${r['name']} ${r['generic']} ${r['form']} ${r['category']} ${r['aliases'] ?? ''}'), words)) r['id']! as String,
+    ];
+  }
+
+  static bool _holdsAll(String hay, List<String> words) => words.every(hay.contains);
+
+  /// A word as it sounds, so spellings meet: lower case, ph as f, ae and oe as e, y as i, ck as k, double letters
+  /// single, and a number joined to its unit ("500 mg" as "500mg").
+  static String fold(String s) {
+    var t = s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9.]+'), ' ');
+    t = t.replaceAllMapped(RegExp(r'(\d) (mg|g|ml|mcg|iu|l|%)\b'), (m) => '${m[1]}${m[2]}');
+    t = t.replaceAll('ph', 'f').replaceAll('ae', 'e').replaceAll('oe', 'e').replaceAll('y', 'i').replaceAll('ck', 'k');
+    t = t.replaceAllMapped(RegExp(r'([a-z])\1+'), (m) => m[1]!);
+    return t.replaceAll(RegExp(r' +'), ' ').trim();
   }
 
   ProductHit? byId(String id, String today) {

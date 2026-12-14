@@ -73,12 +73,12 @@ void main() {
   });
 
   test('the till\'s mobile money for a day leaves voided sales out', () {
-    sell(cashier, 'Paracetamol 500 mg', 2, method: PayMethod.mobileMoney, ref: 'MP1');
-    final voided = sell(owner, 'ORS sachet', 2, method: PayMethod.mobileMoney, ref: 'MP2');
+    sell(cashier, 'Paracetamol 500 mg', 2, method: PayMethod.mobileMoney, ref: 'MP0001');
+    final voided = sell(owner, 'ORS sachet', 2, method: PayMethod.mobileMoney, ref: 'MP0002');
     sell(cashier, 'Cetirizine 10 mg', 1);
     Returns(db).voidSale(saleId: voided, reason: 'Wrong client', session: owner, settings: const Settings(), now: now);
     final m = tillMomo(db, today);
-    expect(m.map((t) => t.reference), ['MP1']);
+    expect(m.map((t) => t.reference), ['MP0001']);
     expect(m.single.amount, 2000);
   });
 

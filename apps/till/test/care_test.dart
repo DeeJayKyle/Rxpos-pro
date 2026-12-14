@@ -33,7 +33,7 @@ void main() {
 
   ProductHit find(String name, String day) => Catalog(db).search(name, day).firstWhere((p) => p.name == name);
   SavedSale sell(Cart cart, DateTime at, [PayMethod method = PayMethod.cash]) => Sales(db).complete(
-      cart: cart, tender: Tender(cart.figures.total, [PaymentPart(method, cart.figures.total)]), session: owner, settings: settings, now: at);
+      cart: cart, tender: Tender(cart.figures.total, [PaymentPart(method, cart.figures.total, reference: 'TX1001')]), session: owner, settings: settings, now: at);
   void repeatEvery(String name, int days) {
     final p = Medicines(db).list(query: name).firstWhere((m) => m.name == name);
     final input = ProductInput.from(p);

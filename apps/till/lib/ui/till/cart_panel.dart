@@ -393,6 +393,7 @@ class _LineRow extends StatelessWidget {
       '${line.qty} $_unitWord × ${shillings(price)}',
       if (line.byPack) '${line.units} ${line.units == 1 ? line.baseUnit : _plural(line.baseUnit)}',
       if (line.pctOff > 0) '${line.pctOff}% off',
+      if (line.priceOverride != null) 'price changed',
     ].join(' · ');
     final packs = onPack != null && line.kit == null && line.choices.length > 1;
     return TweenAnimationBuilder<double>(

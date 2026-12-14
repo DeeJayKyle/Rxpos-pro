@@ -253,7 +253,11 @@ class _PayPanelState extends State<PayPanel> {
           TextField(
             controller: reference,
             decoration: InputDecoration(
-              labelText: method == PayMethod.credit ? 'Note (optional)' : 'Transaction reference (optional)',
+              labelText: switch (method) {
+                PayMethod.credit => 'Note (optional)',
+                PayMethod.mobileMoney => 'Transaction ID from the message',
+                _ => 'Transaction reference (optional)',
+              },
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onSubmitted: (_) => _complete(),

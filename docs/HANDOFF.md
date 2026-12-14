@@ -496,6 +496,31 @@ from the next one without asking.
   the folded rail on the till is 53 px an item so all 12 fit at 768 px high. `tabTitleOf` shortens tab names so the
   eight Reports tabs fit at 1366 px. Going back to an entry opens its last tab (`_lastTab` by section id).
 
+- Batch 25, the till (GAPS_PLAN.md). Batch 24 (VAT categories, EFRIS) is skipped on Herbert's word.
+  - Typed price: new permission `price_edit` ("Type a new price on a line at the till"; admin and pharmacist by
+    default, owner has all). `CartLine.priceOverride`, `listPrice`, `price`; `Cart.setPrice(i, price?)`. On the till the
+    line price box sets the exact price for those who may, else it keeps the old percent-off. `Sales.complete` refuses a
+    typed price without the permission and writes audit `till_price` (risky). The line says "price changed".
+  - Open sale kept: `CartNotifier` saves the cart to the device pref `open_cart` on every change and restores it on
+    start (`restored`); the till says "The sale that was open when RxPos closed is back on the till".
+  - New client at the till: F3 picker has "Add a new client" (`showAddClient` in `ui/till/dialogs.dart`: name, phone,
+    allergies; uses `Customers.save`, so the same checks). Setting `till.client_required` ("Every sale needs a client",
+    Settings > Receipt, tax and payments > Stock and safety rules): F12 on a walk-in sale opens the picker first, and
+    `Sales.complete` refuses a walk-in sale.
+  - Mobile money: the reference is "Transaction ID from the message", 4+ characters or the sale is refused; the receipt
+    adds "Payment recorded by staff (not confirmed by the network)". Older tests now give 4+ character references.
+  - Credit limit: `CreditLimitPassed` (a `SaleRefused`). Staff with `money` go on; others must give `Cart.creditReason`
+    (3+ letters, asked by the till). Both write audit `credit_over_limit` (risky) with the reason. The reason is dropped
+    when the client changes.
+  - Search: a barcode (6+ digits) finds an exact match or nothing, and the till says "No medicine has the barcode N".
+    Fewer than 5 hits falls back to `Catalog._loose` using `Catalog.fold` (ph=f, ae/oe=e, y=i, ck=k, double letters,
+    "500 mg"=500mg) across name, generic, form, category and other names.
+  - Held sales: age (red after 4 hours), items, total, who held it, "Throw away" with a confirm (Keep it focused);
+    `Sales.discardHeld` writes audit `held_discard`.
+  - Not done: payment methods the owner edits and Bank transfer. The `payment.method` CHECK allows only cash,
+    mobile_money, card and credit, so it needs a table rebuild migration; left for a later batch.
+  - Tests: `test/till_rules_test.dart` (12), `test/till_client_page_test.dart` (2).
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

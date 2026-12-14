@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/clock.dart';
@@ -97,11 +99,42 @@ final customerDisplayProvider = Provider<CustomerDisplayLink>((ref) {
   return link;
 });
 
+/// The sale on the till. Every change is kept on this computer at once, so a sale open when the app closes or
+/// crashes is back on the till when it opens again ([restored] says so once).
 class CartNotifier extends Notifier<Cart> {
+  static const _key = 'open_cart';
+  bool restored = false;
+
   @override
-  Cart build() => const Cart();
-  void set(Cart cart) => state = cart;
-  void clear() => state = Cart(priceList: state.priceList);
+  Cart build() {
+    final saved = devicePref(ref.read(databaseProvider), _key);
+    if (saved == null || saved.isEmpty) return const Cart();
+    try {
+      final c = Cart.fromJson(jsonDecode(saved) as Map<String, Object?>);
+      restored = c.isNotEmpty;
+      return c;
+    } on Object {
+      return const Cart(); // an unreadable cart is dropped rather than stopping the till
+    }
+  }
+
+  void _keep(Cart c) {
+    try {
+      setDevicePref(ref.read(databaseProvider), _key, c.isEmpty ? '' : jsonEncode(c.toJson()));
+    } on Object {
+      // a closed database (the app shutting down) keeps nothing; the sale itself is unaffected
+    }
+  }
+
+  void set(Cart cart) {
+    state = cart;
+    _keep(cart);
+  }
+
+  void clear() {
+    state = Cart(priceList: state.priceList);
+    _keep(state);
+  }
 }
 
 final cartProvider = NotifierProvider<CartNotifier, Cart>(CartNotifier.new);

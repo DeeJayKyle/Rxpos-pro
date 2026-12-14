@@ -188,7 +188,7 @@ void main() {
     final share = cart.insurerShare;
     final saved = sell(cart, parts: [
       const PaymentPart(PayMethod.credit, 300),
-      PaymentPart(PayMethod.mobileMoney, cart.clientDue - 300 - 200, reference: 'MM1'),
+      PaymentPart(PayMethod.mobileMoney, cart.clientDue - 300 - 200, reference: 'MM0001'),
       const PaymentPart(PayMethod.cash, 200),
     ]);
     expect(cart.clientDue, greaterThan(500));

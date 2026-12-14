@@ -377,6 +377,9 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
     final label = p.method == PayMethod.cash ? 'Cash received' : p.method.label;
     out.add(PrintLine(spread(label, shillings(p.method == PayMethod.cash ? p.tendered : p.amount), w)));
     if (p.reference.isNotEmpty) out.add(PrintLine('  Ref ${p.reference}'));
+    if (p.method == PayMethod.mobileMoney) {
+      out.addAll([for (final t in wrap('Payment recorded by staff (not confirmed by the network)', w - 2)) PrintLine('  $t')]);
+    }
   }
   if (r.change > 0) out.add(PrintLine(spread('Change', shillings(r.change), w), bold: true));
   if (r.pointsBalance != null) {

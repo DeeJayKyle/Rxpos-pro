@@ -29,7 +29,7 @@ void main() {
 
   ProductHit find(String name, [String? day]) => Catalog(db).search(name, day ?? today).firstWhere((p) => p.name == name);
   SavedSale sell(Cart cart, DateTime at, [PayMethod method = PayMethod.cash]) => Sales(db).complete(
-      cart: cart, tender: Tender(cart.figures.total, [PaymentPart(method, cart.figures.total)]), session: owner, settings: settings, now: at);
+      cart: cart, tender: Tender(cart.figures.total, [PaymentPart(method, cart.figures.total, reference: 'TX1001')]), session: owner, settings: settings, now: at);
 
   test('lines add up to the receipt after its discount (to the shilling), with cost from the batches and returns below zero', () {
     final cart = const Cart().add(find('Paracetamol 500 mg'), 4).add(find('ORS sachet'), 3).withSaleDiscount(700);

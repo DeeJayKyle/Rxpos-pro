@@ -15,6 +15,12 @@ SMS accounts are secrets); no tokens or pharmacy data in this public repo.
 - Batch 22: the compact menu with tabs. 22b: one flat list of 12 entries.
 - Batch 23: prescription checked, register before the sale, expired stock per sale with a reason, manager PIN over the
   stock loss limit, a stock and safety rules section in settings.
+- Batch 24 skipped (VAT categories, EFRIS) on Herbert's word.
+- Batch 25: typed price on a line (new permission), the open sale kept through a restart, a new client from the till,
+  "every sale needs a client" setting, mobile money transaction ID (4+) with "recorded by staff" on the receipt, credit
+  over the limit (money staff go on, others say why; both audited), unknown barcode message, spelling-tolerant search,
+  held sales with age, who held them and Throw away. Left for later: owner-edited payment methods and Bank transfer
+  (needs the payment table rebuilt, its method list is fixed in the schema).
 
 ## Part 1: a compact app (batch 22, made shorter in 22b)
 
@@ -54,13 +60,8 @@ Grouped by what can be built and tested on this computer now. Importance from th
 - Stock losses: a hand adjustment or count line losing more than the loss limit (UGX 50,000 at cost) needs
   a manager PIN; setting for the limit.
 
-**Batch 24, VAT categories and EFRIS groundwork (critical)**
-- Tax category per medicine: standard (01), zero (02), exempt (03), with a default; the receipt marks lines
-  S, Z or E and shows VAT per category. Prices stay VAT-inclusive (Pro's design); the categories are what
-  EFRIS needs.
-- EFRIS module built offline: on/off switch with start date, a queue of sales and credit notes, the T109
-  invoice and credit-note shapes, the receipt block ("not fiscalised yet" until sent). **Sending to URA needs
-  the pharmacy's EFRIS keys: ask Herbert before connecting.**
+**Batch 24, VAT categories and EFRIS: skipped on Herbert's word (14 Dec 2026).** Prices stay VAT-inclusive with one
+rate per medicine. EFRIS needs the tax categories, so it waits too. Do not start either unless Herbert asks.
 
 **Batch 25, the till (high)**
 - Change the price on a cart line (new permission "Change prices at the till").

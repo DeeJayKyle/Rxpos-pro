@@ -286,6 +286,13 @@ class TillPageState extends ConsumerState<TillPage> {
   void initState() {
     super.initState();
     query.addListener(_search);
+    // A sale left open when the app closed is back: say so once.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final n = ref.read(cartProvider.notifier);
+      if (!mounted || !n.restored) return;
+      n.restored = false;
+      notify(context, 'The sale that was open when RxPos closed is back on the till');
+    });
   }
 
   @override
@@ -622,7 +629,7 @@ class TillPageState extends ConsumerState<TillPage> {
     }
     if (results.isEmpty) {
       ref.read(scanSoundsProvider.notifier).notFound();
-      notify(context, 'Nothing matches "$text"', problem: true);
+      notify(context, Catalog.isBarcode(text) ? 'No medicine has the barcode $text' : 'Nothing matches "$text"', problem: true);
       return;
     }
     final m = RegExp(r'^\s*(\d{1,4})\s*[*x]').firstMatch(text);
@@ -655,10 +662,17 @@ class TillPageState extends ConsumerState<TillPage> {
   String? setLinePrice(int i, int typed) {
     final c = cart;
     if (i < 0 || i >= c.lines.length) return null;
-    final list = c.lines[i].price(c.priceList);
+    final list = c.lines[i].listPrice(c.priceList);
     final session = ref.read(sessionProvider);
     if (typed == list) {
-      setCart(c.setPctOff(i, 0));
+      setCart(c.setPrice(i, null));
+      focusSearch();
+      return null;
+    }
+    // Someone who may change prices at the till sets the price itself, up or down; the sale's audit line says so.
+    if (session.can('price_edit') && c.lines[i].kit == null) {
+      if (typed <= 0) return 'Type a price above nought';
+      setCart(c.setPrice(i, typed));
       focusSearch();
       return null;
     }
@@ -784,6 +798,11 @@ class TillPageState extends ConsumerState<TillPage> {
       }
       if (!await showStartShift(context, ref) || !mounted) return;
     }
+    if (!training && cart.customer == null && ref.read(settingsProvider).clientRequired) {
+      notify(context, 'This pharmacy records the client on every sale. Pick or add the client.');
+      await pickCustomer();
+      if (!mounted || cart.customer == null) return;
+    }
     if (!await _safetyCleared() || !mounted || !await _saleChecksCleared() || !mounted) {
       focusSearch();
       return;
@@ -842,9 +861,54 @@ class TillPageState extends ConsumerState<TillPage> {
       });
       showOnDisplay();
       return null;
+    } on CreditLimitPassed catch (e) {
+      _askCreditReason(e.message);
+      return '${e.message}. Say why to go on.';
     } on SaleRefused catch (e) {
       return e.message;
     }
+  }
+
+  /// Over the client's credit limit, a seller who does not look after the money says why; the sale is then charged
+  /// again with Enter and the owner sees the reason in the audit log.
+  Future<void> _askCreditReason(String words) async {
+    final why = TextEditingController();
+    final reason = await showGlass<String>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: const Text('Over the credit limit'),
+          content: SizedBox(
+            width: 460,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('$words.', style: const TextStyle(fontSize: 15, height: 1.4)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: why,
+                autofocus: true,
+                maxLength: 200,
+                onChanged: (_) => set(() {}),
+                decoration: InputDecoration(
+                    labelText: 'Why', hintText: 'For example: pays on Friday, owner agreed', isDense: true,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+              ),
+              Text('The owner sees this in the audit log.', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Back')),
+            FilledButton(
+              onPressed: why.text.trim().length >= 3 ? () => Navigator.pop(c, why.text.trim()) : null,
+              child: const Text('Go on with credit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    disposeLater(why.dispose);
+    if (reason == null || !mounted) return;
+    setCart(cart.copyWith(creditReason: reason));
+    notify(context, 'Reason kept. Press Enter to charge the sale.');
   }
 
   void newSale([String firstKey = '']) {

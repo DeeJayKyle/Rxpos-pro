@@ -168,7 +168,11 @@ class Settings {
     this.loyaltyWorth = 10,
     this.loyaltyMin = 100,
     this.stockLossLimit = 50000,
+    this.clientRequired = false,
   });
+
+  /// Every sale on the till names its client: walk-in sales are refused.
+  final bool clientRequired;
 
   /// One adjustment line or count line losing more than this many shillings at cost needs the PIN of someone allowed
   /// to approve. 0 turns the check off. Expired stock written off by its date is not counted.
@@ -231,6 +235,7 @@ class Settings {
       loyaltyWorth: _positive(db.setting('loyalty.worth'), d.loyaltyWorth),
       loyaltyMin: _positive(db.setting('loyalty.min'), d.loyaltyMin),
       stockLossLimit: switch (db.setting('stock.loss_limit')) { final int v when v >= 0 => v, _ => d.stockLossLimit },
+      clientRequired: pick('till.client_required', d.clientRequired),
     );
   }
 }

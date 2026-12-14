@@ -21,6 +21,7 @@ class CartLine {
     this.kit,
     this.told = false,
     this.directions,
+    this.priceOverride,
   })  : baseUnit = baseUnit ?? unit,
         unitRetail = unitRetail ?? retailPrice;
 
@@ -60,11 +61,17 @@ class CartLine {
   final List<Pack> packs; // the medicine's packs, to switch between
   final bool loose;
 
+  /// A price typed at the till by someone who may change prices, in place of the list price; null: the list price.
+  final int? priceOverride;
+
+  /// The list price, before any price typed at the till.
+  int listPrice(PriceList list) => list == PriceList.wholesale ? (wholesalePrice ?? retailPrice) : retailPrice;
+
   /// Units of stock the line takes.
   int get units => qty * packSize;
   bool get byPack => packSize > 1;
 
-  int price(PriceList list) => list == PriceList.wholesale ? (wholesalePrice ?? retailPrice) : retailPrice;
+  int price(PriceList list) => priceOverride ?? listPrice(list);
 
   /// The ways this line can be sold: single units (null) when the medicine is sold loose, then each pack.
   List<Pack?> get choices => [if (loose || packs.isEmpty) null, ...packs];
@@ -90,7 +97,9 @@ class CartLine {
         directions: directions,
       );
 
-  CartLine copyWith({int? qty, int? pctOff, KitInfo? kit, bool? told, Directions? directions, bool noDirections = false}) => CartLine(
+  CartLine copyWith({int? qty, int? pctOff, KitInfo? kit, bool? told, Directions? directions, bool noDirections = false,
+          int? priceOverride, bool listPriceAgain = false}) =>
+      CartLine(
         productId: productId,
         name: name,
         unit: unit,
@@ -108,6 +117,7 @@ class CartLine {
         kit: kit ?? this.kit,
         told: told ?? this.told,
         directions: noDirections ? null : (directions ?? this.directions),
+        priceOverride: listPriceAgain ? null : (priceOverride ?? this.priceOverride),
       );
 
   /// Units of [id] this line takes from stock: its own, or what its kits use of it.
@@ -135,6 +145,7 @@ class CartLine {
         if (kit != null) 'kit': kit!.toJson(),
         if (told) 'told': true,
         if (directions != null) 'directions': directions!.toJson(),
+        if (priceOverride != null) 'priceOverride': priceOverride,
       };
 
   factory CartLine.fromJson(Map<String, Object?> j) => CartLine(
@@ -158,6 +169,7 @@ class CartLine {
         kit: KitInfo.fromJson(j['kit']),
         told: (j['told'] as bool?) ?? false,
         directions: j['directions'] is Map ? Directions.fromJson((j['directions']! as Map<Object?, Object?>).cast<String, Object?>()) : null,
+        priceOverride: j['priceOverride'] as int?,
       );
 }
 
@@ -260,7 +272,11 @@ class Cart {
     this.pointWorth = 0,
     this.register,
     this.expiredReason,
+    this.creditReason,
   });
+
+  /// Why this sale may pass the client's credit limit, given by a seller who may not decide that alone.
+  final String? creditReason;
 
   /// The controlled-drug register details, filled in before charging a sale with a controlled medicine.
   final CartRegister? register;
@@ -341,6 +357,7 @@ class Cart {
     bool noRegister = false,
     String? expiredReason,
     bool noExpiredReason = false,
+    String? creditReason,
   }) {
     final nextCustomer = walkIn ? null : (customer ?? this.customer);
     // A new client never spends the last one's points, nor a voucher that was for someone else.
@@ -360,6 +377,7 @@ class Cart {
       pointWorth: pointWorth ?? this.pointWorth,
       register: noRegister ? null : (register ?? this.register),
       expiredReason: noExpiredReason ? null : (expiredReason ?? this.expiredReason),
+      creditReason: sameClient ? (creditReason ?? this.creditReason) : creditReason,
     );
   }
 
@@ -451,6 +469,17 @@ class Cart {
   Cart setPctOff(int index, int pct) {
     if (index < 0 || index >= lines.length) return this;
     final next = [...lines]..[index] = lines[index].copyWith(pctOff: pct.clamp(0, 100));
+    return _keepDiscountValid(copyWith(lines: next, lastAdded: index));
+  }
+
+  /// Sets the line's price to [price] exactly (no % off), or back to the list price when [price] is null.
+  Cart setPrice(int index, int? price) {
+    if (index < 0 || index >= lines.length) return this;
+    final l = lines[index];
+    final next = [...lines]
+      ..[index] = price == null || price == l.listPrice(priceList)
+          ? l.copyWith(pctOff: 0, listPriceAgain: true)
+          : l.copyWith(pctOff: 0, priceOverride: price);
     return _keepDiscountValid(copyWith(lines: next, lastAdded: index));
   }
 

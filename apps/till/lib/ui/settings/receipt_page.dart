@@ -38,6 +38,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late Set<String> methods = ref.read(settingsProvider).payMethods.toSet();
   late bool sellExpired = ref.read(settingsProvider).allowExpiredSales;
   late bool sellBelowZero = ref.read(settingsProvider).allowNegativeStock;
+  late bool clientRequired = ref.read(settingsProvider).clientRequired;
   late final warnDays = TextEditingController(text: '${ref.read(settingsProvider).expiryWarnDays}');
   late final lossLimit = TextEditingController(text: '${ref.read(settingsProvider).stockLossLimit}');
   late final refundAbove = TextEditingController(text: '${ref.read(settingsProvider).refundApproveAbove}');
@@ -100,6 +101,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
       db.setSetting('pay.methods', [for (final m in PayMethod.values) if (methods.contains(m.code)) m.code]);
       db.setSetting('stock.allow_expired', sellExpired);
       db.setSetting('stock.allow_negative', sellBelowZero);
+      db.setSetting('till.client_required', clientRequired);
       db.setSetting('stock.expiry_warn_days', int.tryParse(warnDays.text.trim()) ?? const Settings().expiryWarnDays);
       db.setSetting('stock.loss_limit', int.tryParse(lossLimit.text.trim()) ?? const Settings().stockLossLimit);
       db.setSetting('refund.approve_above', int.tryParse(refundAbove.text.trim()) ?? const Settings().refundApproveAbove);
@@ -265,6 +267,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 const d = Settings();
                 sellExpired = d.allowExpiredSales;
                 sellBelowZero = d.allowNegativeStock;
+                clientRequired = d.clientRequired;
                 warnDays.text = '${d.expiryWarnDays}';
                 lossLimit.text = '${d.stockLossLimit}';
                 refundAbove.text = '${d.refundApproveAbove}';
@@ -286,6 +289,15 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                   value: sellBelowZero,
                   onChanged: (v) {
                     sellBelowZero = v;
+                    _touch(_rules);
+                  },
+                ),
+                FormSwitch(
+                  label: 'Every sale needs a client',
+                  help: 'Walk-in sales are refused: pick the client or add them at the till (F3)',
+                  value: clientRequired,
+                  onChanged: (v) {
+                    clientRequired = v;
                     _touch(_rules);
                   },
                 ),

@@ -11,6 +11,7 @@ import 'sales/return_sheet.dart';
 import 'sales/sale_detail.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
+import 'widgets/glass.dart';
 import 'widgets/page_frame.dart';
 import 'widgets/record_link.dart';
 import 'widgets/table.dart';
@@ -41,38 +42,95 @@ class PlannedPage extends StatelessWidget {
 class HeldSalesPage extends ConsumerWidget {
   const HeldSalesPage({super.key});
 
+  /// "12 min", "3 h", "2 days": how long a sale has been waiting.
+  static String waited(Duration d) => d.inMinutes < 60
+      ? '${d.inMinutes < 1 ? 1 : d.inMinutes} min'
+      : d.inHours < 48
+          ? '${d.inHours} h'
+          : '${d.inDays} days';
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(dataVersionProvider);
     final held = ref.watch(salesProvider).held();
     final time = DateFormat('HH:mm');
+    final now = ref.read(clockProvider)();
     return PageFrame(
       title: 'Held sales',
       child: held.isEmpty
           ? const EmptyState('No held sales. F2 on the till holds a sale.', icon: Icons.pause_circle_outline)
           : ListView(children: [
               for (final h in held)
-                Container(
-                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Row(children: [
-                    SizedBox(width: 80, child: Text(time.format(h.at), style: TextStyle(fontSize: 16, color: Palette.quiet))),
-                    Expanded(child: Text(h.label, style: const TextStyle(fontSize: 17))),
-                    TillButton(
-                      label: 'Take back to the till',
-                      height: 42,
-                      onPressed: () {
-                        if (!ref.read(cartProvider).isEmpty) {
-                          notify(context, 'Finish or hold the sale on the till first', problem: true);
-                          return;
-                        }
-                        ref.read(cartProvider.notifier).set(ref.read(salesProvider).resume(h.id));
-                        ref.read(dataVersionProvider.notifier).bump();
-                        ref.read(pageProvider.notifier).open('sell.till');
-                      },
-                    ),
-                  ]),
-                ),
+                Builder(builder: (context) {
+                  final age = now.difference(h.at);
+                  // A sale left more than four hours is probably forgotten: it shows in red.
+                  final old = age > const Duration(hours: 4);
+                  return Container(
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(children: [
+                      SizedBox(
+                        width: 110,
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(time.format(h.at), style: TextStyle(fontSize: 16, color: Palette.quiet)),
+                          Text('${waited(age)} ago',
+                              style: TextStyle(fontSize: 14, color: old ? Palette.bad : Palette.quiet, fontWeight: old ? FontWeight.w600 : null)),
+                        ]),
+                      ),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(h.label, style: const TextStyle(fontSize: 17)),
+                          Text(
+                              '${h.cart.lines.length} item${h.cart.lines.length == 1 ? '' : 's'} · UGX ${shillings(h.cart.figures.total)}'
+                              '${h.by.isEmpty ? '' : ' · held by ${h.by}'}',
+                              style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                        ]),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: Palette.bad),
+                        onPressed: () async {
+                          final ok = await showGlass<bool>(
+                            context: context,
+                            builder: (d) => AlertDialog(
+                              title: const Text('Throw this held sale away?'),
+                              content: Text('"${h.label}": nothing was sold, so no stock or money moves. The audit log keeps a line.'),
+                              actions: [
+                                TextButton(autofocus: true, onPressed: () => Navigator.pop(d, false), child: const Text('Keep it')),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(backgroundColor: Palette.bad),
+                                  onPressed: () => Navigator.pop(d, true),
+                                  child: const Text('Throw it away'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok != true) return;
+                          try {
+                            ref.read(salesProvider).discardHeld(h.id, ref.read(sessionProvider), now: ref.read(clockProvider)());
+                            ref.read(dataVersionProvider.notifier).bump();
+                          } on SaleRefused catch (e) {
+                            if (context.mounted) notify(context, e.message, problem: true);
+                          }
+                        },
+                        child: const Text('Throw away'),
+                      ),
+                      const SizedBox(width: 8),
+                      TillButton(
+                        label: 'Take back to the till',
+                        height: 42,
+                        onPressed: () {
+                          if (!ref.read(cartProvider).isEmpty) {
+                            notify(context, 'Finish or hold the sale on the till first', problem: true);
+                            return;
+                          }
+                          ref.read(cartProvider.notifier).set(ref.read(salesProvider).resume(h.id));
+                          ref.read(dataVersionProvider.notifier).bump();
+                          ref.read(pageProvider.notifier).open('sell.till');
+                        },
+                      ),
+                    ]),
+                  );
+                }),
             ]),
     );
   }

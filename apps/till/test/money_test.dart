@@ -37,7 +37,7 @@ void main() {
   SavedSale sell(int strips, PayMethod method, {int minute = 10}) {
     final cart = const Cart().add(find('Paracetamol 500 mg'), strips); // 1,000 a strip
     final total = cart.figures.total;
-    return Sales(db).complete(cart: cart, tender: Tender(total, [PaymentPart(method, total)]), session: owner, settings: settings, now: at(minute));
+    return Sales(db).complete(cart: cart, tender: Tender(total, [PaymentPart(method, total, reference: 'TX1001')]), session: owner, settings: settings, now: at(minute));
   }
 
   int bal(String account) => money.balances()[account]!;

@@ -32,7 +32,7 @@ void main() {
 
   ProductHit find(String name, DateTime t) => catalog.search(name, dayOf(t)).firstWhere((p) => p.name == name);
   SavedSale sell(Cart cart, DateTime t, {PayMethod method = PayMethod.cash}) => Sales(db).complete(
-      cart: cart, tender: Tender(cart.figures.total, [PaymentPart(method, cart.figures.total)]), session: cashier, settings: settings, now: t);
+      cart: cart, tender: Tender(cart.figures.total, [PaymentPart(method, cart.figures.total, reference: 'TX1001')]), session: cashier, settings: settings, now: t);
 
   void addsUp(Reports r, String from, String to) {
     final t = r.totals(from: from, to: to);
