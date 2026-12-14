@@ -62,6 +62,7 @@ import 'stock/expiry_page.dart';
 import 'stock/import_page.dart';
 import 'stock/kits_page.dart';
 import 'stock/labels_page.dart';
+import 'stock/medicine_tabs.dart';
 import 'stock/medicines_page.dart';
 import 'stock/names_page.dart';
 import 'stock/orders_page.dart';
@@ -435,6 +436,11 @@ class _ShellState extends ConsumerState<Shell> {
         'sales.prescriptions' => const PrescriptionsPage(),
         'sales.controlled' => const ControlledPage(),
         'stock.medicines' => const MedicinesPage(),
+        'stock.list' => const MedicineListPage(),
+        'stock.quickedit' => const QuickEditPage(),
+        'stock.card' => const StockCardPage(),
+        'stock.formulations' => const FormulationsPage(),
+        'stock.dead' => const StockHealthPage(key: ValueKey('dead'), deadOnly: true),
         'stock.kits' => const KitsPage(),
         'stock.receive' => const ReceivePage(key: ValueKey('addstock')),
         'stock.returns' => const SupplierReturnsPage(),

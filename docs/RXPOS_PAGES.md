@@ -19,13 +19,13 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 | Sell | Proformas | sell.quotes | same |
 | Sell | Prescriptions: Prescriptions & Refills, Scan Prescription | sales.prescriptions | Scan Prescription (AI reading of a photo): to do, needs an AI service account |
 | Sell | Drug Information: Drug Information, Drug Quiz | stock.druginfo, team.quiz | same |
-| Stock | Medicines: Inventory, Medicine List, Quick Edit, Stock Card, Formulations | stock.medicines (Inventory); + Tidy Names | Medicine List, Quick Edit, Stock Card, Formulations as tabs: to do, batch 35 (the stock card is inside a medicine today) |
+| Stock | Medicines: Inventory, Medicine List, Quick Edit, Stock Card, Formulations | stock.medicines (Inventory), stock.list, stock.quickedit, stock.card, stock.formulations; + Tidy Names | same, batch 35 (Medicine List with Needs review; Quick Edit grid with its rights, Generate missing barcodes, Discard, Save N changes, a yes over 50; Stock Card with batches, every movement, Count / adjust and CSV; Formulations with counts, add, rename, remove) |
 | Stock | Add Stock (F4) | stock.receive | same (New delivery, Supplier prices) |
-| Stock | Purchase History (Drafts, Supplier prices) | stock.purchases; + Purchase Orders | same; unfinished deliveries as Drafts: batch 35 |
+| Stock | Purchase History (Drafts, Supplier prices) | stock.purchases; + Purchase Orders | same; unfinished deliveries as Drafts: batch 36 (a delivery is saved in one go in RxPos Pro today) |
 | Stock | Returns to Supplier | stock.returns | same |
 | Stock | Stock Count | stock.count | same |
 | Stock | Expiring / Expired | stock.expiry | same |
-| Stock | Reorder & Dead Stock (Reorder suggestions, Dead stock, Purchase orders) | stock.reorder | Dead stock tab: to do, batch 35 (in Reports > Stock Health today) |
+| Stock | Reorder & Dead Stock (Reorder suggestions, Dead stock, Purchase orders) | stock.reorder (Reorder suggestions), stock.dead (Dead stock) | same, batch 35; Purchase orders sit under Purchase History |
 | Stock | Controlled Drugs & Recalls (register, Batch recall lookup) | sales.controlled | same |
 | Stock | Kits | stock.kits | same |
 | Stock | Shelves | stock.shelves | same |

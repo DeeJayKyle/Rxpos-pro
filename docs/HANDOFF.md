@@ -779,6 +779,27 @@ from the apps. The plan and the status of every RxPOS entry are in docs/RXPOS_PA
   stock, purchase drafts; 36 Reports tabs, Expense Categories, Shifts and Dashboard switches; 37 All Branches and
   Messages & SMS through RxPOS; 38 Settings tab by tab and This Device & Updates.
 
+## The Medicines tabs and Dead stock (14 Dec 2026, batch 35)
+
+RxPOS's Stock > Medicines entry has five tabs; RxPos Pro now has the same (docs/RXPOS_PAGES.md):
+- `lib/ui/stock/medicine_tabs.dart`: `MedicineListPage` (stock.list: formulation, category, VAT, sold as, cost,
+  wholesale, retail, stock; "Needs review" lists records with no barcode, category, cost or price, or a price under
+  cost), `QuickEditPage` (stock.quickedit: a grid of cost, wholesale, retail, reorder level, shelf and barcode with the
+  margin; In stock / All medicines; Generate missing barcodes; Discard; Save N changes, asking first over 50),
+  `StockCardPage` (stock.card: pick a medicine, in stock here and the first three batches, every movement with Date,
+  Type, Batch, Reference, By, In, Out, Balance; Count / adjust; CSV), `FormulationsPage` (stock.formulations).
+  `openStockCard(ref, id)` opens the card on one medicine (the Inventory panel has a Stock card button).
+- `Medicines.quickSave(session, {id: QuickChange})` (lib/data/stock.dart): one transaction, each column under its own
+  right (cost: price_set and cost_view; prices: price_set; reorder, shelf, barcode: stock_edit), every price and cost
+  change audited as a single one is, a `quick_edit` audit line, each medicine sent to the cloud. One bad line refuses
+  the lot.
+- `lib/data/formulations.dart`: the standard forms (`productForms`), the pharmacy's own (setting
+  `stock.formulations`, name to description) and any form a medicine has, with counts. A rename carries the
+  medicines; a standard one keeps its name; one still in use cannot be removed. The medicine editor offers them all.
+- Reorder & Dead Stock: `stock.reorder` is titled Reorder suggestions, `stock.dead` is `StockHealthPage(deadOnly: true)`.
+- 67 pages (62 before). Tests: `test/medicine_tabs_test.dart` (pictures 108 to 111), `test/compact_menu_test.dart`.
+- Moved to batch 36: purchase drafts (unfinished deliveries), since a delivery is saved in one go today.
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

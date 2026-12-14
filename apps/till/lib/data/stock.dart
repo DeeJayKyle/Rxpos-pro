@@ -181,6 +181,19 @@ class ProductInput {
       );
 }
 
+/// What Quick Edit changes on one medicine: null leaves a value as it is.
+class QuickChange {
+  const QuickChange({this.cost, this.retail, this.wholesale, this.clearWholesale = false, this.reorder, this.shelf, this.barcode});
+  final int? cost;
+  final int? retail;
+  final int? wholesale;
+  final bool clearWholesale; // no wholesale price any more
+  final int? reorder;
+  final String? shelf;
+  final String? barcode; // empty: no barcode
+  bool get isEmpty => cost == null && retail == null && wholesale == null && !clearWholesale && reorder == null && shelf == null && barcode == null;
+}
+
 class Medicines {
   Medicines(this.db);
   final AppDatabase db;
@@ -471,6 +484,76 @@ class Medicines {
         if (vatRateBp != null) 'VAT to ${vatRateBp / 100}%',
       ];
       audit(db, userId: session.userId, action: 'bulk_change', summary: 'Changed $n medicines at once: ${what.join(', ')}', now: t);
+    });
+    return n;
+  }
+
+  /// Saves the changes typed into Quick Edit, many medicines at once. Each column needs its own right: cost needs
+  /// price_set and cost_view, prices need price_set, reorder level, shelf and barcode need stock_edit. Every price and
+  /// cost change is written to the audit log as a single one would be. Returns how many medicines changed.
+  int quickSave(Session session, Map<String, QuickChange> changes, {DateTime? now}) {
+    final list = {for (final e in changes.entries) if (!e.value.isEmpty) e.key: e.value};
+    if (list.isEmpty) throw StockRefused('Nothing has been changed');
+    if (list.length > 2000) throw StockRefused('Save at most 2,000 medicines at once');
+    final anyCost = list.values.any((c) => c.cost != null);
+    final anyPrice = list.values.any((c) => c.retail != null || c.wholesale != null || c.clearWholesale);
+    final anyStock = list.values.any((c) => c.reorder != null || c.shelf != null || c.barcode != null);
+    if (anyStock && !session.can('stock_edit')) throw StockRefused('Your role may not change medicines');
+    if (anyPrice && !session.can('price_set')) throw StockRefused('Your role may not change prices');
+    if (anyCost && !(session.can('price_set') && session.can('cost_view'))) throw StockRefused('Your role may not change cost prices');
+    final t = now ?? DateTime.now();
+    final at = t.millisecondsSinceEpoch;
+    var n = 0;
+    db.transaction(() {
+      for (final e in list.entries) {
+        final id = e.key;
+        final c = e.value;
+        final rows = db.select('SELECT name, cost, retail_price, wholesale_price, reorder_level, shelf, barcode FROM product '
+            'WHERE id = ? AND merged_into IS NULL', [id]);
+        if (rows.isEmpty) throw StockRefused('A medicine is no longer on the list: open Quick Edit again');
+        final r = rows.first;
+        final name = r['name']! as String;
+        final oldCost = r['cost']! as int;
+        final oldRetail = r['retail_price']! as int;
+        final oldWhole = r['wholesale_price'] as int?;
+        final oldLevel = r['reorder_level']! as int;
+        final oldShelf = r['shelf']! as String;
+        final oldCode = r['barcode'] as String?;
+        final cost = c.cost ?? oldCost;
+        final retail = c.retail ?? oldRetail;
+        final whole = c.clearWholesale ? null : c.wholesale ?? oldWhole;
+        final level = c.reorder ?? oldLevel;
+        final shelf = c.shelf == null ? oldShelf : c.shelf!.trim();
+        final code = c.barcode == null ? oldCode : (c.barcode!.trim().isEmpty ? null : c.barcode!.trim());
+        if (cost < 0 || retail < 0 || (whole ?? 0) < 0) throw StockRefused('$name: prices cannot be less than zero');
+        if (whole != null && whole > retail) throw StockRefused('$name: the wholesale price cannot be more than the retail price');
+        if (level < 0) throw StockRefused('$name: the reorder level cannot be less than zero');
+        if (shelf.length > 40) throw StockRefused('$name: keep the shelf to 40 characters');
+        if (code != null && code != oldCode) {
+          final b = db.select('SELECT name FROM product WHERE barcode = ? AND id <> ?', [code, id]);
+          if (b.isNotEmpty) throw StockRefused('$name: that barcode is already on ${b.first['name']}');
+        }
+        if (cost == oldCost && retail == oldRetail && whole == oldWhole && level == oldLevel && shelf == oldShelf && code == oldCode) continue;
+        db.execute('UPDATE product SET cost = ?, retail_price = ?, wholesale_price = ?, reorder_level = ?, shelf = ?, barcode = ?, updated_at = ? '
+            'WHERE id = ?', [cost, retail, whole, level, shelf, code, at, id]);
+        if (retail != oldRetail) {
+          audit(db, userId: session.userId, action: 'price_change',
+              summary: 'Price of $name changed from UGX ${shillings(oldRetail)} to UGX ${shillings(retail)} (Quick Edit)',
+              entity: 'product', entityId: id, now: t);
+        }
+        if (whole != oldWhole) {
+          audit(db, userId: session.userId, action: 'price_change',
+              summary: 'Wholesale price of $name changed to ${whole == null ? 'none' : 'UGX ${shillings(whole)}'} (Quick Edit)',
+              entity: 'product', entityId: id, now: t);
+        }
+        if (cost != oldCost) {
+          audit(db, userId: session.userId, action: 'cost_change',
+              summary: 'Cost of $name changed from UGX ${shillings(oldCost)} to UGX ${shillings(cost)} (Quick Edit)', entity: 'product', entityId: id, now: t);
+        }
+        recordChange(db, t, session.tillCode, 'product', id, productRecord(db, id));
+        n++;
+      }
+      if (n > 0) audit(db, userId: session.userId, action: 'quick_edit', summary: 'Quick Edit: $n medicine${n == 1 ? '' : 's'} changed', now: t);
     });
     return n;
   }

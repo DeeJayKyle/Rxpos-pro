@@ -7,6 +7,7 @@ import '../../core/money.dart';
 import '../../core/pricing.dart';
 import '../../data/catalog.dart';
 import '../../data/standard_catalogue.dart';
+import '../../data/formulations.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -16,6 +17,7 @@ import '../widgets/stock_marks.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
 import 'bulk_dialog.dart';
+import 'medicine_tabs.dart' show openStockCard;
 import 'recall_dialog.dart';
 import 'receive_page.dart' show readExpiry;
 import 'labels_page.dart' show labelsToPrintProvider;
@@ -213,6 +215,8 @@ class _Detail extends ConsumerWidget {
         if (canAdjust && batches.isNotEmpty)
           OutlinedButton.icon(
               onPressed: () => showAdjust(context, ref, p.id), icon: const Icon(Icons.tune), label: const Text('Adjust stock')),
+        OutlinedButton.icon(
+            onPressed: () => openStockCard(ref, p.id), icon: const Icon(Icons.receipt_long_outlined), label: const Text('Stock card')),
         if (onEdit != null)
           OutlinedButton.icon(
               onPressed: () => showChangeUnit(context, ref, p), icon: const Icon(Icons.call_split), label: const Text('Change the unit')),
@@ -300,6 +304,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
   var loose = p?.loose ?? true;
   int? sellAs = p?.sellAs;
   final db = ref.read(databaseProvider);
+  final forms = Formulations(db).names();
   final packRows = <_PackRow>[
     for (final k in (p == null ? const <Pack>[] : packsOf(db, [p.id])[p.id] ?? const <Pack>[])) _PackRow.of(k),
   ];
@@ -403,9 +408,9 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
                 padding: const EdgeInsets.only(bottom: 12),
                 child: DropdownButtonFormField<String>(
                       isExpanded: true,
-                  initialValue: productForms.contains(form) ? form : 'Other',
+                  initialValue: forms.contains(form) ? form : 'Other',
                   decoration: InputDecoration(labelText: 'Form', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
-                  items: [for (final f in productForms) DropdownMenuItem(value: f, child: Text(f))],
+                  items: [for (final f in forms) DropdownMenuItem(value: f, child: Text(f))],
                   onChanged: (v) => set(() => form = v ?? form),
                 ),
               ),

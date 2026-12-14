@@ -133,7 +133,10 @@ class _Square extends StatelessWidget {
 
 /// Reports > Stock health: what sits unsold, what earns too little, what earns the most, and what suppliers charge.
 class StockHealthPage extends ConsumerStatefulWidget {
-  const StockHealthPage({super.key});
+  const StockHealthPage({super.key, this.deadOnly = false});
+
+  /// Stock > Reorder & Dead Stock > Dead stock: only the medicines not selling.
+  final bool deadOnly;
   @override
   ConsumerState<StockHealthPage> createState() => _StockHealthPageState();
 }
@@ -168,6 +171,7 @@ class _StockHealthPageState extends ConsumerState<StockHealthPage> {
         }()),
       _View.prices => _prices(priceTrends(db, since: dayOf(DateTime(now.year, now.month - _priceMonths, now.day)))),
     };
+    if (widget.deadOnly) return PageFrame(title: 'Dead stock', child: _dead(deadStock(db, since: daysAgo(today, _deadDays))));
     return PageFrame(
       title: 'Stock health',
       trailing: Choice<_View>(

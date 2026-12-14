@@ -73,6 +73,12 @@ const sections = <NavSection>[
   ]),
   NavSection('medicines', 'Medicines', Icons.medication_outlined, group: 'Stock', [
     NavPage('stock.medicines', 'Inventory', needs: 'stock_view', built: true),
+    NavPage('stock.list', 'Medicine List', needs: 'stock_view', built: true),
+    NavPage('stock.quickedit', 'Quick Edit', needs: 'stock_edit', built: true, optional: true,
+        about: 'Change costs, prices, reorder levels, shelves and barcodes of many medicines in one grid, saved at once.'),
+    NavPage('stock.card', 'Stock Card', needs: 'stock_view', built: true),
+    NavPage('stock.formulations', 'Formulations', needs: 'stock_view', built: true, optional: true,
+        about: 'The forms a medicine can take (Tablets, Syrup...), with a description and how many medicines have each.'),
     NavPage('stock.names', 'Tidy Names', needs: 'stock_edit', built: true, optional: true,
         about: 'Put names in the house style and merge medicines that are on the list twice.'),
   ]),
@@ -95,7 +101,9 @@ const sections = <NavSection>[
     NavPage('stock.expiry', 'Expiring / Expired', needs: 'stock_view', built: true),
   ]),
   NavSection('reorder', 'Reorder & Dead Stock', Icons.shopping_bag_outlined, group: 'Stock', short: 'Reorder', [
-    NavPage('stock.reorder', 'Reorder & Dead Stock', needs: 'stock_view', built: true, optional: true, about: 'What to order, from the rate of sale.'),
+    NavPage('stock.reorder', 'Reorder suggestions', needs: 'stock_view', built: true, optional: true, about: 'What to order, from the rate of sale.'),
+    NavPage('stock.dead', 'Dead stock', needs: 'stock_view', built: true, optional: true,
+        about: 'Medicines in stock that have not sold for 60, 90 or 180 days, the most money tied up first.'),
   ]),
   NavSection('controlled', 'Controlled Drugs & Recalls', Icons.health_and_safety_outlined, group: 'Stock', short: 'Controlled', [
     NavPage('sales.controlled', 'Controlled Drugs & Recalls', needs: 'prescriptions', built: true, optional: true,
