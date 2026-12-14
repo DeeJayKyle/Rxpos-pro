@@ -9,6 +9,7 @@ import '../../print/a4.dart';
 import '../../print/logo.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
@@ -167,7 +168,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     return PageFrame(
       title: 'Receipt, tax and payments',
       trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Panes(labels: const ['Settings', 'Preview'], crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: ListView(children: [
             FormSection(

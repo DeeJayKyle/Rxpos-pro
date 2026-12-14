@@ -9,6 +9,7 @@ import '../../core/money.dart';
 import '../../data/shifts.dart';
 import '../../state/app_state.dart';
 import '../../state/sync_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
@@ -33,7 +34,7 @@ class ShiftsPage extends ConsumerWidget {
     final open = shifts.openOn(session.tillCode);
     return PageFrame(
       title: 'Shifts and day close',
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Panes(labels: ['Shifts', if (session.can('day_close')) 'Day close'], children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             open == null ? const _NoShift() : _OpenShift(shift: open),

@@ -8,6 +8,7 @@ import '../../data/orders.dart';
 import '../../data/stock.dart';
 import '../../data/device_prefs.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/record_link.dart';
@@ -274,7 +275,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
           : _tab == 2
           ? const SupplierPricesView()
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
+              ToolRow(children: [
                 SizedBox(
                   width: 280,
                   child: DropdownButtonFormField<String>(
@@ -318,7 +319,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 ),
               ]),
               const SizedBox(height: 6),
-              Row(children: [
+              ToolRow(children: [
                 _AddMedicine(key: ValueKey(_addKey), onPick: _pick),
                 if (ref.watch(sessionProvider).can('stock_edit')) ...[
                   const SizedBox(width: 8),
@@ -350,8 +351,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 )),
               ]),
               const SizedBox(height: 10),
-              const _Head(),
-              Expanded(
+              Expanded(child: Sideways(width: 1000, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const _Head(), Expanded(
                 child: _lines.isEmpty
                     ? Center(
                         child: Text('Find each medicine on the invoice above, then type the quantity, cost, batch and expiry.',
@@ -365,9 +365,9 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                           onRemove: () => setState(() => _lines.removeAt(i).dispose()),
                         ),
                       ),
-              ),
+              )]))),
               const Divider(),
-              Row(children: [
+              ToolRow(children: [
                 Expanded(
                   child: Text.rich(
                     TextSpan(children: [

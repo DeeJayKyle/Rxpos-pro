@@ -11,6 +11,7 @@ import '../../data/insurers.dart';
 import '../money/money_widgets.dart' show DayField;
 import '../../data/stock.dart' show StockRefused;
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/memo.dart';
 import '../widgets/page_frame.dart';
@@ -211,7 +212,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New customer')),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
+        ToolRow(children: [
           SearchBox(controller: _search, hint: 'Name or phone', autofocus: true, onChanged: (_) => setState(() {})),
           const SizedBox(width: 16),
           SegmentedButton<bool>(

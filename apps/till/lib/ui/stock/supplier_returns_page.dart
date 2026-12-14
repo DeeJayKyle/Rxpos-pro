@@ -9,6 +9,7 @@ import '../../core/money.dart';
 import '../../data/stock.dart';
 import '../../data/supplier_returns.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
@@ -264,7 +265,7 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
         if (mayReturn) FilledButton.icon(onPressed: () => _new(), icon: const Icon(Icons.add), label: const Text('New return')),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
+        ToolRow(children: [
           SearchBox(controller: _search, hint: 'Return, supplier or medicine', autofocus: true, onChanged: (_) => setState(() {})),
           const SizedBox(width: 16),
           Text('${counted(rows.length, 'return')} · UGX ${shillings(credited)} credited or refunded', style: quietCell),

@@ -8,6 +8,7 @@ import '../../data/missed.dart';
 import '../../data/orders.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/stock_marks.dart';
@@ -173,7 +174,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
         if (needed.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Row(children: [
+            child: ToolRow(children: [
               Text('${orderable.length} of ${counted(needed.length, 'line')} ticked · about UGX ${shillings(ticked)}',
                   style: TextStyle(fontSize: 15, color: Palette.quiet)),
               const SizedBox(width: 12),

@@ -7,6 +7,7 @@ import '../../core/money.dart';
 import '../../data/device_prefs.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
@@ -117,7 +118,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
       child: _history
           ? _Adjustments(rows: control.adjustments())
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
+              ToolRow(children: [
                 SegmentedButton<String>(
                   segments: const [
                     ButtonSegment(value: 'list', icon: Icon(Icons.view_list_outlined, semanticLabel: 'List'), tooltip: 'List'),

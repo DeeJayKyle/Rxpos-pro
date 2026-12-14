@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/names.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
@@ -82,7 +83,7 @@ class _NamesState extends ConsumerState<_Names> {
         ),
       ),
       const SizedBox(height: 12),
-      Row(children: [
+      ToolRow(children: [
         TextButton(
           onPressed: fixes.isEmpty ? null : () => setState(() => _ticked.length == fixes.length ? _ticked.clear() : _ticked.addAll(fixes.map((f) => f.id))),
           child: Text(_ticked.length == fixes.length && fixes.isNotEmpty ? 'Untick all' : 'Tick all'),

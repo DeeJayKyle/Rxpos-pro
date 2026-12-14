@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/audit.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../../core/money.dart';
 import '../widgets/page_frame.dart';
@@ -62,7 +63,7 @@ class _AuditPageState extends ConsumerState<AuditPage> {
           SearchBox(controller: _search, hint: 'Search names and actions', width: 280, onChanged: (_) => setState(() {})),
         ]),
         const SizedBox(height: 6),
-        Row(children: [
+        ToolRow(children: [
           DropdownButton<String?>(
             value: _who,
             hint: const Text('Everyone'),

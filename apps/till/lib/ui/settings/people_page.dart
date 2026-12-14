@@ -6,6 +6,7 @@ import '../../core/pin.dart';
 import '../../data/audit.dart';
 import '../../data/people.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
@@ -130,7 +131,22 @@ class _PersonRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(children: [
+        child: context.isCompact
+            // A phone: the name on one line, the rest under it.
+            ? Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: p.active ? Palette.ink : Palette.faint)),
+                    const SizedBox(height: 2),
+                    Text.rich(TextSpan(style: TextStyle(fontSize: 14.5, color: Palette.quiet), children: [
+                      TextSpan(text: '${roleLabel(p.role)} · up to ${p.maxDiscountPct}% off · '),
+                      TextSpan(text: p.active ? pin : 'Turned off', style: TextStyle(color: !p.active || !p.hasPin || locked ? Palette.bad : null)),
+                    ])),
+                  ]),
+                ),
+                Icon(Icons.chevron_right, color: Palette.quiet),
+              ])
+            : Row(children: [
           SizedBox(
             width: 260,
             child: Text(p.name,

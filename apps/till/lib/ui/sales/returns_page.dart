@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart' show EmptyState;
@@ -53,6 +54,8 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
     final time = DateFormat('HH:mm');
     final date = DateFormat('d MMM, HH:mm');
     final head = TextStyle(fontSize: 15, color: Palette.quiet);
+    // A phone shows the sales only, two lines each; today's credit notes are counted at the top.
+    final compact = context.isCompact;
 
     return PageFrame(
       title: 'Returns and refunds',
@@ -77,7 +80,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
               ),
             ),
             const SizedBox(height: 12),
-            Padding(
+            if (!compact) Padding(
               padding: EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [
                 SizedBox(width: 125, child: Text('Sale', style: head)),
@@ -93,15 +96,30 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
                   ? EmptyState(q.isEmpty ? 'No sales yet' : 'No sale matches "$q"', icon: Icons.receipt_long_outlined)
                   : ListView.builder(
                       itemCount: sales.length,
-                      itemExtent: 54,
+                      itemExtent: compact ? 68 : 54,
                       itemBuilder: (_, i) {
                         final s = sales[i];
                         final done = s.voided || s.fullyReturned;
+                        final action = done
+                            ? Text(s.voided ? 'Voided' : 'All returned', style: TextStyle(fontSize: 15, color: Palette.quiet))
+                            : OutlinedButton(onPressed: () => showReturnSheet(context, s.id), child: Text(s.returned > 0 ? 'Return more' : 'Return'));
                         return InkWell(
                           onTap: () => showSaleDetail(context, s.id),
                           child: Container(
                             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
-                            child: Row(children: [
+                            child: compact
+                                ? Row(children: [
+                                    Expanded(
+                                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                        Text('${s.number} · ${s.customer ?? 'Walk-in'}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                                        Text('${date.format(s.at)} · UGX ${shillings(s.total)}', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+                                      ]),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    action,
+                                  ])
+                                : Row(children: [
                               SizedBox(width: 125, child: Text(s.number, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                               SizedBox(width: 120, child: Text(date.format(s.at), style: const TextStyle(fontSize: 15.5))),
                               Expanded(child: Text(s.customer ?? 'Walk-in', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5))),
@@ -110,9 +128,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
                                 width: 140,
                                 child: Align(
                                   alignment: Alignment.centerRight,
-                                  child: done
-                                      ? Text(s.voided ? 'Voided' : 'All returned', style: TextStyle(fontSize: 15, color: Palette.quiet))
-                                      : OutlinedButton(onPressed: () => showReturnSheet(context, s.id), child: Text(s.returned > 0 ? 'Return more' : 'Return')),
+                                  child: action,
                                 ),
                               ),
                             ]),
@@ -123,8 +139,8 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
             ),
           ]),
         ),
-        const SizedBox(width: 28),
-        SizedBox(
+        if (!compact) const SizedBox(width: 28),
+        if (!compact) SizedBox(
           width: 340,
           child: Container(
             padding: const EdgeInsets.all(18),

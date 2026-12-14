@@ -9,6 +9,7 @@ import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/quotes.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/glass.dart';
@@ -100,7 +101,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
           ),
         ),
       ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Sideways(width: 1080, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
@@ -176,7 +177,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
                   },
                 ),
         ),
-      ]),
+      ])),
     );
   }
 }

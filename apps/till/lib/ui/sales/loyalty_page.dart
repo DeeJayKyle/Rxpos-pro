@@ -7,6 +7,7 @@ import '../../core/money.dart';
 import '../../data/backoffice.dart';
 import '../../data/loyalty.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
@@ -214,7 +215,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
     return PageFrame(
       title: 'Loyalty and vouchers',
       trailing: canIssue ? FilledButton.icon(onPressed: _issue, icon: const Icon(Icons.add), label: const Text('Issue vouchers')) : null,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Panes(labels: const ['Points', 'Vouchers'], children: [
         SizedBox(
           width: 380,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

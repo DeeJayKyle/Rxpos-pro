@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/clock.dart';
 import '../../data/quiz.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
@@ -71,7 +72,7 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     final me = ref.watch(sessionProvider).userId;
     return PageFrame(
       title: 'Drug quiz',
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Panes(labels: const ['Quiz', 'Leaders'], crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           flex: 3,
           child: _Card(

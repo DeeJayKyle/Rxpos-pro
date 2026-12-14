@@ -8,6 +8,7 @@ import '../../core/pricing.dart';
 import '../../data/catalog.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/memo.dart';
 import '../widgets/page_frame.dart';
@@ -82,7 +83,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
         if (canEdit) FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('Add a medicine')),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
+        ToolRow(children: [
           SearchBox(controller: _search, hint: 'Name, generic name or barcode', autofocus: true, onChanged: (_) => setState(() {})),
           const SizedBox(width: 16),
           SegmentedButton<String>(

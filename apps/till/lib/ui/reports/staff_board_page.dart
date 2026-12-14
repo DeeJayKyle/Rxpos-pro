@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/money.dart';
 import '../../data/day_checks.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
@@ -65,10 +66,10 @@ class _StaffBoardPageState extends ConsumerState<StaffBoardPage> {
         Expanded(
           child: board.isEmpty
               ? Center(child: Text('No sales in ${DateFormat('MMMM').format(_month)} yet.', style: TextStyle(fontSize: 16, color: Palette.quiet)))
-              : ListView(children: [
+              : Sideways(width: 820, child: ListView(children: [
                   _Head(),
                   for (var i = 0; i < board.length; i++) _Row(rank: i + 1, s: board[i], share: best == 0 ? 0 : board[i].total / best, ofTeam: total == 0 ? 0 : board[i].total / total),
-                ]),
+                ])),
         ),
       ]),
     );

@@ -1,12 +1,14 @@
-import 'package:flutter/material.dart';
-import '../../core/device.dart';
-import 'package:flutter/services.dart';
+import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
+import '../../core/device.dart';
 import '../../data/database.dart';
 import '../../state/touch_state.dart' show touchExtra;
+import '../screen_size.dart';
 import '../theme.dart';
 import 'count_up.dart';
 import 'day_picker.dart';
@@ -254,10 +256,12 @@ class _RowListState<T> extends State<RowList<T>> {
     final shown = _shown();
     if (_cursor != null && _cursor! >= shown.length) _cursor = null;
     final body = LayoutBuilder(builder: (context, box) {
-      if (!box.hasBoundedWidth || box.maxWidth >= _least || widget.cols.length < 3) return _table(shown, 0, widget.cols.length, _vertical);
-      // Too narrow: the first column stays put and the rest scrolls sideways.
+      if (!box.hasBoundedWidth || box.maxWidth >= _least) return _table(shown, 0, widget.cols.length, _vertical);
+      // Too narrow for every column (a phone). With room for it, the first column stays put and the
+      // rest scrolls sideways; otherwise the whole table scrolls sideways.
+      if (widget.cols.length < 3 || box.maxWidth < 260) return _sideways(_table(shown, 0, widget.cols.length, _vertical));
       final first = widget.cols.first;
-      final firstWidth = 12.0 + (first.width ?? 160.0);
+      final firstWidth = math.min(12.0 + (first.width ?? 160.0), box.maxWidth * 0.45);
       final restCols = widget.cols.skip(1);
       final restWidth = restCols.fold<double>(0, (sum, c) => sum + (c.width ?? 90));
       return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -273,6 +277,9 @@ class _RowListState<T> extends State<RowList<T>> {
         ),
       ]);
     });
+    // With nothing to list, the headings still need to fit: they scroll sideways on a phone.
+    final emptyHeader = LayoutBuilder(builder: (context, box) =>
+        !box.hasBoundedWidth || box.maxWidth >= _least ? _header(0, widget.cols.length) : _sideways(_header(0, widget.cols.length)));
     return Focus(
       focusNode: _focus,
       canRequestFocus: widget.onTap != null,
@@ -281,13 +288,21 @@ class _RowListState<T> extends State<RowList<T>> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (widget.filters.isNotEmpty || (widget.total != null && widget.total != widget.rows.length)) _filterBar(),
         Expanded(child: widget.rows.isEmpty ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _header(0, widget.cols.length),
+          emptyHeader,
           Expanded(child: EmptyState(widget.empty, icon: widget.emptyIcon, action: widget.emptyAction)),
         ]) : body),
         ?widget.footer,
       ]),
     );
   }
+
+  /// The table at its least width, scrolled sideways inside whatever room there is.
+  Widget _sideways(Widget table) => Scrollbar(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(width: _least, child: table),
+        ),
+      );
 
   Widget _filterBar() => Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -751,8 +766,26 @@ class PeriodPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final custom = value == Period.custom;
+    // A phone has no room for a row of buttons: one button opens the list instead.
+    final picker = context.isCompact
+        ? PopupMenuButton<Period>(
+            tooltip: 'Pick the period',
+            initialValue: custom ? null : value,
+            onSelected: onChanged,
+            itemBuilder: (_) => [for (final p in options) PopupMenuItem(value: p, child: Text(p.label))],
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(20)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(custom ? 'Period' : value.label, style: const TextStyle(fontSize: 14.5)),
+                const SizedBox(width: 4),
+                const Icon(Icons.expand_more, size: 18),
+              ]),
+            ),
+          )
+        : null;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      SegmentedButton<Period>(
+      if (picker != null) picker else SegmentedButton<Period>(
         segments: [for (final p in options) ButtonSegment(value: p, label: Text(p.label))],
         // While picked days are in force none of the buttons is lit; the From–to button is.
         selected: custom ? const {} : {value},
