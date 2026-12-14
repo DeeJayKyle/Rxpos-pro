@@ -27,14 +27,14 @@ void main() {
       addTearDown(tester.view.reset);
       final db = AppDatabase.memory();
       addTearDown(db.close);
-      final errors = <FlutterErrorDetails>[];
+      final errors = <String>[];
       final before = FlutterError.onError;
-      FlutterError.onError = errors.add;
+      FlutterError.onError = (e) => errors.add(describe(e));
       final problems = <String>[];
       var n = 0;
       Future<void> look(String what) async {
         await settle(tester);
-        final seen = <String>{for (final e in errors) describe(e)};
+        final seen = errors.toSet();
         if (seen.isNotEmpty) problems.add('$what:\n  ${seen.join('\n  ')}');
         errors.clear();
         await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/$name-first/${(++n).toString().padLeft(2, '0')}-$what.png'));
@@ -92,9 +92,9 @@ void main() {
 
   testWidgets('the sign-in screen fits a phone', (tester) async {
     final app = await startAndroid(tester, phone);
-    final errors = <FlutterErrorDetails>[];
+    final errors = <String>[];
     final before = FlutterError.onError;
-    FlutterError.onError = errors.add;
+    FlutterError.onError = (e) => errors.add(describe(e));
     try {
       app.container.read(lockedProvider.notifier).lock();
       await settle(tester);
@@ -104,6 +104,6 @@ void main() {
       debugDisableShadows = true;
     }
     // ignore: avoid_print
-    print('phone sign-in: ${errors.map(describe).toSet().join('\n')}');
+    print('phone sign-in: ${errors.toSet().join('\n')}');
   });
 }

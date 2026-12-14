@@ -40,9 +40,9 @@ void main() {
   testWidgets('the main pop-ups fit a phone', (tester) async {
     final app = await startAndroid(tester, phone);
     final problems = <String>[];
-    final errors = <FlutterErrorDetails>[];
+    final errors = <String>[];
     final before = FlutterError.onError;
-    FlutterError.onError = errors.add;
+    FlutterError.onError = (e) => errors.add(describe(e));
     var n = 0;
     try {
       for (final (page, button) in dialogs) {
@@ -58,7 +58,7 @@ void main() {
         await settle(tester);
         await tester.tap(found.first, warnIfMissed: false);
         await settle(tester);
-        final seen = <String>{for (final e in errors) describe(e)};
+        final seen = errors.toSet();
         if (seen.isNotEmpty) problems.add('$page "$button":\n  ${seen.join('\n  ')}');
         final name = button.toLowerCase().replaceAll(RegExp(r'[^a-z]+'), '-');
         await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/phone-dialogs/${(++n).toString().padLeft(2, '0')}-$page-$name.png'));

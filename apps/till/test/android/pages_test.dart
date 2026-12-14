@@ -24,9 +24,9 @@ void main() {
       final app = await startAndroid(tester, size, pixelRatio: size.width < 640 ? 2 : 1);
       final problems = <String>[];
       // Every error a page raises is kept for that page (the test's own handler would stop at the first).
-      final errors = <FlutterErrorDetails>[];
+      final errors = <String>[];
       final before = FlutterError.onError;
-      FlutterError.onError = errors.add;
+      FlutterError.onError = (e) => errors.add(describe(e));
       var n = 0;
       try {
         for (final p in [for (final s in sections) ...s.pages]) {
@@ -35,7 +35,7 @@ void main() {
           errors.clear();
           app.open(p.id);
           await settle(tester);
-          final seen = <String>{for (final e in errors) describe(e)};
+          final seen = errors.toSet();
           if (seen.isNotEmpty) problems.add('${p.id}:\n  ${seen.join('\n  ')}');
           n++;
           if (!pictured.contains(name)) continue;
@@ -55,10 +55,19 @@ void main() {
   }
 }
 
-/// One line for an error: what went wrong and where in the app's own code (file and line) it happened.
+/// One line for an error: what went wrong and where in the app's own code (file and line) it happened. Call it when
+/// the error is reported: later, the widgets it names may be gone.
 String describe(FlutterErrorDetails e) {
   final what = e.exceptionAsString().split('\n').first;
-  final text = e.toString();
+  String text;
+  try {
+    text = e.toString();
+  } catch (_) {
+    return what;
+  }
   final where = RegExp(r'lib/([\w/]+\.dart:\d+)').allMatches(text).map((m) => m.group(1)).toSet().take(2).join(', ');
-  return [what, if (where.isNotEmpty) 'at $where'].join(' ');
+  if (where.isNotEmpty) return '$what at $where';
+  // No line of the app's own code: name the widgets around it instead.
+  final creator = RegExp(r'creator: ([^\n]+)').firstMatch(text)?.group(1);
+  return creator == null ? what : '$what in ${creator.split(' ← ').take(8).join(' ← ')}';
 }
