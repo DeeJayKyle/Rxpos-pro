@@ -51,6 +51,7 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(dayStyleProvider); // a new way of writing days redraws every page
     final look = ref.watch(lookProvider);
     final now = Palette.now;
     if (look.id != now.id || look.dark != now.dark) {

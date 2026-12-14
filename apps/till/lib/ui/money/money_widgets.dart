@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+
+import '../../core/clock.dart';
 
 import '../../core/money.dart';
 import '../theme.dart';
@@ -43,7 +44,7 @@ Widget moneyText(int amount, {bool strong = false, bool right = true}) => Align(
 /// "2026-12-13" as people read it: "13 Dec 2026". Anything that is not a date is shown as it is.
 String _shown(String day) {
   final d = DateTime.tryParse(day);
-  return d == null ? day : DateFormat('d MMM yyyy').format(d);
+  return d == null ? day : dayFormat().format(d);
 }
 
 /// Picks a day with the date picker; shows it as a field.

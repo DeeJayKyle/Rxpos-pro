@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
@@ -92,7 +91,7 @@ class _Batches extends ConsumerWidget {
     final batches = Medicines(ref.watch(databaseProvider)).batches(productId);
     final today = dayOf(ref.watch(clockProvider)());
     final total = batches.fold(0, (a, b) => a + b.qty);
-    final month = DateFormat('d MMM yyyy');
+    final month = dayFormat();
     return Material(
       color: Palette.page,
       elevation: 12,

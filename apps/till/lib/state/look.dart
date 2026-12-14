@@ -3,6 +3,8 @@ import 'dart:ui' show Brightness, PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/clock.dart';
+
 import '../data/database.dart';
 import '../data/device_prefs.dart';
 import '../ui/theme.dart';
@@ -184,3 +186,19 @@ class TextSizeNotifier extends Notifier<TextSize> {
 }
 
 final textSizeProvider = NotifierProvider<TextSizeNotifier, TextSize>(TextSizeNotifier.new);
+
+/// How this computer writes days. Setting it also sets [dayStyle], which every page reads as it draws.
+class DayStyleNotifier extends Notifier<DayStyle> {
+  @override
+  DayStyle build() {
+    final saved = devicePref(ref.watch(databaseProvider), 'date_format');
+    return dayStyle = DayStyle.values.firstWhere((d) => d.name == saved, orElse: () => DayStyle.words);
+  }
+
+  void set(DayStyle style) {
+    setDevicePref(ref.read(databaseProvider), 'date_format', style.name);
+    state = dayStyle = style;
+  }
+}
+
+final dayStyleProvider = NotifierProvider<DayStyleNotifier, DayStyle>(DayStyleNotifier.new);

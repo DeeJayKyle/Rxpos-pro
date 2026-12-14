@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/clock.dart' show DayStyle;
 import '../../data/audit.dart';
 import '../../state/app_state.dart';
 import '../../state/look.dart';
@@ -45,7 +46,7 @@ class LookPage extends ConsumerWidget {
       child: ListView(children: [
         FormSection(
           title: 'On this computer',
-          note: 'Light or dark is each computer\'s own choice; it is also in the look menu at the top.',
+          note: 'Light or dark, dates and text size are this computer\'s own; they are also in the look menu at the top.',
           children: [
             FormRow(
               label: 'Light or dark',
@@ -54,6 +55,26 @@ class LookPage extends ConsumerWidget {
                 options: [for (final m in LookMode.values) (m, m.label)],
                 value: choice.mode,
                 onChanged: (m) => ref.read(lookChoiceProvider.notifier).setMode(m),
+              ),
+            ),
+            FormRow(
+              label: 'Dates',
+              help: 'How days are written on this computer\'s screens',
+              controlWidth: 560,
+              child: Choice<DayStyle>(
+                options: [for (final d in DayStyle.values) (d, d.example)],
+                value: ref.watch(dayStyleProvider),
+                onChanged: (d) => ref.read(dayStyleProvider.notifier).set(d),
+              ),
+            ),
+            FormRow(
+              label: 'My text size',
+              help: 'Each person\'s own, on this computer',
+              controlWidth: 560,
+              child: Choice<TextSize>(
+                options: [for (final t in TextSize.values) (t, t.label)],
+                value: ref.watch(textSizeProvider),
+                onChanged: (t) => ref.read(textSizeProvider.notifier).set(t),
               ),
             ),
             if (choice.mode == LookMode.night)

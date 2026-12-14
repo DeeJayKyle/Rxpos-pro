@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+
+import '../../core/clock.dart';
 
 import '../../core/money.dart';
 import '../../data/stock.dart';
@@ -145,7 +146,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
     final rows = buying.suppliers(query: _search.text, withInactive: true);
     final picked = rows.where((s) => s.id == _picked).firstOrNull;
     final owed = rows.fold(0, (a, s) => a + s.owed);
-    final date = DateFormat('d MMM yyyy');
+    final date = dayFormat();
     return PageFrame(
       title: 'Suppliers and payments',
       trailing: Row(children: [

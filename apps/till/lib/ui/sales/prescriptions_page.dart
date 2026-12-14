@@ -420,7 +420,7 @@ class _ControlledPageState extends ConsumerState<ControlledPage> {
           if (lines.isEmpty) return notify(context, 'Nothing to save in this time');
           await exportReportPdf(context, ref,
               title: 'Controlled-drug register',
-              subtitle: '${DateFormat('d MMM yyyy').format(DateTime.parse(from))} to ${DateFormat('d MMM yyyy').format(DateTime.parse(to))}',
+              subtitle: '${dayFormat().format(DateTime.parse(from))} to ${dayFormat().format(DateTime.parse(to))}',
               tables: [
                 for (final m in lines.map((l) => l.medicine).toSet())
                   ReportTable(
@@ -448,8 +448,8 @@ class _ControlledPageState extends ConsumerState<ControlledPage> {
         ),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('${medicines == 0 ? 'No' : '$medicines'} controlled ${medicines == 1 ? 'medicine' : 'medicines'} moved between ${DateFormat('d MMM yyyy').format(DateTime.parse(from))} and '
-            '${DateFormat('d MMM yyyy').format(DateTime.parse(to))}. Mark a medicine as a controlled drug in Medicines and prices.',
+        Text('${medicines == 0 ? 'No' : '$medicines'} controlled ${medicines == 1 ? 'medicine' : 'medicines'} moved between ${dayFormat().format(DateTime.parse(from))} and '
+            '${dayFormat().format(DateTime.parse(to))}. Mark a medicine as a controlled drug in Medicines and prices.',
             style: quietCell),
         const SizedBox(height: 12),
         Expanded(

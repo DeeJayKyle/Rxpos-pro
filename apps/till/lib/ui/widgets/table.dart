@@ -456,6 +456,7 @@ int compareKeys((int, Comparable<Object>) a, (int, Comparable<Object>) b) =>
 final _dateForms = [
   DateFormat('d MMM yyyy, HH:mm'),
   DateFormat('d MMM yyyy'),
+  DateFormat('dd/MM/yyyy'),
   DateFormat('d MMM, HH:mm'),
   DateFormat('d MMM'),
   DateFormat('MMM yyyy'),

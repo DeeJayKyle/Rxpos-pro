@@ -620,7 +620,7 @@ class _DeliveriesListState extends ConsumerState<DeliveriesList> {
   Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
     final rows = Purchasing(ref.watch(databaseProvider)).deliveries(supplierId: widget.supplierId, query: _search.text);
-    final date = DateFormat('d MMM yyyy');
+    final date = dayFormat();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.supplierId == null) ...[
         Align(alignment: Alignment.centerLeft, child: SearchBox(controller: _search, hint: 'Number, invoice or supplier', onChanged: (_) => setState(() {}))),

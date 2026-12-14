@@ -69,7 +69,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
     final canEdit = ref.watch(sessionProvider).can('stock_edit');
     final canReturn = (ref.watch(sessionProvider).can('receive') || ref.watch(sessionProvider).can('count')) &&
         !ref.watch(sessionProvider).modulesOff.contains('stock.returns');
-    final month = DateFormat('d MMM yyyy');
+    final month = dayFormat();
     final db = ref.watch(databaseProvider);
     final view = _view ??= switch (devicePref(db, 'expiry_view')) { 'calendar' => 'calendar', 'timeline' => 'timeline', _ => 'list' };
     final calendar = view == 'calendar';

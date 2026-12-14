@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:intl/intl.dart';
 
 import '../core/clock.dart';
 import '../core/money.dart';
@@ -27,7 +26,7 @@ String normaliseVoucherCode(String typed) {
   return 'V-$s';
 }
 
-String _dayWords(String day) => DateFormat('d MMM yyyy').format(DateTime.parse(day));
+String _dayWords(String day) => dayShown(day);
 
 enum VoucherState {
   active('Active'),

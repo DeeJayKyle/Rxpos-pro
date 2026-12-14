@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/clock.dart';
+
 import '../../core/money.dart';
 import '../../data/backoffice.dart';
 import '../../data/insurers.dart';
@@ -199,7 +201,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     final customers = Customers(ref.watch(databaseProvider));
     final rows = customers.list(query: _search.text, owing: _owing, withInactive: true);
     final picked = rows.where((c) => c.id == _picked).firstOrNull;
-    final date = DateFormat('d MMM yyyy');
+    final date = dayFormat();
     return PageFrame(
       title: 'Customers and credit',
       trailing: Row(children: [
@@ -286,7 +288,7 @@ class _Detail extends ConsumerWidget {
             c.phone,
             c.email,
             c.address,
-            if (c.birthDate != null && c.kind == 'person') 'born ${DateFormat('d MMM yyyy').format(DateTime.parse(c.birthDate!))}',
+            if (c.birthDate != null && c.kind == 'person') 'born ${dayFormat().format(DateTime.parse(c.birthDate!))}',
             if (c.insurer != null) 'insured with ${c.insurer}',
             c.note,
           ].where((x) => x.isNotEmpty).join(' · '),

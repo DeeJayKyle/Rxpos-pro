@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
@@ -16,7 +15,7 @@ import '../widgets/glass.dart';
 import '../widgets/day_picker.dart';
 import '../widgets/common.dart';
 
-String _day(String? day) => day == null ? 'No end' : DateFormat('d MMM yyyy').format(DateTime.parse(day));
+String _day(String? day) => day == null ? 'No end' : dayFormat().format(DateTime.parse(day));
 
 /// Sales and customers > Loyalty and vouchers: the points rules, who has the most points, and the vouchers.
 class LoyaltyPage extends ConsumerStatefulWidget {

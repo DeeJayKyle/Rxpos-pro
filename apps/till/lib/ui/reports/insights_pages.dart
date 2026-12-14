@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
@@ -14,7 +13,7 @@ import '../widgets/table.dart';
 
 const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 String _hour(int h) => '${h.toString().padLeft(2, '0')}:00';
-String _day(String d) => DateFormat('d MMM yyyy').format(DateTime.parse(d));
+String _day(String d) => dayFormat().format(DateTime.parse(d));
 
 /// Reports > Busy hours: each weekday by the hour, shaded by what was sold, so rotas and breaks fit the shop.
 class BusyHoursPage extends ConsumerStatefulWidget {

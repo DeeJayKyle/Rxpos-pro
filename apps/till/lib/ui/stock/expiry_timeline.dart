@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/clock.dart';
+
 import '../../core/money.dart';
 import '../../data/insights.dart';
 import '../../data/stock.dart';
@@ -44,7 +46,7 @@ class _ExpiryTimelineState extends State<ExpiryTimeline> {
     final mon = DateFormat('MMM');
     final year = DateFormat('yyyy');
     int sum(Iterable<ExpiryMonth> l) => l.fold(0, (a, m) => a + m.value);
-    final day = DateFormat('d MMM yyyy');
+    final day = dayFormat();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FigureRow([
         Figure('Already expired', 'UGX ${shillings(months.first.value)}', tone: months.first.value > 0 ? Palette.bad : null, hero: true),

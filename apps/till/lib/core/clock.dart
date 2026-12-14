@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 /// The local day of [t] as YYYY-MM-DD (the till's own time zone).
 String dayOf(DateTime t) {
   final l = t.toLocal();
@@ -6,10 +8,34 @@ String dayOf(DateTime t) {
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/// A YYYY-MM-DD day as people read it: 2026-12-13 -> "13 Dec 2026". Anything else comes back as it was.
+/// How this computer writes a day. Set from the device's choice when the app starts and when it is changed.
+enum DayStyle {
+  words('13 Dec 2026', 'd MMM yyyy'),
+  slashes('13/12/2026', 'dd/MM/yyyy'),
+  iso('2026-12-13', 'yyyy-MM-dd');
+
+  const DayStyle(this.example, this.pattern);
+  final String example;
+  final String pattern; // for intl's DateFormat
+}
+
+DayStyle dayStyle = DayStyle.words;
+
+/// A whole day in this computer's style, as chosen in Settings > Look: "13 Dec 2026", "13/12/2026" or "2026-12-13".
+DateFormat dayFormat() => DateFormat(dayStyle.pattern);
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+/// A YYYY-MM-DD day as people read it, in this computer's style: 2026-12-13 -> "13 Dec 2026". Anything else comes
+/// back as it was.
 String dayShown(String day) {
   final d = DateTime.tryParse(day);
-  return d == null ? day : '${d.day} ${_months[d.month - 1]} ${d.year}';
+  if (d == null) return day;
+  return switch (dayStyle) {
+    DayStyle.words => '${d.day} ${_months[d.month - 1]} ${d.year}',
+    DayStyle.slashes => '${_two(d.day)}/${_two(d.month)}/${d.year}',
+    DayStyle.iso => dayOf(d),
+  };
 }
 
 /// 2027-03-01 -> 03/2027

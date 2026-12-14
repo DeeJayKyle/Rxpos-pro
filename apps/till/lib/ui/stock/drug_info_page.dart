@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/clock.dart';
@@ -196,7 +195,7 @@ class _DrugInfoViewState extends ConsumerState<DrugInfoView> {
           child: const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
         ),
         const SizedBox(width: 10),
-        Text('Saved ${DateFormat('d MMM yyyy').format(label.fetchedAt)}${r!.stale ? ' · could not refresh' : ''}',
+        Text('Saved ${dayFormat().format(label.fetchedAt)}${r!.stale ? ' · could not refresh' : ''}',
             style: TextStyle(fontSize: 13, color: r.stale ? Palette.amber : Palette.faint)),
         const SizedBox(width: 10),
         OutlinedButton.icon(
