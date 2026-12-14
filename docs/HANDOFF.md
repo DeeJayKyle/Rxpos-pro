@@ -694,6 +694,16 @@ Shared code changed for Android (kept small; Windows behaviour is the same):
   `table.dart` `FigureRow` (two to a line when very narrow), `till_page.dart` (phone till with a sale bar; full-width
   payment under 1000 wide; the key bar slides sideways).
 - `test/records_test.dart`: an unnecessary cast removed (it failed the analyzer on the Windows branch too).
+- Phone helpers in `screen_size.dart`, used on many pages: `ToolRow` (a row of controls that wraps under 1000 px
+  wide, on Windows too when the window is small), `Panes` (side panels become tabs on a phone), `SideBySide` (boxes
+  stack on a phone), `Sideways` (a hand-made table keeps its width and scrolls sideways), `FillColumn` (a page with
+  boxes above a list scrolls as a whole on a phone). `RowList` scrolls sideways when too narrow (headings of an empty
+  list too) and `PeriodPicker` becomes one button with a list on a phone.
+- Pages with their own phone layout: sign-in (PIN pad under the people), setup wizard (choices one under another,
+  no side panel), till search results (two lines a medicine), returns (two lines a sale), people (two lines a person),
+  dashboard (tiles two by two).
+- Printing: `PrinterService.installed(ask:)`. On Android, opening a page lists Bluetooth printers only when the app
+  already may (`ask: false`); only a tap on "Look for printers" makes Android ask for Nearby devices.
 
 Needs a real device to check: Bluetooth and USB printing, the cash drawer kick, the client screen on a second display,
 beeps, and the barcode scanner (a USB or Bluetooth scanner types like a keyboard).
