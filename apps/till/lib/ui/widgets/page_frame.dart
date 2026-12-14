@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/app_state.dart';
+import '../nav.dart';
 import 'page_help_panel.dart';
 
 /// The frame of every page: its title (with a ? for the page's help), then on the right the page's search,
@@ -14,8 +15,10 @@ class PageFrame extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final page = ref.watch(pageProvider);
+    // under a row of tabs the page starts a little higher
+    final tabbed = tabsOf(ref.watch(sessionProvider), page).isNotEmpty;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 24, 32, 24),
+      padding: EdgeInsets.fromLTRB(32, tabbed ? 16 : 24, 32, 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // One header height on every page, so the page itself always starts at the same place.
         ConstrainedBox(

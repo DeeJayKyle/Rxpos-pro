@@ -35,7 +35,8 @@ class AllocationResult {
 
 bool isExpired(String? expiry, String today) => expiry != null && expiry.compareTo(today) < 0;
 
-/// First to expire, first out. Expired batches are skipped unless [allowExpired]. When the batches do not hold enough,
+/// First to expire, first out. Expired batches are skipped unless [allowExpired], and even then come after every
+/// batch in date. When the batches do not hold enough,
 /// the shortfall goes on the newest eligible batch if [allowNegative], and otherwise the sale is refused.
 AllocationResult allocate({
   required List<BatchStock> batches,
@@ -49,6 +50,9 @@ AllocationResult allocate({
     for (var i = 0; i < batches.length; i++)
       if (allowExpired || !isExpired(batches[i].expiry, today)) (i, batches[i]),
   ]..sort((a, b) {
+      // expired stock, when it may be sold at all, goes only after every batch still in date
+      final xa = isExpired(a.$2.expiry, today), xb = isExpired(b.$2.expiry, today);
+      if (xa != xb) return xa ? 1 : -1;
       final ea = a.$2.expiry, eb = b.$2.expiry;
       if (ea != eb) {
         if (ea == null) return 1;
@@ -72,7 +76,9 @@ AllocationResult allocate({
   final available = want - left;
   if (eligible.isEmpty) return AllocationResult.failed('no_batch', available);
   if (!allowNegative) return AllocationResult.failed('not_enough_stock', available);
-  final last = eligible.last.id;
+  // a shortfall lands on the newest batch in date, never on an expired one when there is another
+  final inDate = [for (final b in eligible) if (!isExpired(b.expiry, today)) b];
+  final last = (inDate.isEmpty ? eligible : inDate).last.id;
   if (out.isNotEmpty && out.last.batchId == last) {
     out[out.length - 1] = Allocation(last, out.last.qty + left);
   } else {

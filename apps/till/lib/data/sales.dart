@@ -11,6 +11,7 @@ import 'database.dart';
 import 'docs.dart' show owedSql, recordChange, rowOf;
 import 'loyalty.dart';
 import 'people.dart' show permissionsOf;
+import 'till_checks.dart';
 
 const _uuid = Uuid();
 String newId() => _uuid.v7();
@@ -167,6 +168,16 @@ class Sales {
     if (cart.customer == null && tender.parts.any((p) => p.method == PayMethod.credit)) {
       throw SaleRefused('Pick a customer (F3) before selling on credit');
     }
+    // A controlled medicine is charged only with the register details filled in.
+    final register = cart.register;
+    final controlled = session.modulesOff.contains('sales.controlled') ? const <String>[] : TillChecks(db).controlled(cart);
+    if (controlled.isNotEmpty) {
+      if (register == null) throw SaleRefused('${controlled.join(', ')}: fill in the controlled-drug register details first');
+      if (register.missing case final m?) throw SaleRefused('Controlled-drug register: enter $m');
+      if (register.issuedOn.compareTo(dayOf(now ?? DateTime.now())) > 0) throw SaleRefused('The prescription date cannot be in the future');
+    }
+    final expiredReason = cart.expiredReason?.trim();
+    if (expiredReason != null && expiredReason.length < 3) throw SaleRefused('Say why expired stock is being sold');
     final t = now ?? DateTime.now();
     final at = t.millisecondsSinceEpoch;
     final day = dayOf(t);
@@ -200,6 +211,7 @@ class Sales {
       final lineJson = <Map<String, Object?>>[];
       final movementJson = <Map<String, Object?>>[];
       final short = <String>[];
+      final soldExpired = <String>[];
       for (var i = 0; i < cart.lines.length; i++) {
         final l = cart.lines[i];
         final f = figures.lines[i];
@@ -258,7 +270,7 @@ class Sales {
             want: want,
             today: day,
             allowNegative: settings.allowNegativeStock,
-            allowExpired: kit == null && settings.allowExpiredSales,
+            allowExpired: kit == null && settings.allowExpiredSales && expiredReason != null,
           );
           if (!result.ok) {
             throw SaleRefused(kit != null
@@ -269,6 +281,9 @@ class Sales {
           }
           if (result.short > 0) short.add(pname);
           for (final a in result.allocations) {
+            if (batches.any((b) => b.id == a.batchId && isExpired(b.expiry, day))) {
+              soldExpired.add('${units(a.qty, l.baseUnit)} of $pname');
+            }
             final mid = newId();
             db.execute(
               'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, line_id, user_id) '
@@ -384,6 +399,25 @@ class Sales {
           loyaltyJson.add({'id': eid, 'customerId': client.id, 'kind': 'earn', 'points': earned});
           balance += earned;
         }
+      }
+
+      if (soldExpired.isNotEmpty) {
+        audit(db, userId: session.userId, action: 'sell_expired', entity: 'sale', entityId: id, now: t,
+            summary: 'Expired stock sold on $number: ${soldExpired.join(', ')}. Why: $expiredReason');
+      }
+      if (register != null && controlled.isNotEmpty) {
+        final rid = newId();
+        final values = {
+          'id': rid, 'saleId': id, 'patient': register.patient.trim(), 'patientId': register.patientId.trim(),
+          'prescriber': register.prescriber.trim(), 'prescriberReg': register.prescriberReg.trim(), 'rxNo': register.rxNo.trim(),
+          'facility': register.facility.trim(), 'issuedOn': register.issuedOn, 'note': '', 'at': at, 'userId': session.userId,
+        };
+        db.execute(
+            'INSERT INTO prescription (id, sale_id, patient, patient_id, prescriber, prescriber_reg, rx_no, facility, issued_on, at, user_id) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [rid, id, values['patient'], values['patientId'], values['prescriber'], values['prescriberReg'], values['rxNo'],
+              values['facility'], register.issuedOn, at, session.userId]);
+        recordChange(db, t, session.tillCode, 'prescription', rid, values);
       }
 
       _record(at, session.tillCode, 'sale', id, {

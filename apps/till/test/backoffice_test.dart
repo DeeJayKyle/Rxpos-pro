@@ -153,11 +153,11 @@ void main() {
     late String amox;
     setUp(() {
       amox = db.select("SELECT id FROM product WHERE name = 'Amoxicillin 500 mg'").first['id']! as String;
-      db.execute('UPDATE product SET rx_only = 1, controlled = 1 WHERE id = ?', [amox]);
+      db.execute('UPDATE product SET rx_only = 1 WHERE id = ?', [amox]);
     });
 
-    SavedSale sellAmox(int strips, int minute) {
-      final cart = const Cart().add(find('Amoxicillin 500 mg'), strips);
+    SavedSale sellAmox(int strips, int minute, {CartRegister? register}) {
+      final cart = const Cart().add(find('Amoxicillin 500 mg'), strips).copyWith(register: register);
       return Sales(db).complete(
           cart: cart,
           tender: Tender(cart.figures.total, [PaymentPart(PayMethod.cash, cart.figures.total)]),
@@ -179,8 +179,11 @@ void main() {
     });
 
     test('the controlled-drug register runs a balance per medicine with the prescriber', () {
-      final sale = sellAmox(3, 10);
-      rx.add(cashier, saleId: sale.id, patient: 'Achieng Mary', prescriber: 'Dr Ssali', issuedOn: today, now: at(11));
+      db.execute('UPDATE product SET controlled = 1 WHERE id = ?', [amox]);
+      expect(() => sellAmox(3, 9), throwsA(isA<SaleRefused>()), reason: 'the register details come before the sale');
+      final sale = sellAmox(3, 10,
+          register: CartRegister(patient: 'Achieng Mary', patientId: '0772000111', prescriber: 'Dr Ssali', rxNo: 'RX-88', issuedOn: today));
+      expect(rx.missing().map((m) => m.$1), isNot(contains(sale.id)), reason: 'recorded with the sale');
       final lines = rx.register(from: today, to: today);
       expect(lines, isNotEmpty);
       final sold = lines.where((l) => l.kind == 'sale').single;

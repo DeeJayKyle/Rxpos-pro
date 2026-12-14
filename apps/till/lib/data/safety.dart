@@ -16,14 +16,15 @@ class SafetyItem {
 
 /// A day's safety check. [overPct] is the discount, in percent of the sale before discounts, above which a sale is shown.
 class SafetyCheck {
-  const SafetyCheck(this.day, this.overPct, this.voids, this.discounts, this.refunds, this.cash);
+  const SafetyCheck(this.day, this.overPct, this.voids, this.discounts, this.refunds, this.cash, [this.expired = const []]);
   final String day;
   final int overPct;
   final List<SafetyItem> voids;
   final List<SafetyItem> discounts;
   final List<SafetyItem> refunds;
   final List<SafetyItem> cash; // only shifts whose count differed
-  int get count => voids.length + discounts.length + refunds.length + cash.length;
+  final List<SafetyItem> expired; // sales that sold expired stock, with the reason given
+  int get count => voids.length + discounts.length + refunds.length + cash.length + expired.length;
   bool get clear => count == 0;
   static int sum(List<SafetyItem> l) => l.fold(0, (a, i) => a + i.amount);
 
@@ -33,6 +34,7 @@ class SafetyCheck {
         if (discounts.isNotEmpty) '${discounts.length} discount${discounts.length == 1 ? '' : 's'} over $overPct%',
         if (refunds.isNotEmpty) '${refunds.length} refund${refunds.length == 1 ? '' : 's'}',
         if (cash.isNotEmpty) '${cash.length} drawer${cash.length == 1 ? '' : 's'} off',
+        if (expired.isNotEmpty) '${expired.length} sale${expired.length == 1 ? '' : 's'} of expired stock',
       ].join(', ');
 }
 
@@ -76,7 +78,15 @@ SafetyCheck safetyCheck(AppDatabase db, String day, {int overPct = 10}) {
           detail: ['counted ${shillings(r['counted_cash']! as int)}, expected ${shillings(r['expected_cash']! as int)}',
             if ((r['note']! as String).isNotEmpty) r['note']! as String].join(' · ')),
   ];
-  return SafetyCheck(day, overPct, voids, discounts, refunds, cash);
+  final expired = [
+    for (final r in db.select('''
+      SELECT a.at, a.summary, a.entity_id, s.number, s.total, u.name FROM audit_log a JOIN sale s ON s.id = a.entity_id
+      JOIN app_user u ON u.id = a.user_id WHERE a.day = ? AND a.action = 'sell_expired' ORDER BY a.at''', [day]))
+      SafetyItem(kind: 'expired', at: _t(r['at']), who: r['name']! as String, document: r['number']! as String, amount: r['total']! as int,
+          saleId: r['entity_id']! as String,
+          detail: (r['summary']! as String).replaceFirst(RegExp(r'^Expired stock sold on [^:]*: '), '')),
+  ];
+  return SafetyCheck(day, overPct, voids, discounts, refunds, cash, expired);
 }
 
 /// "15%", "12.5%": one place after the point only when it is needed.

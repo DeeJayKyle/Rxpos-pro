@@ -223,6 +223,29 @@ class CartVoucher {
 }
 
 /// The sale being rung up. Immutable: every change makes a new cart.
+/// What the controlled-drug register needs about a sale, asked for before it is charged.
+class CartRegister {
+  const CartRegister({required this.patient, required this.patientId, required this.prescriber, this.prescriberReg = '',
+      required this.rxNo, this.facility = '', required this.issuedOn});
+  final String patient;
+  final String patientId; // national ID or phone
+  final String prescriber;
+  final String prescriberReg;
+  final String rxNo; // the number on the prescription
+  final String facility;
+  final String issuedOn; // YYYY-MM-DD
+
+  /// What is still missing, or null when it is complete.
+  String? get missing {
+    if (patient.trim().length < 2) return "the patient's name";
+    if (patientId.trim().length < 4) return "the patient's ID or phone";
+    if (prescriber.trim().length < 2) return 'the prescriber';
+    if (rxNo.trim().isEmpty) return 'the prescription number';
+    if (DateTime.tryParse(issuedOn) == null) return 'the date on the prescription';
+    return null;
+  }
+}
+
 class Cart {
   const Cart({
     this.lines = const [],
@@ -235,7 +258,15 @@ class Cart {
     this.voucher,
     this.pointsUsed = 0,
     this.pointWorth = 0,
+    this.register,
+    this.expiredReason,
   });
+
+  /// The controlled-drug register details, filled in before charging a sale with a controlled medicine.
+  final CartRegister? register;
+
+  /// Why expired stock is being sold on this sale, given at the till; null: only stock in date is sold.
+  final String? expiredReason;
 
   /// Rewards come off after the discounts and before tax: the voucher first, then the points. They are kept apart
   /// from the staff discount, so role limits and discount reports never count them. Never kept with a held sale.
@@ -306,6 +337,10 @@ class Cart {
     bool noVoucher = false,
     int? pointsUsed,
     int? pointWorth,
+    CartRegister? register,
+    bool noRegister = false,
+    String? expiredReason,
+    bool noExpiredReason = false,
   }) {
     final nextCustomer = walkIn ? null : (customer ?? this.customer);
     // A new client never spends the last one's points, nor a voucher that was for someone else.
@@ -323,6 +358,8 @@ class Cart {
       voucher: v,
       pointsUsed: sameClient ? (pointsUsed ?? this.pointsUsed) : 0,
       pointWorth: pointWorth ?? this.pointWorth,
+      register: noRegister ? null : (register ?? this.register),
+      expiredReason: noExpiredReason ? null : (expiredReason ?? this.expiredReason),
     );
   }
 

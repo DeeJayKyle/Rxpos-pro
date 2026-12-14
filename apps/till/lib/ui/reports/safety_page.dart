@@ -35,7 +35,7 @@ class _SafetyPageState extends ConsumerState<SafetyPage> {
     final day = dayOf(_day);
     final over = safetyDiscountPct(ref);
     final c = safetyCheck(db, day, overPct: over);
-    final items = [...c.voids, ...c.discounts, ...c.refunds, ...c.cash];
+    final items = [...c.voids, ...c.discounts, ...c.refunds, ...c.cash, ...c.expired];
     final time = DateFormat('HH:mm');
     final cashNet = SafetyCheck.sum(c.cash);
     String money(List<SafetyItem> l) => l.isEmpty ? 'None' : 'UGX ${shillings(SafetyCheck.sum(l))}';
@@ -73,6 +73,8 @@ class _SafetyPageState extends ConsumerState<SafetyPage> {
           Figure('Drawers off', '${c.cash.length}',
               note: c.cash.isEmpty ? 'Every count right' : '${cashNet < 0 ? 'Short' : 'Over'} UGX ${shillings(cashNet.abs())} in all',
               tone: cashNet < 0 ? Palette.bad : c.cash.isEmpty ? null : Palette.amber),
+          Figure('Expired sold', '${c.expired.length}', note: c.expired.isEmpty ? 'None' : money(c.expired),
+              tone: c.expired.isEmpty ? null : Palette.bad),
         ]),
         const SizedBox(height: 16),
         Padding(
@@ -112,6 +114,7 @@ class _SafetyPageState extends ConsumerState<SafetyPage> {
                   'void' => Tag('Void', colour: Palette.bad),
                   'discount' => Tag('Discount', colour: Palette.amber),
                   'refund' => Tag('Refund', colour: Palette.amber),
+                  'expired' => Tag('Expired sold', colour: Palette.bad),
                   _ => Tag(i.amount < 0 ? 'Drawer short' : 'Drawer over', colour: i.amount < 0 ? Palette.bad : Palette.amber),
                 },
               ),

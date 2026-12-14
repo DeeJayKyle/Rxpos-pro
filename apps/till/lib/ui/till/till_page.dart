@@ -30,6 +30,8 @@ import '../widgets/common.dart';
 import '../widgets/dimmable.dart';
 import '../widgets/tour.dart';
 import 'cart_panel.dart';
+import 'sale_checks.dart';
+import '../../data/till_checks.dart';
 import '../stock/expiry_calendar.dart' show ExpiryTone, expiryTone;
 import 'package:intl/intl.dart';
 import 'command_bar.dart';
@@ -194,6 +196,30 @@ class TillPageState extends ConsumerState<TillPage> {
   String get _majorKey => safety.findings.where((f) => f.level == SafetyLevel.major).map((f) => f.text).join('|');
 
   /// A major finding asks once for the pharmacist's reason before payment.
+  /// Before payment: expired stock (sell it, and why?), prescription-only medicines (was the prescription
+  /// checked?) and controlled medicines (the register details). False when the seller went back.
+  Future<bool> _saleChecksCleared() async {
+    final checks = TillChecks(ref.read(databaseProvider));
+    final expired = checks.expiredNeeded(cart, _today, ref.read(settingsProvider));
+    if (expired.isEmpty) {
+      if (cart.expiredReason != null) setCart(cart.copyWith(noExpiredReason: true));
+    } else if (cart.expiredReason == null) {
+      final why = await askSellExpired(context, expired);
+      if (why == null || !mounted) return false;
+      setCart(cart.copyWith(expiredReason: why));
+    }
+    final rx = checks.rxOnly(cart);
+    if (rx.isNotEmpty && (!await askRxChecked(context, rx) || !mounted)) return false;
+    final session = ref.read(sessionProvider);
+    final controlled = session.modulesOff.contains('sales.controlled') ? const <String>[] : checks.controlled(cart);
+    if (controlled.isNotEmpty) {
+      final r = await askRegister(context, ref, cart, controlled);
+      if (r == null || !mounted) return false;
+      setCart(cart.copyWith(register: r));
+    }
+    return true;
+  }
+
   Future<bool> _safetyCleared() async {
     final s = safety;
     if (!s.major) return true;
@@ -758,7 +784,7 @@ class TillPageState extends ConsumerState<TillPage> {
       }
       if (!await showStartShift(context, ref) || !mounted) return;
     }
-    if (!await _safetyCleared() || !mounted) {
+    if (!await _safetyCleared() || !mounted || !await _saleChecksCleared() || !mounted) {
       focusSearch();
       return;
     }

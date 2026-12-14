@@ -1801,7 +1801,14 @@ CREATE INDEX sale_line_product ON sale_line (product_id);
 CREATE INDEX sale_return_day ON sale_return (day);
 CREATE INDEX purchase_day ON purchase (day);
 ''',
+  // 023-register-before-sale.sql
+  r'''
+-- A controlled medicine is not charged until the register details are in: the patient's ID or phone and the
+-- number on the prescription join what a prescription already held.
+ALTER TABLE prescription ADD COLUMN patient_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE prescription ADD COLUMN rx_no TEXT NOT NULL DEFAULT '';
+''',
 ];
 
 /// The data version a database is at after every step (PRAGMA user_version).
-const schemaVersion = 22;
+const schemaVersion = 23;

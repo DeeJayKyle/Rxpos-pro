@@ -123,6 +123,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape); // clears "amox"
     await tester.sendKeyEvent(LogicalKeyboardKey.f12);
     await _settle(tester);
+    // Amoxicillin is prescription only: the seller confirms the prescription was checked
+    await tester.tap(find.text('Yes, I checked it'));
+    await _settle(tester);
     final amount = find.descendant(of: find.byType(PayPanel), matching: find.byType(TextField));
     await tester.enterText(amount, '20000');
     await _settle(tester);

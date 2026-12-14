@@ -8,6 +8,7 @@ import 'catalog.dart';
 import 'database.dart';
 import 'docs.dart';
 import 'orders.dart';
+import 'people.dart';
 import 'sales.dart';
 
 class StockRefused implements Exception {
@@ -777,8 +778,80 @@ class StockControl {
   StockControl(this.db);
   final AppDatabase db;
 
-  /// Takes stock off or puts it back by hand, with a reason. A batch never goes below zero.
-  String adjust(Session session, {required String reason, required List<AdjustLine> lines, String note = '', DateTime? now}) {
+  /// The biggest single loss at cost among [lines] when it passes the pharmacy's loss limit and [session] may not
+  /// approve it themselves: then a manager's PIN is needed. Null when none is needed.
+  int? adjustNeedsApproval(Session session, String reason, List<AdjustLine> lines) {
+    if (reason == 'Expired') return null;
+    var worst = 0;
+    for (final l in lines) {
+      if (l.qty >= 0) continue;
+      final b = db.select('SELECT cost FROM batch WHERE id = ?', [l.batchId]);
+      if (b.isEmpty) continue;
+      final loss = -l.qty * (b.first['cost']! as int);
+      if (loss > worst) worst = loss;
+    }
+    return _overLimit(session, worst);
+  }
+
+  /// As [adjustNeedsApproval], for the lines of a count about to be posted.
+  int? countNeedsApproval(Session session, String countId) {
+    var worst = 0;
+    for (final l in lines(countId)) {
+      final loss = (l.systemQty - l.counted) * l.cost;
+      if (loss > worst) worst = loss;
+    }
+    return _overLimit(session, worst);
+  }
+
+  /// The worst loss when uncounted batches of the counted medicines are set to nought as well.
+  int? _zeroLoss(Session session, String countId) {
+    var worst = 0;
+    for (final l in lines(countId)) {
+      final loss = (l.systemQty - l.counted) * l.cost;
+      if (loss > worst) worst = loss;
+    }
+    for (final b in db.select('''
+      SELECT b.qty * b.cost AS v FROM batch b WHERE b.qty > 0 AND b.product_id IN (SELECT product_id FROM stock_count_line WHERE count_id = ?)
+      AND b.id NOT IN (SELECT batch_id FROM stock_count_line WHERE count_id = ?)''', [countId, countId])) {
+      final v = b['v']! as int;
+      if (v > worst) worst = v;
+    }
+    return _overLimit(session, worst);
+  }
+
+  int? _overLimit(Session session, int worst) {
+    final limit = Settings.read(db).stockLossLimit;
+    if (limit <= 0 || worst <= limit || session.can('approve')) return null;
+    return worst;
+  }
+
+  /// People who may approve a large loss with their PIN, other than [exceptUserId].
+  List<Person> approvers(String exceptUserId) => [
+        for (final p in People(db).all(activeOnly: true))
+          if (p.id != exceptUserId && permissionsOf(db, p.role).contains('approve')) p,
+      ];
+
+  /// Checks the manager's PIN for a loss over the limit. Done before the change itself, so wrong tries count.
+  String _approved(Session session, int loss, String? approverId, String? approverPin, DateTime t) {
+    if (approverId == null || approverPin == null || approverPin.isEmpty) {
+      throw StockRefused('A loss of UGX ${shillings(loss)} at cost is over the limit of '
+          'UGX ${shillings(Settings.read(db).stockLossLimit)}: a manager must approve it with their PIN');
+    }
+    if (!approvers(session.userId).any((p) => p.id == approverId)) throw StockRefused('That person may not approve stock losses');
+    final check = People(db).check(approverId, approverPin, now: t);
+    if (check is! PinOk) {
+      final name = People(db).byId(approverId)?.name ?? '';
+      throw StockRefused(check is PinLocked ? '$name is locked out after wrong PINs' : 'That PIN is not right for $name');
+    }
+    return approverId;
+  }
+
+  String _byWhom(String? approver) => approver == null ? '' : ', approved by ${People(db).byId(approver)?.name ?? ''}';
+
+  /// Takes stock off or puts it back by hand, with a reason. A batch never goes below zero. A line losing more than
+  /// the loss limit at cost needs [approverId] and [approverPin] when [session] may not approve.
+  String adjust(Session session, {required String reason, required List<AdjustLine> lines, String note = '', DateTime? now,
+      String? approverId, String? approverPin}) {
     if (!session.can('stock_edit')) throw StockRefused('Your role may not adjust stock');
     if (!adjustReasons.contains(reason)) throw StockRefused('Pick a reason');
     final n = note.trim();
@@ -789,6 +862,8 @@ class StockControl {
     final t = now ?? DateTime.now();
     final at = t.millisecondsSinceEpoch;
     final kind = reason == 'Expired' ? 'expire' : 'adjust';
+    final loss = adjustNeedsApproval(session, reason, real);
+    final approver = loss == null ? null : _approved(session, loss, approverId, approverPin, t);
     return db.transaction(() {
       final id = newId();
       final number = takeNumber(db, 'adjust', session.tillCode, 'ADJ');
@@ -813,7 +888,7 @@ class StockControl {
         'id': id, 'number': number, 'at': at, 'day': dayOf(t), 'userId': session.userId, 'reason': reason, 'note': n, 'movements': moves,
       });
       audit(db, userId: session.userId, action: 'stock_adjust',
-          summary: 'Stock adjusted ($reason) on $number: ${real.length} batches, ${value < 0 ? 'UGX ${shillings(-value)} off' : 'UGX ${shillings(value)} back'} at cost',
+          summary: 'Stock adjusted ($reason) on $number: ${real.length} batches, ${value < 0 ? 'UGX ${shillings(-value)} off' : 'UGX ${shillings(value)} back'} at cost${_byWhom(approver)}',
           entity: 'stock_adjust', entityId: id, now: t);
       return number;
     });
@@ -926,10 +1001,12 @@ class StockControl {
 
   /// Posts the count once: each counted batch moves by counted minus its system figure at counting.
   /// With [zeroUncounted], batches of the counted medicines that nobody counted are set to nought too.
-  Map<String, int> post(Session session, String countId, {bool zeroUncounted = false, DateTime? now}) {
+  Map<String, int> post(Session session, String countId, {bool zeroUncounted = false, DateTime? now, String? approverId, String? approverPin}) {
     if (!session.can('stock_edit')) throw StockRefused('Your role may not post a count');
     final t = now ?? DateTime.now();
     final at = t.millisecondsSinceEpoch;
+    final loss = zeroUncounted ? _zeroLoss(session, countId) : countNeedsApproval(session, countId);
+    final approver = loss == null ? null : _approved(session, loss, approverId, approverPin, t);
     return db.transaction(() {
       final c = db.select('SELECT number, status FROM stock_count WHERE id = ?', [countId]);
       if (c.isEmpty || c.first['status'] != 'open') throw StockRefused('That count is already finished');
@@ -967,7 +1044,7 @@ class StockControl {
       });
       audit(db, userId: session.userId, action: 'count_post',
           summary: 'Stock count ${c.first['number']} posted: $changed batches changed, '
-              '${value < 0 ? 'UGX ${shillings(-value)} less' : 'UGX ${shillings(value)} more'} at cost',
+              '${value < 0 ? 'UGX ${shillings(-value)} less' : 'UGX ${shillings(value)} more'} at cost${_byWhom(approver)}',
           entity: 'stock_count', entityId: countId, now: t);
       return summary;
     });

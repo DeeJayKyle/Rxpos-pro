@@ -167,7 +167,12 @@ class Settings {
     this.loyaltySpend = 1000,
     this.loyaltyWorth = 10,
     this.loyaltyMin = 100,
+    this.stockLossLimit = 50000,
   });
+
+  /// One adjustment line or count line losing more than this many shillings at cost needs the PIN of someone allowed
+  /// to approve. 0 turns the check off. Expired stock written off by its date is not counted.
+  final int stockLossLimit;
 
   /// Registered clients earn a point for every [loyaltySpend] shillings they pay,
   /// and each point takes [loyaltyWorth] off a later sale once they have [loyaltyMin].
@@ -225,6 +230,7 @@ class Settings {
       loyaltySpend: _positive(db.setting('loyalty.spend'), d.loyaltySpend),
       loyaltyWorth: _positive(db.setting('loyalty.worth'), d.loyaltyWorth),
       loyaltyMin: _positive(db.setting('loyalty.min'), d.loyaltyMin),
+      stockLossLimit: switch (db.setting('stock.loss_limit')) { final int v when v >= 0 => v, _ => d.stockLossLimit },
     );
   }
 }

@@ -19,10 +19,10 @@
       "expect": { "allocations": [ { "batch": "b", "qty": 1 } ] }
     },
     {
-      "name": "expired stock when allowed",
-      "input": { "today": "2026-12-13", "want": 2, "allowNegative": false, "allowExpired": true,
+      "name": "expired stock when allowed goes only after the stock in date",
+      "input": { "today": "2026-12-13", "want": 11, "allowNegative": false, "allowExpired": true,
         "batches": [ { "id": "old", "expiry": "2026-11-30", "qty": 9 }, { "id": "new", "expiry": "2027-05-01", "qty": 9 } ] },
-      "expect": { "allocations": [ { "batch": "old", "qty": 2 } ] }
+      "expect": { "allocations": [ { "batch": "new", "qty": 9 }, { "batch": "old", "qty": 2 } ] }
     },
     {
       "name": "no expiry goes last",

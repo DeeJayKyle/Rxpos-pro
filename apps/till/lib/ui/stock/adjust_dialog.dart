@@ -8,6 +8,8 @@ import '../theme.dart';
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/manager_pin.dart';
+import '../../data/database.dart' show Settings;
 import '../../core/money.dart';
 import '../widgets/common.dart';
 
@@ -37,13 +39,34 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
             if (n == null || n < 0) return 'Enter whole numbers';
             if (n > 0) lines.add(AdjustLine(b.id, takeOff ? -n : n));
           }
-          try {
-            StockControl(db).adjust(ref.read(sessionProvider), reason: reason, lines: lines, note: note.text, now: ref.read(clockProvider)());
-            ref.read(dataVersionProvider.notifier).bump();
-            return null;
-          } on StockRefused catch (e) {
-            return e.message;
+          final control = StockControl(db);
+          final session = ref.read(sessionProvider);
+          String? save({String? approverId, String? pin}) {
+            try {
+              control.adjust(session, reason: reason, lines: lines, note: note.text, now: ref.read(clockProvider)(),
+                  approverId: approverId, approverPin: pin);
+              ref.read(dataVersionProvider.notifier).bump();
+              return null;
+            } on StockRefused catch (e) {
+              return e.message;
+            }
           }
+
+          // A loss over the pharmacy's limit needs a manager's PIN; this dialog stays open behind theirs.
+          if (control.adjustNeedsApproval(session, reason, lines) case final loss?) {
+            if (lines.isEmpty || (reason == 'Correction' || reason == 'Lost or stolen') && note.text.trim().isEmpty) return save();
+            withManagerPin(c,
+                title: 'A manager must approve this',
+                why: 'Taking off UGX ${shillings(loss)} at cost is over the limit of '
+                    'UGX ${shillings(Settings.read(db).stockLossLimit)} for one line.',
+                approvers: control.approvers(session.userId),
+                action: 'Approve and save',
+                attempt: (id, pin) => save(approverId: id, pin: pin)).then((ok) {
+              if (ok && c.mounted) Navigator.pop(c, true);
+            });
+            return 'Waiting for a manager to approve';
+          }
+          return save();
         },
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SegmentedButton<bool>(

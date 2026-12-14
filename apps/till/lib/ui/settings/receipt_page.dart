@@ -36,12 +36,17 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late bool qr = style.qr;
   late ReceiptLogo? logo = style.logo;
   late Set<String> methods = ref.read(settingsProvider).payMethods.toSet();
+  late bool sellExpired = ref.read(settingsProvider).allowExpiredSales;
+  late bool sellBelowZero = ref.read(settingsProvider).allowNegativeStock;
+  late final warnDays = TextEditingController(text: '${ref.read(settingsProvider).expiryWarnDays}');
+  late final lossLimit = TextEditingController(text: '${ref.read(settingsProvider).stockLossLimit}');
+  late final refundAbove = TextEditingController(text: '${ref.read(settingsProvider).refundApproveAbove}');
   final _unsaved = <String>{}; // the sections with changes not saved yet
   bool get dirty => _unsaved.isNotEmpty;
 
   @override
   void dispose() {
-    for (final c in [address, phone, tin, footer, hours, bank, momo, terms]) {
+    for (final c in [address, phone, tin, footer, hours, bank, momo, terms, warnDays, lossLimit, refundAbove]) {
       c.dispose();
     }
     super.dispose();
@@ -69,7 +74,8 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     _touch();
   }
 
-  static const _onReceipt = 'On every receipt', _client = 'Client screen', _payments = 'Payments the till takes', _a4 = 'On A4 papers';
+  static const _onReceipt = 'On every receipt', _client = 'Client screen', _payments = 'Payments the till takes', _a4 = 'On A4 papers',
+      _rules = 'Stock and safety rules';
 
   void _touch([String section = _onReceipt]) => setState(() => _unsaved.add(section));
 
@@ -92,6 +98,11 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
       db.setSetting('display.hours', hours.text.trim());
       saveA4Extras(db, bank: bank.text.trim(), momo: momo.text.trim(), terms: terms.text.trim().isEmpty ? A4Style.usualTerms : terms.text.trim());
       db.setSetting('pay.methods', [for (final m in PayMethod.values) if (methods.contains(m.code)) m.code]);
+      db.setSetting('stock.allow_expired', sellExpired);
+      db.setSetting('stock.allow_negative', sellBelowZero);
+      db.setSetting('stock.expiry_warn_days', int.tryParse(warnDays.text.trim()) ?? const Settings().expiryWarnDays);
+      db.setSetting('stock.loss_limit', int.tryParse(lossLimit.text.trim()) ?? const Settings().stockLossLimit);
+      db.setSetting('refund.approve_above', int.tryParse(refundAbove.text.trim()) ?? const Settings().refundApproveAbove);
     });
     ref.read(dataVersionProvider.notifier).bump();
     setState(_unsaved.clear);
@@ -244,6 +255,57 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                             _touch(_payments);
                           },
                   ),
+              ],
+            ),
+            FormSection(
+              title: _rules,
+              note: 'Shared by every till. A manager is anyone whose role may approve.',
+              unsaved: _unsaved.contains(_rules),
+              onReset: () {
+                const d = Settings();
+                sellExpired = d.allowExpiredSales;
+                sellBelowZero = d.allowNegativeStock;
+                warnDays.text = '${d.expiryWarnDays}';
+                lossLimit.text = '${d.stockLossLimit}';
+                refundAbove.text = '${d.refundApproveAbove}';
+                _touch(_rules);
+              },
+              children: [
+                FormSwitch(
+                  label: 'Expired stock may be sold',
+                  help: 'Only once the stock in date has run out, and each time the seller must say why',
+                  value: sellExpired,
+                  onChanged: (v) {
+                    sellExpired = v;
+                    _touch(_rules);
+                  },
+                ),
+                FormSwitch(
+                  label: 'Sell more than the system shows',
+                  help: 'The sale goes through and the stock shows below zero until a delivery or count',
+                  value: sellBelowZero,
+                  onChanged: (v) {
+                    sellBelowZero = v;
+                    _touch(_rules);
+                  },
+                ),
+                FormRow(
+                  label: 'Warn of expiry, days ahead',
+                  controlWidth: 140,
+                  child: FormText(controller: warnDays, digitsOnly: true, onChanged: (_) => _touch(_rules)),
+                ),
+                FormRow(
+                  label: 'Stock loss a manager approves, UGX',
+                  help: 'One adjustment or count line losing more than this at cost needs a manager\'s PIN. 0: never',
+                  controlWidth: 140,
+                  child: FormText(controller: lossLimit, digitsOnly: true, onChanged: (_) => _touch(_rules)),
+                ),
+                FormRow(
+                  label: 'Refund a manager approves, UGX',
+                  help: 'Money back above this needs a manager\'s PIN. 0: never',
+                  controlWidth: 140,
+                  child: FormText(controller: refundAbove, digitsOnly: true, onChanged: (_) => _touch(_rules)),
+                ),
               ],
             ),
             const FormSection(

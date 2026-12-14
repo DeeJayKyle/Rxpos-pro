@@ -315,6 +315,7 @@ class _ShellState extends ConsumerState<Shell> {
     final shape = ref.watch(menuShapeProvider);
     // The till folds the menu to give the sale room; so does a menu folded on purpose. The ☰ button opens either.
     final folded = (page == 'sell.till' || shape.folded) && !ref.watch(menuOpenProvider);
+    final tabs = tabsOf(ref.watch(sessionProvider), page);
     return Listener(
       onPointerDown: (_) => _resetIdle(),
       onPointerSignal: (_) => _resetIdle(),
@@ -347,6 +348,9 @@ class _ShellState extends ConsumerState<Shell> {
                         ),
                       ),
                       Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          if (tabs.isNotEmpty) HubTabs(tabs: tabs, page: page),
+                          Expanded(
                         child: AnimatedSwitcher(
                           // the new page fades in and rises 8 px; the old one simply fades
                           // the old page is gone in 90 ms; the new one starts once it is mostly gone, so they never blur together
@@ -364,6 +368,8 @@ class _ShellState extends ConsumerState<Shell> {
                           ),
                           child: KeyedSubtree(key: ValueKey(page), child: _pageFor(page)),
                         ),
+                          ),
+                        ]),
                       ),
                     ]),
                   ),
@@ -700,13 +706,15 @@ class SideMenu extends ConsumerWidget {
                           curve: Motion.curve,
                           alignment: Alignment.topCenter,
                           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                            if (s.id == current.id)
-                              for (final p in s.pages)
+                            // a section that is one entry (Settings) needs no row under it
+                            if (s.id == current.id && entriesOf(s).length > 1)
+                              for (final e in entriesOf(s))
                                 _PageRow(
-                                  page: p,
-                                  selected: p.id == page,
-                                  badge: counts[p.id] == null ? null : countWord(counts[p.id]!),
-                                  onTap: () => ref.read(pageProvider.notifier).open(p.id),
+                                  page: e.first,
+                                  title: entryTitle(e),
+                                  selected: e.any((p) => p.id == page),
+                                  badge: _sum(e, counts),
+                                  onTap: () => ref.read(pageProvider.notifier).open(_lastTab[e.first.hub] ?? e.first.id),
                                 ),
                           ]),
                         ),
@@ -799,9 +807,87 @@ class _SectionRow extends StatelessWidget {
       );
 }
 
+/// The tab last open on each entry with tabs, so going back to an entry lands where you were.
+final _lastTab = <String?, String>{};
+
+String? _sum(List<NavPage> entry, Map<String, int> counts) {
+  final n = entry.fold<int>(0, (n, p) => n + (counts[p.id] ?? 0));
+  return n == 0 ? null : countWord(n);
+}
+
+/// The tabs along the top of an entry that holds several pages. Each tab is one page; its badge is the page's
+/// count in the menu. Opening a tab is opening that page.
+class HubTabs extends ConsumerWidget {
+  const HubTabs({super.key, required this.tabs, required this.page});
+  final List<NavPage> tabs;
+  final String page;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final held = ref.watch(heldCountProvider);
+    final counts = {...ref.watch(menuCountsProvider), if (held > 0) 'sell.held': held};
+    if (tabs.first.hub != null) _lastTab[tabs.first.hub] = page;
+    return Container(
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+      child: ListView(scrollDirection: Axis.horizontal, children: [
+        for (final t in tabs)
+          _HubTab(
+            title: tabTitle(t),
+            selected: t.id == page,
+            badge: counts[t.id] == null ? null : countWord(counts[t.id]!),
+            onTap: () => ref.read(pageProvider.notifier).open(t.id),
+          ),
+      ]),
+    );
+  }
+}
+
+class _HubTab extends StatelessWidget {
+  const _HubTab({required this.title, required this.selected, required this.onTap, this.badge});
+  final String title;
+  final bool selected;
+  final VoidCallback onTap;
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        selected: selected,
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: Motion.fast,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: selected ? Palette.accent : Colors.transparent, width: 3)),
+            ),
+            child: Row(children: [
+              Text(title,
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected ? Palette.ink : Palette.quiet,
+                  )),
+              if (badge != null) ...[
+                const SizedBox(width: 7),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                  decoration: BoxDecoration(color: Palette.accent.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(9)),
+                  child: Text(badge!, style: TextStyle(fontSize: 12.5, color: Palette.ink, fontWeight: FontWeight.w500)),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      );
+}
+
 class _PageRow extends StatelessWidget {
-  const _PageRow({required this.page, required this.selected, required this.onTap, this.badge});
+  const _PageRow({required this.page, required this.selected, required this.onTap, this.badge, this.title});
   final NavPage page;
+  final String? title;
   final bool selected;
   final VoidCallback onTap;
   final String? badge;
@@ -822,7 +908,7 @@ class _PageRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(children: [
                 Expanded(
-                  child: Text(page.title,
+                  child: Text(title ?? page.title,
                       style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
@@ -835,7 +921,7 @@ class _PageRow extends StatelessWidget {
                     decoration: BoxDecoration(color: Palette.menuSel, borderRadius: BorderRadius.circular(10)),
                     child: Text(badge!, style: TextStyle(fontSize: 13.5, color: Palette.menuSelInk, fontWeight: FontWeight.w500)),
                   ),
-                if (page.key != null) Text(page.key!, style: TextStyle(fontSize: 13.5, color: Palette.menuQuiet)),
+                if (page.key != null && (title == null || title == page.title)) Text(page.key!, style: TextStyle(fontSize: 13.5, color: Palette.menuQuiet)),
               ]),
             ),
           ),

@@ -14,6 +14,7 @@ import '../widgets/table.dart';
 import 'receive_page.dart' show readExpiry;
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/manager_pin.dart';
 import '../widgets/common.dart';
 
 /// Stock > Stock count: count shelves while selling goes on. Each batch keeps the system figure from the moment it was
@@ -108,14 +109,32 @@ class _CountPageState extends ConsumerState<CountPage> {
         ),
       ),
     );
-    if (ok != true) return;
-    try {
-      final s = _control.post(ref.read(sessionProvider), c.id, zeroUncounted: zero, now: ref.read(clockProvider)());
-      _done();
-      _say('${c.number} posted: ${s['changed']} batches changed');
-    } on StockRefused catch (e) {
-      _say(e.message);
+    if (ok != true || !mounted) return;
+    final session = ref.read(sessionProvider);
+    String? post({String? approverId, String? pin}) {
+      try {
+        final s = _control.post(session, c.id, zeroUncounted: zero, now: ref.read(clockProvider)(), approverId: approverId, approverPin: pin);
+        _done();
+        _say('${c.number} posted: ${s['changed']} batches changed');
+        return null;
+      } on StockRefused catch (e) {
+        return e.message;
+      }
     }
+
+    // A line losing more than the limit is refused until a manager approves it with their PIN.
+    final problem = post();
+    if (problem == null || !mounted) return;
+    if (!problem.contains('a manager must approve')) {
+      _say(problem);
+      return;
+    }
+    await withManagerPin(context,
+        title: 'A manager must approve this count',
+        why: '$problem. Recount the line first if unsure.',
+        approvers: _control.approvers(session.userId),
+        action: 'Approve and post',
+        attempt: (id, pin) => post(approverId: id, pin: pin));
   }
 
   @override
@@ -284,8 +303,22 @@ class _CountingState extends ConsumerState<_Counting> {
         ),
       ),
       const SizedBox(height: 4),
-      Text('$done of $total batches counted · $shelvesDone of ${shelves.length} shelves done',
-          style: TextStyle(fontSize: 14, color: Palette.quiet)),
+      // the way on sits beside the progress, so it is in view however long the shelf is
+      Row(children: [
+        Expanded(
+          child: Text('$done of $total batches counted · $shelvesDone of ${shelves.length} shelves done',
+              style: TextStyle(fontSize: 14, color: Palette.quiet)),
+        ),
+        if (shelf.done && i < shelves.length - 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: FilledButton.icon(
+              icon: const Icon(Icons.arrow_forward, size: 18),
+              label: Text('Next: ${shelves[i + 1].key.isEmpty ? shelves[i + 1].label : 'shelf ${shelves[i + 1].label}'}'),
+              onPressed: () => go(i + 1),
+            ),
+          ),
+      ]),
       Expanded(
         child: ListView(children: [
           for (final m in shelf.medicines) ...[
@@ -293,15 +326,6 @@ class _CountingState extends ConsumerState<_Counting> {
             for (final b in m.batches) _batch(b.id, b.batchNo, b.expiry, b.qty, counted),
           ],
           const SizedBox(height: 14),
-          if (shelf.done && i < shelves.length - 1)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                icon: const Icon(Icons.arrow_forward),
-                label: Text('Next: ${shelves[i + 1].key.isEmpty ? shelves[i + 1].label : 'shelf ${shelves[i + 1].label}'}'),
-                onPressed: () => go(i + 1),
-              ),
-            ),
           if (shelvesDone == shelves.length)
             Text('Every shelf is counted. Post the count when you are ready.', style: TextStyle(fontSize: 15, color: Palette.good)),
         ]),

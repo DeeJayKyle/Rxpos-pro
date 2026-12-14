@@ -451,6 +451,44 @@ from the next one without asking.
     earlier ones). An open line shows it beside the total, to leave its second row for editing.
   - Tests: `test/count_expiry_test.dart` (6). Walk 562 on 55 pages, 0 problems.
 
+- Batch 22, a compact menu (docs/GAPS_PLAN.md, part 1). Herbert's list of 111 gaps against RxPOS 1.43.0 is planned
+  in `docs/GAPS_PLAN.md`; that file is now the work plan, with a "Done so far" list.
+  - The 55 pages are 18 menu entries. Pages that belong together are tabs of one entry (`hubOf` in `ui/nav.dart`: page
+    id to entry title; `tabTitleOf` for shorter tab names). Every page keeps its id, permission and module switch, so
+    alerts, links and tests still open the right page: `stock.labels` opens Medicines on its Shelf labels tab.
+  - `entriesOf(section)`, `entryTitle(entry)`, `tabsOf(session, pageId)`. An entry whose other tabs a person may not
+    open shows as the plain page. `sectionOf` now looks pages up (Reminders moved to Sales and customers but keeps the
+    id `team.reminders`).
+  - `HubTabs` in `shell.dart` draws the tabs above the page, outside the page's fade, with each tab's badge. The menu
+    badge of an entry adds up its tabs. Going back to an entry opens the tab last used on it (`_lastTab`, per run). A
+    section that is a single entry (Settings) shows no row under it. `PageFrame` starts 16 px from the top under tabs.
+  - Test: `test/compact_menu_test.dart` (3).
+- Batch 23, safety at the till (critical gaps 3 to 6).
+  - Prescription-only medicines (not controlled): F12 asks "Prescription checked?" first; Cancel has the focus so a
+    scanner's Enter cannot confirm (`ui/till/sale_checks.dart`, `askRxChecked`).
+  - Controlled medicines: F12 opens "Controlled drug: register details" (patient, ID or phone, prescriber, registration
+    number, prescription number, clinic, date), filled from the client. Kept on the cart (`CartRegister`); `Sales.complete`
+    refuses the sale without it (unless the register module is off) and saves it as the sale's prescription in the same
+    transaction. Step 023 adds `prescription.patient_id` and `rx_no` (`packages/schema/migrations`, then
+    `tool/sync_schema.sh`).
+  - Expired stock: `allocate` now always takes batches in date first; expired ones come last and a shortfall never lands
+    on them. With "Expired stock may be sold" on, F12 asks "Sell expired stock?" only when the stock in date runs out,
+    with a reason of 3+ letters (`TillChecks.expiredNeeded`). The sale takes expired stock only with that reason
+    (`Cart.expiredReason`), writes audit `sell_expired` (risky) and shows on the Safety check ("Expired sold").
+  - Stock losses: one adjustment line or count line losing more than the loss limit at cost (setting
+    `stock.loss_limit`, default UGX 50,000; 0 off; expired write-offs not counted) needs a manager's PIN when the person
+    may not approve (`StockControl.adjustNeedsApproval`, `countNeedsApproval`, `approvers`; `adjust` and `post` take
+    `approverId`/`approverPin` and check the PIN before changing anything; the audit line says "approved by"). The UI
+    asks with `withManagerPin` (`ui/widgets/manager_pin.dart`). Note: the default roles that may adjust stock (owner,
+    admin) may also approve, so the PIN is asked only of roles given stock rights without approve.
+  - Settings > Receipt, tax and payments has a new "Stock and safety rules" section: expired stock may be sold, sell
+    more than the system shows, expiry warning days, the loss limit and the refund limit (these had no screen before).
+  - Tests: `test/sale_safety_test.dart` (8), `test/sale_safety_page_test.dart` (3); `backoffice_test.dart` updated for the
+    register coming before the sale; `screens_test.dart` confirms the prescription; the shared case in
+    `packages/test-cases/stock.json` now says expired stock goes after the stock in date. On a stock count the
+    "Next: shelf" button moved up beside the progress line, so it stays in view under the tabs.
+    Full suite 415 pass; walk 555 on 55 pages, 0 problems.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).
