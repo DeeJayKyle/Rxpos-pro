@@ -48,7 +48,8 @@ class SearchArea extends ConsumerWidget {
           onPressed: () => showPageHelp(context, ref, 'sell.till'),
           icon: const Icon(Icons.help_outline),
         ),
-        const Spacer(),
+        // On a narrow screen the Retail/Wholesale switch shrinks to fit rather than push past the edge.
+        Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
         // One click dims the till but the total and Pay, for late hours.
         IconButton(
           tooltip: night ? 'Night till is on: click to brighten the till' : 'Night till: dim everything but the total and Pay',
@@ -58,13 +59,14 @@ class SearchArea extends ConsumerWidget {
           selectedIcon: Icon(Icons.bedtime, color: Palette.accent),
         ),
         const SizedBox(width: 6),
-        _PriceListSwitch(
+        Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: _PriceListSwitch(
           value: list,
           onChanged: (v) {
             state.setCart(cart.withPriceList(v));
             state.focusSearch();
           },
-        ),
+        ))),
+        ])),
       ]),
       const SizedBox(height: 14),
       Expanded(child: Dimmable(dim: night, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -123,7 +125,8 @@ class SearchArea extends ConsumerWidget {
         const SizedBox(height: 6),
         Text('Favourites', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
         const SizedBox(height: 8),
-        Wrap(spacing: 10, runSpacing: 8, children: [
+        // On a short screen (a small tablet held sideways) the favourites keep to two lines and scroll.
+        _ShortScroll(child: Wrap(spacing: 10, runSpacing: 8, children: [
           for (final f in favourites)
             ActionChip(
               label: Text(f.name, style: const TextStyle(fontSize: 15.5)),
@@ -133,11 +136,20 @@ class SearchArea extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               onPressed: () => state.addProduct(f),
             ),
-        ]),
+        ])),
       ],
       ]))),
     ]);
   }
+}
+
+class _ShortScroll extends StatelessWidget {
+  const _ShortScroll({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => MediaQuery.sizeOf(context).height >= 700
+      ? child
+      : ConstrainedBox(constraints: const BoxConstraints(maxHeight: 104), child: SingleChildScrollView(child: child));
 }
 
 class _PriceListSwitch extends StatelessWidget {
@@ -171,18 +183,19 @@ class _PriceListSwitch extends StatelessWidget {
 
 const _stockW = 80.0, _expiryW = 130.0, _priceW = 100.0;
 
+/// The least width for the results as a table (name, stock, expiry, price); narrower, each result takes two lines.
+const _tableW = 560.0;
+
 class _ResultsHeader extends StatelessWidget {
   const _ResultsHeader();
   @override
-  Widget build(BuildContext context) => context.isCompact
-      ? Padding(
+  Widget build(BuildContext context) => ByWidth(least: _tableW, narrow: () => Padding(
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
           child: Row(children: [
             Expanded(child: Text('Medicine · stock · expiry', style: TextStyle(fontSize: 14, color: Palette.quiet))),
             Text('UGX', style: TextStyle(fontSize: 14, color: Palette.quiet)),
           ]),
-        )
-      : Padding(
+        ), wide: () => Padding(
         padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
         child: Row(children: [
           Expanded(child: Text('Medicine', style: TextStyle(fontSize: 15, color: Palette.quiet))),
@@ -191,7 +204,7 @@ class _ResultsHeader extends StatelessWidget {
           SizedBox(width: _expiryW, child: Text('Expiry', style: TextStyle(fontSize: 15, color: Palette.quiet))),
           SizedBox(width: _priceW, child: Text('UGX', textAlign: TextAlign.right, style: TextStyle(fontSize: 15, color: Palette.quiet))),
         ]),
-      );
+      ));
 }
 
 class _ResultRow extends StatelessWidget {
@@ -211,7 +224,10 @@ class _ResultRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final out = hit.stock <= 0;
-    if (context.isCompact) return _compact(out);
+    return ByWidth(least: _tableW, narrow: () => _compact(out), wide: () => _wide(out));
+  }
+
+  Widget _wide(bool out) {
     return Container(
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
       child: Material(

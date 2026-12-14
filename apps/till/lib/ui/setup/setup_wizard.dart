@@ -459,14 +459,17 @@ class _BigChoice extends StatelessWidget {
   final VoidCallback onTap;
   final bool primary;
   @override
-  Widget build(BuildContext context) => Material(
+  // A card too narrow for its words at the usual height (a phone, a tablet upright) takes the height its words need.
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _card(context, box.hasBoundedWidth && box.maxWidth < 380));
+
+  Widget _card(BuildContext context, bool narrow) => Material(
         color: primary ? Palette.hero : Palette.page,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Container(
-            height: context.isCompact ? null : 230,
+            height: context.isCompact || narrow ? null : 230,
             padding: EdgeInsets.all(context.isCompact ? 18 : 26),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: primary ? Colors.transparent : Palette.line)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -475,7 +478,7 @@ class _BigChoice extends StatelessWidget {
               Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: primary ? Palette.onHero : Palette.ink)),
               const SizedBox(height: 8),
               Text(body, style: TextStyle(fontSize: 15, height: 1.4, color: primary ? Palette.onHero.withValues(alpha: 0.8) : Palette.quiet)),
-              if (context.isCompact) const SizedBox(height: 8) else const Spacer(),
+              if (context.isCompact || narrow) const SizedBox(height: 8) else const Spacer(),
               Align(alignment: Alignment.bottomRight, child: Icon(Icons.arrow_forward, color: primary ? Palette.onHero : Palette.accent)),
             ]),
           ),

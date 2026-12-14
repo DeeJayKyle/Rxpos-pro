@@ -121,7 +121,7 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
             }
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+            FieldRow(children: [
               Expanded(
                 child: DropdownButtonFormField<String>(
                   key: ValueKey(supplierId),

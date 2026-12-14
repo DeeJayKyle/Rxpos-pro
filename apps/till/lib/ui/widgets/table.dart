@@ -766,8 +766,15 @@ class PeriodPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final custom = value == Period.custom;
-    // A phone has no room for a row of buttons: one button opens the list instead.
-    final picker = context.isCompact
+    // A phone, or any space too narrow for the row of buttons: one button opens the list instead.
+    return LayoutBuilder(builder: (context, box) {
+      final roomy = box.hasBoundedWidth ? box.maxWidth >= options.length * 96 + (dates ? 56 : 0) : !context.isCompact;
+      return _build(context, custom, roomy);
+    });
+  }
+
+  Widget _build(BuildContext context, bool custom, bool roomy) {
+    final picker = !roomy
         ? PopupMenuButton<Period>(
             tooltip: 'Pick the period',
             initialValue: custom ? null : value,

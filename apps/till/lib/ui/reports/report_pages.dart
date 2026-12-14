@@ -231,7 +231,7 @@ class DashboardPage extends ConsumerWidget {
           ),
         );
 
-    Widget pair(Widget a, Widget b) => SideBySide(children: [
+    Widget pair(Widget a, Widget b) => SideBySide(least: 760, children: [
           Expanded(child: a),
           const SizedBox(width: 16),
           Expanded(child: b),
@@ -663,7 +663,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
           Figure('At the end', 'UGX ${shillings(closing)}', note: DateFormat('d MMM').format(DateTime.parse(to))),
         ]),
         const SizedBox(height: 16),
-        SideBySide(children: [
+        SideBySide(least: 760, children: [
           Expanded(
             child: _Box(
               title: 'How the stock moved',

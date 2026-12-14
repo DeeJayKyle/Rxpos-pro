@@ -30,8 +30,10 @@ class ChartKey extends StatelessWidget {
   const ChartKey(this.items, {super.key});
   final List<(String, Color, bool)> items;
   @override
-  Widget build(BuildContext context) => Wrap(alignment: WrapAlignment.center, spacing: 16, runSpacing: 6, children: [
-        for (final (name, colour, dashed) in items)
+  // One line always, so a chart in a box of fixed height keeps its room; on a narrow screen the line scrolls.
+  Widget build(BuildContext context) => Center(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final (i, (name, colour, dashed)) in items.indexed) ...[
+          if (i > 0) const SizedBox(width: 16),
           Row(mainAxisSize: MainAxisSize.min, children: [
             Container(
               width: 26,
@@ -45,7 +47,8 @@ class ChartKey extends StatelessWidget {
             const SizedBox(width: 6),
             Text(name, style: TextStyle(fontSize: 13, color: Palette.quiet)),
           ]),
-      ]);
+        ],
+      ])));
 }
 
 /// Lines over a row of labels (days, months), with a grid and a short scale. Resting the mouse on the chart marks the

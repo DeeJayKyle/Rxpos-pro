@@ -69,10 +69,13 @@ class Sideways extends StatelessWidget {
 /// at a time: each gets a tab, named by [labels]. [children] are the row's children as for a wide screen; gaps
 /// fall away on a phone and fixed widths or [Expanded] around a pane are taken off.
 class Panes extends StatelessWidget {
-  const Panes({super.key, required this.labels, required this.children, this.crossAxisAlignment = CrossAxisAlignment.stretch});
+  const Panes({super.key, required this.labels, required this.children, this.crossAxisAlignment = CrossAxisAlignment.stretch, this.least});
   final List<String> labels;
   final List<Widget> children;
   final CrossAxisAlignment crossAxisAlignment;
+
+  /// When given, the panes also become tabs whenever their space is narrower than this (a tablet upright).
+  final double? least;
 
   static Widget? _pane(Widget w) {
     if (w is Spacer || w is VerticalDivider) return null;
@@ -83,7 +86,16 @@ class Panes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final least = this.least;
+    if (!context.isCompact && least != null) {
+      return LayoutBuilder(builder: (context, box) =>
+          box.hasBoundedWidth && box.maxWidth < least ? _tabs() : Row(crossAxisAlignment: crossAxisAlignment, children: children));
+    }
     if (!context.isCompact) return Row(crossAxisAlignment: crossAxisAlignment, children: children);
+    return _tabs();
+  }
+
+  Widget _tabs() {
     final panes = [for (final c in children) ?_pane(c)];
     assert(panes.length == labels.length, 'one label for each pane');
     if (panes.length == 1) return panes.single;
@@ -101,9 +113,12 @@ class Panes extends StatelessWidget {
 /// Boxes side by side on a wide screen, one under another on a phone. For a scrolling page: on a phone the
 /// [Expanded] wrappers fall away and the gaps between the boxes turn from across to down.
 class SideBySide extends StatelessWidget {
-  const SideBySide({super.key, required this.children, this.crossAxisAlignment = CrossAxisAlignment.start});
+  const SideBySide({super.key, required this.children, this.crossAxisAlignment = CrossAxisAlignment.start, this.least});
   final List<Widget> children;
   final CrossAxisAlignment crossAxisAlignment;
+
+  /// When given, the parts also stack whenever their space is narrower than this (a tablet upright or beside the menu).
+  final double? least;
 
   static Widget? _forColumn(Widget w) {
     if (w is Spacer) return null;
@@ -114,8 +129,12 @@ class SideBySide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!context.isCompact) return Row(crossAxisAlignment: crossAxisAlignment, children: children);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final c in children) ?_forColumn(c)]);
+    Widget column() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final c in children) ?_forColumn(c)]);
+    Widget row() => Row(crossAxisAlignment: crossAxisAlignment, children: children);
+    if (context.isCompact) return column();
+    final least = this.least;
+    if (least == null) return row();
+    return LayoutBuilder(builder: (context, box) => box.hasBoundedWidth && box.maxWidth < least ? column() : row());
   }
 }
 
@@ -147,10 +166,56 @@ class Segments extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!context.isCompact) return child;
+    // A phone, or a tablet narrower than a laptop: a long row of segments scrolls sideways instead of squeezing.
+    if (!context.isNarrow) return child;
     return LayoutBuilder(builder: (context, box) {
       if (!box.hasBoundedWidth) return child;
       return SingleChildScrollView(scrollDirection: Axis.horizontal, child: child);
     });
   }
+}
+
+/// Lays out [wide] when its own space is at least [least] wide, else [narrow]. For a row or panel that should
+/// decide by the room it actually has, not by the screen: a tablet upright, or beside the menu, can be narrower
+/// than a laptop yet wider than a phone. A phone always gets [narrow].
+class ByWidth extends StatelessWidget {
+  const ByWidth({super.key, required this.least, required this.wide, required this.narrow});
+  final double least;
+  final Widget Function() wide;
+  final Widget Function() narrow;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+      builder: (context, box) =>
+          !context.isCompact && (!box.hasBoundedWidth || box.maxWidth >= least) ? wide() : narrow());
+}
+
+/// Fields side by side in a form, one under another when the form is too narrow for them all (a phone, a small
+/// tablet). A field in [Flexible] or [Expanded] counts as needing 170 across; one in a [SizedBox], its width.
+class FieldRow extends StatelessWidget {
+  const FieldRow({super.key, required this.children, this.crossAxisAlignment = CrossAxisAlignment.center});
+  final List<Widget> children;
+  final CrossAxisAlignment crossAxisAlignment;
+
+  double get _least {
+    var w = 0.0;
+    for (final c in children) {
+      w += c is Flexible ? 170 : c is SizedBox ? (c.width ?? 0) : 120;
+    }
+    return w;
+  }
+
+  static Widget? _forColumn(Widget w) {
+    if (w is Spacer) return null;
+    if (w is SizedBox && w.child == null) return const SizedBox(height: 6); // a gap: most fields keep their own space below
+    if (w is SizedBox) return w.child;
+    if (w is Flexible) return w.child;
+    return w;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        if (!box.hasBoundedWidth || box.maxWidth >= _least) return Row(crossAxisAlignment: crossAxisAlignment, children: children);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final c in children) ?_forColumn(c)]);
+      });
 }

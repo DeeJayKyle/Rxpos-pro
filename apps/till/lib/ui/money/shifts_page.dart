@@ -36,7 +36,8 @@ class ShiftsPage extends ConsumerWidget {
       title: 'Shifts and day close',
       child: Panes(labels: ['Shifts', if (session.can('day_close')) 'Day close'], children: [
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // On a short screen (a small tablet held sideways) the open shift and the list scroll together.
+          child: FillColumn(children: [
             open == null ? const _NoShift() : _OpenShift(shift: open),
             const SizedBox(height: 18),
             const Text('Past shifts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),

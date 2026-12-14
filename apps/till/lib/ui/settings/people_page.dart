@@ -131,9 +131,9 @@ class _PersonRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: context.isCompact
-            // A phone: the name on one line, the rest under it.
-            ? Row(children: [
+        child: ByWidth(
+            least: 680,
+            narrow: () => Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(p.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: p.active ? Palette.ink : Palette.faint)),
@@ -145,8 +145,8 @@ class _PersonRow extends StatelessWidget {
                   ]),
                 ),
                 Icon(Icons.chevron_right, color: Palette.quiet),
-              ])
-            : Row(children: [
+              ]),
+            wide: () => Row(children: [
           SizedBox(
             width: 260,
             child: Text(p.name,
@@ -159,7 +159,7 @@ class _PersonRow extends StatelessWidget {
                 style: TextStyle(fontSize: 15, color: !p.active || !p.hasPin || locked ? Palette.bad : Palette.quiet)),
           ),
           Icon(Icons.chevron_right, color: Palette.quiet),
-        ]),
+        ])),
       ),
     );
   }
@@ -323,6 +323,8 @@ class _RoleMatrix extends ConsumerWidget {
       title: 'What each role may do',
       note: 'Changes apply at once. Pages a person may not use are hidden from their menu. Copy a role to make a new one, such as Senior cashier.',
       children: [
+        // On a phone the grid of roles is wider than the screen: it scrolls sideways as one.
+        Sideways(width: 240 + w * (1 + editable.length), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
@@ -367,6 +369,7 @@ class _RoleMatrix extends ConsumerWidget {
                 ),
             ]),
           ),
+        ])),
       ],
     );
   }

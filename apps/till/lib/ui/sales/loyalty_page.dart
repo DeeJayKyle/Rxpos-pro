@@ -110,12 +110,12 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
             }
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+            FieldRow(children: [
               Expanded(child: Field('Worth, UGX', worth, digits: true, autofocus: true)),
               const SizedBox(width: 12),
               SizedBox(width: 150, child: Field('How many (1 to 50)', count, digits: true)),
             ]),
-            Row(children: [
+            Wrap(spacing: 0, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               const Text('Valid until', style: TextStyle(fontSize: 15.5)),
               const SizedBox(width: 12),
               OutlinedButton.icon(

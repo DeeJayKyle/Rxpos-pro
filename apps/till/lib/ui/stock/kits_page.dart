@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../screen_size.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
@@ -85,12 +86,12 @@ class _KitsPageState extends ConsumerState<KitsPage> {
             }
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+            FieldRow(children: [
               Expanded(flex: 3, child: Field('Kit name', name, autofocus: k == null && template == null)),
               const SizedBox(width: 12),
               Expanded(flex: 2, child: Field('Barcode', barcode, hint: 'Optional')),
             ]),
-            Row(children: [
+            Wrap(runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text('Colour on the till', style: quietCell),
               const SizedBox(width: 12),
               for (var c = 0; c < kitColors.length; c++)

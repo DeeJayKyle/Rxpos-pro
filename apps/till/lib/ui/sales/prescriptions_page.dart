@@ -62,7 +62,7 @@ Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required S
           const SizedBox(width: 12),
           Expanded(flex: 2, child: Field('Registration number', reg)),
         ]),
-        Row(children: [
+        FieldRow(children: [
           Expanded(flex: 3, child: Field('Clinic or hospital', facility, suggestions: namesUsed(ref.read(databaseProvider), 'prescription', 'facility'))),
           const SizedBox(width: 12),
           Expanded(
@@ -77,7 +77,7 @@ Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required S
             ),
           ),
         ]),
-        Row(children: [
+        FieldRow(children: [
           Expanded(flex: 3, child: Field('Diagnosis', diagnosis, hint: 'Optional')),
           const SizedBox(width: 12),
           Expanded(flex: 2, child: Field('Prescription number', rxNo)),

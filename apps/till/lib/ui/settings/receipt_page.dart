@@ -168,7 +168,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     return PageFrame(
       title: 'Receipt, tax and payments',
       trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
-      child: Panes(labels: const ['Settings', 'Preview'], crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Panes(labels: const ['Settings', 'Preview'], least: 900, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: ListView(children: [
             FormSection(
@@ -211,7 +211,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 FormRow(
                   label: 'Logo',
                   help: 'Printed in black and white at the top. A simple dark logo on white prints best.',
-                  child: Row(children: [
+                  child: Wrap(spacing: 0, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     OutlinedButton.icon(
                       onPressed: _pickLogo,
                       icon: const Icon(Icons.image_outlined, size: 18),

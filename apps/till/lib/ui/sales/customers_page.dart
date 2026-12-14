@@ -79,7 +79,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             }
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+            FieldRow(children: [
               Expanded(flex: 3, child: Field('Name', name, required: true, autofocus: c == null)),
               const SizedBox(width: 12),
               Expanded(

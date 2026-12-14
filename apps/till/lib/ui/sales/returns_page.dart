@@ -54,14 +54,16 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
     final time = DateFormat('HH:mm');
     final date = DateFormat('d MMM, HH:mm');
     final head = TextStyle(fontSize: 15, color: Palette.quiet);
-    // A phone shows the sales only, two lines each; today's credit notes are counted at the top.
-    final compact = context.isCompact;
 
     return PageFrame(
       title: 'Returns and refunds',
       trailing: Text('Today: ${notes.length} ${notes.length == 1 ? 'return' : 'returns'} · UGX ${shillings(backToday)} given back',
           style: const TextStyle(fontSize: 17)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: LayoutBuilder(builder: (context, box) {
+        // Too narrow for the table and the side panel (a phone, a tablet upright or beside the menu): the sales
+        // only, two lines each; today's credit notes are counted at the top.
+        final compact = context.isCompact || box.maxWidth < 900;
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           flex: 3,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -171,7 +173,8 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
             ]),
           ),
         ),
-      ]),
+      ]);
+      }),
     );
   }
 }

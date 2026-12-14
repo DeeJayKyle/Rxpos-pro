@@ -404,14 +404,14 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
               ),
             ),
           ]),
-          Row(children: [
+          FieldRow(children: [
             Expanded(child: Field('Price of one, UGX', price, required: true, digits: true)),
             const SizedBox(width: 12),
             Expanded(child: Field('Wholesale price, UGX', wholesale, digits: true, hint: 'Leave empty for none')),
             const SizedBox(width: 12),
             SizedBox(width: 110, child: Field('VAT %', vat, digits: true)),
           ]),
-          Row(children: [
+          FieldRow(children: [
             SizedBox(width: 130, child: Field('Reorder at', reorder, digits: true)),
             const SizedBox(width: 12),
             SizedBox(width: 120, child: Field('Shelf', shelf)),
@@ -426,7 +426,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
               child: Text('Stock already on the shelf (leave empty when it comes with a delivery)',
                   style: TextStyle(fontSize: 14, color: Palette.quiet)),
             ),
-            Row(children: [
+            FieldRow(children: [
               SizedBox(width: 150, child: Field('Opening stock', openQty, digits: true, hint: 'Units')),
               const SizedBox(width: 12),
               Expanded(child: Field('Batch number', openBatch)),
