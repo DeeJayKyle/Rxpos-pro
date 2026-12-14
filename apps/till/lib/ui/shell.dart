@@ -571,7 +571,7 @@ class _SearchPill extends ConsumerWidget {
                 child: Text('Search medicines, pages, sales…',
                     overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
               ),
-              _Kbd('Ctrl+K'),
+              if (!onAndroid) _Kbd('Ctrl+K'),
             ]),
           ),
         ),

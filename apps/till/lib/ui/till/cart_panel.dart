@@ -114,7 +114,7 @@ class CartPanel extends StatelessWidget {
               side: BorderSide(color: Palette.line),
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
             ),
-            child: Text('${cart.customer?.name ?? 'Walk-in'} · F3',
+            child: Text(onAndroid ? cart.customer?.name ?? 'Walk-in' : '${cart.customer?.name ?? 'Walk-in'} · F3',
                 style: TextStyle(fontSize: 15.5, color: Palette.ink, fontWeight: FontWeight.w400)),
           ),
         ]),

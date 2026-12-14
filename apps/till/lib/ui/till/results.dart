@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../screen_size.dart';
+import '../../core/device.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
@@ -76,7 +78,7 @@ class SearchArea extends ConsumerWidget {
             padding: EdgeInsets.only(left: 14, right: 8),
             child: Icon(Icons.search, size: 26, color: Palette.quiet),
           ),
-          suffix: Text('Scan or type', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+          suffix: context.isCompact ? null : Text('Scan or type', style: TextStyle(fontSize: 15, color: Palette.quiet)),
           hintText: 'Medicine name, generic name or barcode',
           hintStyle: TextStyle(fontSize: 17, color: Palette.faint),
           contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
@@ -111,7 +113,8 @@ class SearchArea extends ConsumerWidget {
               ),
       ),
       const Divider(),
-      Padding(
+      // The keyboard help is for a PC till; a touch screen has no Up, Down or Enter keys to learn.
+      if (!onAndroid) Padding(
         padding: EdgeInsets.symmetric(vertical: 10),
         child: Text('Up and Down choose · Enter adds 1 · then type 5 and Enter to make it 5 · + and − change it',
             style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
@@ -171,7 +174,15 @@ const _stockW = 80.0, _expiryW = 130.0, _priceW = 100.0;
 class _ResultsHeader extends StatelessWidget {
   const _ResultsHeader();
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => context.isCompact
+      ? Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          child: Row(children: [
+            Expanded(child: Text('Medicine · stock · expiry', style: TextStyle(fontSize: 14, color: Palette.quiet))),
+            Text('UGX', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+          ]),
+        )
+      : Padding(
         padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
         child: Row(children: [
           Expanded(child: Text('Medicine', style: TextStyle(fontSize: 15, color: Palette.quiet))),
@@ -200,6 +211,7 @@ class _ResultRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final out = hit.stock <= 0;
+    if (context.isCompact) return _compact(out);
     return Container(
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
       child: Material(
@@ -275,6 +287,51 @@ class _ResultRow extends StatelessWidget {
                 child: Text(shillings(price),
                     textAlign: TextAlign.right, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
               ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+extension on _ResultRow {
+  /// On a phone: the name over one line of stock and expiry, the price on the right. A tap on the line adds it;
+  /// a long press shows its batches.
+  Widget _compact(bool out) {
+    final stock = out ? (hit.kit != null ? 'None in stock' : 'Out of stock') : hit.kit != null && hit.kit!.canMake == null ? 'Any' : '${hit.stock} in stock';
+    return Container(
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+      child: Material(
+        color: highlighted ? Palette.accentWash : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onTap,
+          onLongPress: onStock,
+          child: Padding(
+            padding: EdgeInsets.only(left: insteadOf == null ? 10 : 18, right: 10),
+            child: Row(children: [
+              Expanded(
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${hit.kit != null ? 'KIT · ' : ''}${hit.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: out ? Palette.quiet : Palette.ink)),
+                  const SizedBox(height: 3),
+                  Text(
+                      insteadOf != null
+                          ? 'In stock instead of $insteadOf'
+                          : out
+                              ? stock
+                              : '$stock · ${soon ? 'expires soon, ' : ''}${expiryLabel(hit.nextExpiry)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, color: insteadOf != null ? Palette.good : out || soon ? Palette.warn : Palette.quiet)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Text(shillings(price), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             ]),
           ),
         ),

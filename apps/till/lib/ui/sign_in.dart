@@ -13,6 +13,7 @@ import '../data/people.dart';
 import '../data/seed.dart';
 import '../state/app_state.dart';
 import 'nav.dart';
+import 'screen_size.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
 
@@ -269,22 +270,31 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with SingleTickerPr
     final keyNote = _numOff
         ? 'Num Lock is off: the number pad will not type. Press Num Lock.'
         : (_caps ? 'Caps Lock is on. It does not change a PIN, but check it before typing names.' : null);
+    final compact = context.isCompact;
     return Focus(
       focusNode: _focus,
       onKeyEvent: _onKey,
       child: ColoredBox(
         color: Palette.rail,
         child: Center(
+          child: SingleChildScrollView(
+          padding: EdgeInsets.all(compact ? 8 : 0),
           child: Container(
             width: 980,
-            padding: const EdgeInsets.all(36),
+            padding: EdgeInsets.all(compact ? 18 : 36),
             decoration: BoxDecoration(
               color: Palette.page,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: Palette.line),
             ),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
+            // On a phone the people come first and the PIN pad under them.
+            child: Flex(
+                direction: compact ? Axis.vertical : Axis.horizontal,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: compact ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+                children: [
+              _Grow(
+                grow: !compact,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   // The lock-screen clock: time, date, pharmacy and how the day is going.
                   Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -340,9 +350,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with SingleTickerPr
                   ],
                 ]),
               ),
-              const SizedBox(width: 36),
+              const SizedBox(width: 36, height: 24),
               SizedBox(
-                width: 320,
+                width: compact ? null : 320,
                 child: AnimatedSwitcher(
                   duration: Motion.normal,
                   child: picked == null
@@ -381,6 +391,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with SingleTickerPr
                 ),
               ),
             ]),
+          ),
           ),
         ),
       ),
@@ -550,4 +561,13 @@ class _PinPad extends StatelessWidget {
       ]),
     ]);
   }
+}
+
+/// Its child takes the room left in a row, or only what it needs (a phone, where the row becomes a column).
+class _Grow extends StatelessWidget {
+  const _Grow({required this.grow, required this.child});
+  final bool grow;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => grow ? Expanded(child: child) : child;
 }

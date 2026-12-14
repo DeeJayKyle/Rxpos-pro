@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/app.dart';
-import 'package:rxpos_pro/core/clock.dart';
 import 'package:rxpos_pro/core/device.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/print/printer.dart';

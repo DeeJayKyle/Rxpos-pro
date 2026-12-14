@@ -1,4 +1,5 @@
 
+import '../screen_size.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -196,7 +197,7 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
       backgroundColor: Palette.page,
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(context.isCompact ? 8 : 24),
           child: Container(
             width: 920,
             constraints: const BoxConstraints(minHeight: 560),
@@ -210,42 +211,47 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
   }
 
   Widget _welcome() => Padding(
-        padding: const EdgeInsets.fromLTRB(48, 44, 48, 40),
+        padding: context.isCompact ? const EdgeInsets.fromLTRB(20, 24, 20, 20) : const EdgeInsets.fromLTRB(48, 44, 48, 40),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('RxPos Pro', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Palette.accent, letterSpacing: 1)),
           const SizedBox(height: 10),
           const Text('Welcome. Let\'s get your pharmacy selling.', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
-          Text('Everything is kept on this computer. You can change any of it later in Settings.',
+          Text('Everything is kept on this ${onAndroid ? 'device' : 'computer'}. You can change any of it later in Settings.',
               style: TextStyle(fontSize: 16.5, color: Palette.quiet)),
           const SizedBox(height: 32),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              child: _BigChoice(
+          // Side by side on a wide screen, one over the other on a phone.
+          if (context.isCompact)
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_setUpChoice(), const SizedBox(height: 16), _tryChoice()])
+          else
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: _setUpChoice()),
+              const SizedBox(width: 20),
+              Expanded(child: _tryChoice()),
+            ]),
+        ]),
+      );
+
+  Widget _setUpChoice() => _BigChoice(
                 icon: Icons.storefront_outlined,
                 title: 'Set up my pharmacy',
                 body: 'Five short steps: your pharmacy, your PIN, a look, the printer and your medicines. About five minutes.',
                 primary: true,
                 onTap: () => setState(() => _step = 0),
-              ),
-            ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: _BigChoice(
+              );
+
+  Widget _tryChoice() => _BigChoice(
                 icon: Icons.science_outlined,
                 title: 'Try it with sample data first',
                 body: 'A sample pharmacy with 32 medicines and two people to sign in as. When you are ready, one button clears '
                     'it and sets up your own.',
                 onTap: _try,
-              ),
-            ),
-          ]),
-        ]),
-      );
+              );
 
   Widget _steps5() => IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
+          // On a phone the list of steps gives way to a "Step 2 of 5" line over the step.
+          if (!context.isCompact) Container(
             width: 250,
             color: Palette.menu,
             padding: const EdgeInsets.fromLTRB(26, 34, 20, 26),
@@ -283,8 +289,13 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(40, 34, 40, 26),
+              padding: context.isCompact ? const EdgeInsets.fromLTRB(18, 20, 18, 16) : const EdgeInsets.fromLTRB(40, 34, 40, 26),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (context.isCompact) ...[
+                  Text('${widget.goLive ? 'Go live' : 'Set up'} · step ${_step + 1} of ${_steps.length}: ${_steps[_step]}',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Palette.accent)),
+                  const SizedBox(height: 8),
+                ],
                 Text(_titles[_step], style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Text(_leads[_step], style: TextStyle(fontSize: 15.5, color: Palette.quiet, height: 1.35)),
@@ -330,24 +341,21 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
             : 'Bring in your medicines, prices and opening stock from a spreadsheet, or add them one by one.',
       ];
 
+  /// Two fields side by side, or one over the other on a phone.
+  Widget _pair(Widget a, Widget b) => context.isCompact
+      ? Column(children: [a, b])
+      : Row(children: [Expanded(child: a), const SizedBox(width: 16), Expanded(child: b)]);
+
   Widget _body() => switch (_step) {
         0 => Column(children: [
             _Field('Pharmacy name', _pharmacy, hint: 'Herbert Pharmacy', autofocus: true),
             _Field('Branch', _branch, hint: 'Kampala Road'),
             _Field('Address', _address, hint: 'Plot 12, Kampala Road, Kampala'),
-            Row(children: [
-              Expanded(child: _Field('Phone', _phone, hint: '0772 123456')),
-              const SizedBox(width: 16),
-              Expanded(child: _Field('TIN (optional)', _tin, hint: 'URA tax number')),
-            ]),
+            _pair(_Field('Phone', _phone, hint: '0772 123456'), _Field('TIN (optional)', _tin, hint: 'URA tax number')),
           ]),
         1 => Column(children: [
             _Field('Your name', _owner, hint: 'As your staff know you', autofocus: true),
-            Row(children: [
-              Expanded(child: _Field('PIN, 4 to 6 digits', _pin, pin: true)),
-              const SizedBox(width: 16),
-              Expanded(child: _Field('The same PIN again', _pin2, pin: true)),
-            ]),
+            _pair(_Field('PIN, 4 to 6 digits', _pin, pin: true), _Field('The same PIN again', _pin2, pin: true)),
           ]),
         2 => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: 12, runSpacing: 12, children: [
@@ -454,8 +462,8 @@ class _BigChoice extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Container(
-            height: 230,
-            padding: const EdgeInsets.all(26),
+            height: context.isCompact ? null : 230,
+            padding: EdgeInsets.all(context.isCompact ? 18 : 26),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: primary ? Colors.transparent : Palette.line)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(icon, size: 34, color: primary ? Palette.menuMark : Palette.accent),
@@ -463,7 +471,7 @@ class _BigChoice extends StatelessWidget {
               Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: primary ? Palette.onHero : Palette.ink)),
               const SizedBox(height: 8),
               Text(body, style: TextStyle(fontSize: 15, height: 1.4, color: primary ? Palette.onHero.withValues(alpha: 0.8) : Palette.quiet)),
-              const Spacer(),
+              if (context.isCompact) const SizedBox(height: 8) else const Spacer(),
               Align(alignment: Alignment.bottomRight, child: Icon(Icons.arrow_forward, color: primary ? Palette.onHero : Palette.accent)),
             ]),
           ),
