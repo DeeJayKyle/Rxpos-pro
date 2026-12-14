@@ -713,6 +713,10 @@ Shared code changed for Android (kept small; Windows behaviour is the same):
 - Printing: `PrinterService.installed(ask:)`. On Android, opening a page lists Bluetooth printers only when the app
   already may (`ask: false`); only a tap on "Look for printers" makes Android ask for Nearby devices.
 
+Where Android stopped (14 Dec 2026): Herbert paused the Android work until the Windows version is complete. Then
+the Android branch picks up from Windows and matches everything it has: merge the finished Windows work into
+`claude/android`, run both workflows, and fit any new pages and pop-ups to the five sizes the Android checks use.
+
 Needs a real device to check: Bluetooth and USB printing, the cash drawer kick, the client screen on a second display,
 beeps, and the barcode scanner (a USB or Bluetooth scanner types like a keyboard).
 
