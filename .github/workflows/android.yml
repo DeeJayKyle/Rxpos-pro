@@ -57,8 +57,30 @@ jobs:
           name: RxPos-Pro-Android
           path: apps/till/out/*.apk
           retention-days: 14
+
+  layouts:
+    name: Phone and tablet layouts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/till
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Flutter packages
+        run: flutter pub get
       - name: Android tests (the phone and tablet layouts, the printer bridge)
         run: flutter test --reporter expanded test/android
+      - name: What does not fit yet
+        if: always()
+        run: cat test/android/screens/*-problems.txt || true
       - name: Android screen pictures in the log (manual runs only)
         if: always() && github.event_name == 'workflow_dispatch'
         run: |
@@ -68,7 +90,7 @@ jobs:
         if: always()
         with:
           name: RxPos-Pro-Android-screens
-          path: apps/till/test/android/screens/*.png
+          path: apps/till/test/android/screens/
           if-no-files-found: ignore
           retention-days: 14
 

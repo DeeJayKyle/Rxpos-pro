@@ -20,16 +20,25 @@ void main() {
     testWidgets('every page fits a $name', (tester) async {
       final app = await startAndroid(tester, size, pixelRatio: name == 'phone' ? 2 : 1);
       final problems = <String>[];
+      // Every error a page raises is kept for that page (the test's own handler would stop at the first).
+      final errors = <FlutterErrorDetails>[];
+      final before = FlutterError.onError;
+      FlutterError.onError = errors.add;
       var n = 0;
-      for (final p in [for (final s in sections) ...s.pages]) {
-        app.open(p.id == 'sell.till' ? 'sales.history' : 'sell.till');
-        await settle(tester);
-        tester.takeException();
-        app.open(p.id);
-        await settle(tester);
-        final problem = tester.takeException();
-        if (problem != null) problems.add('${p.id}: ${'$problem'.split('\n').take(3).join(' ')}');
-        await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/$name/${(++n).toString().padLeft(2, '0')}-${p.id}.png'));
+      try {
+        for (final p in [for (final s in sections) ...s.pages]) {
+          app.open(p.id == 'sell.till' ? 'sales.history' : 'sell.till');
+          await settle(tester);
+          errors.clear();
+          app.open(p.id);
+          await settle(tester);
+          final seen = <String>{for (final e in errors) describe(e)};
+          if (seen.isNotEmpty) problems.add('${p.id}:\n  ${seen.join('\n  ')}');
+          await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/$name/${(++n).toString().padLeft(2, '0')}-${p.id}.png'));
+        }
+      } finally {
+        FlutterError.onError = before;
+        debugDisableShadows = true;
       }
       File('test/android/screens/$name-problems.txt')
         ..createSync(recursive: true)
@@ -39,4 +48,13 @@ void main() {
       if (strict[name]!) expect(problems, isEmpty, reason: problems.join('\n'));
     }, timeout: const Timeout(Duration(minutes: 10)));
   }
+}
+
+/// One line for an error: what went wrong and, for an overflow, the widgets it happened in.
+String describe(FlutterErrorDetails e) {
+  final what = e.exceptionAsString().split('\n').first;
+  final text = e.toString();
+  final creator = RegExp(r'creator: ([^\n]*(?:\n {4}[^\n]*)?)').firstMatch(text)?.group(1)?.replaceAll(RegExp(r'\s+'), ' ');
+  final widget = RegExp(r'The relevant error-causing widget was:\s*\n\s*([^\n]*)').firstMatch(text)?.group(1)?.trim();
+  return [what, if (widget != null) 'in $widget', if (creator != null) 'under $creator'].join(' ');
 }

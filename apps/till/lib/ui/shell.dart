@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../core/clock.dart';
+import '../core/device.dart';
 import '../data/alerts.dart';
 import '../data/crash_log.dart';
 import '../data/device_prefs.dart';
@@ -25,6 +26,7 @@ import 'money/shift_dialogs.dart';
 import 'money/shifts_page.dart';
 import 'nav.dart';
 import 'pages.dart';
+import 'screen_size.dart';
 import 'reports/insights_pages.dart';
 import 'reports/safety_page.dart';
 import 'reports/audit_page.dart';
@@ -337,23 +339,31 @@ class _ShellState extends ConsumerState<Shell> {
     ref.listen(pageProvider, (_, _) => appMessenger.currentState?.clearSnackBars());
     final shape = ref.watch(menuShapeProvider);
     // The till folds the menu to give the sale room; so does a menu folded on purpose. The ☰ button opens either.
-    final folded = (page == 'sell.till' || shape.folded) && !ref.watch(menuOpenProvider);
+    final size = screenSizeOf(context);
+    final compact = size == ScreenSize.compact;
+    final folded = (page == 'sell.till' || shape.folded || size == ScreenSize.medium) && !ref.watch(menuOpenProvider);
     final tabs = tabsOf(ref.watch(sessionProvider), page);
     return Listener(
       onPointerDown: (_) => _resetIdle(),
       onPointerSignal: (_) => _resetIdle(),
       child: Scaffold(
-        body: Stack(children: [
+        // On a phone the menu slides in from the left (the ☰ button or a swipe); elsewhere it stays beside the page.
+        drawer: compact && !locked ? const Drawer(width: 300, child: SideMenu(folded: false, inDrawer: true)) : null,
+        drawerEnableOpenDragGesture: compact && page != 'sell.till',
+        body: SafeArea(child: Stack(children: [
           Positioned.fill(child: AnimatedSwitcher(
           duration: Motion.of(context, Motion.normal),
           switchInCurve: Motion.curve,
           child: locked
               ? const SignInScreen(key: ValueKey('locked'))
               : Column(key: const ValueKey('open'), children: [
-                  Dimmable(dim: page == 'sell.till' && ref.watch(nightTillProvider), child: const TopBar()),
+                  Dimmable(
+                      dim: page == 'sell.till' && ref.watch(nightTillProvider),
+                      child: compact ? const CompactTopBar() : const TopBar()),
                   const Divider(),
                   Expanded(
                     child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      if (!compact) ...[
                       TourTarget(id: 'menu', child: SideMenu(folded: folded, width: shape.width)),
                       // Drag the edge to make the menu wider or narrower; double-click it to fold it to icons or back.
                       Tooltip(
@@ -370,6 +380,7 @@ class _ShellState extends ConsumerState<Shell> {
                           ),
                         ),
                       ),
+                      ],
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           if (tabs.isNotEmpty) HubTabs(tabs: tabs, page: page),
@@ -399,8 +410,8 @@ class _ShellState extends ConsumerState<Shell> {
                 ]),
           )),
           if (_secondsLeft != null && !locked)
-            Positioned(left: 0, right: 0, top: 92, child: Center(child: _LockingSoon(seconds: _secondsLeft!))),
-        ]),
+            Positioned(left: 0, right: 0, top: compact ? 64 : 92, child: Center(child: _LockingSoon(seconds: _secondsLeft!))),
+        ])),
       ),
     );
   }
@@ -499,6 +510,45 @@ class TopBar extends ConsumerWidget {
   }
 }
 
+/// The top bar on a phone: the menu button, where you are, and search, alerts and the person as icons.
+class CompactTopBar extends ConsumerWidget {
+  const CompactTopBar({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(sessionProvider);
+    final page = pageOf(ref.watch(pageProvider));
+    return Container(
+      height: 60,
+      padding: const EdgeInsets.only(left: 4, right: 8),
+      child: Row(children: [
+        IconButton(
+          tooltip: 'Open the menu',
+          icon: const Icon(Icons.menu),
+          onPressed: () => Scaffold.of(context).openDrawer(),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(sectionOf(page.id).title,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            Text('${s.pharmacy} · ${s.branch}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Palette.quiet)),
+          ]),
+        ),
+        IconButton(
+          tooltip: 'Search medicines, pages, sales',
+          icon: Icon(Icons.search, color: Palette.quiet),
+          onPressed: () => showSearchPalette(context, ref),
+        ),
+        const _SavedStatus(compact: true),
+        const AlertBell(),
+        const _UserMenu(compact: true),
+      ]),
+    );
+  }
+}
+
 class _SearchPill extends ConsumerWidget {
   const _SearchPill();
 
@@ -541,7 +591,8 @@ class _Kbd extends StatelessWidget {
 
 /// Where the till's records stand: saved here, sending, sent, or waiting for the internet.
 class _SavedStatus extends ConsumerWidget {
-  const _SavedStatus();
+  const _SavedStatus({this.compact = false});
+  final bool compact; // only the coloured dot, on a phone
 
   static String _ago(DateTime t, DateTime now) {
     final m = now.difference(t).inMinutes;
@@ -556,17 +607,21 @@ class _SavedStatus extends ConsumerWidget {
     final st = ref.watch(syncStatusProvider);
     final now = ref.read(clockProvider)();
     final (Color dot, String text, String tip) = !st.connected
-        ? (Palette.good, 'Saved on this PC', 'Every sale is saved on this PC the moment it is completed. This till is not connected to the cloud.')
+        ? (
+            Palette.good,
+            'Saved on this $thisDevice',
+            'Every sale is saved on this $thisDevice the moment it is completed. This till is not connected to the cloud.'
+          )
         : st.running
             ? (Palette.accent, 'Sending…', 'Sending this till\'s records to the cloud.')
             : st.error != null
                 ? (
                     Palette.amber,
                     st.waiting > 0 ? 'Offline · ${st.waiting} waiting' : 'Offline',
-                    'Everything is saved on this PC. ${st.error}. It sends by itself when the internet is back.'
+                    'Everything is saved on this $thisDevice. ${st.error}. It sends by itself when the internet is back.'
                   )
                 : st.waiting > 0
-                    ? (Palette.amber, '${st.waiting} waiting', 'Saved on this PC; sends to the cloud within half a minute.')
+                    ? (Palette.amber, '${st.waiting} waiting', 'Saved on this $thisDevice; sends to the cloud within half a minute.')
                     : (
                         Palette.good,
                         st.lastSync == null ? 'Connected' : 'Synced ${_ago(st.lastSync!, now)}',
@@ -580,9 +635,11 @@ class _SavedStatus extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Row(children: [
-            Icon(Icons.circle, size: 11, color: dot),
-            const SizedBox(width: 8),
-            Text(text, style: TextStyle(fontSize: 15, color: Palette.quiet)),
+            Icon(Icons.circle, size: 11, color: dot, semanticLabel: compact ? text : null),
+            if (!compact) ...[
+              const SizedBox(width: 8),
+              Text(text, style: TextStyle(fontSize: 15, color: Palette.quiet)),
+            ],
           ]),
         ),
       ),
@@ -591,7 +648,8 @@ class _SavedStatus extends ConsumerWidget {
 }
 
 class _UserMenu extends ConsumerWidget {
-  const _UserMenu();
+  const _UserMenu({this.compact = false});
+  final bool compact; // only the round initial, on a phone
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -603,6 +661,7 @@ class _UserMenu extends ConsumerWidget {
         if (v == 'lock') ref.read(lockedProvider.notifier).lock();
         if (v == 'pin') showChangePin(context, ref);
         if (v == 'help') ref.read(pageProvider.notifier).open('team.help');
+        if (v == 'look') ref.read(pageProvider.notifier).open('settings.look');
         if (v == 'home') {
           final page = ref.read(pageProvider);
           setDevicePref(ref.read(databaseProvider), 'home.${s.userId}', page);
@@ -610,7 +669,9 @@ class _UserMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(value: 'lock', child: Text('Lock or switch person  ·  Ctrl+L')),
+        if (compact) PopupMenuItem(enabled: false, child: Text('${s.userName} · ${s.roleLabel}')),
+        PopupMenuItem(value: 'lock', child: Text(onAndroid ? 'Lock or switch person' : 'Lock or switch person  ·  Ctrl+L')),
+        if (compact) const PopupMenuItem(value: 'look', child: Text('Look: light, dark and colours')),
         const PopupMenuItem(value: 'pin', child: Text('Change my PIN')),
         // Each person picks the page they start on; the usual one is the dashboard or the till.
         PopupMenuItem(
@@ -621,14 +682,16 @@ class _UserMenu extends ConsumerWidget {
         const PopupMenuItem(value: 'help', child: Text('Get help')),
       ],
       child: Row(children: [
-        Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(s.userName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-          Text(s.roleLabel, style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
-        ]),
-        const SizedBox(width: 14),
+        if (!compact) ...[
+          Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(s.userName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            Text(s.roleLabel, style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+          ]),
+          const SizedBox(width: 14),
+        ],
         Container(
-          width: 44,
-          height: 44,
+          width: compact ? 38 : 44,
+          height: compact ? 38 : 44,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: Palette.accentWash,
@@ -657,9 +720,10 @@ final menuCountsProvider = Provider<Map<String, int>>((ref) {
 });
 
 class SideMenu extends ConsumerWidget {
-  const SideMenu({super.key, required this.folded, this.width = 300});
+  const SideMenu({super.key, required this.folded, this.width = 300, this.inDrawer = false});
   final bool folded;
   final double width;
+  final bool inDrawer; // on a phone: picking an entry closes the drawer
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -669,6 +733,11 @@ class SideMenu extends ConsumerWidget {
     final counts = {...ref.watch(menuCountsProvider), if (held > 0) 'sell.held': held};
     final visible = visibleSections(session);
     final current = sectionOf(page);
+    void openSection(NavSection s) {
+      if (inDrawer) Navigator.of(context).pop();
+      _openSection(ref, s);
+    }
+
     return AnimatedContainer(
       duration: Motion.normal,
       curve: Motion.curve,
@@ -691,7 +760,7 @@ class SideMenu extends ConsumerWidget {
                     _RailItem(
                       section: s,
                       selected: s.id == current.id,
-                      onTap: () => _openSection(ref, s),
+                      onTap: () => openSection(s),
                     ),
                 ]))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -707,7 +776,7 @@ class SideMenu extends ConsumerWidget {
                         stops: [0, 0.94, 1],
                       ).createShader(r),
                       child: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 28), children: [
-                      if (page == 'sell.till')
+                      if (page == 'sell.till' && !inDrawer)
                         Align(
                           alignment: Alignment.centerLeft,
                           child: TextButton.icon(
@@ -723,14 +792,14 @@ class SideMenu extends ConsumerWidget {
                           section: s,
                           selected: s.id == current.id,
                           badge: _sum(s.pages, counts),
-                          onTap: () => _openSection(ref, s),
+                          onTap: () => openSection(s),
                         ),
                     ]),
                     ),
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(28, 8, 16, 18),
-                    child: Text('RxPos Pro $appVersion · Windows', style: TextStyle(fontSize: 14, color: Palette.menuQuiet)),
+                    child: Text('RxPos Pro $appVersion · ${onAndroid ? 'Android' : 'Windows'}', style: TextStyle(fontSize: 14, color: Palette.menuQuiet)),
                   ),
                 ]),
         ),

@@ -630,14 +630,23 @@ class FigureRow extends StatelessWidget {
   const FigureRow(this.figures, {super.key});
   final List<Figure> figures;
   @override
-  Widget build(BuildContext context) => IntrinsicHeight( // every card as tall as the tallest, notes or not
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (var i = 0; i < figures.length; i++) ...[
-            if (i > 0) const SizedBox(width: 14),
-            Expanded(child: figures[i]),
-          ],
-        ]),
-      );
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        // On a narrow screen the figures go two to a line.
+        final perLine = box.maxWidth < 200.0 * figures.length ? (box.maxWidth < 360 ? 1 : 2) : figures.length;
+        final lines = [for (var i = 0; i < figures.length; i += perLine) figures.sublist(i, (i + perLine).clamp(0, figures.length))];
+        Widget line(List<Figure> row) => IntrinsicHeight( // every card as tall as the tallest, notes or not
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < perLine; i++) ...[
+                  if (i > 0) const SizedBox(width: 14),
+                  Expanded(child: i < row.length ? row[i] : const SizedBox()),
+                ],
+              ]),
+            );
+        if (lines.length == 1) return line(lines.first);
+        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < lines.length; i++) ...[if (i > 0) const SizedBox(height: 10), line(lines[i])],
+        ]);
+      });
 }
 
 /// A side panel that slides in beside a list when a row is picked.

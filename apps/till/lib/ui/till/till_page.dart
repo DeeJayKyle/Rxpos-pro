@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clinical.dart';
 import '../../core/clock.dart';
+import '../../core/device.dart';
 import '../../core/money.dart';
 import '../../data/catalog.dart';
 import '../../data/clinical_check.dart';
@@ -1245,28 +1246,45 @@ class FKeyBar extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 58,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            for (final (k, label) in _keys)
-              InkWell(
-                borderRadius: BorderRadius.circular(6),
-                onTap: onTap[k],
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                  child: Row(children: [
-                    KeyCap(k),
-                    const SizedBox(width: 10),
-                    Text(label, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
-                  ]),
+  Widget build(BuildContext context) {
+    // A touch screen has no F keys: the buttons show their words alone.
+    final touch = onAndroid;
+    final items = [
+      for (final (k, label) in _keys)
+        InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap[k],
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: touch ? 12 : 6, vertical: 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!touch) ...[KeyCap(k), const SizedBox(width: 10)],
+              Text(label, style: TextStyle(fontSize: 15.5, color: touch ? Palette.ink : Palette.quiet)),
+            ]),
+          ),
+        ),
+    ];
+    return SizedBox(
+      height: 58,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: touch ? 6 : 22),
+        child: Row(children: [
+          // When the keys do not all fit (a phone, a small tablet) they slide sideways.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: box.maxWidth),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: items),
                 ),
               ),
-            ?trailing,
-          ]),
-        ),
-      );
+            ),
+          ),
+          ?trailing,
+        ]),
+      ),
+    );
+  }
 }
 
 
