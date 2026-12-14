@@ -691,6 +691,12 @@ from the next one without asking.
   - Client payments (`payments`, kind customer, `partyId`) and expenses (`expenses` with `expenseCategories`
     `expcat-<name>`) both ways; ones that came from RxPOS are numbered `RXPOS-…` here and are not sent back. A payment
     against a debt RxPos Pro does not know of is set aside (the not-more-than-owed trigger).
+  - Loyalty (migration 028): vouchers both ways (`rxposVoucher`; one from RxPOS is made under user `rxpos-link`, and
+    its use at an RxPOS till goes in `voucher_outside_use`, which a trigger checks before `voucher_use`); a sale goes
+    with `rewards` {points, pointsValue, voucherId, voucherCode, voucherValue} and `pointsEarned`, its `discount`
+    without the rewards and its lines at full price (RxPOS's own checks add the lines up to the subtotal). RxPOS sales
+    of a registered client go into `outside_points` (earned less spent, 0 once refunded), which `Loyalty.balance`,
+    `leaders` and the receipt's balance add in.
   - `rxposSendSms` (POST /api/sms): Reminders page has an SMS button when linked.
   - Migration 027 `team_message`; `data/team_chat.dart`; Team > Team chat (`ui/sales/chat_page.dart`, page `team.chat`).
   - Settings > Cloud and backups: `ui/settings/rxpos_section.dart` (link, status, refused count, stop sharing). The
@@ -705,7 +711,7 @@ from the next one without asking.
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).
 2. Updates: an in-app updater needs GitHub releases, so ask Herbert before making one.
 3. The shared cloud connection: built (batches 32 and 33) and tested on local copies. Linking a real pharmacy to the
-   live RxPOS cloud waits for Herbert's go-ahead. Next: share expenses, loyalty and vouchers; sale slips across tills;
+   live RxPOS cloud waits for Herbert's go-ahead. Expenses, client payments, loyalty and vouchers are shared. Next: sale slips across tills;
    Mobile Money requests and the shop window (docs/RXPOS_COMPARISON.md).
    With it come the features that need the cloud: SMS and messages, team chat, scheduled report emails, the daily owner
    summary, other branches' live stock, the Google Sheet link, the calendar link, sending problem reports, and

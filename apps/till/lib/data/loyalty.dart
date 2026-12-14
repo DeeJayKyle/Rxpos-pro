@@ -74,9 +74,10 @@ class Loyalty {
   Loyalty(this.db);
   final AppDatabase db;
 
-  /// A client's points: the sum of every entry their sales and returns made.
-  int balance(String customerId) =>
-      db.select('SELECT COALESCE(SUM(points), 0) AS p FROM loyalty_entry WHERE customer_id = ?', [customerId]).first['p']! as int;
+  /// A client's points: the sum of every entry their sales and returns made, here and at RxPOS tills.
+  int balance(String customerId) => db.select('''
+        SELECT (SELECT COALESCE(SUM(points), 0) FROM loyalty_entry WHERE customer_id = ?1)
+             + (SELECT COALESCE(SUM(points), 0) FROM outside_points WHERE customer_id = ?1) AS p''', [customerId]).first['p']! as int;
 
   /// Sales of theirs that did not all come back.
   int visits(String customerId) => db.select('''
@@ -96,16 +97,19 @@ class Loyalty {
 
   bool anyActiveVoucher(String today) => db.select('''
         SELECT 1 FROM voucher v WHERE v.cancelled_at IS NULL AND (v.expires IS NULL OR v.expires >= ?)
-          AND NOT EXISTS (SELECT 1 FROM voucher_use u WHERE u.voucher_id = v.id) LIMIT 1''', [today]).isNotEmpty;
+          AND NOT EXISTS (SELECT 1 FROM voucher_use u WHERE u.voucher_id = v.id)
+          AND NOT EXISTS (SELECT 1 FROM voucher_outside_use o WHERE o.voucher_id = v.id) LIMIT 1''', [today]).isNotEmpty;
 
   /// The voucher with [typed] as its code, if it can be used today by [customer]. Otherwise says why not.
   CartVoucher check(String typed, {Customer? customer, required String today}) {
     if (typed.replaceAll(RegExp('[^A-Za-z0-9]'), '').length < 3) throw LoyaltyRefused('Enter the voucher code');
     final code = normaliseVoucherCode(typed);
     final r = db.select('''
-      SELECT v.id, v.code, v.worth, v.expires, v.customer_id, v.cancelled_at, c.name AS client, s.number AS used_on
+      SELECT v.id, v.code, v.worth, v.expires, v.customer_id, v.cancelled_at, c.name AS client,
+        COALESCE(s.number, CASE WHEN o.voucher_id IS NOT NULL THEN 'at RxPOS ' || o.ref END) AS used_on
       FROM voucher v LEFT JOIN customer c ON c.id = v.customer_id
         LEFT JOIN voucher_use u ON u.voucher_id = v.id LEFT JOIN sale s ON s.id = u.sale_id
+        LEFT JOIN voucher_outside_use o ON o.voucher_id = v.id
       WHERE v.code = ?''', [code]);
     if (r.isEmpty) throw LoyaltyRefused('No voucher $code');
     final v = r.first;
@@ -121,9 +125,11 @@ class Loyalty {
 
   List<VoucherRow> vouchers({VoucherState? only, required String today}) {
     final rows = db.select('''
-      SELECT v.*, c.name AS client, s.number AS used_on FROM voucher v
+      SELECT v.*, c.name AS client, COALESCE(s.number, CASE WHEN o.voucher_id IS NOT NULL THEN 'at RxPOS ' || o.ref END) AS used_on
+      FROM voucher v
         LEFT JOIN customer c ON c.id = v.customer_id
         LEFT JOIN voucher_use u ON u.voucher_id = v.id LEFT JOIN sale s ON s.id = u.sale_id
+        LEFT JOIN voucher_outside_use o ON o.voucher_id = v.id
       ORDER BY v.created_at DESC, v.code''');
     final out = <VoucherRow>[];
     for (final r in rows) {
@@ -202,7 +208,8 @@ class Loyalty {
     if (!session.can('vouchers')) throw LoyaltyRefused('Your role may not cancel vouchers');
     db.transaction(() {
       final r = db.select('''
-        SELECT v.code, v.cancelled_at, EXISTS (SELECT 1 FROM voucher_use u WHERE u.voucher_id = v.id) AS used
+        SELECT v.code, v.cancelled_at, EXISTS (SELECT 1 FROM voucher_use u WHERE u.voucher_id = v.id)
+          OR EXISTS (SELECT 1 FROM voucher_outside_use o WHERE o.voucher_id = v.id) AS used
         FROM voucher v WHERE v.id = ?''', [voucherId]);
       if (r.isEmpty) throw LoyaltyRefused('That voucher was not found');
       if (r.first['used'] == 1) throw LoyaltyRefused('${r.first['code']} was already used');
@@ -216,7 +223,8 @@ class Loyalty {
   /// The clients with the most points, most first.
   List<PointsLeader> leaders({int limit = 10}) => [
         for (final r in db.select('''
-          SELECT c.id, c.name, SUM(e.points) AS p FROM loyalty_entry e JOIN customer c ON c.id = e.customer_id
+          SELECT c.id, c.name, SUM(e.points) AS p FROM (SELECT customer_id, points FROM loyalty_entry
+            UNION ALL SELECT customer_id, points FROM outside_points) e JOIN customer c ON c.id = e.customer_id
           GROUP BY c.id HAVING p > 0 ORDER BY p DESC, c.name LIMIT ?''', [limit]))
           PointsLeader(r['id']! as String, r['name']! as String, r['p']! as int),
       ];

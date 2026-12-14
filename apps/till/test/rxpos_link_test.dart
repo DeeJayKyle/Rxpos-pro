@@ -8,6 +8,7 @@ import 'package:rxpos_pro/core/money.dart';
 import 'package:rxpos_pro/data/backoffice.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
+import 'package:rxpos_pro/data/loyalty.dart';
 import 'package:rxpos_pro/data/returns.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/setup.dart';
@@ -288,8 +289,67 @@ void main() {
     await expectLater(rxposSendSms(db, transport, phone: '256772000111', message: 'Your refill is due'),
         throwsA(isA<CloudOffline>().having((e) => e.message, 'message', contains('SMS is not set up'))));
 
+    // ---- Loyalty: a voucher issued in each app and used in the other; points earned at RxPOS spent at RxPos Pro.
+    final loyalty = Loyalty(db);
+    final proCode = loyalty.issue(session: owner, worth: 1000, count: 1, note: 'Thank you', now: at(131)).single;
+    final proVoucher = db.select('SELECT id FROM voucher WHERE code = ?', [proCode]).first['id']! as String;
+    expect(loyalty.balance(grace), 1); // her credit sale of 1000
+    expect((await link.run(now: () => at(132))).refused, 0, reason: '${db.setting('rxpos.refused')}');
+    await rxSync();
+    expect(rxSeen['vouchers']![proVoucher]!['code'], proCode);
+    expect(rxSeen['vouchers']![proVoucher]!['value'], 1000);
+    // At the RxPOS till: Grace buys 50 Amoxicillin with RxPos Pro's voucher and earns 149 points; a voucher is issued there.
+    await rxSync([
+      {'t': 'vouchers', 'id': 'rx-v-1', 'op': 'op-v1', 'at': iso(133),
+        'rec': {'id': 'rx-v-1', 'code': 'V-KAMP22', 'value': 2000, 'expiry': '2027-06-30', 'created': iso(133)}},
+      {'t': 'vouchers', 'id': proVoucher, 'op': 'op-v2', 'at': iso(134),
+        'rec': {...rxSeen['vouchers']![proVoucher]!, 'usedAt': iso(134), 'usedSaleId': 'rx-s9', 'usedNumber': 'R000109'}},
+      {'t': 'sales', 'id': 'rx-s9', 'op': 'op-s9', 'at': iso(134),
+        'rec': {'id': 'rx-s9', 'number': 'R000109', 'date': iso(134), 'type': 'retail', 'branchId': 'main', 'subtotal': 175000, 'discount': 0,
+          'tax': 0, 'total': 174000, 'payment': 'Cash', 'paid': 174000, 'tendered': 174000, 'customerId': grace, 'customerName': 'Nakato Grace',
+          'cashier': 'Pat Admin', 'status': 'completed', 'pointsEarned': 174,
+          'rewards': {'voucherId': proVoucher, 'voucherCode': proCode, 'voucherValue': 1000},
+          'items': [{'id': amox, 'name': 'Amoxicillin 500 mg', 'price': 3500, 'cost': 2100, 'qty': 50,
+            'alloc': [{'batchId': amoxBatch, 'qty': 50, 'batch': 'AMX-1', 'expiry': '2028-06-30'}]}]}},
+      {'t': 'movements', 'id': 'rx-m9', 'op': 'op-m9', 'at': iso(134),
+        'rec': {'id': 'rx-m9', 'productId': amox, 'qty': -50, 'type': 'Sale', 'ref': 'R000109', 'user': 'Pat Admin', 'batchId': amoxBatch,
+          'branchId': 'main', 'date': iso(134)}},
+    ]);
+    expect((await link.run(now: () => at(135))).ok, isTrue);
+    expect(loyalty.balance(grace), 175);
+    final usedThere = loyalty.vouchers(today: today).firstWhere((v) => v.id == proVoucher);
+    expect(usedThere.state, VoucherState.used);
+    expect(usedThere.saleNumber, 'at RxPOS R000109');
+    expect(() => loyalty.check(proCode, customer: Customer(grace, 'Nakato Grace'), today: today), throwsA(isA<LoyaltyRefused>()));
+    // Back at RxPos Pro: Grace uses RxPOS's voucher and spends 100 of her points.
+    final rxVoucher = loyalty.check('v kamp22', customer: Customer(grace, 'Nakato Grace'), today: today);
+    expect(rxVoucher.worth, 2000);
+    final c5 = const Cart().add(find(amox), 2).copyWith(customer: Customer(grace, 'Nakato Grace')).withVoucher(rxVoucher).withPoints(100, 10);
+    expect(c5.figures.total, 4000); // 7000 - 2000 voucher - 1000 for 100 points
+    final s5 = sell(c5, [PaymentPart(PayMethod.cash, 4000)], 136);
+    expect(loyalty.balance(grace), 175 - 100 + 4);
+    expect((await link.run(now: () => at(137))).refused, 0, reason: '${db.setting('rxpos.refused')}');
+    await rxSync();
+    final s5There = rxSeen['sales']![s5.id]!;
+    expect(s5There['discount'], 0);
+    expect(s5There['rewards'], {'points': 100, 'pointsValue': 1000, 'voucherId': 'rx-v-1', 'voucherCode': 'V-KAMP22', 'voucherValue': 2000});
+    expect(s5There['pointsEarned'], 4);
+    expect(rxSeen['vouchers']!['rx-v-1']!['usedSaleId'], s5.id);
+    // Grace's points as the RxPOS apps count them (earned less spent on each of her sales) are what RxPos Pro says.
+    final rxPoints = rxSeen['sales']!.values.where((x) => x['customerId'] == grace && x['returnOf'] == null && x['status'] != 'refunded').fold<int>(
+        0, (a, x) => a + ((x['pointsEarned'] as num?) ?? 0).toInt() - (((x['rewards'] as Map?)?['points'] as num?) ?? 0).toInt());
+    expect(rxPoints, loyalty.balance(grace));
+    expect(rxSeen['anomalies'] ?? const {}, isEmpty, reason: jsonEncode(rxSeen['anomalies']));
+    // A refund at RxPOS takes back what that sale earned.
+    await rxSync([
+      {'t': 'sales', 'id': 'rx-s9', 'op': 'op-s9r', 'at': iso(138),
+        'rec': {...rxSeen['sales']!['rx-s9']!, 'status': 'refunded', 'refundedAt': iso(138), 'refundedBy': 'Pat Admin'}},
+    ]);
+    expect((await link.run(now: () => at(139))).ok, isTrue);
+    expect(loyalty.balance(grace), 1 - 100 + 4);
+
     // Nothing comes back twice, and nothing goes up twice.
-    final r5 = await link.run(now: () => at(130));
+    final r5 = await link.run(now: () => at(160));
     expect(r5.sent, 0);
     expect(r5.received, 0);
     expect(link.waiting, 0);

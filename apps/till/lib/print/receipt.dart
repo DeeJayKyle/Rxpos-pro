@@ -156,6 +156,9 @@ class ReceiptData {
       balance = db.select('SELECT COALESCE(SUM(points), 0) AS p FROM loyalty_entry WHERE customer_id = ? '
           'AND rowid <= (SELECT MAX(rowid) FROM loyalty_entry WHERE sale_id = ? AND return_id IS NULL)',
           [r['customer_id'], saleId]).first['p']! as int;
+      // and those earned and spent at RxPOS tills by then
+      balance += db.select('SELECT COALESCE(SUM(points), 0) AS p FROM outside_points WHERE customer_id = ? AND at <= ?',
+          [r['customer_id'], r['at']]).first['p']! as int;
     }
     int? owedAfter;
     final cid = r['customer_id'] as String?;

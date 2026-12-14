@@ -5,6 +5,7 @@ import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../core/clock.dart';
 import '../data/database.dart';
+import '../data/loyalty.dart' show normaliseVoucherCode;
 import 'cloud.dart';
 
 /// The link to the RxPOS cloud, so RxPos Pro and the RxPOS apps (Windows, Android, web) work on one pharmacy.
@@ -221,7 +222,8 @@ class RxposSync {
     var skipped = 0;
     db.transaction(() {
       // Medicines and batches before the movements that need them.
-      const order = {'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3, 'payments': 4, 'expenses': 4, 'messages': 5};
+      const order = {'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3, 'payments': 4, 'expenses': 4,
+        'vouchers': 4, 'sales': 5, 'messages': 6};
       final sorted = [...changes]..sort((a, b) => (order[a['t']] ?? 9).compareTo(order[b['t']] ?? 9));
       for (final c in sorted) {
         try {
@@ -254,6 +256,7 @@ class RxposSync {
         for (final r in db.select('SELECT id FROM product ORDER BY rowid')) ('product', r['id']! as String),
         for (final r in db.select('SELECT id FROM customer ORDER BY rowid')) ('customer', r['id']! as String),
         for (final r in db.select('SELECT id FROM supplier ORDER BY rowid')) ('supplier', r['id']! as String),
+        for (final r in db.select("SELECT id FROM voucher WHERE created_by <> 'rxpos-link' ORDER BY created_at")) ('voucher', r['id']! as String),
         for (final r in db.select("SELECT doc_type, doc_id FROM stock_movement WHERE doc_type NOT IN ('rxpos', 'sale_void') "
             'GROUP BY doc_type, doc_id ORDER BY MIN(rowid)'))
           (switch (r['doc_type']) { 'sale' => 'sale', 'return' => 'return', _ => 'stock_doc' }, r['doc_id']! as String),
@@ -278,6 +281,16 @@ List<Map<String, Object?>> rxposChangesFor(AppDatabase db, String recordId, Stri
   void add(String t, String id, Map<String, Object?> rec, int at) =>
       out.add({'t': t, 'id': id, 'rec': rec, 'at': _iso(at), 'op': '$recordId:${out.length}'});
   final batchesSent = <String>{};
+  // The voucher a sale took, as it stands now (used by it, or good again once the whole sale came back).
+  void vouchersOf(String saleId, int when) {
+    for (final r in db.select("SELECT voucher_id FROM sale_reward WHERE sale_id = ? AND kind = 'voucher'", [saleId])) {
+      final v = rxposVoucher(db, r['voucher_id']! as String);
+      if (v != null) {
+        final at = v.remove('_at')! as int;
+        add('vouchers', v['id']! as String, v, max(at, when)); // a voucher good again is newer than its use
+      }
+    }
+  }
   void movements(String where, List<Object?> args) {
     for (final m in db.select('SELECT m.*, u.name AS who FROM stock_movement m LEFT JOIN app_user u ON u.id = m.user_id WHERE $where ORDER BY m.rowid', args)) {
       final b = m['batch_id']! as String;
@@ -317,9 +330,14 @@ List<Map<String, Object?>> rxposChangesFor(AppDatabase db, String recordId, Stri
           'updatedAt': _iso(r['updated_at']! as int),
         }, r['updated_at']! as int);
       }
+    case 'voucher':
+      final v = rxposVoucher(db, entityId);
+      if (v != null) add('vouchers', entityId, v, v['_at']! as int);
+      v?.remove('_at');
     case 'sale':
       final s = rxposSale(db, entityId, branch);
       if (s != null) {
+        vouchersOf(entityId, DateTime.parse(s['date']! as String).millisecondsSinceEpoch);
         movements('m.doc_type = ? AND m.doc_id = ?', ['sale', entityId]);
         // The sale before its movements would be neater, but the cloud takes one request as one whole.
         add('sales', entityId, s, DateTime.parse(s['date']! as String).millisecondsSinceEpoch);
@@ -332,11 +350,15 @@ List<Map<String, Object?>> rxposChangesFor(AppDatabase db, String recordId, Stri
         if (cn != null) add('sales', entityId, cn, DateTime.parse(cn['date']! as String).millisecondsSinceEpoch);
       }
       movements('m.doc_type = ? AND m.doc_id = ?', ['return', entityId]);
+      for (final r in db.select('SELECT sale_id, at FROM sale_return WHERE id = ?', [entityId])) {
+        vouchersOf(r['sale_id']! as String, r['at']! as int);
+      }
     case 'sale_void':
       final v = db.select('SELECT v.*, u.name AS who FROM sale_void v JOIN app_user u ON u.id = v.user_id WHERE v.id = ?', [entityId]);
       if (v.isNotEmpty) {
         final s = rxposSale(db, v.first['sale_id']! as String, branch);
         if (s != null) add('sales', s['id']! as String, s, v.first['at']! as int);
+        vouchersOf(v.first['sale_id']! as String, v.first['at']! as int);
       }
     case 'customer_payment':
       final r = db.select('SELECT p.*, u.name AS who FROM customer_payment p JOIN app_user u ON u.id = p.user_id WHERE p.id = ?', [entityId]);
@@ -387,6 +409,26 @@ Map<String, Object?>? rxposProduct(AppDatabase db, String id) {
     if ((p['active'] as int? ?? 1) == 0) 'inactive': true,
     'taxRate': (p['vat_rate_bp'] as int? ?? 0) / 100,
     'updatedAt': _iso(at), '_at': at,
+  };
+}
+
+/// A voucher as the RxPOS apps keep one: what it is worth, until when, for whom, and the sale that used it.
+Map<String, Object?>? rxposVoucher(AppDatabase db, String id) {
+  final r = db.select('''
+    SELECT v.*, u.sale_id, u.at AS used_at, s.number AS used_number, o.at AS out_at, o.ref AS out_ref FROM voucher v
+      LEFT JOIN voucher_use u ON u.voucher_id = v.id LEFT JOIN sale s ON s.id = u.sale_id
+      LEFT JOIN voucher_outside_use o ON o.voucher_id = v.id WHERE v.id = ?''', [id]);
+  if (r.isEmpty) return null;
+  final v = r.first;
+  final at = [v['created_at'], v['cancelled_at'], v['used_at']].whereType<int>().reduce(max);
+  return {
+    'id': id, 'code': v['code'], 'value': v['worth'], 'expiry': v['expires'] ?? '', 'note': v['note'],
+    if (v['customer_id'] != null) 'customerId': v['customer_id'],
+    'created': _iso(v['created_at']! as int),
+    if (v['cancelled_at'] != null) ...{'cancelled': true, 'cancelledAt': _iso(v['cancelled_at']! as int)},
+    if (v['sale_id'] != null) ...{'usedAt': _iso(v['used_at']! as int), 'usedSaleId': v['sale_id'], 'usedNumber': v['used_number']},
+    if (v['sale_id'] == null && v['out_at'] != null) ...{'usedAt': _iso(v['out_at']! as int), 'usedNumber': v['out_ref']},
+    'source': 'RxPos Pro', '_at': at,
   };
 }
 
@@ -444,11 +486,12 @@ Map<String, Object?>? rxposSale(AppDatabase db, String saleId, String branch) {
       [saleId]);
   if (r.isEmpty) return null;
   final s = r.first;
+  // Line discounts here are the sale's discount spread over its lines; RxPOS keeps lines at full price and the discount
+  // (and the rewards) on the sale, so the lines add up to the subtotal in both apps.
   final items = [
     for (final l in db.select('SELECT * FROM sale_line WHERE sale_id = ? ORDER BY line_no', [saleId]))
       {
         'id': l['product_id'], 'name': l['name'], 'price': l['unit_price'], 'qty': l['qty'],
-        if ((l['discount']! as int) > 0) 'discount': l['discount'],
         'cost': _lineCost(db, l['id']! as String, l['qty']! as int), 'alloc': _alloc(db, l['id']! as String, 'sale'),
       },
   ];
@@ -458,9 +501,19 @@ Map<String, Object?>? rxposSale(AppDatabase db, String saleId, String branch) {
   final tendered = pays.where((p) => p['method'] != 'credit').fold<int>(0, (a, p) => a + (p['tendered']! as int));
   final split = pays.length > 1;
   final one = pays.isEmpty ? 'cash' : pays.first['method']! as String;
+  // Rewards come off inside the discount here; RxPOS keeps them apart from it.
+  final rewards = {for (final w in db.select('SELECT * FROM sale_reward WHERE sale_id = ?', [saleId])) w['kind']! as String: w};
+  final rewardOff = rewards.values.fold<int>(0, (a, w) => a + (w['amount']! as int));
+  final earned = db.select("SELECT COALESCE(SUM(points), 0) AS p FROM loyalty_entry WHERE sale_id = ? AND kind = 'earn'", [saleId]).first['p']! as int;
   return {
     'id': saleId, 'number': s['number'], 'date': _iso(s['at']! as int), 'type': s['price_list'], 'branchId': branch,
-    'items': items, 'subtotal': s['subtotal'], 'discount': s['discount'], 'tax': s['vat'], 'total': s['total'],
+    'items': items, 'subtotal': s['subtotal'], 'discount': (s['discount']! as int) - rewardOff, 'tax': s['vat'], 'total': s['total'],
+    if (rewards.isNotEmpty)
+      'rewards': {
+        if (rewards['points'] case final p?) ...{'points': p['points'], 'pointsValue': p['amount']},
+        if (rewards['voucher'] case final v?) ...{'voucherId': v['voucher_id'], 'voucherCode': v['code'], 'voucherValue': v['amount']},
+      },
+    if (earned > 0) 'pointsEarned': earned,
     'payment': split ? 'Split' : _methodName[one], 'paid': paid, 'tendered': tendered,
     if (split)
       'payments': [
@@ -571,6 +624,10 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
   switch (t) {
     case 'products':
       return _product(db, id, rec, at);
+    case 'vouchers':
+      return _voucher(db, id, rec, at);
+    case 'sales':
+      return _salePoints(db, id, rec, at);
     case 'payments':
       // A client paying what they owe, at an RxPOS app.
       if (rec['kind'] != 'customer' || db.select('SELECT 1 FROM customer_payment WHERE id = ?', [id]).isNotEmpty) return false;
@@ -693,6 +750,67 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
   }
   return false;
 }
+
+/// A voucher issued, cancelled or used at an RxPOS till. One of this till's own comes back only to say it was used or
+/// cancelled there; a voucher here is never changed in any other way.
+bool _voucher(AppDatabase db, String id, Map<String, Object?> rec, int at) {
+  final had = db.select('SELECT cancelled_at FROM voucher WHERE id = ?', [id]);
+  var changed = false;
+  if (had.isEmpty) {
+    final code = normaliseVoucherCode(_str(rec['code']));
+    final worth = _int(rec['value']);
+    if (worth <= 0 || !RegExp(r'^V-[A-Z2-9]{6}$').hasMatch(code)) return false;
+    if (db.select('SELECT 1 FROM voucher WHERE code = ?', [code]).isNotEmpty) return false; // a code already taken here
+    final expiry = _str(rec['expiry']);
+    final client = _str(rec['customerId']);
+    _ensureLinkUser(db);
+    db.execute(
+        'INSERT INTO voucher (id, code, worth, expires, customer_id, note, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, code, worth, expiry.length >= 10 ? expiry.substring(0, 10) : null,
+          client.isNotEmpty && db.select('SELECT 1 FROM customer WHERE id = ?', [client]).isNotEmpty ? client : null,
+          _upTo('Issued in RxPOS${_str(rec['note']).isEmpty ? '' : ': ${_str(rec['note'])}'}', 200),
+          _ms(rec['created'] ?? rec['createdAt'], at), rxposUserId]);
+    changed = true;
+  }
+  if (rec['cancelled'] == true && (had.isEmpty || had.first['cancelled_at'] == null)) {
+    _ensureLinkUser(db);
+    db.execute('UPDATE voucher SET cancelled_at = ?, cancelled_by = ? WHERE id = ?', [_ms(rec['cancelledAt'], at), rxposUserId, id]);
+    changed = true;
+  }
+  final usedHere = db.select('SELECT 1 FROM voucher_use WHERE voucher_id = ?', [id]).isNotEmpty;
+  final usedThere = rec['usedAt'] != null || rec['usedSaleId'] != null;
+  final saleHere = db.select('SELECT 1 FROM sale WHERE id = ?', [_str(rec['usedSaleId'])]).isNotEmpty;
+  if (usedThere && !usedHere && !saleHere) {
+    db.execute('INSERT OR IGNORE INTO voucher_outside_use (voucher_id, at, ref) VALUES (?, ?, ?)',
+        [id, _ms(rec['usedAt'], at), _str(rec['usedNumber'])]);
+    changed = true;
+  } else if (!usedThere) {
+    // Good again at RxPOS (its sale refunded).
+    changed = db.select('SELECT 1 FROM voucher_outside_use WHERE voucher_id = ?', [id]).isNotEmpty || changed;
+    db.execute('DELETE FROM voucher_outside_use WHERE voucher_id = ?', [id]);
+  }
+  return changed;
+}
+
+/// The loyalty points a sale at an RxPOS till earned and spent, for its client's balance here. A refund takes them
+/// back, as RxPOS does. The sale itself (its money and stock) stays in RxPOS: its stock comes as movements.
+bool _salePoints(AppDatabase db, String id, Map<String, Object?> rec, int at) {
+  if (rec['returnOf'] != null || rec['source'] == 'RxPos Pro') return false;
+  final client = _str(rec['customerId']);
+  if (client.isEmpty || client == 'walk-in' || db.select('SELECT 1 FROM customer WHERE id = ?', [client]).isEmpty) return false;
+  final rewards = rec['rewards'] is Map ? rec['rewards']! as Map : const {};
+  final net = rec['status'] == 'refunded' || rec['deleted'] == true ? 0 : _int(rec['pointsEarned']) - _int(rewards['points']);
+  final had = db.select('SELECT points FROM outside_points WHERE id = ?', [id]);
+  if (had.isEmpty && net == 0) return false;
+  if (had.isNotEmpty && had.first['points'] == net) return false;
+  db.execute(
+      'INSERT INTO outside_points (id, customer_id, points, ref, at, updated_at) VALUES (?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT (id) DO UPDATE SET points = excluded.points, updated_at = excluded.updated_at',
+      [id, client, net, _str(rec['number']), _ms(rec['date'], at), at]);
+  return true;
+}
+
+String _upTo(String t, int n) => t.length > n ? t.substring(0, n) : t;
 
 String _moneyMethod(Object? name) => switch (_str(name).toLowerCase()) {
       'cash' => 'cash',
