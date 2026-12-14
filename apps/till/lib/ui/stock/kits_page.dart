@@ -8,6 +8,7 @@ import '../../data/kits.dart';
 import '../../data/stock.dart' show StockRefused;
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/memo.dart';
 import '../widgets/medicine_finder.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
@@ -23,6 +24,7 @@ class KitsPage extends ConsumerStatefulWidget {
 
 class _KitsPageState extends ConsumerState<KitsPage> {
   final _search = TextEditingController();
+  final _memo = Memo(); // the whole-list count, kept while a search is typed
   String? _picked = recall<String?>('kits.picked', null);
 
   @override
@@ -212,7 +214,7 @@ class _KitsPageState extends ConsumerState<KitsPage> {
   @override
   Widget build(BuildContext context) {
     keep('kits.picked', _picked); // the row chosen is still chosen when the page is opened again
-    ref.watch(dataVersionProvider);
+    final version = ref.watch(dataVersionProvider);
     final session = ref.watch(sessionProvider);
     final today = dayOf(ref.watch(clockProvider)());
     final kits = ref.watch(kitsProvider);
@@ -240,7 +242,7 @@ class _KitsPageState extends ConsumerState<KitsPage> {
                   const Col('Price', width: 110, right: true),
                   if (picked == null) const Col('Margin', width: 110, right: true),
                 ],
-                total: _search.text.trim().isEmpty ? null : kits.list(today).length,
+                total: _search.text.trim().isEmpty ? null : _memo.of('total', (version, today), () => kits.list(today).length),
                 filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
                 rows: rows,
                 selected: (r) => r.id == _picked,

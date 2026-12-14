@@ -52,6 +52,12 @@ class Win32Window {
   // If true, closing this window will quit the application.
   void SetQuitOnClose(bool quit_on_close);
 
+  // How |Show| shows the window: SW_SHOWNORMAL, or SW_SHOWMAXIMIZED to open filling the screen.
+  void SetShowCommand(int show_command) { show_command_ = show_command; }
+
+  // If true, where the window is gets kept when it closes, to open there next time.
+  void SetKeepPlace(bool keep_place) { keep_place_ = keep_place; }
+
   // Return a RECT representing the bounds of the current client area.
   RECT GetClientArea();
 
@@ -91,6 +97,8 @@ class Win32Window {
   static void UpdateTheme(HWND const window);
 
   bool quit_on_close_ = false;
+  int show_command_ = SW_SHOWNORMAL;
+  bool keep_place_ = false;
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;

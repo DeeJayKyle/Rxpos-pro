@@ -7,6 +7,7 @@ import '../../data/backoffice.dart';
 import '../../data/stock.dart' show StockRefused;
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/memo.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/record_link.dart';
 import '../widgets/table.dart';
@@ -26,6 +27,7 @@ class CustomersPage extends ConsumerStatefulWidget {
 
 class _CustomersPageState extends ConsumerState<CustomersPage> {
   final _search = TextEditingController();
+  final _memo = Memo(); // the whole-list count, kept while a search is typed
   bool _owing = recall('customers.owing', false);
   // A link on another page may have opened this one for a record.
   String? _picked = takeRecord('sales.customers') ?? recall<String?>('customers.picked', null);
@@ -132,7 +134,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
   @override
   Widget build(BuildContext context) {
     keep('customers.picked', _picked); // the row chosen is still chosen when the page is opened again
-    ref.watch(dataVersionProvider);
+    final version = ref.watch(dataVersionProvider);
     final customers = Customers(ref.watch(databaseProvider));
     final rows = customers.list(query: _search.text, owing: _owing, withInactive: true);
     final picked = rows.where((c) => c.id == _picked).firstOrNull;
@@ -162,7 +164,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
               child: RowList<CustomerRow>(
                 cols: const [Col('Customer', flex: 2), Col('Phone', width: 150), Col('Last sale', width: 130),
                   Col('Limit', width: 110, right: true), Col('Owes', width: 120, right: true)],
-                total: _search.text.trim().isEmpty ? null : customers.list(owing: _owing, withInactive: true).length,
+                total: _search.text.trim().isEmpty ? null : _memo.of('total', (version, _owing), () => customers.list(owing: _owing, withInactive: true).length),
                 filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
                 rows: rows,
                 selected: (c) => c.id == _picked,

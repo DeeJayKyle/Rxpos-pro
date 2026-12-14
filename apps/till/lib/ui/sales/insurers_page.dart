@@ -11,6 +11,7 @@ import '../../data/insurers.dart';
 import '../../data/stock.dart' show StockRefused;
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/memo.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/record_link.dart';
 import '../widgets/table.dart';
@@ -48,6 +49,7 @@ class InsurersPage extends ConsumerStatefulWidget {
 
 class _InsurersPageState extends ConsumerState<InsurersPage> {
   final _search = TextEditingController();
+  final _memo = Memo(); // the whole-list count, kept while a search is typed
   // A link on another page may have opened this one for a record.
   String? _picked = takeRecord('sales.insurers') ?? recall<String?>('insurers.picked', null);
 
@@ -210,7 +212,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
   @override
   Widget build(BuildContext context) {
     keep('insurers.picked', _picked); // the row chosen is still chosen when the page is opened again
-    ref.watch(dataVersionProvider);
+    final version = ref.watch(dataVersionProvider);
     final session = ref.watch(sessionProvider);
     final insurers = Insurers(ref.watch(databaseProvider));
     final rows = insurers.list(query: _search.text);
@@ -236,7 +238,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
                   const Col('Sales', width: 80, right: true),
                   const Col('Owes', width: 130, right: true),
                 ],
-                total: _search.text.trim().isEmpty ? null : insurers.list().length,
+                total: _search.text.trim().isEmpty ? null : _memo.of('total', (version, null), () => insurers.list().length),
                 filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
                 rows: rows,
                 selected: (r) => r.id == _picked,

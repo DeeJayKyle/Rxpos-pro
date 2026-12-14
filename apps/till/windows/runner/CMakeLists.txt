@@ -12,6 +12,7 @@ add_executable(${BINARY_NAME} WIN32
   "receipt_printer.cpp"
   "utils.cpp"
   "win32_window.cpp"
+  "window_place.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
   "Runner.rc"
   "runner.exe.manifest"
@@ -37,6 +38,8 @@ target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 # Direct receipt printing: Windows printers (winspool) and network printers (Winsock).
 target_link_libraries(${BINARY_NAME} PRIVATE "winspool.lib" "ws2_32.lib")
+# The window's place, kept in the registry.
+target_link_libraries(${BINARY_NAME} PRIVATE "advapi32.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.

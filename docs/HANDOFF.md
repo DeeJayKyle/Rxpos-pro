@@ -338,6 +338,22 @@ from the next one without asking.
     ("2027-08" means the end of August 2027).
   - Tests: `test/setup_test.dart` (7). Walk test skips "Go live". Full suite 366 pass; walk 499, 0 problems.
 
+- Batch 14 (94–97), speed and polish.
+  - Long lists: `RowList` makes a row's cells only when the row comes on screen (unless sorting, which needs them
+    all once). Pages with a search keep their slower figures (whole-list count, stock worth) in a `Memo`
+    (`widgets/memo.dart`) until the data changes: Medicines, Customers, Insurers, Kits, Suppliers. With 13,000
+    medicines, a keystroke on Medicines went from about 150 ms to about 70 ms in a debug test run.
+  - Splash (`ui/splash.dart`): drawn first, so the window opens at once while the database opens. If the database
+    cannot be opened (for example already open in another window), it says so with what to try, instead of a blank
+    window.
+  - Window place (native, `windows/runner/window_place.cpp`): the till's window opens where it was closed (size,
+    place, monitor, maximized), kept per Windows user in `HKCU\Software\RxPos Pro`. A monitor that has gone means the
+    usual place. The client screen window is not affected. Needs checking on a real Windows PC (CI only compiles it).
+  - Touch screen mode (`state/touch_state.dart`, device pref `touch`, Settings > Tills and printers > At the till):
+    roomier theme density (buttons and fields about 12 px bigger), list rows 12 px taller, and on Pay a big number
+    pad fills the left half (`NumberPad`, `PadKeys`). Needs checking on a real touch screen.
+  - Tests: `test/lists_test.dart` (3), a touch test in `till_flow_test.dart`. Full suite 370 pass; walk 499, 0 problems.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

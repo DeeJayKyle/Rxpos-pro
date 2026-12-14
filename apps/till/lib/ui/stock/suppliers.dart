@@ -6,6 +6,7 @@ import '../../core/money.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/memo.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/record_link.dart';
 import '../widgets/table.dart';
@@ -72,6 +73,7 @@ class SuppliersPage extends ConsumerStatefulWidget {
 
 class _SuppliersPageState extends ConsumerState<SuppliersPage> {
   final _search = TextEditingController();
+  final _memo = Memo(); // the whole-list count, kept while a search is typed
   // A link on another page may have opened this one for a record.
   String? _picked = takeRecord('money.suppliers') ?? recall<String?>('suppliers.picked', null);
 
@@ -131,7 +133,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
   @override
   Widget build(BuildContext context) {
     keep('suppliers.picked', _picked); // the row chosen is still chosen when the page is opened again
-    ref.watch(dataVersionProvider);
+    final version = ref.watch(dataVersionProvider);
     final buying = Purchasing(ref.watch(databaseProvider));
     final rows = buying.suppliers(query: _search.text, withInactive: true);
     final picked = rows.where((s) => s.id == _picked).firstOrNull;
@@ -159,7 +161,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
             Expanded(
               child: RowList<SupplierRow>(
                 cols: const [Col('Supplier', flex: 2), Col('Phone', width: 150), Col('Last delivery', width: 140), Col('Owed', width: 130, right: true)],
-                total: _search.text.trim().isEmpty ? null : buying.suppliers(withInactive: true).length,
+                total: _search.text.trim().isEmpty ? null : _memo.of('total', (version, null), () => buying.suppliers(withInactive: true).length),
                 filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
                 rows: rows,
                 selected: (s) => s.id == _picked,

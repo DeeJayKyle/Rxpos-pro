@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../data/database.dart';
+import '../../state/touch_state.dart' show touchExtra;
 import '../theme.dart';
 import 'count_up.dart';
 import 'day_picker.dart';
@@ -58,6 +59,14 @@ class ListFilter {
 /// Click a heading to sort by it, again to reverse, a third time for the list's own order. Up and Down move through
 /// the rows and Enter opens one. Lists over 20 rows are lightly striped. A list squeezed narrower than its columns
 /// scrolls sideways with its first column held still.
+/// A row of a list and its cells, made the first time they are needed.
+class _Shown<T> {
+  _Shown(this.row, this._make);
+  final T row;
+  final List<Widget> Function(T) _make;
+  late final List<Widget> cells = _make(row);
+}
+
 class RowList<T> extends StatefulWidget {
   const RowList({
     super.key,
@@ -152,11 +161,12 @@ class _RowListState<T> extends State<RowList<T>> {
   double get _least => 12 + widget.cols.fold<double>(0, (sum, c) => sum + (c.width ?? 90));
 
   /// The rows in the order shown, each with its cells built once.
-  List<(T, List<Widget>)> _shown() {
-    final built = [for (final r in widget.rows) (r, widget.cells(r))];
+  List<_Shown<T>> _shown() {
+    // A row's cells are made only when it comes on screen, so a long list keeps up with typing in its search.
+    final built = [for (final r in widget.rows) _Shown<T>(r, widget.cells)];
     final col = _sortCol;
     if (col == null) return built;
-    final keys = [for (final b in built) sortKey(col < b.$2.length ? b.$2[col] : null)];
+    final keys = [for (final b in built) sortKey(col < b.cells.length ? b.cells[col] : null)];
     // Equal rows keep the list's own order.
     final order = List.generate(built.length, (i) => i)
       ..sort((a, b) {
@@ -177,7 +187,7 @@ class _RowListState<T> extends State<RowList<T>> {
         }
       });
 
-  KeyEventResult _key(FocusNode node, KeyEvent e, List<(T, List<Widget>)> shown) {
+  KeyEventResult _key(FocusNode node, KeyEvent e, List<_Shown<T>> shown) {
     if (e is KeyUpEvent || shown.isEmpty || !node.hasPrimaryFocus) return KeyEventResult.ignored;
     final k = e.logicalKey;
     int? next;
@@ -191,14 +201,14 @@ class _RowListState<T> extends State<RowList<T>> {
       return KeyEventResult.handled;
     }
     if ((k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) && _cursor != null && _cursor! < shown.length) {
-      widget.onTap?.call(shown[_cursor!].$1);
+      widget.onTap?.call(shown[_cursor!].row);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
   }
 
   /// Rows grow with the person's text size, so two-line rows are never cut.
-  double get _rowHeight => widget.rowHeight * MediaQuery.textScalerOf(context).scale(16) / 16;
+  double get _rowHeight => widget.rowHeight * MediaQuery.textScalerOf(context).scale(16) / 16 + touchExtra(context);
 
   void _reveal(int i) {
     if (!_vertical.hasClients) return;
@@ -328,7 +338,7 @@ class _RowListState<T> extends State<RowList<T>> {
     );
   }
 
-  Widget _table(List<(T, List<Widget>)> shown, int from, int to, ScrollController controller, {double? fixedFirst}) =>
+  Widget _table(List<_Shown<T>> shown, int from, int to, ScrollController controller, {double? fixedFirst}) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _header(from, to, fixedFirst: fixedFirst),
         Expanded(
@@ -343,8 +353,9 @@ class _RowListState<T> extends State<RowList<T>> {
         if (widget.totals != null) _totals(from, to, fixedFirst),
       ]);
 
-  Widget _row((T, List<Widget>) item, int i, int count, int from, int to, double? fixedFirst) {
-    final (r, cs) = item;
+  Widget _row(_Shown<T> item, int i, int count, int from, int to, double? fixedFirst) {
+    final r = item.row;
+    final cs = item.cells;
     final on = widget.selected?.call(r) ?? false;
     final cursor = _focus.hasFocus && _cursor == i;
     // Lists over 20 rows are striped very lightly, so the eye can follow a row across.

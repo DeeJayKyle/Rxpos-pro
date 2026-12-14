@@ -18,7 +18,11 @@ class PayPanel extends StatefulWidget {
     required this.onComplete,
     this.onTender,
     this.dueLabel = 'Total due',
+    this.pad,
   });
+
+  /// Touch screen mode: the number pad beside the panel, whose keys type the amount.
+  final PadKeys? pad;
 
   final String dueLabel; // "Client pays" when an insurer pays part
 
@@ -52,6 +56,7 @@ class _PayPanelState extends State<PayPanel> {
   void initState() {
     super.initState();
     amount.addListener(() => setState(() => error = null));
+    widget.pad?.addListener(_padPressed);
     // autofocus alone is not enough: the till's search box still holds the focus while the screens swap
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) amountFocus.requestFocus();
@@ -59,7 +64,17 @@ class _PayPanelState extends State<PayPanel> {
   }
 
   @override
+  void didUpdateWidget(PayPanel old) {
+    super.didUpdateWidget(old);
+    if (old.pad != widget.pad) {
+      old.pad?.removeListener(_padPressed);
+      widget.pad?.addListener(_padPressed);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.pad?.removeListener(_padPressed);
     amount.dispose();
     reference.dispose();
     amountFocus.dispose();
@@ -126,6 +141,20 @@ class _PayPanelState extends State<PayPanel> {
     amount.text = shillings(v);
     amount.selection = TextSelection.collapsed(offset: amount.text.length);
     amountFocus.requestFocus();
+  }
+
+  void _padPressed() {
+    final k = widget.pad?.last;
+    if (k != null) _pad(k);
+  }
+
+  /// A key of the on-screen pad: a digit, '00', or 'back'.
+  void _pad(String k) {
+    final digits = amount.text.replaceAll(',', '');
+    final next = k == 'back' ? (digits.isEmpty ? '' : digits.substring(0, digits.length - 1)) : digits + k;
+    final v = int.tryParse(next);
+    amount.text = v == null || v == 0 ? '' : shillings(v);
+    amount.selection = TextSelection.collapsed(offset: amount.text.length);
   }
 
   /// Keeps what is entered as one part and moves on to the next method for the rest.
@@ -276,6 +305,64 @@ class _PayPanelState extends State<PayPanel> {
       ]),
     );
   }
+}
+
+/// The keys pressed on the on-screen number pad, passed to whichever amount box is listening.
+class PadKeys extends ChangeNotifier {
+  String? last;
+  void press(String key) {
+    last = key;
+    notifyListeners();
+  }
+}
+
+/// 7 8 9 / 4 5 6 / 1 2 3 / 00 0 ⌫, big enough for a finger. The keys share the height it is given.
+class NumberPad extends StatelessWidget {
+  const NumberPad({super.key, required this.onKey});
+  final ValueChanged<String> onKey;
+  static const _rows = [
+    ['7', '8', '9'],
+    ['4', '5', '6'],
+    ['1', '2', '3'],
+    ['00', '0', 'back'],
+  ];
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        for (final row in _rows)
+          Expanded(
+            child: Padding(
+            padding: EdgeInsets.only(bottom: row == _rows.last ? 0 : 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final k in row) ...[
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    label: k == 'back' ? 'Delete the last digit' : k,
+                    child: Material(
+                      color: Palette.card,
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        key: ValueKey('pad $k'),
+                        borderRadius: BorderRadius.circular(12),
+                        canRequestFocus: false,
+                        onTap: () => onKey(k),
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: Palette.line)),
+                          child: k == 'back'
+                              ? Icon(Icons.backspace_outlined, size: 32, color: Palette.ink)
+                              : Text(k, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (k != row.last) const SizedBox(width: 12),
+              ],
+            ]),
+          ),
+          ),
+      ]);
 }
 
 class _MoneyBox extends StatelessWidget {

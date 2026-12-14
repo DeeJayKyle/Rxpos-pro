@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'state/look.dart';
+import 'state/touch_state.dart';
 import 'ui/setup/setup_wizard.dart';
 import 'ui/widgets/day_picker.dart';
 import 'ui/shell.dart';
@@ -61,11 +62,12 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
     // A new computer sets up first: nobody can sign in, and no person's text size applies, until there is a pharmacy.
     final setup = ref.watch(setupNeededProvider);
     final scale = setup ? 1.0 : ref.watch(textSizeProvider).scale;
+    final touch = !setup && ref.watch(touchModeProvider);
     final app = MaterialApp(
       title: 'RxPos Pro',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: appMessenger,
-      theme: buildTheme(look),
+      theme: touch ? buildTheme(look).copyWith(visualDensity: touchDensity, materialTapTargetSize: MaterialTapTargetSize.padded) : buildTheme(look),
       themeAnimationDuration: Motion.normal,
       localizationsDelegates: const [UgandaMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate],
       // Each person's text size (Normal, Large, Larger) scales every word on the screen.

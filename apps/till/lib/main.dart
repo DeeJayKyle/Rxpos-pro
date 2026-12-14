@@ -12,6 +12,8 @@ import 'state/sync_state.dart';
 import 'state/customer_display.dart';
 import 'sync/backup.dart';
 import 'ui/customer_display_app.dart';
+import 'ui/shell.dart' show appVersion;
+import 'ui/splash.dart';
 import 'ui/widgets/problem_note.dart';
 
 Future<void> main(List<String> args) async {
@@ -22,13 +24,22 @@ Future<void> main(List<String> args) async {
     runApp(CustomerDisplayApp(feed: displayFeed(port)));
     return;
   }
+  // The splash is the first thing drawn, so the window opens at once; the data opens behind it.
+  runApp(const SplashApp(version: appVersion));
+  await WidgetsBinding.instance.endOfFrame;
   // %APPDATA%\RxPOS\RxPos Pro\v3 on Windows: a fresh folder, so files from earlier test builds are never mixed in.
   final dir = await getApplicationSupportDirectory();
   final sep = Platform.pathSeparator;
   final path = '${dir.path}${sep}v3${sep}rxpos-pro.db';
   // A backup the owner chose to go back to is swapped in before the database opens; today's file is kept beside it.
-  Backups.applyStagedRestore(path);
-  final db = AppDatabase.file(path);
+  final AppDatabase db;
+  try {
+    Backups.applyStagedRestore(path);
+    db = AppDatabase.file(path);
+  } catch (e) {
+    runApp(SplashApp(problem: '$e', version: appVersion));
+    return;
+  }
   // A new computer opens on the setup wizard: the pharmacy's own details, or the sample data to try it first.
   // Errors the app meets are kept on this computer for support, scrubbed of anything that could name a person.
   final crashes = CrashLog(db);

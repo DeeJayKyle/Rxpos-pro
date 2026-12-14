@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos_pro/data/device_prefs.dart';
+import 'package:rxpos_pro/state/touch_state.dart';
 import 'package:rxpos_pro/app.dart';
 import 'package:rxpos_pro/core/sounds.dart';
 import 'package:rxpos_pro/state/sounds_state.dart';
@@ -109,5 +111,54 @@ void main() {
     expect(sounds.played, ['found', 'not found'], reason: 'turned off on this computer');
     expect(container.read(scanSoundsProvider), isFalse);
     await tester.pump(const Duration(seconds: 6)); // let notices go
+  });
+
+  testWidgets('touch screen mode: roomier everywhere, and a number pad on Pay', (tester) async {
+    await loadFonts();
+    tester.view.physicalSize = const Size(1366, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final now = DateTime(2026, 12, 13, 9);
+    final db = AppDatabase.memory();
+    SampleData.install(db, now: now);
+    addTearDown(db.close);
+    setDevicePref(db, 'touch', 'on');
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => now),
+        printerServiceProvider.overrideWithValue(RecordingPrinterService()),
+      ],
+      child: const RxPosApp(),
+    ));
+    await tester.pump();
+    expect(Theme.of(tester.element(find.byType(Shell))).visualDensity, touchDensity);
+    final barcode = db.select("SELECT barcode FROM product WHERE barcode IS NOT NULL AND barcode <> '' LIMIT 1").first['barcode']! as String;
+    await tester.enterText(find.byType(TextField).first, barcode);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12); // asks for the opening float first
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).last, '20,000');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    final amount = find.byWidgetPredicate((w) => w is TextField && w.style?.fontSize == 30);
+    String typed() => tester.widget<TextField>(amount).controller!.text;
+    for (final k in ['5', '00', '00']) {
+      await tester.tap(find.byKey(ValueKey('pad $k')));
+      await tester.pump();
+    }
+    expect(typed(), '50,000');
+    await tester.tap(find.byKey(const ValueKey('pad back')));
+    await tester.pump();
+    expect(typed(), '5,000');
+    final container = ProviderScope.containerOf(tester.element(find.byType(Shell)));
+    container.read(touchModeProvider.notifier).set(false);
+    await tester.pump();
+    expect(find.byIcon(Icons.backspace_outlined), findsNothing, reason: 'no pad with touch mode off');
+    expect(devicePref(db, 'touch'), 'off');
+    await tester.pump(const Duration(seconds: 6));
   });
 }

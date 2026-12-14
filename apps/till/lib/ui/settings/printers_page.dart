@@ -6,6 +6,7 @@ import '../../print/print_jobs.dart';
 import '../../print/printer.dart';
 import '../../data/database.dart';
 import '../../state/sounds_state.dart';
+import '../../state/touch_state.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_display.dart';
 import '../theme.dart';
@@ -298,6 +299,12 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
                 ref.read(scanSoundsProvider.notifier).set(v);
                 if (v) ref.read(tillSoundsProvider).found();
               },
+            ),
+            FormSwitch(
+              label: 'Touch screen',
+              help: 'Bigger buttons and rows, and a number pad on Pay, for a till worked by finger. This computer only.',
+              value: ref.watch(touchModeProvider),
+              onChanged: (v) => ref.read(touchModeProvider.notifier).set(v),
             ),
             FormRow(
               label: 'Quick cash amounts',

@@ -17,6 +17,7 @@ import '../../data/training.dart';
 import '../../print/label_pdf.dart';
 import '../../print/pdf_output.dart';
 import '../../print/receipt.dart';
+import '../../state/touch_state.dart';
 import '../../state/sounds_state.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
@@ -48,6 +49,8 @@ class TillPage extends ConsumerStatefulWidget {
 }
 
 class TillPageState extends ConsumerState<TillPage> {
+  /// Touch screen mode's number pad, shown where the sale was while paying.
+  final padKeys = PadKeys();
   final query = TextEditingController();
   late final FocusNode searchFocus = FocusNode(onKeyEvent: _onSearchKey);
   List<ProductHit> results = const [];
@@ -255,6 +258,7 @@ class TillPageState extends ConsumerState<TillPage> {
 
   @override
   void dispose() {
+    padKeys.dispose();
     query.dispose();
     searchFocus.dispose();
     super.dispose();
@@ -890,12 +894,22 @@ class TillPageState extends ConsumerState<TillPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: Container(
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: Palette.rail, borderRadius: BorderRadius.circular(14)),
-                child: Text('The till waits while you take payment\nEsc goes back to the sale',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 17, color: Palette.quiet, height: 1.6)),
-              ),
+              child: ref.watch(touchModeProvider)
+                  ? Container(
+                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+                      decoration: BoxDecoration(color: Palette.rail, borderRadius: BorderRadius.circular(14)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text('Tap in the amount received', style: TextStyle(fontSize: 17, color: Palette.quiet)),
+                        const SizedBox(height: 14),
+                        Expanded(child: NumberPad(onKey: padKeys.press)),
+                      ]),
+                    )
+                  : Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: Palette.rail, borderRadius: BorderRadius.circular(14)),
+                      child: Text('The till waits while you take payment\nEsc goes back to the sale',
+                          textAlign: TextAlign.center, style: TextStyle(fontSize: 17, color: Palette.quiet, height: 1.6)),
+                    ),
             ),
             const SizedBox(width: 24),
             SizedBox(
@@ -909,6 +923,7 @@ class TillPageState extends ConsumerState<TillPage> {
                 onBack: () => newSale(),
                 onComplete: complete,
                 onTender: (t) => showOnDisplay(tender: t),
+                pad: ref.watch(touchModeProvider) ? padKeys : null,
               ),
             ),
           ],

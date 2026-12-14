@@ -8,6 +8,7 @@ import '../../data/catalog.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/memo.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/stock_marks.dart';
 import '../widgets/table.dart';
@@ -35,6 +36,7 @@ class MedicinesPage extends ConsumerStatefulWidget {
 
 class _MedicinesPageState extends ConsumerState<MedicinesPage> {
   final _search = TextEditingController();
+  final _memo = Memo();
   String _filter = 'all';
   String? _picked;
 
@@ -59,13 +61,13 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
   @override
   Widget build(BuildContext context) {
     keep('medicines.picked', _picked); // the row chosen is still chosen when the page is opened again
-    ref.watch(dataVersionProvider);
+    final version = ref.watch(dataVersionProvider);
     final meds = Medicines(ref.watch(databaseProvider));
     final session = ref.watch(sessionProvider);
-    final rows = meds.list(query: _search.text, filter: _filter);
+    final rows = _memo.of('rows', (version, _search.text.trim(), _filter), () => meds.list(query: _search.text, filter: _filter));
     final today = dayOf(ref.watch(clockProvider)());
     final picked = _picked == null ? null : meds.byId(_picked!);
-    final (cost, retail, _) = meds.stockValue();
+    final (cost, retail, _) = _memo.of('worth', version, meds.stockValue);
     final canEdit = session.can('stock_edit');
     return PageFrame(
       title: 'Medicines and prices',
@@ -106,7 +108,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                   Col('Next expiry', width: 120, right: true),
                   Col('', width: 120, right: true),
                 ],
-                total: _search.text.trim().isEmpty ? null : meds.list(filter: _filter).length,
+                total: _search.text.trim().isEmpty ? null : _memo.of('total', (version, _filter), () => meds.list(filter: _filter).length),
                 filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
                 rows: rows,
                 selected: (p) => p.id == _picked,

@@ -4,6 +4,7 @@
 #include <wchar.h>
 
 #include "flutter_window.h"
+#include "window_place.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -39,6 +40,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
+  // The till opens where it was closed: same size, same place and monitor, and full screen if it was.
+  if (!display) {
+    window.SetShowCommand(window_place::Restore(window.GetHandle()));
+    window.SetKeepPlace(true);
+  }
 
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {
