@@ -12,6 +12,7 @@ import 'package:rxpos_pro/data/returns.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/setup.dart';
 import 'package:rxpos_pro/data/stock.dart';
+import 'package:rxpos_pro/data/team_chat.dart';
 import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/sync/cloud.dart';
 import 'package:rxpos_pro/sync/rxpos_link.dart';
@@ -228,6 +229,32 @@ void main() {
     expect(proStock(cet), 18);
     // The RxPOS cloud checks every sale and stock movement it is given: nothing from RxPos Pro is out of place.
     expect(rxSeen['anomalies'] ?? const {}, isEmpty, reason: jsonEncode(rxSeen['anomalies']));
+    // ---- The team chat: one conversation in both apps.
+    final chat = TeamChat(db);
+    final hello = chat.send(owner, 'Amoxicillin delivery is in, shelf B1', now: at(121));
+    await rxSync([
+      {'t': 'messages', 'id': 'rx-msg-1', 'op': 'op-m1', 'at': iso(122),
+        'rec': {'id': 'rx-msg-1', 'date': iso(122), 'fromId': 'pat', 'fromName': 'Pat Admin', 'conv': 'team', 'channel': 'team',
+          'branchId': 'main', 'text': 'Thanks, I will count it', 'updatedAt': iso(122)}},
+      {'t': 'messages', 'id': 'rx-dm-1', 'op': 'op-m2', 'at': iso(122),
+        'rec': {'id': 'rx-dm-1', 'date': iso(122), 'fromId': 'pat', 'fromName': 'Pat Admin', 'conv': 'dm:pat:x', 'text': 'private'}},
+    ]);
+    expect((await link.run(now: () => at(123))).ok, isTrue);
+    await rxSync();
+    expect(rxSeen['messages']![hello]!['text'], 'Amoxicillin delivery is in, shelf B1');
+    expect(rxSeen['messages']![hello]!['conv'], 'team');
+    expect(rxSeen['messages']![hello]!['fromName'], 'Herbert');
+    expect([for (final m in chat.latest()) m.text], ['Amoxicillin delivery is in, shelf B1', 'Thanks, I will count it']);
+    chat.change(owner, hello, delete: true, now: at(124));
+    expect((await link.run(now: () => at(125))).ok, isTrue);
+    await rxSync();
+    expect(rxSeen['messages']![hello]!['deleted'], isTrue);
+    expect(rxSeen['messages']![hello]!['text'], '');
+
+    // ---- SMS goes through the RxPOS cloud's SMS account. This local copy has none, and says so.
+    await expectLater(rxposSendSms(db, transport, phone: '256772000111', message: 'Your refill is due'),
+        throwsA(isA<CloudOffline>().having((e) => e.message, 'message', contains('SMS is not set up'))));
+
     // Nothing comes back twice, and nothing goes up twice.
     final r5 = await link.run(now: () => at(130));
     expect(r5.sent, 0);

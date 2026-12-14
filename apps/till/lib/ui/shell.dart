@@ -41,6 +41,7 @@ import 'sales/customers_page.dart';
 import 'sales/help_page.dart';
 import 'sales/insurers_page.dart';
 import 'sales/loyalty_page.dart';
+import 'sales/chat_page.dart';
 import 'sales/notes_page.dart';
 import 'sales/prescriptions_page.dart';
 import 'sales/quiz_page.dart';
@@ -437,6 +438,7 @@ class _ShellState extends ConsumerState<Shell> {
         'team.reminders' => const RemindersPage(),
         'team.calendar' => const CalendarPage(),
         'team.notes' => const NotesPage(),
+        'team.chat' => const ChatPage(),
         'team.quiz' => const QuizPage(),
         'team.board' => const StaffBoardPage(),
         'reports.health' => const StockHealthPage(),

@@ -77,6 +77,18 @@ Future<RxposAccount> rxposSignIn(CloudTransport transport,
       name: (j['pharmacy'] as String?) ?? '', branch: branch);
 }
 
+/// Sends a text message through the RxPOS cloud (its SMS account), for a till linked to RxPOS.
+/// Throws [CloudOffline] with the reason in words.
+Future<void> rxposSendSms(AppDatabase db, CloudTransport transport, {required String phone, required String message}) async {
+  final account = RxposAccount.read(db);
+  if (!account.ready) throw CloudOffline('Link this till to RxPOS first (Settings, Cloud and backups)');
+  final reply = await transport.send('POST', account.endpoint('/api/sms'),
+      headers: {'authorization': 'Bearer ${account.token}', 'content-type': 'application/json'},
+      body: utf8.encode(jsonEncode({'to': [phone], 'message': message})));
+  if (reply.status == 401) throw CloudOffline('Sign in to RxPOS again (Settings, Cloud and backups)');
+  if (!reply.ok) throw CloudOffline(reply.error);
+}
+
 class RxposResult {
   const RxposResult({this.sent = 0, this.received = 0, this.applied = 0, this.refused = 0, this.error});
   final int sent;
@@ -96,7 +108,9 @@ class RxposSync {
   bool _running = false;
 
   int get _sentSeq => (db.setting('rxpos.sent_seq') as int?) ?? 0;
-  int get waiting => db.select('SELECT COUNT(*) AS n FROM change_record WHERE seq > ?', [_sentSeq]).first['n']! as int;
+  int get waiting =>
+      (db.select('SELECT COUNT(*) AS n FROM change_record WHERE seq > ?', [_sentSeq]).first['n']! as int) +
+      (db.select('SELECT COUNT(*) AS n FROM team_message WHERE sent_at IS NULL').first['n']! as int);
   String? get lastError => db.setting('rxpos.last_error') as String?;
   DateTime? get lastSync {
     final v = db.setting('rxpos.last_sync');
@@ -164,6 +178,22 @@ class RxposSync {
         db.setSetting('rxpos.sent_seq', lastSeq);
         if (rows.isEmpty && reply['more'] != true) break;
       }
+      // The team chat: messages written, edited or deleted here.
+      final waitingChat = db.select('SELECT * FROM team_message WHERE sent_at IS NULL ORDER BY updated_at LIMIT ?', [maxChanges]);
+      if (waitingChat.isNotEmpty) {
+        final changes = [for (final m in waitingChat) rxposMessage(m, account.branch)];
+        final reply = await _post(account, changes);
+        received += _apply(reply, account);
+        applied += (reply['applied'] as int?) ?? 0;
+        refused += _keepRefused(reply);
+        sent += changes.length;
+        final at = now().millisecondsSinceEpoch;
+        db.transaction(() {
+          for (final m in waitingChat) {
+            db.execute('UPDATE team_message SET sent_at = ? WHERE id = ? AND updated_at = ?', [at, m['id'], m['updated_at']]);
+          }
+        });
+      }
       db.setSetting('rxpos.last_sync', now().millisecondsSinceEpoch);
       db.setSetting('rxpos.last_error', null);
       return RxposResult(sent: sent, received: received, applied: applied, refused: refused);
@@ -191,7 +221,7 @@ class RxposSync {
     var skipped = 0;
     db.transaction(() {
       // Medicines and batches before the movements that need them.
-      const order = {'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3};
+      const order = {'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3, 'messages': 4};
       final sorted = [...changes]..sort((a, b) => (order[a['t']] ?? 9).compareTo(order[b['t']] ?? 9));
       for (final c in sorted) {
         try {
@@ -473,6 +503,22 @@ Map<String, Object?>? rxposCreditNote(AppDatabase db, String returnId, String br
   };
 }
 
+/// A team chat message as the RxPOS apps keep one (their "General" conversation).
+Map<String, Object?> rxposMessage(Map<String, Object?> m, String branch) {
+  final id = m['id']! as String;
+  final updated = m['updated_at']! as int;
+  return {
+    't': 'messages', 'id': id, 'at': _iso(updated), 'op': 'msg-$id-$updated',
+    'rec': {
+      'id': id, 'date': _iso(m['at']! as int), 'fromId': m['from_id'], 'fromName': m['from_name'], 'conv': 'team', 'channel': 'team',
+      'branchId': branch, 'text': m['text'],
+      if (m['deleted'] == 1) ...{'deleted': true, 'deletedAt': _iso(updated)},
+      if (m['deleted'] != 1 && updated > (m['at']! as int)) 'editedAt': _iso(updated),
+      'updatedAt': _iso(updated),
+    },
+  };
+}
+
 // ---------------------------------------------------------------- RxPOS → RxPos Pro
 
 const rxposUserId = 'rxpos-link';
@@ -501,6 +547,20 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
   switch (t) {
     case 'products':
       return _product(db, id, rec, at);
+    case 'messages':
+      if (rec['conv'] != 'team') return false; // direct messages stay in the RxPOS apps
+      final had = db.select('SELECT updated_at, sent_at FROM team_message WHERE id = ?', [id]);
+      // A change of ours still waiting to go up is newer than what the cloud has.
+      if (had.isNotEmpty && (had.first['sent_at'] == null || (had.first['updated_at']! as int) > at)) return false;
+      final deleted = rec['deleted'] == true;
+      final text = _str(rec['text']);
+      final attachment = rec['attachment'] is Map ? ' [${_str((rec['attachment']! as Map)['name']).isEmpty ? 'a file' : _str((rec['attachment']! as Map)['name'])} in RxPOS]' : '';
+      db.execute(
+          'INSERT INTO team_message (id, at, from_id, from_name, text, deleted, updated_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
+          'ON CONFLICT (id) DO UPDATE SET text = excluded.text, deleted = excluded.deleted, updated_at = excluded.updated_at, sent_at = excluded.sent_at',
+          [id, _ms(rec['date'], at), _str(rec['fromId']), _str(rec['fromName']).isEmpty ? 'RxPOS' : _str(rec['fromName']),
+            deleted ? '' : '${text.length > 3990 ? text.substring(0, 3990) : text}$attachment', deleted ? 1 : 0, at, at]);
+      return true;
     case 'customers':
       if (_newer(db, 'customer', id, at)) {
         db.execute(

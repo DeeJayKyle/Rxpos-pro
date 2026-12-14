@@ -52,6 +52,15 @@ SMS accounts are secrets); no tokens or pharmacy data in this public repo.
   figures all agreed. Fixes: the insurer shows in sales history and the sales lines; voided and corrected sales no
   longer count as missing a prescription; voids are no longer also counted as returns on the staff month; the Help
   page opens the sheet of every key; switches that are off are easier to see; wording and plurals; narrow columns.
+- Batch 32, the cloud (Part 4): the cloud refused six kinds of record the till writes (opening stock, unit changes,
+  sale edits, prescription status, recounts), which would have stopped a till sending for good; fixed, with tests that
+  keep the lists in step. A local copy of the cloud (`npm run local` in cloud/). A second PC joins a pharmacy from the
+  welcome screen; the till code is checked when the cloud is saved; backups can be brought down from the cloud. Two
+  tills tested end to end through the local cloud.
+- Batch 33, RxPOS and RxPos Pro on one cloud: the RxPOS link (see RXPOS_COMPARISON.md). RxPos Pro speaks the RxPOS
+  apps' own sync, so medicines, batches, stock movements, sales, returns, voids, clients, suppliers and the team chat
+  go both ways and stock agrees in both, tested against RxPOS's own hub; RxPOS is unchanged. New: Team chat, and
+  reminders by SMS through the RxPOS cloud.
 
 ## Part 1: a compact app (batch 22, made shorter in 22b)
 
@@ -162,6 +171,11 @@ and a real mobile money statement.
 
 Sharing sales, stock and money between tills, through the cloud. Built and tested against a local copy
 first; never against the live RxPOS cloud until Herbert says so.
+
+Done in batches 32 and 33 (see "Done so far"). Two ways to share, which can be used together:
+- RxPos Pro's own cloud (`cloud/`, a Cloudflare Worker not yet deployed): every record, backups, several RxPos Pro tills.
+- The RxPOS link: the pharmacy's RxPOS cloud, shared with the RxPOS apps (docs/RXPOS_COMPARISON.md).
+Linking a real pharmacy to the live RxPOS cloud waits for Herbert's go-ahead; everything was tested on local copies.
 
 ## Not possible on this computer (needs Herbert, a service or a device)
 

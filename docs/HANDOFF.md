@@ -663,11 +663,47 @@ from the next one without asking.
   - Cashiers keep `cost_view` by default (as before the split); turn it off in Users and roles if wanted.
   - Walk 607 buttons on 56 pages, 0 problems.
 
+- Batch 32, the cloud (GAPS_PLAN.md Part 4).
+  - `cloud/src/records.ts` lacked `unit_change`, `opening_stock`, `sale_edit`, `rx_pending`, `rx_status`, `shift_recount`
+    (all in the schema): a push is all or nothing, so one of them stopped a till sending for good. Tests: the cloud's
+    list equals the schema's (`cloud/test/store.test.ts`), and every entity the till's code writes is in both
+    (`test/sync_test.dart`, scans lib/).
+  - `cloud/scripts/local.ts` (`npm run local`): the Worker on Node with memory storage, 127.0.0.1 only. The till
+    accepts `http://127.0.0.1`/`localhost` (`safeAddress`) for it; everything else must be https.
+  - `tillOfToken` (GET /status); the Cloud page refuses a token made for another till. `joinPharmacy` (data/setup.dart)
+    and `ui/setup/join_dialog.dart` ("This pharmacy already uses RxPos Pro on another PC? Join it" on the welcome
+    screen): asks the cloud which till the token is for, pulls everything shared, needs an owner with a PIN to have
+    arrived, then writes the branch. `Backups.inCloud` / `download` and "Show the backups in the cloud" / "Bring it
+    here" on the Cloud page (warns when it is another till's backup).
+  - `test/cloud_local_test.dart`: starts the local cloud (skipped without `cloud/node_modules`), K1 runs a day of
+    every kind of record, K2 joins, a price changed on K2 reaches K1, a backup goes up and comes down. The Till
+    workflow now installs Node 22 and the cloud's packages for it.
+- Batch 33, RxPOS and RxPos Pro on one cloud (docs/RXPOS_COMPARISON.md).
+  - `lib/sync/rxpos_link.dart`: `RxposAccount` (settings `rxpos.*`, till-only), `rxposSignIn` (POST /api/login; an
+    RxPOS administrator, no two-step; the password is not kept), `RxposSync.run` (protocol 2: first a send of
+    everything held, then change records after `rxpos.sent_seq`, ≤400 changes a request, a document never split, op
+    ids `<change record id>:<n>`; pulls by `rxpos.cursor`; refused keys kept in `rxpos.refused`). Mapping out:
+    `rxposProduct`, `rxposBatch`, `rxposMovement` (kinds to RxPOS types; a void's stock goes back under the sale's
+    number), `rxposSale` (one payment or Split, insurer, status refunded when voided), `rxposCreditNote` (negative,
+    `returnOf`), clients, suppliers, `rxposMessage`. Mapping in: `applyRxposChange` for products (barcode clash
+    dropped), batches, movements (this branch only; doc_type `rxpos`; user `rxpos-link`; a movement with no batch goes
+    on "No batch"; a closed day's movement lands today with a note), customers, suppliers, team messages.
+  - `rxposSendSms` (POST /api/sms): Reminders page has an SMS button when linked.
+  - Migration 027 `team_message`; `data/team_chat.dart`; Team > Team chat (`ui/sales/chat_page.dart`, page `team.chat`).
+  - Settings > Cloud and backups: `ui/settings/rxpos_section.dart` (link, status, refused count, stop sharing). The
+    30-second round (`SyncNotifier.tick`) runs the link too; the top bar counts what waits for either cloud.
+  - `test/rxpos_link_test.dart`: starts RxPOS's hub from a read-only checkout (`RXPOS_CHECKOUT`, skipped without one;
+    the Till workflow checks out DeeJayKyle/rxpos read only and runs `npm ci --ignore-scripts` there), makes a pharmacy
+    with the owner API and drives an RxPOS app over /api/sync. Checks stock is equal in both apps and the RxPOS
+    cloud's anomalies are empty.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).
 2. Updates: an in-app updater needs GitHub releases, so ask Herbert before making one.
-3. The shared cloud connection (last): sync with the RxPOS cloud in its v2 format, tested against a local copy first.
+3. The shared cloud connection: built (batches 32 and 33) and tested on local copies. Linking a real pharmacy to the
+   live RxPOS cloud waits for Herbert's go-ahead. Next: share expenses, loyalty and vouchers; sale slips across tills;
+   Mobile Money requests and the shop window (docs/RXPOS_COMPARISON.md).
    With it come the features that need the cloud: SMS and messages, team chat, scheduled report emails, the daily owner
    summary, other branches' live stock, the Google Sheet link, the calendar link, sending problem reports, and
    Windows notifications for alerts.

@@ -7,6 +7,9 @@ import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/care.dart';
 import '../../state/app_state.dart';
+import '../../state/sync_state.dart';
+import '../../sync/cloud.dart';
+import '../../sync/rxpos_link.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
@@ -34,9 +37,24 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
     super.dispose();
   }
 
-  Future<void> _send({required String customerId, required String name, required String phone, required String kind, required String text}) async {
+  Future<void> _send(
+      {required String customerId, required String name, required String phone, required String kind, required String text, bool sms = false}) async {
     final number = normalisePhone(phone);
     final messenger = ScaffoldMessenger.of(context);
+    if (sms && number != null) {
+      // Through the RxPOS cloud's SMS account: sent straight away, nothing to press.
+      try {
+        await rxposSendSms(ref.read(databaseProvider), ref.read(cloudTransportProvider), phone: number, message: text);
+      } on CloudOffline catch (e) {
+        messenger.showSnackBar(noticeBar('The SMS to $name was not sent: ${e.message}', problem: true));
+        return;
+      }
+      Reminders(ref.read(databaseProvider))
+          .record(ref.read(sessionProvider), customerId: customerId, kind: kind, channel: 'sms', now: ref.read(clockProvider)());
+      ref.read(dataVersionProvider.notifier).bump();
+      messenger.showSnackBar(noticeBar('SMS sent to $name.'));
+      return;
+    }
     if (number == null) {
       messenger.showSnackBar(noticeBar('$name has no phone number WhatsApp can reach. Add one on Customers and credit.', problem: true));
       return;
@@ -111,10 +129,20 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
     final when = DateFormat('d MMM');
     String last(DateTime? t) => t == null ? 'Never' : when.format(t);
 
-    Widget whatsApp(VoidCallback? onPressed) => Tooltip(
-          message: onPressed == null ? 'No phone number' : 'Open WhatsApp with the message typed in',
-          child: OutlinedButton.icon(onPressed: onPressed, icon: const Icon(Icons.chat_outlined, size: 18), label: const Text('WhatsApp')),
-        );
+    final canSms = RxposAccount.read(db).ready;
+    Widget whatsApp(void Function({bool sms})? send) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Tooltip(
+            message: send == null ? 'No phone number' : 'Open WhatsApp with the message typed in',
+            child: OutlinedButton.icon(
+                onPressed: send == null ? null : () => send(), icon: const Icon(Icons.chat_outlined, size: 18), label: const Text('WhatsApp')),
+          ),
+          if (canSms)
+            IconButton(
+              tooltip: 'Send by SMS now, through RxPOS',
+              onPressed: send == null ? null : () => send(sms: true),
+              icon: const Icon(Icons.sms_outlined),
+            ),
+        ]);
 
     return PageFrame(
       title: 'Reminders',
@@ -152,7 +180,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
                 ? RowList<RefillDue>(
                     key: const ValueKey('refills'),
                     cols: const [Col('Customer', flex: 3), Col('Medicine', flex: 3), Col('Due', width: 180), Col('Last reminded', width: 120),
-                      Col('', width: 170)],
+                      Col('', width: 190)],
                     rows: refills,
                     emptyIcon: Icons.event_repeat,
                     empty: 'No refills due this week',
@@ -172,7 +200,8 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
                       cellText(last(r.lastReminded), style: quietCell),
                       whatsApp(normalisePhone(r.phone) == null
                           ? null
-                          : () => _send(
+                          : ({bool sms = false}) => _send(
+                              sms: sms,
                               customerId: r.customerId,
                               name: r.customer,
                               phone: r.phone,
@@ -183,7 +212,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
                 : RowList<Debtor>(
                     key: const ValueKey('debts'),
                     cols: const [Col('Customer', flex: 3), Col('Phone', width: 150), Col('Owes, UGX', width: 130, right: true),
-                      Col('Last reminded', width: 120), Col('', width: 170)],
+                      Col('Last reminded', width: 120), Col('', width: 190)],
                     rows: debtors,
                     emptyIcon: Icons.handshake_outlined,
                     empty: 'Nobody owes the pharmacy',
@@ -194,7 +223,8 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
                       cellText(last(d.lastReminded), style: quietCell),
                       whatsApp(normalisePhone(d.phone) == null
                           ? null
-                          : () => _send(
+                          : ({bool sms = false}) => _send(
+                              sms: sms,
                               customerId: d.customerId,
                               name: d.name,
                               phone: d.phone,

@@ -1,0 +1,70 @@
+# RxPOS and RxPos Pro, side by side
+
+Walk through RxPOS 1.43 (DeeJayKyle/rxpos, read only, commit 091bf1c) against RxPos Pro, December 2026. RxPOS was
+not changed: it was read, and its own hub (`server/hub.mjs`, the RxPOS cloud's code on Node) was run on this
+computer to test against.
+
+## One cloud for both
+
+RxPos Pro now has an **RxPOS link** (Settings > Cloud and backups > Share with the RxPOS apps). It signs in with an
+RxPOS administrator's account (the password is used once and not kept) and speaks the RxPOS apps' own sync,
+protocol 2 (`POST /api/sync`: each change applied once by its op id, pulled by the cloud's cursor). Nothing in RxPOS
+needed to change, so the RxPOS apps keep working as they are.
+
+| Goes from RxPos Pro to RxPOS | Comes from RxPOS to RxPos Pro |
+|---|---|
+| Medicines (price, wholesale, cost, barcode, form, unit, category, shelf, Rx only, controlled, VAT) | Medicines and their changes (newer change wins) |
+| Batches with expiry and cost | Batches |
+| Every stock movement (sale, return, void, delivery, opening stock, count, correction, transfer, write-off) | Stock movements of this till's branch (other branches keep their own stock) |
+| Sales with lines, batches taken, payments (one or split), insurer share, client | (RxPOS sales stay in RxPOS's reports; their stock movements come) |
+| Returns as RxPOS credit notes (`returnOf`), voids as refunded sales | |
+| Clients (credit limit, allergies, insurance number) and suppliers | Clients and suppliers |
+| Team chat (the General conversation) | Team chat |
+
+Checked by `apps/till/test/rxpos_link_test.dart` against RxPOS's own hub: a till already selling links and sends
+everything; cash, credit, mobile money, a return and a void arrive as RxPOS keeps them; a delivery, a sale, a price
+change and a client made in an RxPOS app arrive in RxPos Pro; **stock is the same in both, medicine by medicine**;
+the RxPOS cloud's own sale checks (anomalies) find nothing out of place; nothing is sent or received twice.
+
+Not shared (each app keeps its own): staff and their sign-ins (RxPOS uses email and password, RxPos Pro uses PINs),
+shifts and cash counts, expenses and banks, loyalty points and vouchers, held sales, settings.
+
+## What RxPOS has, and where RxPos Pro is
+
+| RxPOS feature | RxPos Pro |
+|---|---|
+| Till: retail and wholesale, barcode, full keyboard, held sales, proformas, refunds into the same batches | Yes |
+| Sale slips (S-code charged at any till) | Held sales on one till only. Not yet across tills |
+| MTN and Airtel Mobile Money requests | Not yet. The RxPOS cloud has them (`/api/pay/request`); next to use through the link |
+| Batches, first-expiry-first-out, expired stock blocked | Yes |
+| Built-in catalogue of about 9,700 medicines | No: Herbert to say if it may be copied |
+| Excel and CSV import, labels, shelves, stock counts (blind, by shelf) | Yes |
+| Supplier returns, price comparison, profit and margins | Yes |
+| Daily owner summary at 9 pm, 7 am low-stock email, report emails | Through the link: the RxPOS cloud sends them from what it holds, which now includes RxPos Pro's sales and stock |
+| Controlled register, batch recall | Yes |
+| Two-step sign-in | Not applicable (PIN sign-in on the till) |
+| Camera scanning, GS1 | Android only (not yet) |
+| Team chat | **Yes, new**: Team > Team chat, shared with the RxPOS apps |
+| Voice calls, photos and voice notes in chat | No (a file sent in RxPOS shows as "[file] in RxPOS") |
+| Automatic updates | Needs GitHub releases: ask Herbert |
+| Smart reorder, customers turned away, dead stock, purchase orders | Yes |
+| Branches and transfers | Yes |
+| Refill and debt reminders by WhatsApp | Yes |
+| Reminders by SMS | **Yes, new**: through the RxPOS cloud's SMS account when linked |
+| Loyalty points and vouchers | Yes (kept in RxPos Pro; not shared with RxPOS yet) |
+| Expenses, banks, loans, debtors, cash book, payroll | Yes (not shared with RxPOS yet) |
+| Reports, balance sheet, cash flow, CSV everywhere | Yes |
+| Audit log, roles and permissions | Yes |
+| Idle-screen shop window | Not yet |
+| Calendar, ICS link | Calendar yes; the private ICS link comes from the RxPOS cloud |
+| Weather, fridge and room temperature log | Yes |
+| URA EFRIS | Built to work offline; sending needs URA keys |
+| AI prescription and invoice reading | Needs an AI account |
+| Owner console, plans, website | RxPOS's own; not part of the till |
+
+## Still to do, in order
+
+1. Before going live: Herbert's go-ahead to link a real pharmacy to the live RxPOS cloud (until then, only the local
+   hub has been used), and an RxPOS administrator account for each linked till.
+2. Share expenses, loyalty points and vouchers, so money and loyalty agree in both apps.
+3. Sale slips across tills (RxPOS `drafts`), Mobile Money requests through the RxPOS cloud, the idle-screen shop window.

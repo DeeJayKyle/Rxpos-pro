@@ -163,6 +163,8 @@ const sections = <NavSection>[
         about: 'Each person\'s sales for the month, best first, with discounts, returns and voids. Only the owner sees it.'),
   ]),
   NavSection('team', 'Team', Icons.groups_outlined, [
+    NavPage('team.chat', 'Team chat', needs: 'sell', built: true, optional: true,
+        about: 'One conversation for the whole team, shared with the RxPOS apps\' General chat when linked to RxPOS.'),
     NavPage('team.calendar', 'Calendar', needs: 'sell', built: true, optional: true,
         about: 'Team events with repeats, refills falling due and batches expiring, on one month.'),
     NavPage('team.notes', 'Notes and SOPs', needs: 'sell', built: true, optional: true,
