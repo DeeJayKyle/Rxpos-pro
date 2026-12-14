@@ -136,8 +136,8 @@ void main() {
       final pid = productId('Paracetamol 500 mg');
       final batch = db.select('SELECT id FROM batch WHERE product_id = ? AND qty > 0 ORDER BY expiry LIMIT 1', [pid]).first['id']! as String;
       final before = db.select('SELECT qty FROM batch WHERE id = ?', [batch]).first['qty']! as int;
-      final c = Customer(db.select('SELECT id FROM customer LIMIT 1').first['id']! as String,
-          db.select('SELECT name FROM customer LIMIT 1').first['name']! as String);
+      final one = db.select('SELECT id, name FROM customer ORDER BY name LIMIT 1').first;
+      final c = Customer(one['id']! as String, one['name']! as String);
       final sale = sell(const Cart().add(find('Paracetamol 500 mg'), 3).copyWith(customer: c));
       sell(const Cart().add(find('Paracetamol 500 mg'), 1), minute: 2);
       final line = SaleForReturn.load(db, sale.id)!.lines.single;

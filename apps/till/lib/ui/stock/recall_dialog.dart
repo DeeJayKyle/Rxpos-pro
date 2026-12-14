@@ -91,7 +91,7 @@ Future<void> showRecall(BuildContext context, WidgetRef ref, String batchId) asy
             const SizedBox(height: 12),
             Expanded(
               child: RowList<RecallLine>(
-                cols: const [Col('When', width: 130), Col('What', width: 140), Col('Document', width: 130), Col('In', width: 60, right: true),
+                cols: const [Col('When', width: 145), Col('What', width: 130), Col('Document', width: 130), Col('In', width: 60, right: true),
                   Col('Out', width: 60, right: true), Col('Who', flex: 2), Col('Phone or ID', flex: 1)],
                 rows: r.lines,
                 emptyIcon: Icons.inventory_2_outlined,

@@ -327,7 +327,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
             onSelectionChanged: (s) => setState(() => _view = s.first),
           ),
           if (_view != 'needs')
-            SearchBox(controller: _search, hint: 'Patient, prescriber, diagnosis or number', onChanged: (_) => setState(() {})),
+            SearchBox(controller: _search, width: 400, hint: 'Patient, prescriber, diagnosis or number', onChanged: (_) => setState(() {})),
         ]),
         const SizedBox(height: 12),
         Expanded(
@@ -349,7 +349,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
                 )
               : RowList<RxCard>(
                   cols: const [Col('State', width: 110), Col('Patient', flex: 2), Col('Prescriber', flex: 2), Col('Diagnosis', flex: 2),
-                    Col('Medicines', flex: 3), Col('Refills', width: 90), Col('Next due', width: 100), Col('', width: 130, right: true)],
+                    Col('Medicines', flex: 3), Col('Refills', width: 80), Col('Next due', width: 100), Col('', width: 180, right: true)],
                   rows: shown,
                   emptyIcon: Icons.description_outlined,
                   empty: switch (_view) {

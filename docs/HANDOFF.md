@@ -609,7 +609,9 @@ from the next one without asking.
   - Cash drawer pin: `PrinterSetup.drawerPin` (setting `printer.drawer_pin`, 2 or 5) in Tills and printers;
     `EscPos.openDrawer(pin:)`. Needs a real drawer to confirm.
   - Audit kinds: `rx_pending`, `rx_cancelled`, `rx_completed` (sales).
-  - Tests: `test/rx_receipt_test.dart` (9).
+  - Medicine detail: everything under the name now scrolls as one list (it overflowed at 768 px once the buttons
+    wrapped to two rows).
+  - Tests: `test/rx_receipt_test.dart` (9). Full suite 459 + 1 walk fix; walk 592 buttons on 56 pages, 0 problems.
 
 ## Still to do
 

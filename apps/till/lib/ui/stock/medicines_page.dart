@@ -181,6 +181,9 @@ class _Detail extends ConsumerWidget {
         Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
         IconButton(tooltip: 'Close', onPressed: onClose, icon: const Icon(Icons.close)),
       ]),
+      // Everything under the name scrolls together, so a short window never squeezes the stock card out.
+      Expanded(
+        child: ListView(children: [
       Text([p.pack, if (p.barcode != null) 'barcode ${p.barcode}', if (p.category.isNotEmpty) p.category].where((s) => s.isNotEmpty).join(' · '),
           style: quietCell),
       const SizedBox(height: 14),
@@ -226,17 +229,16 @@ class _Detail extends ConsumerWidget {
             SizedBox(width: 90, child: cellText('@ ${shillings(b.cost)}', right: true, style: quietCell)),
             IconButton(
               tooltip: 'Recall this batch',
-              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 30, height: 22),
               onPressed: () => showRecall(context, ref, b.id),
-              icon: const Icon(Icons.campaign_outlined, size: 20),
+              icon: const Icon(Icons.campaign_outlined, size: 18),
             ),
           ]),
         ),
       const SizedBox(height: 16),
       const Text('Stock card', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
-      Expanded(
-        child: ListView(children: [
           for (final l in card)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 6),
