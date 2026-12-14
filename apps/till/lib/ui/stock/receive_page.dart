@@ -372,7 +372,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                   child: Text.rich(
                     TextSpan(children: [
                       TextSpan(text: 'Total UGX ${shillings(total)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
-                      TextSpan(text: '   ${_lines.length} lines · ${_lines.fold(0, (a, l) => a + l.qty)} units',
+                      TextSpan(text: '   ${counted(_lines.length, 'line')} · ${counted(_lines.fold(0, (a, l) => a + l.qty), 'unit')}',
                           style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
                     ]),
                     maxLines: 1,

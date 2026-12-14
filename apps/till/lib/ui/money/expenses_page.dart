@@ -159,7 +159,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: RowList<ExpenseRow>(
-            cols: const [Col('Expense', width: 125), Col('When', width: 110), Col('What for, and to whom', flex: 3),
+            cols: const [Col('Expense', width: 125), Col('When', width: 130), Col('What for, and to whom', flex: 3),
               Col('How', width: 115), Col('UGX', width: 95, right: true)],
             rowHeight: 58,
             rows: rows,

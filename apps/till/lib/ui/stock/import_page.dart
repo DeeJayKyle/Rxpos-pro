@@ -246,7 +246,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
               alignment: Alignment.centerRight,
               child: FilledButton(
                 onPressed: _busy || plan.good.isEmpty ? null : _import,
-                child: Text(plan.good.isEmpty ? 'Nothing to import' : 'Import ${plan.good.length} medicines'),
+                child: Text(plan.good.isEmpty ? 'Nothing to import' : 'Import ${counted(plan.good.length, 'medicine')}'),
               ),
             ),
           ] else

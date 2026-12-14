@@ -104,7 +104,7 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
                   }),
                 ),
               const Spacer(),
-              Text('${rows.length} medicines', style: quietCell),
+              Text(counted(rows.length, 'medicine'), style: quietCell),
             ]),
             const SizedBox(height: 10),
             Expanded(

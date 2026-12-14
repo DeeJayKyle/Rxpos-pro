@@ -32,7 +32,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
   String _customer = recall('sales_lines.customer', '');
 
   static const _methods = [('', 'Any payment'), ('cash', 'Cash'), ('mobile_money', 'Mobile money'), ('card', 'Card'), ('credit', 'On credit')];
-  static const _types = [('', 'Retail and wholesale'), ('retail', 'Retail'), ('wholesale', 'Wholesale')];
+  static const _types = [('', 'All prices'), ('retail', 'Retail'), ('wholesale', 'Wholesale')];
 
   @override
   void dispose() {
@@ -80,7 +80,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
     final margin = amount == 0 ? null : (profit * 10000 / amount).round();
     final date = DateFormat('d MMM HH:mm');
     final figures = [
-      ('Amount', 'UGX ${shillings(amount)}', '${rows.length} lines · $receipts receipts'),
+      ('Amount', 'UGX ${shillings(amount)}', '${counted(rows.length, 'line')} · ${counted(receipts, 'receipt')}'),
       ('Profit', 'UGX ${shillings(profit)}', margin == null ? '' : '${_pct(margin)} margin'),
       ('Quantity sold', '$qty', '$medicines medicines'),
       ('Sold below cost', '$below', below == 0 ? 'every line at or above cost' : (below == 1 ? 'line' : 'lines')),
@@ -104,7 +104,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
                     for (final r in rows)
                       [date.format(r.at), r.customer, r.cashier, r.receipt, r.name, r.generic, '${r.qty}', r.payment, shillings(r.amount), shillings(r.profit), _pct(r.marginBp)],
                   ],
-                  totals: ['${rows.length} lines', '', '', '', '', '', '$qty', '', shillings(amount), shillings(profit), _pct(margin)],
+                  totals: [counted(rows.length, 'line'), '', '', '', '', '', '$qty', '', shillings(amount), shillings(profit), _pct(margin)],
                 ),
               ]),
         ),
@@ -138,7 +138,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
         Expanded(
           child: RowList<SaleLineRow>(
             rowHeight: 58,
-            cols: const [Col('Sale', width: 136), Col('Medicine', flex: 4), Col('Customer', flex: 2),
+            cols: const [Col('Sale', width: 176), Col('Medicine', flex: 4), Col('Customer', flex: 2),
               Col('Qty', width: 52, right: true), Col('Payment', width: 100), Col('Amount', width: 96, right: true), Col('Profit', width: 88, right: true),
               Col('Margin', width: 70, right: true)],
             rows: rows,

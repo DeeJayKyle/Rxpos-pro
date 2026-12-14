@@ -76,7 +76,7 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
           Figure('Profit', 'UGX ${_ugx(sum((d) => d.profit))}', note: 'after cost'),
           Figure('Expenses', 'UGX ${_ugx(sum((d) => d.expenses))}'),
           Figure('Stock added', 'UGX ${_ugx(sum((d) => d.purchases))}', note: 'at cost'),
-          Figure('Other changes', 'UGX ${_ugx(sum((d) => d.other))}', note: 'counts and write-offs',
+          Figure('Other changes', 'UGX ${_ugx(sum((d) => d.other))}', note: 'counts, write-offs, expired stock',
               tone: sum((d) => d.other) < 0 ? Palette.bad : null),
         ]),
         const SizedBox(height: 14),

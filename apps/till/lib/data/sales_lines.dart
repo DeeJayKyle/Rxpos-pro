@@ -91,7 +91,7 @@ class SalesLines {
     final rows = db.select('''
       SELECT * FROM (
         SELECT s.at, s.number AS receipt, s.id AS sale_id, COALESCE(c.name, '') AS customer, who.name AS cashier, l.product_id,
-          l.name, p.generic, l.qty * l.pack_size AS qty, l.unit, $_methods AS methods, s.price_list,
+          l.name, p.generic, l.qty * l.pack_size AS qty, l.unit, $_methods AS methods, (SELECT i.insurer_name FROM sale_insurance i WHERE i.sale_id = s.id) AS insurer, s.price_list,
           l.total AS amount, -- each line already carries its share of the receipt discount
           (SELECT COALESCE(SUM(-m.qty * b.cost), 0) FROM stock_movement m JOIN batch b ON b.id = m.batch_id
              WHERE m.kind = 'sale' AND m.line_id = l.id) AS cost,
@@ -101,7 +101,7 @@ class SalesLines {
         WHERE s.day BETWEEN ?1 AND ?2 $extra
         UNION ALL
         SELECT r.at, r.number, s.id, COALESCE(c.name, ''), who.name, l.product_id, l.name, p.generic, -(rl.qty * l.pack_size), l.unit,
-          $_methods, s.price_list, -rl.amount,
+          $_methods, (SELECT i.insurer_name FROM sale_insurance i WHERE i.sale_id = s.id), s.price_list, -rl.amount,
           -(SELECT COALESCE(SUM(m.qty * b.cost), 0) FROM stock_movement m JOIN batch b ON b.id = m.batch_id
              WHERE m.kind = 'sale_return' AND m.doc_id = r.id AND m.line_id = l.id),
           1
@@ -122,7 +122,10 @@ class SalesLines {
           generic: r['generic']! as String,
           qty: r['qty']! as int,
           unit: r['unit']! as String,
-          payment: [for (final m in ((r['methods'] as String?) ?? '').split(',')) if (m.isNotEmpty) methodWords(m)].join(' + '),
+          payment: [
+            if (r['insurer'] != null) r['insurer']! as String,
+            for (final m in ((r['methods'] as String?) ?? '').split(',')) if (m.isNotEmpty) methodWords(m),
+          ].join(' + '),
           priceList: r['price_list']! as String,
           amount: r['amount']! as int,
           cost: r['cost']! as int,

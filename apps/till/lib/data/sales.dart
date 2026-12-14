@@ -523,6 +523,7 @@ class Sales {
       SELECT s.id, s.number, s.at, s.total, u.name AS user_name, c.name AS customer,
         (SELECT COUNT(*) FROM sale_line l WHERE l.sale_id = s.id) AS lines,
         (SELECT GROUP_CONCAT(method, ',') FROM payment p WHERE p.sale_id = s.id) AS methods,
+        (SELECT i.insurer_name FROM sale_insurance i WHERE i.sale_id = s.id) AS insurer,
         (SELECT COALESCE(SUM(r.amount), 0) FROM sale_return r WHERE r.sale_id = s.id) AS returned,
         EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id) AS voided,
         EXISTS (SELECT 1 FROM sale_edit e WHERE e.old_sale_id = s.id) AS corrected
@@ -542,7 +543,9 @@ class Sales {
     final all = [
       for (final r in rows)
         SaleSummary(r['id']! as String, r['number']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int),
-            r['total']! as int, label(r['methods'] as String?), r['lines']! as int, r['user_name']! as String,
+            r['total']! as int,
+            [if (r['insurer'] != null) r['insurer']! as String, if (label(r['methods'] as String?).isNotEmpty) label(r['methods'] as String?)].join(' + '),
+            r['lines']! as int, r['user_name']! as String,
             (r['voided']! as int) == 1,
             returned: r['returned']! as int,
             customer: r['customer'] as String?,

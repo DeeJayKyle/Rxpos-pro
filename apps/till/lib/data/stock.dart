@@ -892,7 +892,7 @@ class Purchasing {
         recordChange(db, t, session.tillCode, 'product', pid, productRecord(db, pid));
       }
       audit(db, userId: session.userId, action: 'receive',
-          summary: 'Delivery $number from $supplier: ${d.lines.length} lines, UGX ${shillings(total)}'
+          summary: 'Delivery $number from $supplier: ${d.lines.length} line${d.lines.length == 1 ? '' : 's'}, UGX ${shillings(total)}'
               '${d.paid < total ? ', UGX ${shillings(total - d.paid)} owed' : ''}',
           entity: 'purchase', entityId: id, now: t);
       return (id, number);

@@ -230,7 +230,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                 const SizedBox(height: 10),
                 Text(
                   st.loyaltyOn
-                      ? '1 point for every UGX ${shillings(st.loyaltySpend)} paid. Each point takes UGX ${shillings(st.loyaltyWorth)} '
+                      ? '1 point for every UGX ${shillings(st.loyaltySpend)} spent (credit too; not what an insurer pays). Each point takes UGX ${shillings(st.loyaltyWorth)} '
                           'off a later sale, from ${st.loyaltyMin} points. Walk-in sales earn nothing.'
                       : 'Clients do not earn or spend points. Vouchers still work.',
                   style: const TextStyle(fontSize: 15, height: 1.35),

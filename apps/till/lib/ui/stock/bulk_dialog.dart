@@ -18,7 +18,7 @@ Future<void> showBulkChange(BuildContext context, WidgetRef ref, List<ProductRow
   return showGlass<void>(
     context: context,
     builder: (ctx) => SaveDialog(
-      title: 'Change ${rows.length} medicines at once',
+      title: rows.length == 1 ? 'Change 1 medicine' : 'Change ${rows.length} medicines at once',
       saveLabel: 'Change them',
       width: 560,
       body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

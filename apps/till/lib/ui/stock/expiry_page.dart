@@ -177,7 +177,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
               else
               Expanded(
                 child: RowList<ExpiryRow>(
-                  cols: const [Col('Medicine', flex: 3), Col('Shelf', width: 80), Col('Batch', width: 120), Col('Expires', width: 140),
+                  cols: const [Col('Medicine', flex: 3), Col('Shelf', width: 80), Col('Batch', width: 100), Col('Expires', width: 175),
                     Col('Left', width: 90, right: true), Col('Worth at cost', width: 130, right: true), Col('', width: 190, right: true)],
                   rows: rows,
                   emptyIcon: Icons.event_available,
