@@ -26,6 +26,7 @@ import 'money/shifts_page.dart';
 import 'nav.dart';
 import 'pages.dart';
 import 'reports/insights_pages.dart';
+import 'reports/safety_page.dart';
 import 'reports/audit_page.dart';
 import 'reports/report_pages.dart';
 import 'reports/sales_lines_page.dart';
@@ -410,6 +411,7 @@ class _ShellState extends ConsumerState<Shell> {
         'team.board' => const StaffBoardPage(),
         'reports.health' => const StockHealthPage(),
         'reports.busy' => const BusyHoursPage(),
+        'reports.safety' => const SafetyPage(),
         'team.help' => const HelpPage(),
         'settings.look' => const LookPage(),
         'stock.import' => const ImportPage(),

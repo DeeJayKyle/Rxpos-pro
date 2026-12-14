@@ -4,6 +4,7 @@ import 'care.dart';
 import 'database.dart';
 import 'device_prefs.dart';
 import 'reports.dart';
+import 'safety.dart';
 import 'sales.dart';
 import 'stock.dart';
 import 'storage_log.dart';
@@ -150,6 +151,14 @@ class Alerts {
           out.add(Alert('rain', AlertLevel.info, 'Rain likely today ($rain%)', 'Keep deliveries and boxes off the floor and dry.',
               'stock.storage', rain ~/ 10));
         }
+      }
+    }
+    if (s.can('audit')) {
+      final over = switch (db.setting('reports.safety_discount')) { final int v => v, _ => 10 };
+      final check = safetyCheck(db, plus(-1), overPct: over);
+      if (!check.clear) {
+        out.add(Alert('safety', AlertLevel.attention, 'Safety check: ${check.count} thing${check.count == 1 ? '' : 's'} from yesterday',
+            '${check.words[0].toUpperCase()}${check.words.substring(1)}. Look them over.', 'reports.safety', check.count));
       }
     }
     out.sort((a, b) => a.level.index.compareTo(b.level.index));

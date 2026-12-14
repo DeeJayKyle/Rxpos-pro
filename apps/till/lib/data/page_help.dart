@@ -81,6 +81,14 @@ const pageHelp = <String, PageHelp>{
     'Each square is one hour of one weekday: the darker, the more was sold. Point at a square for its figures.',
     'Use it to plan who works when, and when to restock the shelves.',
   ]),
+  'reports.safety': PageHelp([
+    'One day\'s voids, discounts over a set percent, refunds, and shifts whose drawer did not count right. It opens on yesterday.',
+    'Click a line with a receipt to open the sale. The bell tells the owner when yesterday had something to look at.',
+  ]),
+  'reports.audit': PageHelp([
+    'Who did what and when, one day at a time. Narrow it by person or kind of action; the flag marks risky actions such as voids, '
+        'refunds, price changes, stock adjustments and wrong PINs.',
+  ]),
   'team.board': PageHelp([
     'Each person\'s sales for the month, best first. Only the owner sees this page.',
     'Use the arrows to go back a month. Voided sales do not count toward a total and show on the right.',

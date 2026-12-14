@@ -405,6 +405,20 @@ from the next one without asking.
   - Tests: two more in `orders_test.dart`, new `test/ordering_test.dart` (2 widget tests). Full suite 387 pass; walk 526,
     0 problems.
 
+- Batch 19 (111–112), audit and safety.
+  - Audit log (`lib/data/audit.dart`): `AuditKind` groups every action (sales, money, stock, orders, people, settings,
+    everything else) and `riskyActions` marks voids, refunds, safety overrides, wrong or locked PINs, price changes,
+    stock adjustments, cancelled counts, day reopen, purchase corrections, credit limits, cancelled vouchers, advances,
+    loans, deleted orders, role and user changes, and merged medicines. `auditEntries` takes `userId`, `kind`,
+    `riskyOnly`; `auditPeople`. The page is a flat RowList: Everyone/person, kind, "Risky only", day stepper plus a date
+    picker, "N lines · N risky", "Show all"; risky lines carry a red flag and red text.
+  - Safety check (`reports.safety`, needs `audit`; `lib/data/safety.dart`): one day's voids (who voided, who sold, why),
+    sales with discounts over 5/10/15/20% (setting `reports.safety_discount`, default 10), refunds (voids left out; a
+    void also writes a `sale_return`, linked by `sale_void.return_id`) and closed shifts whose count differed. Opens on
+    yesterday; a line with a receipt opens the sale. The owner's bell (anyone with `audit`) shows "Safety check: N
+    things from yesterday" when yesterday was not clear.
+  - Tests: `test/safety_test.dart` (3 data, 1 widget). Full suite 391 pass; walk 549 on 55 pages, 0 problems.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

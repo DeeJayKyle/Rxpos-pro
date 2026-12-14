@@ -117,6 +117,7 @@ const sections = <NavSection>[
         about: 'One line a day: sales, stock at the start and end, stock added, cost of what sold, profit and expenses. Saves as CSV.'),
     NavPage('reports.statements', 'Balance sheet and cash flow', needs: 'reports', built: true, optional: true,
         about: 'What the pharmacy owns and owes on a day, and where the cash came from and went.'),
+    NavPage('reports.safety', 'Safety check', needs: 'audit', built: true),
     NavPage('reports.audit', 'Audit log', needs: 'audit', built: true),
   ]),
   NavSection('settings', 'Settings', Icons.settings_outlined, [
