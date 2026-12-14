@@ -14,6 +14,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/stock_marks.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
+import 'bulk_dialog.dart';
 import 'recall_dialog.dart';
 import 'receive_page.dart' show readExpiry;
 import 'labels_page.dart' show labelsToPrintProvider;
@@ -97,6 +98,14 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
           ),
           const Spacer(),
           Text(counted(rows.length, 'medicine'), style: TextStyle(fontSize: 15, color: Palette.quiet)),
+          if (canEdit && rows.isNotEmpty) ...[
+            const SizedBox(width: 12),
+            OutlinedButton.icon(
+              onPressed: () => showBulkChange(context, ref, rows),
+              icon: const Icon(Icons.edit_note, size: 20),
+              label: const Text('Change all shown'),
+            ),
+          ],
         ]),
         const SizedBox(height: 12),
         Expanded(

@@ -406,6 +406,75 @@ class Medicines {
     });
   }
 
+  /// Changes many medicines at once: prices up or down by [pricePct] percent (rounded to [roundTo] shillings, wholesale
+  /// and pack prices too), and/or the same [category], [reorderLevel] or [vatRateBp] for all. Each price change is
+  /// written to the audit log like a single one. Returns how many medicines changed.
+  int bulkChange(Session session, Iterable<String> ids,
+      {int? pricePct, int roundTo = 1, String? category, int? reorderLevel, int? vatRateBp, DateTime? now}) {
+    if (!session.can('stock_edit')) throw StockRefused('Your role may not change medicines');
+    if (pricePct != null && !session.can('price_set')) throw StockRefused('Your role may not change prices');
+    if (pricePct != null && (pricePct < -90 || pricePct > 500 || pricePct == 0)) throw StockRefused('Change prices by -90% to +500%');
+    if (reorderLevel != null && reorderLevel < 0) throw StockRefused('The reorder level cannot be less than zero');
+    if (vatRateBp != null && (vatRateBp < 0 || vatRateBp > 10000)) throw StockRefused('VAT must be between 0% and 100%');
+    final cat = category?.trim();
+    if (cat != null && cat.length > 60) throw StockRefused('Keep the category to 60 characters');
+    if (pricePct == null && cat == null && reorderLevel == null && vatRateBp == null) throw StockRefused('Choose something to change');
+    final list = ids.toSet().toList();
+    if (list.isEmpty) throw StockRefused('Tick the medicines to change');
+    if (list.length > 2000) throw StockRefused('Change at most 2,000 medicines at once');
+    final step = roundTo < 1 ? 1 : roundTo;
+    int moved(int v) => ((v * (100 + pricePct!) / 100) / step).round() * step;
+    final t = now ?? DateTime.now();
+    var n = 0;
+    db.transaction(() {
+      for (final id in list) {
+        final rows = db.select('SELECT name, retail_price, wholesale_price, vat_rate_bp, reorder_level, category, is_kit FROM product '
+            'WHERE id = ? AND merged_into IS NULL', [id]);
+        if (rows.isEmpty) continue;
+        final r = rows.first;
+        final name = r['name']! as String;
+        final retail = r['retail_price']! as int;
+        final whole = r['wholesale_price'] as int?;
+        final newRetail = pricePct == null ? retail : moved(retail);
+        final newWhole = pricePct == null || whole == null ? whole : moved(whole).clamp(0, newRetail);
+        final newVat = vatRateBp ?? r['vat_rate_bp']! as int;
+        final newLevel = reorderLevel ?? r['reorder_level']! as int;
+        final newCat = cat ?? r['category']! as String;
+        final packsChange = pricePct != null && (packsOf(db, [id])[id] ?? const <Pack>[]).any((k) => k.retailPrice != null || k.wholesalePrice != null);
+        if (newRetail == retail && newWhole == whole && newVat == r['vat_rate_bp'] && newLevel == r['reorder_level'] &&
+            newCat == r['category'] && !packsChange) {
+          continue;
+        }
+        db.execute('UPDATE product SET retail_price = ?, wholesale_price = ?, vat_rate_bp = ?, reorder_level = ?, category = ?, updated_at = ? '
+            'WHERE id = ?', [newRetail, newWhole, newVat, newLevel, newCat, t.millisecondsSinceEpoch, id]);
+        if (packsChange) {
+          final packs = [
+            for (final k in packsOf(db, [id])[id]!)
+              Pack(k.name, k.size,
+                  retailPrice: k.retailPrice == null ? null : moved(k.retailPrice!),
+                  wholesalePrice: k.wholesalePrice == null ? null : moved(k.wholesalePrice!)),
+          ];
+          savePacks(db, id, packs);
+        }
+        if (newRetail != retail) {
+          audit(db, userId: session.userId, action: 'price_change',
+              summary: 'Price of $name changed from UGX ${shillings(retail)} to UGX ${shillings(newRetail)} (all at once, ${pricePct! > 0 ? '+' : ''}$pricePct%)',
+              entity: 'product', entityId: id, now: t);
+        }
+        recordChange(db, t, session.tillCode, 'product', id, productRecord(db, id));
+        n++;
+      }
+      final what = [
+        if (pricePct != null) 'prices ${pricePct > 0 ? '+' : ''}$pricePct%',
+        if (cat != null) 'category to ${cat.isEmpty ? 'none' : cat}',
+        if (reorderLevel != null) 'reorder level to $reorderLevel',
+        if (vatRateBp != null) 'VAT to ${vatRateBp / 100}%',
+      ];
+      audit(db, userId: session.userId, action: 'bulk_change', summary: 'Changed $n medicines at once: ${what.join(', ')}', now: t);
+    });
+    return n;
+  }
+
   /// Sells a medicine by a smaller unit from now on: one old [unit] holds [perOld] of the [newUnit] (a box of 100 tablets).
   /// Stock on every batch is multiplied by a movement of its own (movements are never changed), batch costs, the price,
   /// cost and wholesale price are divided, the reorder level and packs are multiplied, and the old unit becomes a pack at
