@@ -39,7 +39,7 @@ void main() {
     final insurerId = Insurers(db).save(owner, name: 'Jubilee', schemes: const [SchemeInput(name: 'Staff', copayBp: 1000)], now: now);
     final insurer = {'id': insurerId, 'name': 'Jubilee'};
     final id = customers.save(owner, name: 'Kampala Day Clinic', phone: '0772123456', email: 'desk@clinic.ug', address: 'Plot 4 Kira Road',
-        kind: 'facility', insurerId: insurer['id']! as String, birthDate: '2015-03-01', now: now);
+        kind: 'facility', insurerId: insurer['id']!, birthDate: '2015-03-01', now: now);
     final c = customers.list(query: 'Kampala Day').single;
     expect((c.id, c.email, c.address, c.kind, c.kindLabel, c.birthDate, c.insurer), (id, 'desk@clinic.ug', 'Plot 4 Kira Road', 'facility',
         'Clinic or hospital', '2015-03-01', insurer['name']));
