@@ -134,10 +134,12 @@ class _Row extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text(s.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Flexible(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
               const SizedBox(width: 8),
-              Text('${s.role[0].toUpperCase()}${s.role.substring(1)} · ${(ofTeam * 100).round()}% of the team',
-                  style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+              Flexible(
+                child: Text('${s.role[0].toUpperCase()}${s.role.substring(1)} · ${(ofTeam * 100).round()}% of the team',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+              ),
             ]),
             const SizedBox(height: 6),
             ClipRRect(

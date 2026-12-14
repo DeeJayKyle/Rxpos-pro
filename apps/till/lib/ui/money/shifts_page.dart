@@ -124,11 +124,9 @@ class _OpenShift extends ConsumerWidget {
         ]),
         const SizedBox(height: 12),
         // The buttons sit on their own line so the title never pushes them off a narrow screen.
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
           SizedBox(width: 130, child: TillButton(label: 'Pay cash in', onPressed: () => showCashMove(context, paidIn: true))),
-          const SizedBox(width: 8),
           SizedBox(width: 140, child: TillButton(label: 'Pay cash out', onPressed: () => showCashMove(context, paidIn: false))),
-          const SizedBox(width: 8),
           SizedBox(
             width: 140,
             child: TillButton(

@@ -9,6 +9,7 @@ import '../../data/money.dart';
 import '../../data/stock.dart' show StockRefused, methodWords;
 import '../../data/device_prefs.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
@@ -156,7 +157,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
         const SizedBox(width: 4),
         FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: const Text('New expense')),
       ]),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Panes(labels: const ['Expenses', 'By what for'], children: [
         Expanded(
           child: RowList<ExpenseRow>(
             cols: const [Col('Expense', width: 125), Col('When', width: 130), Col('What for, and to whom', flex: 3),

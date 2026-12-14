@@ -21,7 +21,7 @@ extension ScreenSizeOf on BuildContext {
 }
 
 /// A row of controls (a search box, filter buttons, a total) above a list. On a phone the controls wrap onto
-/// as many lines as they need, and gaps and spacers meant for a wide row drop out.
+/// as many lines as they need (also on a tablet beside the menu), and gaps and spacers meant for a wide row drop out.
 class ToolRow extends StatelessWidget {
   const ToolRow({super.key, required this.children, this.crossAxisAlignment = CrossAxisAlignment.center});
   final List<Widget> children;
@@ -35,8 +35,13 @@ class ToolRow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (!context.isCompact) return Row(crossAxisAlignment: crossAxisAlignment, children: children);
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        // Under about a laptop's width (a phone, a tablet beside the menu, a small window) the controls wrap.
+        if (!box.hasBoundedWidth || box.maxWidth >= 1000) return Row(crossAxisAlignment: crossAxisAlignment, children: children);
+        return _wrap();
+      });
+
+  Widget _wrap() {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -111,5 +116,21 @@ class SideBySide extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!context.isCompact) return Row(crossAxisAlignment: crossAxisAlignment, children: children);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final c in children) ?_forColumn(c)]);
+  }
+}
+
+/// A page body: boxes at the top and a list in an [Expanded] filling the rest. On a phone the boxes would leave
+/// the list no room, so the whole scrolls instead and each [Expanded] part gets [phoneHeight].
+class FillColumn extends StatelessWidget {
+  const FillColumn({super.key, required this.children, this.phoneHeight = 480});
+  final List<Widget> children;
+  final double phoneHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.isCompact) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    return ListView(padding: EdgeInsets.zero, children: [
+      for (final c in children) c is Expanded ? SizedBox(height: phoneHeight, child: c.child) : c,
+    ]);
   }
 }
