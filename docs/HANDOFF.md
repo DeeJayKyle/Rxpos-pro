@@ -561,6 +561,26 @@ from the next one without asking.
     with only a typed cost, and shows "Price for N%" (`MarginLine.priceFor`, with VAT, rounded up to the price rounding).
   - Tests: `test/losses_reports_test.dart` (8); `compact_menu_test` expects 56 pages.
 
+- Batch 28, sales history and correcting a sale (GAPS_PLAN.md).
+  - `Sales.find(from, to, query, medicine, userId, method, status)` (status all, kept, voided, returned, corrected);
+    `recent()` calls it. `SaleSummary.corrected`, `status`, `counts` (0 for voided or corrected, else total less
+    returns). `Sales.csv(list)`.
+  - Sales history (`ui/pages.dart`): period picker, person, payment and status pickers, sale/customer search, medicine
+    search, footer count and total, PDF and CSV. The page now needs only `sell`: without `sales_view` it shows the
+    person's own sales of today and no filters (`people_test` changed to match).
+  - Correcting: sales are append-only (triggers), so a correction never changes one. Migration 024 adds `sale_edit`
+    (old sale, credit note, new sale, who, why; never changed). `data/sale_edit.dart` `SaleEdits`: `whyNot` (voided,
+    corrected already, part returned, closed day, insurer, more than one payment method, voucher or points, kit),
+    `cartFor` (lines at the prices charged as typed prices, client; discounts not carried), `save` (one transaction:
+    full return with reason Other and note "Corrected: why", approved by the editor, then `Sales.complete`, then the
+    link row, audit `sale_edit` (risky), change record `sale_edit`), `linkOf`. New permission `sales_edit` (owner, admin).
+  - In Sales history the row menu has "Correct the sale": asks why, loads `cartFor` onto the till (`Cart.editing`,
+    kept in the saved open cart) and opens the till. The till shows a banner with Cancel; paying calls `SaleEdits.save`.
+    Sale detail says "Corrected: replaced by N" or "This corrects N" with the reason.
+  - The return sheet warns when the sale's day is closed (the return lands in today's figures).
+  - Audit kinds: `sale_edit` (sales), `unit_change`, `cost_change`, `opening_stock` (stock).
+  - Tests: `test/sale_edit_test.dart` (3).
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

@@ -29,6 +29,10 @@ SMS accounts are secrets); no tokens or pharmacy data in this public repo.
   watch in the bell (a day's loss over the limit; 10+ adjustments in an hour). Reports > Accounts: income statement and
   purchases by supplier beside the balance sheet and cash flow. Price check (Stock health) with the price that keeps
   the margin. Bell reminders: no delivery in 7 days, the order day.
+- Batch 28: Sales history by days, person, payment, status, client and medicine, with a footer total, CSV and PDF;
+  sellers without sales history see their own receipts of today. Correct a past sale (new permission): it opens on the
+  till, and paying takes the old one back on a credit note and saves the corrected one, linked. Closed-day note on
+  returns.
 
 ## Part 1: a compact app (batch 22, made shorter in 22b)
 
