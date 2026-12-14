@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../screen_size.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -263,6 +264,8 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
           ),
         );
     return AlertDialog(
+      // On a phone the count is taller than the screen: the whole pop-up scrolls.
+      scrollable: true,
       title: const Text('Count the drawer and close the shift'),
       content: SizedBox(
         width: 660,
@@ -274,13 +277,11 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
             countBox('Other, UGX', _coins), // any coins not listed, as one amount
           ]),
           const SizedBox(height: 18),
-          Row(children: [
+          Wrap(alignment: WrapAlignment.spaceBetween, spacing: 16, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text('Counted  UGX ${counted == null ? '—' : shillings(counted)}',
                 style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
-            const Spacer(),
             if (!widget.blind) ...[
               Text('Expected  UGX ${shillings(expected)}', style: TextStyle(fontSize: 16, color: Palette.quiet)),
-              const SizedBox(width: 16),
               if (diff != null)
                 Text(diff == 0 ? 'Balanced' : (diff > 0 ? 'Over ${shillings(diff)}' : 'Short ${shillings(-diff)}'),
                     style: TextStyle(
@@ -291,23 +292,20 @@ class _CloseShiftState extends ConsumerState<_CloseShift> {
               Text('A manager sees whether the drawer balances', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
           ]),
           const SizedBox(height: 14),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              child: TextField(
+          // A pop-up measures its own width, so this goes by the screen: on a phone the two notes go one under the other.
+          Flex(direction: context.isCompact ? Axis.vertical : Axis.horizontal, crossAxisAlignment: context.isCompact ? CrossAxisAlignment.stretch : CrossAxisAlignment.start, children: [
+            _part(context, TextField(
                 controller: _note,
                 maxLength: 300,
                 decoration: const InputDecoration(labelText: 'Note on the count (optional)', border: OutlineInputBorder()),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
+              )),
+            const SizedBox(width: 12, height: 4),
+            _part(context, TextField(
                 controller: _handover,
                 maxLength: 500,
                 decoration: const InputDecoration(
                     labelText: 'Note for the next person (optional)', hintText: 'Shown once when they sign in', border: OutlineInputBorder()),
-              ),
-            ),
+              )),
           ]),
           ShiftChecklist(title: 'Before you close', items: closingChecklist, ticked: _ticked, onChanged: () => setState(() {})),
           if (_error != null) Text(_error!, style: TextStyle(color: Palette.bad, fontSize: 14.5)),
@@ -359,3 +357,6 @@ class ShiftChecklist extends StatelessWidget {
         ]),
       );
 }
+
+/// Fills its share of a row on a wide screen; on a phone, where the row stands as a column, it takes its own height.
+Widget _part(BuildContext context, Widget child) => context.isCompact ? child : Expanded(child: child);

@@ -484,29 +484,45 @@ class TopBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(sessionProvider);
-    return Container(
-      height: 76,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Row(children: [
-        SizedBox(
-          width: 300,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.pharmacy, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 2),
-            Text(s.branch, style: TextStyle(fontSize: 15, color: Palette.quiet)),
-          ]),
-        ),
-        const Spacer(),
-        if (showSearch) const _SearchPill(),
-        const SizedBox(width: 24),
-        const _SavedStatus(),
-        const SizedBox(width: 8),
-        const AlertBell(),
-        const LookMenu(),
-        const SizedBox(width: 12),
-        const _UserMenu(),
-      ]),
-    );
+    // Narrower than a laptop (a tablet, upright or sideways): search, the saved mark and the person shrink to icons,
+    // and the pharmacy's name gives way, as on a phone.
+    return LayoutBuilder(builder: (context, box) {
+      final tight = box.hasBoundedWidth && box.maxWidth < 1250;
+      return Container(
+        height: 76,
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Row(children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(s.pharmacy, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text(s.branch, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: Palette.quiet)),
+                ]),
+              ),
+            ),
+          ),
+          if (showSearch)
+            tight
+                ? IconButton(
+                    tooltip: 'Search medicines, pages, sales',
+                    icon: Icon(Icons.search, color: Palette.quiet),
+                    onPressed: () => showSearchPalette(context, ref),
+                  )
+                : const _SearchPill(),
+          SizedBox(width: tight ? 4 : 24),
+          _SavedStatus(compact: tight),
+          const SizedBox(width: 8),
+          const AlertBell(),
+          if (!tight) const LookMenu(),
+          SizedBox(width: tight ? 4 : 12),
+          _UserMenu(compact: tight),
+        ]),
+      );
+    });
   }
 }
 

@@ -252,7 +252,7 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
     // On a phone the step list is hidden, so nothing needs the row's height measured first (that measuring cannot
     // cope with widgets that lay out by the room they get).
     final compact = context.isCompact;
-    final row = Row(crossAxisAlignment: compact ? CrossAxisAlignment.start : CrossAxisAlignment.stretch, children: [
+    final row = Row(crossAxisAlignment: context.isNarrow ? CrossAxisAlignment.start : CrossAxisAlignment.stretch, children: [
           // On a phone the list of steps gives way to a "Step 2 of 5" line over the step.
           if (!context.isCompact) Container(
             width: 250,
@@ -331,7 +331,8 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
             ),
           ),
         ]);
-    return compact ? row : IntrinsicHeight(child: row);
+    // Narrower than a laptop the segment buttons measure their own room, which an even height can't ask of them.
+    return context.isNarrow ? row : IntrinsicHeight(child: row);
   }
 
   static const _titles = ['Your pharmacy', 'Your PIN', 'Choose a look', 'The receipt printer', 'Your medicines'];

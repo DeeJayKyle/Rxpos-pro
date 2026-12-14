@@ -369,14 +369,15 @@ class _EmptyResults extends StatelessWidget {
             ? 'Enter sets the quantity of the last item to $t'
             : 'Nothing matches "$t"';
     final canNote = t.length > 2 && !RegExp(r'^\d+$').hasMatch(t);
+    // A small phone may leave the list little height: the words scroll rather than spill.
     return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(message, style: TextStyle(fontSize: 16, color: Palette.quiet)),
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(message, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: Palette.quiet)),
         if (canNote) ...[
           const SizedBox(height: 8),
           TextButton(onPressed: onAsked, child: const Text('Customer asked for it? Note it')),
         ],
-      ]),
+      ])),
     );
   }
 }

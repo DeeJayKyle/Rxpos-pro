@@ -768,7 +768,7 @@ class PeriodPicker extends StatelessWidget {
     final custom = value == Period.custom;
     // A phone, or any space too narrow for the row of buttons: one button opens the list instead.
     return LayoutBuilder(builder: (context, box) {
-      final roomy = box.hasBoundedWidth ? box.maxWidth >= options.length * 96 + (dates ? 56 : 0) : !context.isCompact;
+      final roomy = box.hasBoundedWidth ? box.maxWidth >= options.length * 120 + (dates ? 56 : 0) : !context.isCompact;
       return _build(context, custom, roomy);
     });
   }

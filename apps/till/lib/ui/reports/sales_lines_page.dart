@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../screen_size.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -119,7 +120,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
           busyLabel: 'Saving…',
         ),
       ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: FillColumn(children: [
         FigureRow([
           for (final f in figures) Figure(f.$1, f.$2, note: f.$3.isEmpty ? null : f.$3, tone: f.$1 == 'Sold below cost' && below > 0 ? Palette.bad : null),
         ]),

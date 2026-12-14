@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../screen_size.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
@@ -70,7 +71,7 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
         const SizedBox(width: 8),
         BusyButton(onPressed: () => _save(from, to), icon: Icons.download_outlined, label: 'Save as CSV', busyLabel: 'Saving…'),
       ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: FillColumn(children: [
         FigureRow([
           Figure('Sales', 'UGX ${_ugx(sum((d) => d.sales))}', note: '${sum((d) => d.count)} sales'),
           Figure('Profit', 'UGX ${_ugx(sum((d) => d.profit))}', note: 'after cost'),

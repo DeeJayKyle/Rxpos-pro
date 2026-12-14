@@ -66,7 +66,7 @@ class _SafetyPageState extends ConsumerState<SafetyPage> {
           },
         ),
       ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: FillColumn(children: [
         FigureRow([
           Figure('Voids', '${c.voids.length}', note: money(c.voids), tone: c.voids.isEmpty ? null : Palette.bad),
           Figure('Discounts over $over%', '${c.discounts.length}', note: money(c.discounts), tone: c.discounts.isEmpty ? null : Palette.amber),

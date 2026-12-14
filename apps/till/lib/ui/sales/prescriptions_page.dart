@@ -143,18 +143,18 @@ Future<bool> newPrescription(BuildContext context, WidgetRef ref) async {
           }
         },
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
+          FieldRow(children: [
             Expanded(flex: 3, child: Field("Patient's name", patient, autofocus: true, required: true)),
             const SizedBox(width: 12),
             Expanded(flex: 2, child: Field('ID or phone', patientId)),
           ]),
-          Row(children: [
+          FieldRow(children: [
             Expanded(flex: 3, child: Field('Prescriber', prescriber, hint: 'Dr ...', required: true,
                 suggestions: namesUsed(db, 'prescription', 'prescriber'))),
             const SizedBox(width: 12),
             Expanded(flex: 2, child: Field('Registration number', reg)),
           ]),
-          Row(children: [
+          FieldRow(children: [
             Expanded(flex: 3, child: Field('Clinic or hospital', facility, suggestions: namesUsed(db, 'prescription', 'facility'))),
             const SizedBox(width: 12),
             Expanded(flex: 2, child: Field('Prescription number', rxNo)),
@@ -164,7 +164,7 @@ Future<bool> newPrescription(BuildContext context, WidgetRef ref) async {
               child: DayField(label: 'Dated', value: issued, last: ref.read(clockProvider)(), onChanged: (v) => set(() => issued = v ?? issued)),
             ),
           ]),
-          Row(children: [
+          FieldRow(children: [
             Expanded(flex: 3, child: Field('Diagnosis', diagnosis, hint: 'Optional')),
             const SizedBox(width: 12),
             SizedBox(width: 140, child: Field('Refills allowed', allowed, digits: true)),

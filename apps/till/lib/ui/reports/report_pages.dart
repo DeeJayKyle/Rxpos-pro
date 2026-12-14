@@ -500,7 +500,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
               ]),
         ),
       ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: FillColumn(children: [
         FigureRow([
           Figure('Sales', 'UGX ${shillings(t.salesValue)}',
               note: t.discounts == 0 ? counted(t.sales, 'sale') : '${counted(t.sales, 'sale')} · ${shillings(t.discounts)} off',
