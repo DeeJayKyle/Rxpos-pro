@@ -125,7 +125,8 @@ class SearchArea extends ConsumerWidget {
         const SizedBox(height: 6),
         Text('Favourites', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
         const SizedBox(height: 8),
-        // On a short screen (a small tablet held sideways) the favourites keep to two lines and scroll.
+        // On a phone or a short screen (a small tablet held sideways) the favourites keep to two lines and scroll,
+        // so the search results keep their room.
         _ShortScroll(child: Wrap(spacing: 10, runSpacing: 8, children: [
           for (final f in favourites)
             ActionChip(
@@ -147,7 +148,7 @@ class _ShortScroll extends StatelessWidget {
   const _ShortScroll({required this.child});
   final Widget child;
   @override
-  Widget build(BuildContext context) => MediaQuery.sizeOf(context).height >= 700
+  Widget build(BuildContext context) => MediaQuery.sizeOf(context).height >= 700 && !context.isCompact
       ? child
       : ConstrainedBox(constraints: const BoxConstraints(maxHeight: 104), child: SingleChildScrollView(child: child));
 }
