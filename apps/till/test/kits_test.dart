@@ -77,6 +77,7 @@ void main() {
     final id = addKit();
     final k = kits.byId(id, today)!;
     expect(k.info.canMake, 50); // ORS: 150 / 3
+    expect(k.info.runsOutFirst, 'ORS sachet');
     expect(k.price, 2 * 1000 + 3 * 500 + 2000);
     expect(k.info.services.single.name, 'Consultation');
     expect(k.info.cost, greaterThan(0));

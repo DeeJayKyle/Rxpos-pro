@@ -13,7 +13,9 @@ import '../../data/stock.dart';
 import '../../print/labels_pdf.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/medicine_finder.dart';
+import 'label_face.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 
@@ -46,7 +48,10 @@ class LabelsPage extends ConsumerStatefulWidget {
 
 class _LabelsPageState extends ConsumerState<LabelsPage> {
   final _items = <String, int>{}; // medicine id -> copies, in the order picked
-  var _options = const LabelOptions();
+  late var _options = LabelOptions(
+    size: LabelSize.values.asNameMap()[ref.read(databaseProvider).setting('labels.size')] ?? LabelSize.medium,
+    layout: LabelLayout.values.asNameMap()[ref.read(databaseProvider).setting('labels.layout')] ?? LabelLayout.barcode,
+  );
   bool _busy = false;
   String? _message;
   int _finderKey = 0;
@@ -74,14 +79,15 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
     });
     try {
       var made = 0;
-      if (session.can('stock_edit')) made = labels.makeBarcodes(session, _items.keys, now: now);
+      if (_options.barcode && session.can('stock_edit')) made = labels.makeBarcodes(session, _items.keys, now: now);
       final items = [
         for (final e in _items.entries)
           if (labels.item(e.key, today: dayOf(now), copies: e.value) case final i?) i,
       ];
       final pdf = await labelsPdf(items, _options, pharmacy: session.pharmacy);
       final path = await ref.read(labelsOutputProvider)(pdf, now);
-      if (made > 0) ref.read(dataVersionProvider.notifier).bump();
+      labels.markPrinted(items, now);
+      ref.read(dataVersionProvider.notifier).bump();
       setState(() => _message = '${counted(items.fold(0, (a, i) => a + i.copies), 'label')} ready${made > 0 ? ', ${counted(made, 'new barcode')} made' : ''}. '
           'The PDF opened to print; it is saved at $path');
     } on StockRefused catch (e) {
@@ -105,11 +111,24 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
         if (labels.item(e.key, today: today, copies: e.value) case final i?) i,
     ];
     final total = rows.fold(0, (a, i) => a + i.copies);
+    final changed = labels.priceChanged();
+    final all = [for (final i in rows) for (var n = 0; n < i.copies; n++) i];
     final noCode = rows.where((i) => i.barcode == null || i.barcode!.isEmpty).length;
     final pages = _options.size == LabelSize.sheet ? (total / 21).ceil() : total;
     return PageFrame(
       title: 'Shelf labels',
       trailing: Row(children: [
+        if (changed.isNotEmpty)
+          FilledButton.tonalIcon(
+            icon: const Icon(Icons.sell_outlined),
+            label: Text('Prices changed since the last print (${changed.length})'),
+            onPressed: () => setState(() {
+              for (final id in changed) {
+                _items.putIfAbsent(id, () => 1);
+              }
+            }),
+          ),
+        const SizedBox(width: 8),
         TextButton(
           onPressed: () => setState(() {
             for (final id in labels.inStock(today: today)) {
@@ -167,24 +186,41 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
         SizedBox(
           width: 330,
           child: ListView(children: [
-            const Text('Label', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            const Text('Layout', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final s in LabelSize.values)
+              for (final l in LabelLayout.values)
                 ChoiceChip(
-                  label: Text(s.title),
-                  selected: _options.size == s,
-                  onSelected: (_) => setState(() => _options = LabelOptions(size: s, price: _options.price, expiry: _options.expiry, pharmacy: _options.pharmacy)),
+                  label: Text(l.title),
+                  selected: _options.layout == l,
+                  onSelected: (_) => setState(() {
+                    _options = _options.copyWith(layout: l);
+                    ref.read(databaseProvider).setSetting('labels.layout', l.name);
+                  }),
+                ),
+            ]),
+            const SizedBox(height: 12),
+            const Text('Label size', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final sz in LabelSize.values)
+                ChoiceChip(
+                  label: Text(sz.title),
+                  selected: _options.size == sz,
+                  onSelected: (_) => setState(() {
+                    _options = _options.copyWith(size: sz);
+                    ref.read(databaseProvider).setSetting('labels.size', sz.name);
+                  }),
                 ),
             ]),
             const SizedBox(height: 6),
             CheckboxListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              value: _options.price,
+              value: _options.showsPrice,
               title: const Text('Show the price', style: TextStyle(fontSize: 15)),
               checkboxSemanticLabel: 'Show the price',
-              onChanged: (v) => setState(() => _options = LabelOptions(size: _options.size, price: v ?? true, expiry: _options.expiry, pharmacy: _options.pharmacy)),
+              onChanged: _options.layout == LabelLayout.price ? null : (v) => setState(() => _options = _options.copyWith(price: v ?? true)),
             ),
             CheckboxListTile(
               dense: true,
@@ -192,7 +228,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
               value: _options.expiry,
               title: const Text('Show the next expiry', style: TextStyle(fontSize: 15)),
               checkboxSemanticLabel: 'Show the next expiry',
-              onChanged: (v) => setState(() => _options = LabelOptions(size: _options.size, price: _options.price, expiry: v ?? false, pharmacy: _options.pharmacy)),
+              onChanged: (v) => setState(() => _options = _options.copyWith(expiry: v ?? false)),
             ),
             CheckboxListTile(
               dense: true,
@@ -200,10 +236,10 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
               value: _options.pharmacy,
               title: const Text('Show the pharmacy name', style: TextStyle(fontSize: 15)),
               checkboxSemanticLabel: 'Show the pharmacy name',
-              onChanged: (v) => setState(() => _options = LabelOptions(size: _options.size, price: _options.price, expiry: _options.expiry, pharmacy: v ?? true)),
+              onChanged: (v) => setState(() => _options = _options.copyWith(pharmacy: v ?? true)),
             ),
             const SizedBox(height: 12),
-            if (rows.isNotEmpty) _Preview(item: rows.first, options: _options, pharmacy: session.pharmacy),
+            if (rows.isNotEmpty) _preview(context, all, session.pharmacy),
             const SizedBox(height: 12),
             Text(
               total == 0
@@ -213,7 +249,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
                       : '${counted(total, 'label')} to print',
               style: TextStyle(fontSize: 15, color: Palette.quiet),
             ),
-            if (noCode > 0)
+            if (noCode > 0 && _options.barcode)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
@@ -235,65 +271,47 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
       ]),
     );
   }
-}
 
-/// A picture of the first label, roughly to scale, so the choices can be seen before printing.
-class _Preview extends StatelessWidget {
-  const _Preview({required this.item, required this.options, required this.pharmacy});
-  final LabelItem item;
-  final LabelOptions options;
-  final String pharmacy;
-  @override
-  Widget build(BuildContext context) {
-    final s = options.size;
-    const px = 4.4; // pixels a millimetre
-    final k = s.heightMm / 30;
-    // White paper on a surround that turns dark in dark looks.
+  /// The labels at their real size: a few from a roll, or the first A4 page small with a button to see it larger.
+  Widget _preview(BuildContext context, List<LabelItem> all, String pharmacy) {
+    final sheet = _options.size == LabelSize.sheet;
+    void larger() => showGlass<void>(
+          context: context,
+          builder: (c) => Dialog(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                LabelSheet(items: all, options: _options, pharmacy: pharmacy,
+                    pxPerMm: ((MediaQuery.sizeOf(c).height - 160) / 297).clamp(1.0, realPxPerMm)),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Text('${counted(all.length > 21 ? 21 : all.length, 'label')} on page 1 of ${(all.length / 21).ceil()}',
+                      style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+                  const Spacer(),
+                  FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
+                ]),
+              ]),
+            ),
+          ),
+        );
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: Palette.paperSurround, borderRadius: BorderRadius.circular(10)),
-      child: Center(
-      child: Container(
-        width: s.widthMm * px,
-        height: s.heightMm * px,
-        padding: const EdgeInsets.all(7),
-        decoration: BoxDecoration(color: Paper.white, border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(4)),
-        child: DefaultTextStyle.merge(style: const TextStyle(color: Paper.ink), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (options.pharmacy) Text(pharmacy, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 8 * k, color: Paper.quiet)),
-          Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5 * k, fontWeight: FontWeight.w700)),
-          Row(children: [
-            if (options.price) Text('UGX ${shillings(item.price)}', style: TextStyle(fontSize: 12.5 * k, fontWeight: FontWeight.w700)),
-            const Spacer(),
-            if (options.expiry && item.expiry != null)
-              Text('Exp ${item.expiry!.substring(5, 7)}/${item.expiry!.substring(2, 4)}', style: TextStyle(fontSize: 8 * k)),
-          ]),
-          const Spacer(),
-          SizedBox(height: s.heightMm * px * 0.26, width: double.infinity, child: const CustomPaint(painter: _Bars())),
-        ])),
-      ),
-    ),
+      child: Column(children: [
+        if (sheet)
+          Tooltip(
+            message: 'See the sheet larger',
+            child: GestureDetector(onTap: larger, child: LabelSheet(items: all, options: _options, pharmacy: pharmacy, pxPerMm: 1.0)),
+          )
+        else
+          for (final (n, i) in all.take(3).indexed) ...[
+            if (n > 0) const SizedBox(height: 6),
+            LabelFace(item: i, options: _options, pharmacy: pharmacy),
+          ],
+        const SizedBox(height: 8),
+        Text(sheet ? 'Page 1, small' : 'Real size on a screen at 100% scale', style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+        if (sheet) TextButton.icon(icon: const Icon(Icons.zoom_in), label: const Text('See the sheet larger'), onPressed: larger),
+      ]),
     );
   }
-}
-
-/// Stripes that look like a barcode in the preview (the printed label has the real one).
-class _Bars extends CustomPainter {
-  const _Bars();
-  static const _widths = [2, 1, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 1, 1, 3, 1, 2];
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Paper.ink;
-    final unit = size.width / (_widths.fold<int>(0, (a, b) => a + b) * 2);
-    var x = 0.0;
-    var i = 0;
-    while (x < size.width) {
-      final w = _widths[i % _widths.length] * unit;
-      if (i.isEven) canvas.drawRect(Rect.fromLTWH(x, 0, w, size.height), paint);
-      x += w + unit;
-      i++;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Bars oldDelegate) => false;
 }

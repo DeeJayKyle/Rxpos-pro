@@ -419,6 +419,24 @@ from the next one without asking.
     things from yesterday" when yesterday was not clear.
   - Tests: `test/safety_test.dart` (3 data, 1 widget). Full suite 391 pass; walk 549 on 55 pages, 0 problems.
 
+- Batch 20 (113–116), labels and kits.
+  - "Prices changed since the last print (N)" on Shelf labels adds, in one click, every active medicine whose retail
+    price changed since labels were last made (audit `price_change` lines that start "Price of", so wholesale changes
+    are left out) or is not the price on its last label. Making labels saves each label's price (setting
+    `labels.printed`, a map) and the time (`labels.last_print`). `ShelfLabels.priceChanged`, `markPrinted`.
+  - Three layouts (`LabelLayout`): Price large (the price always shows), Name large, With barcode (the old label).
+    Barcodes are made only for the barcode layout. `LabelType` holds the type sizes, shared by the PDF and the preview.
+    Layout and size are remembered (settings `labels.layout`, `labels.size`).
+  - Preview: `ui/stock/label_face.dart`. `LabelFace` draws a label with the real bars (the `barcode` package, now a
+    direct dependency; it already came with `pdf`), at real size (96 px to the inch) for rolls, the first three labels.
+    A4 shows page 1 small (`LabelSheet`), and "See the sheet larger" opens it in a dialog. A medicine with no barcode
+    yet shows faded stand-in bars. Real size is only real at 100% Windows display scale; check it with a ruler.
+  - Kits: `KitInfo.runsOutFirst`, the medicine whose stock makes the fewest kits (only for kits of two or more
+    medicines; not kept with a sale). Kits list has a "Runs out first" column; the panel tags that part and says
+    "N in stock, enough for M" for each.
+  - Tests: two in `labels_test.dart`, one line in `kits_test.dart`, new `test/labels_kits_page_test.dart` (2). Full
+    suite 395 pass; walk 552, 0 problems.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

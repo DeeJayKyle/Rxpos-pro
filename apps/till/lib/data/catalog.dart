@@ -88,13 +88,14 @@ class KitPart {
 
 /// What makes a medicine a kit: its parts and the warning to give with it.
 class KitInfo {
-  const KitInfo({required this.parts, this.warning = '', this.ack = false, this.color = 0, this.canMake, this.cost = 0});
+  const KitInfo({required this.parts, this.warning = '', this.ack = false, this.color = 0, this.canMake, this.cost = 0, this.runsOutFirst});
   final List<KitPart> parts;
   final String warning;
   final bool ack; // the cashier ticks that the client was told
   final int color;
   final int? canMake; // null: no limit (services only)
   final int cost; // the medicines at their latest cost
+  final String? runsOutFirst; // the medicine whose stock makes the fewest kits; not kept with a sale
 
   List<KitPart> get medicines => [for (final p in parts) if (!p.isService) p];
   List<KitPart> get services => [for (final p in parts) if (p.isService) p];
@@ -103,7 +104,8 @@ class KitInfo {
   /// "2 × Amoxil 500 mg · 1 × Paracetamol 500 mg · Dressing".
   String get contents => [for (final p in parts) p.isService ? p.name : '${p.qty} × ${p.name}'].join(' · ');
 
-  KitInfo withParts(List<KitPart> next) => KitInfo(parts: next, warning: warning, ack: ack, color: color, canMake: canMake, cost: cost);
+  KitInfo withParts(List<KitPart> next) =>
+      KitInfo(parts: next, warning: warning, ack: ack, color: color, canMake: canMake, cost: cost, runsOutFirst: runsOutFirst);
 
   Map<String, Object?> toJson() => {
         'parts': [for (final p in parts) p.toJson()],
@@ -156,6 +158,7 @@ Map<String, KitFigures> kitFigures(AppDatabase db, Iterable<String> kitIds, Stri
     if (k == null) continue;
     final rows = items[id] ?? const [];
     int? canMake;
+    String? first;
     var retail = 0, wholesale = 0, cost = 0;
     String? next;
     final parts = <KitPart>[];
@@ -170,7 +173,10 @@ Map<String, KitFigures> kitFigures(AppDatabase db, Iterable<String> kitIds, Stri
         continue;
       }
       final can = (r['stock']! as int) ~/ qty;
-      canMake = canMake == null || can < canMake ? (can < 0 ? 0 : can) : canMake;
+      if (canMake == null || can < canMake) {
+        canMake = can < 0 ? 0 : can;
+        first = r['name']! as String;
+      }
       final rp = r['retail_price']! as int;
       retail += rp * qty;
       wholesale += ((r['wholesale_price'] as int?) ?? rp) * qty;
@@ -182,7 +188,8 @@ Map<String, KitFigures> kitFigures(AppDatabase db, Iterable<String> kitIds, Stri
     final fixed = k['fixed_price'] as int?;
     final fixedW = k['fixed_wholesale'] as int?;
     out[id] = KitFigures(
-      KitInfo(parts: parts, warning: k['warning']! as String, ack: k['ack'] == 1, color: k['color']! as int, canMake: canMake, cost: cost),
+      KitInfo(parts: parts, warning: k['warning']! as String, ack: k['ack'] == 1, color: k['color']! as int, canMake: canMake, cost: cost,
+          runsOutFirst: rows.where((r) => r['product_id'] != null).length > 1 ? first : null),
       fixed ?? retail,
       fixedW ?? fixed ?? wholesale,
       next,

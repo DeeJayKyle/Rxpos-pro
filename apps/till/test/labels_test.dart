@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/core/clock.dart';
+import 'package:rxpos_pro/data/audit.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/labels.dart';
 import 'package:rxpos_pro/data/sales.dart';
@@ -78,5 +79,42 @@ void main() {
     final sheet = await labelsPdf(items, const LabelOptions(size: LabelSize.sheet), pharmacy: 'Sample Pharmacy');
     expect(pages(sheet), 2);
     expect(labelsPerPage(LabelSize.sheet), 21);
+  });
+
+  test('prices changed since the last print: from deliveries and the medicines page, cleared by printing them', () {
+    final labels = ShelfLabels(db);
+    expect(labels.priceChanged(), isEmpty, reason: 'no price has changed yet');
+    final para = productId('Paracetamol 500 mg');
+    final cet = productId('Cetirizine 10 mg');
+    final qc = Purchasing(db).saveSupplier(owner, name: 'Quality Chemicals', now: now);
+    Purchasing(db).receive(owner, Delivery(supplierId: qc, invoiceDate: today,
+        lines: [ReceiveLine(productId: para, packs: 10, total: 500, expiry: '2029-06-30', newPrice: 1200)]), now: now);
+    expect(labels.priceChanged(), [para]);
+    labels.markPrinted([labels.item(para, today: today)!], now.add(const Duration(minutes: 1)));
+    expect(labels.priceChanged(), isEmpty, reason: 'printed at the new price');
+    // A change made after the print, here straight in the table with no audit line, is still caught by the printed price.
+    db.execute('UPDATE product SET retail_price = 1300 WHERE id = ?', [para]);
+    expect(labels.priceChanged(), [para]);
+    db.execute('UPDATE product SET retail_price = 1200 WHERE id = ?', [para]);
+    expect(labels.priceChanged(), isEmpty, reason: 'back to the price on the shelf');
+    // A wholesale change alone does not need a new shelf label.
+    audit(db, userId: owner.userId, action: 'price_change', summary: 'Wholesale price of Cetirizine 10 mg changed to UGX 900',
+        entity: 'product', entityId: cet, now: now.add(const Duration(minutes: 2)));
+    expect(labels.priceChanged(), isEmpty);
+  });
+
+  test('three layouts: price large always shows the price; only the barcode layout carries a barcode', () async {
+    const price = LabelOptions(layout: LabelLayout.price, price: false);
+    expect(price.showsPrice, isTrue);
+    expect(price.barcode, isFalse);
+    expect(const LabelOptions().barcode, isTrue);
+    expect(LabelType(const LabelOptions(layout: LabelLayout.price)).price, greaterThan(LabelType(const LabelOptions()).price));
+    expect(LabelType(const LabelOptions(layout: LabelLayout.name)).name, greaterThan(LabelType(const LabelOptions()).name));
+    final labels = ShelfLabels(db);
+    final items = [labels.item(productId('Zinc 20 mg'), today: today)!];
+    for (final l in LabelLayout.values) {
+      final pdf = await labelsPdf(items, LabelOptions(layout: l), pharmacy: 'Sample Pharmacy');
+      expect(latin1.decode(pdf.sublist(0, 5)), '%PDF-', reason: l.name);
+    }
   });
 }

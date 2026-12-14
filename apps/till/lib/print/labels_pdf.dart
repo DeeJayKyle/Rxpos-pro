@@ -15,32 +15,37 @@ Future<Uint8List> labelsPdf(List<LabelItem> items, LabelOptions o, {required Str
   final all = [for (final i in items) for (var n = 0; n < i.copies; n++) i];
   final doc = pw.Document(title: 'Shelf labels', author: pharmacy, version: PdfVersion.pdf_1_4);
   final w = o.size.widthMm * mm, h = o.size.heightMm * mm;
-  final scale = o.size.heightMm / 30; // text grows with the label
+  final type = LabelType(o);
 
   pw.Widget label(LabelItem i) {
     final code = i.barcode;
+    final priceRow = pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+      if (o.showsPrice) pw.Text('UGX ${shillings(i.price)}', style: pw.TextStyle(fontSize: type.price, fontWeight: pw.FontWeight.bold)),
+      if (o.showsPrice) pw.Text(' a ${i.unit}', style: pw.TextStyle(fontSize: type.per)),
+      pw.Spacer(),
+      if (o.expiry && i.expiry != null) pw.Text(LabelType.expiry(i.expiry!), style: pw.TextStyle(fontSize: type.small)),
+    ]);
     return pw.Container(
       width: w,
       height: h,
-      padding: pw.EdgeInsets.all(1.6 * mm),
+      padding: pw.EdgeInsets.all(LabelType.paddingMm * mm),
       child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        if (o.pharmacy) pw.Text(pharmacy, maxLines: 1, style: pw.TextStyle(fontSize: 5.5 * scale, color: PdfColors.grey700)),
-        pw.Text(i.name, maxLines: 2, style: pw.TextStyle(fontSize: 8 * scale, fontWeight: pw.FontWeight.bold)),
-        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          if (o.price) pw.Text('UGX ${shillings(i.price)}', style: pw.TextStyle(fontSize: 9 * scale, fontWeight: pw.FontWeight.bold)),
-          if (o.price) pw.Text(' a ${i.unit}', style: pw.TextStyle(fontSize: 5.5 * scale)),
+        if (o.pharmacy) pw.Text(pharmacy, maxLines: 1, style: pw.TextStyle(fontSize: type.pharmacy, color: PdfColors.grey700)),
+        pw.Text(i.name, maxLines: 2, style: pw.TextStyle(fontSize: type.name, fontWeight: pw.FontWeight.bold)),
+        if (o.barcode) ...[
+          priceRow,
           pw.Spacer(),
-          if (o.expiry && i.expiry != null)
-            pw.Text('Exp ${i.expiry!.substring(5, 7)}/${i.expiry!.substring(2, 4)}', style: pw.TextStyle(fontSize: 5.5 * scale)),
-        ]),
-        pw.Spacer(),
-        if (code != null && code.isNotEmpty)
-          pw.BarcodeWidget(
-            barcode: isEan13(code) ? pw.Barcode.ean13() : pw.Barcode.code128(),
-            data: code,
-            height: h * 0.34,
-            textStyle: pw.TextStyle(fontSize: 5 * scale),
-          ),
+          if (code != null && code.isNotEmpty)
+            pw.BarcodeWidget(
+              barcode: isEan13(code) ? pw.Barcode.ean13() : pw.Barcode.code128(),
+              data: code,
+              height: h * LabelType.barcodeShare,
+              textStyle: pw.TextStyle(fontSize: 5 * type.scale),
+            ),
+        ] else ...[
+          pw.Spacer(),
+          priceRow,
+        ],
       ]),
     );
   }

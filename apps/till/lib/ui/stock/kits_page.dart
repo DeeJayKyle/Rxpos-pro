@@ -239,6 +239,7 @@ class _KitsPageState extends ConsumerState<KitsPage> {
                   const Col('Kit', flex: 2),
                   if (picked == null) const Col('Contents', flex: 3),
                   const Col('Can make', width: 100, right: true),
+                  if (picked == null) const Col('Runs out first', flex: 2),
                   const Col('Price', width: 110, right: true),
                   if (picked == null) const Col('Margin', width: 110, right: true),
                 ],
@@ -259,6 +260,7 @@ class _KitsPageState extends ConsumerState<KitsPage> {
                   if (picked == null) cellText(r.info.contents, style: quietCell),
                   cellText(r.info.canMake == null ? 'Any' : '${r.info.canMake}', right: true,
                       style: (r.info.canMake ?? 99) <= 3 ? strongCell.copyWith(color: Palette.amber) : cellStyle),
+                  if (picked == null) cellText('  ${r.info.runsOutFirst ?? ''}', style: quietCell),
                   cellText(shillings(r.price), right: true, style: strongCell),
                   if (picked == null)
                     cellText(shillings(r.margin), right: true, style: r.margin < 0 ? strongCell.copyWith(color: Palette.bad) : quietCell),
@@ -330,8 +332,10 @@ class _Detail extends ConsumerWidget {
             Expanded(child: Text(p.isService ? '${p.name} (service)' : '${p.qty} × ${p.name}', style: const TextStyle(fontSize: 15.5))),
             if (p.isService)
               Text(shillings(p.price), style: quietCell)
-            else
-              Text('${catalog.byId(p.productId!, today)?.stock ?? 0} in stock', style: quietCell),
+            else ...[
+              if (p.name == k.info.runsOutFirst) ...[Tag('Runs out first', colour: Palette.amber), const SizedBox(width: 10)],
+              Text(_stockWords(catalog.byId(p.productId!, today)?.stock ?? 0, p.qty), style: quietCell),
+            ],
           ]),
         ),
       if (k.info.warning.isNotEmpty) ...[
@@ -346,3 +350,6 @@ class _Detail extends ConsumerWidget {
     ]);
   }
 }
+
+/// "48 in stock, enough for 24": a part's stock and how many kits it alone could make.
+String _stockWords(int stock, int qty) => stock <= 0 ? 'None in stock' : '$stock in stock, enough for ${stock ~/ qty}';

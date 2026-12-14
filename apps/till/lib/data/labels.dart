@@ -19,12 +19,31 @@ enum LabelSize {
   final double heightMm;
 }
 
+/// How a label is laid out: the price big to read across the shop, the name big, or a scannable barcode.
+enum LabelLayout {
+  price('Price large'),
+  name('Name large'),
+  barcode('With barcode');
+
+  const LabelLayout(this.title);
+  final String title;
+}
+
 class LabelOptions {
-  const LabelOptions({this.size = LabelSize.medium, this.price = true, this.expiry = false, this.pharmacy = true});
+  const LabelOptions({this.size = LabelSize.medium, this.price = true, this.expiry = false, this.pharmacy = true, this.layout = LabelLayout.barcode});
   final LabelSize size;
   final bool price;
   final bool expiry;
   final bool pharmacy;
+  final LabelLayout layout;
+
+  LabelOptions copyWith({LabelSize? size, bool? price, bool? expiry, bool? pharmacy, LabelLayout? layout}) => LabelOptions(
+      size: size ?? this.size, price: price ?? this.price, expiry: expiry ?? this.expiry, pharmacy: pharmacy ?? this.pharmacy,
+      layout: layout ?? this.layout);
+
+  /// The price always shows on a "price large" label.
+  bool get showsPrice => price || layout == LabelLayout.price;
+  bool get barcode => layout == LabelLayout.barcode;
 }
 
 /// One medicine to label, and how many copies.
@@ -81,6 +100,37 @@ class ShelfLabels {
           r['id']! as String,
       ];
 
+  /// Medicines whose shelf price is out of date: their retail price changed since labels were last printed, or is not
+  /// the price on the last label printed for them. Kept to active medicines, by name.
+  List<String> priceChanged() {
+    final printed = _printed();
+    final since = switch (db.setting('labels.last_print')) { final int v => v, _ => 0 };
+    final ids = <String>{
+      for (final r in db.select('''
+        SELECT DISTINCT entity_id FROM audit_log WHERE action = 'price_change' AND entity = 'product' AND at > ? AND summary LIKE 'Price of %'
+        ''', [since]))
+        r['entity_id']! as String,
+      ...printed.keys,
+    };
+    if (ids.isEmpty) return const [];
+    final marks = List.filled(ids.length, '?').join(', ');
+    return [
+      for (final r in db.select('SELECT id, retail_price FROM product WHERE active = 1 AND id IN ($marks) ORDER BY name COLLATE NOCASE', [...ids]))
+        if (printed[r['id']] != r['retail_price']) r['id']! as String,
+    ];
+  }
+
+  Map<String, int> _printed() => switch (db.setting('labels.printed')) {
+        final Map<String, Object?> m => {for (final e in m.entries) if (e.value is int) e.key: e.value! as int},
+        _ => {},
+      };
+
+  /// Remembers the price on each label just printed, and when, so [priceChanged] knows what is up to date.
+  void markPrinted(Iterable<LabelItem> items, DateTime at) {
+    db.setSetting('labels.printed', {..._printed(), for (final i in items) i.productId: i.price});
+    db.setSetting('labels.last_print', at.millisecondsSinceEpoch);
+  }
+
   /// Makes and saves a barcode for each medicine in [productIds] that has none. Returns how many were made.
   int makeBarcodes(Session session, Iterable<String> productIds, {DateTime? now}) {
     final t = now ?? DateTime.now();
@@ -105,4 +155,22 @@ class ShelfLabels {
       return missing.length;
     });
   }
+}
+
+/// Type sizes on a label, in points, for its layout and size: the PDF and the on-screen preview both use these, so the
+/// preview looks like what prints.
+class LabelType {
+  LabelType(LabelOptions o) : scale = o.size.heightMm / 30, layout = o.layout;
+  final double scale;
+  final LabelLayout layout;
+  double get pharmacy => 5.5 * scale;
+  double get name => (layout == LabelLayout.name ? 11 : layout == LabelLayout.price ? 7 : 8) * scale;
+  double get price => (layout == LabelLayout.price ? 17 : 9) * scale;
+  double get per => (layout == LabelLayout.price ? 6.5 : 5.5) * scale;
+  double get small => 5.5 * scale;
+  static const paddingMm = 1.6;
+  static const barcodeShare = 0.34; // of the label's height
+
+  /// "Exp 08/27" from "2027-08-31".
+  static String expiry(String day) => 'Exp ${day.substring(5, 7)}/${day.substring(2, 4)}';
 }
