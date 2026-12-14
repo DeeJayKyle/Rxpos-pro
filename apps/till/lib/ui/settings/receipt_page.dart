@@ -42,12 +42,21 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late final warnDays = TextEditingController(text: '${ref.read(settingsProvider).expiryWarnDays}');
   late final lossLimit = TextEditingController(text: '${ref.read(settingsProvider).stockLossLimit}');
   late final refundAbove = TextEditingController(text: '${ref.read(settingsProvider).refundApproveAbove}');
+  late final retailMarkup = TextEditingController(text: '${ref.read(settingsProvider).retailMarkupPct}');
+  late final wholesaleMarkup = TextEditingController(text: '${ref.read(settingsProvider).wholesaleMarkupPct}');
+  late final roundTo = TextEditingController(text: '${ref.read(settingsProvider).priceRoundTo}');
+  late final targetMargin = TextEditingController(text: '${ref.read(settingsProvider).targetMarginPct}');
+  late final leadDays = TextEditingController(text: '${ref.read(settingsProvider).orderLeadDays}');
+  late final coverDays = TextEditingController(text: '${ref.read(settingsProvider).orderCoverDays}');
+  late int windowDays = ref.read(settingsProvider).orderWindowDays;
+  late bool wholePacks = ref.read(settingsProvider).orderWholePacks;
   final _unsaved = <String>{}; // the sections with changes not saved yet
   bool get dirty => _unsaved.isNotEmpty;
 
   @override
   void dispose() {
-    for (final c in [address, phone, tin, footer, hours, bank, momo, terms, warnDays, lossLimit, refundAbove]) {
+    for (final c in [address, phone, tin, footer, hours, bank, momo, terms, warnDays, lossLimit, refundAbove, retailMarkup, wholesaleMarkup,
+      roundTo, targetMargin, leadDays, coverDays]) {
       c.dispose();
     }
     super.dispose();
@@ -76,7 +85,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   }
 
   static const _onReceipt = 'On every receipt', _client = 'Client screen', _payments = 'Payments the till takes', _a4 = 'On A4 papers',
-      _rules = 'Stock and safety rules';
+      _rules = 'Stock and safety rules', _pricing = 'Prices and ordering';
 
   void _touch([String section = _onReceipt]) => setState(() => _unsaved.add(section));
 
@@ -105,6 +114,15 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
       db.setSetting('stock.expiry_warn_days', int.tryParse(warnDays.text.trim()) ?? const Settings().expiryWarnDays);
       db.setSetting('stock.loss_limit', int.tryParse(lossLimit.text.trim()) ?? const Settings().stockLossLimit);
       db.setSetting('refund.approve_above', int.tryParse(refundAbove.text.trim()) ?? const Settings().refundApproveAbove);
+      const d = Settings();
+      db.setSetting('price.retail_markup', int.tryParse(retailMarkup.text.trim()) ?? d.retailMarkupPct);
+      db.setSetting('price.wholesale_markup', int.tryParse(wholesaleMarkup.text.trim()) ?? d.wholesaleMarkupPct);
+      db.setSetting('price.round_to', int.tryParse(roundTo.text.trim()) ?? d.priceRoundTo);
+      db.setSetting('price.target_margin', (int.tryParse(targetMargin.text.trim()) ?? d.targetMarginPct).clamp(0, 95));
+      db.setSetting('order.lead_days', int.tryParse(leadDays.text.trim()) ?? d.orderLeadDays);
+      db.setSetting('order.cover_days', int.tryParse(coverDays.text.trim()) ?? d.orderCoverDays);
+      db.setSetting('order.window_days', windowDays);
+      db.setSetting('order.whole_packs', wholePacks);
     });
     ref.read(dataVersionProvider.notifier).bump();
     setState(_unsaved.clear);
@@ -317,6 +335,77 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                   help: 'Money back above this needs a manager\'s PIN. 0: never',
                   controlWidth: 140,
                   child: FormText(controller: refundAbove, digitsOnly: true, onChanged: (_) => _touch(_rules)),
+                ),
+              ],
+            ),
+            FormSection(
+              title: _pricing,
+              note: 'Used to fill prices from costs on a medicine and a delivery, and by the reorder list.',
+              unsaved: _unsaved.contains(_pricing),
+              onReset: () {
+                const d = Settings();
+                retailMarkup.text = '${d.retailMarkupPct}';
+                wholesaleMarkup.text = '${d.wholesaleMarkupPct}';
+                roundTo.text = '${d.priceRoundTo}';
+                targetMargin.text = '${d.targetMarginPct}';
+                leadDays.text = '${d.orderLeadDays}';
+                coverDays.text = '${d.orderCoverDays}';
+                windowDays = d.orderWindowDays;
+                wholePacks = d.orderWholePacks;
+                _touch(_pricing);
+              },
+              children: [
+                FormRow(
+                  label: 'Retail markup on cost, %',
+                  controlWidth: 140,
+                  child: FormText(controller: retailMarkup, digitsOnly: true, onChanged: (_) => _touch(_pricing)),
+                ),
+                FormRow(
+                  label: 'Wholesale markup on cost, %',
+                  controlWidth: 140,
+                  child: FormText(controller: wholesaleMarkup, digitsOnly: true, onChanged: (_) => _touch(_pricing)),
+                ),
+                FormRow(
+                  label: 'Round prices up to, UGX',
+                  help: 'For example 100: a cost of 1,234 at 40% becomes 1,800',
+                  controlWidth: 140,
+                  child: FormText(controller: roundTo, digitsOnly: true, onChanged: (_) => _touch(_pricing)),
+                ),
+                FormRow(
+                  label: 'Margin to keep, %',
+                  help: 'A delivery that leaves less than this on the price shows a suggested price',
+                  controlWidth: 140,
+                  child: FormText(controller: targetMargin, digitsOnly: true, onChanged: (_) => _touch(_pricing)),
+                ),
+                FormRow(
+                  label: 'Deliveries take, days',
+                  controlWidth: 140,
+                  child: FormText(controller: leadDays, digitsOnly: true, onChanged: (_) => _touch(_pricing)),
+                ),
+                FormRow(
+                  label: 'An order should last, days',
+                  controlWidth: 140,
+                  child: FormText(controller: coverDays, digitsOnly: true, onChanged: (_) => _touch(_pricing)),
+                ),
+                FormRow(
+                  label: 'Rate of sale from the last',
+                  child: Choice<int>(
+                    options: const [(30, '30 days'), (60, '60 days'), (90, '90 days')],
+                    value: windowDays,
+                    onChanged: (v) {
+                      setState(() => windowDays = v);
+                      _touch(_pricing);
+                    },
+                  ),
+                ),
+                FormSwitch(
+                  label: 'Order whole packs',
+                  help: 'The reorder list rounds up to the pack the medicine was last bought in',
+                  value: wholePacks,
+                  onChanged: (v) {
+                    wholePacks = v;
+                    _touch(_pricing);
+                  },
                 ),
               ],
             ),

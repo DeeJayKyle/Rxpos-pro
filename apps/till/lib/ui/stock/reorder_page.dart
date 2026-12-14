@@ -26,8 +26,9 @@ class ReorderPage extends ConsumerStatefulWidget {
 }
 
 class _ReorderPageState extends ConsumerState<ReorderPage> {
-  int _cover = 14;
-  int _lead = 3;
+  late int _cover = ref.read(settingsProvider).orderCoverDays;
+  late int _lead = ref.read(settingsProvider).orderLeadDays;
+  late int _window = ref.read(settingsProvider).orderWindowDays;
   String? _supplier; // null: every supplier
   String _buyFrom = 'last'; // last or cheapest
   final _picked = <String, String>{}; // medicine id -> supplier id picked by hand
@@ -54,7 +55,8 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
     ref.watch(dataVersionProvider);
     final db = ref.watch(databaseProvider);
     final today = dayOf(ref.watch(clockProvider)());
-    final all = StockControl(db).reorder(today: today, leadDays: _lead, coverDays: _cover);
+    final all = StockControl(db).reorder(
+        today: today, days: _window, leadDays: _lead, coverDays: _cover, wholePacks: ref.watch(settingsProvider).orderWholePacks);
     final orders = PurchaseOrders(db);
     final active = Purchasing(db).suppliers();
     final names = {for (final s in active) s.id: s.name};
@@ -81,7 +83,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
               tables: [
                 ReportTable(
                   heading: 'What to order',
-                  columns: const ['Medicine', 'In stock', 'Sold in 30 days', 'On order', 'Order', 'Buy from'],
+                  columns: ['Medicine', 'In stock', 'Sold in $_window days', 'On order', 'Order', 'Buy from'],
                   right: const {1, 2, 3, 4},
                   rows: [
                     for (final r in rows)
@@ -121,7 +123,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
           const SizedBox(width: 8),
           DropdownButton<int>(
             value: _lead,
-            items: [for (final d in const [1, 2, 3, 5, 7, 14]) DropdownMenuItem(value: d, child: Text('$d ${d == 1 ? 'day' : 'days'}'))],
+            items: [for (final d in ({1, 2, 3, 5, 7, 14, _lead}.toList()..sort())) DropdownMenuItem(value: d, child: Text('$d ${d == 1 ? 'day' : 'days'}'))],
             onChanged: (v) => setState(() => _lead = v ?? _lead),
           ),
           const SizedBox(width: 24),
@@ -129,8 +131,16 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
           const SizedBox(width: 8),
           DropdownButton<int>(
             value: _cover,
-            items: [for (final d in const [7, 14, 30, 60]) DropdownMenuItem(value: d, child: Text('$d days'))],
+            items: [for (final d in ({7, 14, 30, 60, _cover}.toList()..sort())) DropdownMenuItem(value: d, child: Text('$d days'))],
             onChanged: (v) => setState(() => _cover = v ?? _cover),
+          ),
+          const SizedBox(width: 24),
+          const Text('Rate of sale from', style: TextStyle(fontSize: 15.5)),
+          const SizedBox(width: 8),
+          DropdownButton<int>(
+            value: _window,
+            items: [for (final d in const [30, 60, 90]) DropdownMenuItem(value: d, child: Text('the last $d days'))],
+            onChanged: (v) => setState(() => _window = v ?? _window),
           ),
           const SizedBox(width: 24),
           const Text('Buy from', style: TextStyle(fontSize: 15.5)),
@@ -182,7 +192,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
             onTap: (r) {
               if (r.qty > 0) setState(() => _left.contains(r.productId) ? _left.remove(r.productId) : _left.add(r.productId));
             },
-            cols: const [Col('', width: 44), Col('Medicine', flex: 3), Col('In stock', width: 90, right: true), Col('Sold in 30 days', width: 130, right: true),
+            cols: [const Col('', width: 44), const Col('Medicine', flex: 3), const Col('In stock', width: 90, right: true), Col('Sold in $_window days', width: 130, right: true),
               Col('Lasts', width: 100, right: true), Col('On order', width: 90, right: true), Col('Order', width: 110, right: true),
               Col('Buy from', flex: 2)],
             rows: rows,
@@ -218,7 +228,8 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
               cellText(switch (r.daysLeft) { null => '–', 0 => 'Out now', 1 => '1 day', final d when d > 365 => 'Over a year', final d => '$d days' }, right: true,
                   style: TextStyle(fontSize: 15.5, color: (r.daysLeft ?? 99) <= _lead ? Palette.bad : Palette.ink)),
               cellText(r.onOrder > 0 ? '${r.onOrder}' : '–', right: true, style: r.onOrder > 0 ? cellStyle : quietCell),
-              cellText(r.qty > 0 ? units(r.qty, r.unit) : 'Covered', right: true, style: r.qty > 0 ? strongCell : quietCell),
+              cellText(r.qty <= 0 ? 'Covered' : r.packSize > 1 && r.qty % r.packSize == 0 ? '${r.qty ~/ r.packSize} × ${r.packSize}' : units(r.qty, r.unit),
+                  right: true, style: r.qty > 0 ? strongCell : quietCell),
               _BuyFrom(
                 choice: source[r.productId]!,
                 prices: orders.pricesFor(r.productId),

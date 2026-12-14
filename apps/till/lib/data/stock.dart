@@ -3,6 +3,7 @@ import 'dart:math';
 
 import '../core/clock.dart';
 import '../core/money.dart';
+import '../core/pricing.dart';
 import 'audit.dart';
 import 'catalog.dart';
 import 'database.dart';
@@ -104,6 +105,15 @@ class BatchRow {
   final int qty;
 }
 
+/// Stock a new medicine starts with: what is on the shelf before its first delivery is recorded.
+class OpeningStock {
+  const OpeningStock({required this.qty, this.batchNo = '', required this.expiry, this.cost});
+  final int qty;
+  final String batchNo;
+  final String? expiry; // YYYY-MM-DD; null only for things that do not expire
+  final int? cost; // of one unit; the medicine's cost when null
+}
+
 /// What the administrator types for a new or changed medicine.
 class ProductInput {
   const ProductInput({
@@ -128,7 +138,11 @@ class ProductInput {
     this.sellAs,
     this.aliases = const [],
     this.refillDays,
+    this.cost,
+    this.opening,
   });
+  final int? cost; // of one unit; null keeps what the last delivery set
+  final OpeningStock? opening; // a new medicine only
   final List<String> aliases;
   final int? refillDays;
   final List<Pack> packs;
@@ -155,7 +169,7 @@ class ProductInput {
         id: p.id, name: p.name, generic: p.generic, form: p.form, pack: p.pack, unit: p.unit, barcode: p.barcode,
         retailPrice: p.retailPrice, wholesalePrice: p.wholesalePrice, vatRateBp: p.vatRateBp, reorderLevel: p.reorderLevel,
         shelf: p.shelf, category: p.category, rxOnly: p.rxOnly, controlled: p.controlled, active: p.active,
-        loose: p.loose, sellAs: p.sellAs, aliases: p.aliases, refillDays: p.refillDays,
+        loose: p.loose, sellAs: p.sellAs, aliases: p.aliases, refillDays: p.refillDays, cost: p.cost,
       );
 
   /// The same medicine with other names in place of these.
@@ -163,7 +177,7 @@ class ProductInput {
         id: id, name: name, generic: generic, form: form, pack: pack, unit: unit, barcode: barcode, retailPrice: retailPrice,
         wholesalePrice: wholesalePrice, vatRateBp: vatRateBp, reorderLevel: reorderLevel, shelf: shelf, category: category,
         rxOnly: rxOnly, controlled: controlled, active: active, packs: packs, loose: loose, sellAs: sellAs, aliases: names,
-        refillDays: refillDays,
+        refillDays: refillDays, cost: cost,
       );
 }
 
@@ -280,7 +294,17 @@ class Medicines {
     if (p.refillDays != null && (p.refillDays! < 1 || p.refillDays! > 365)) {
       throw StockRefused('A repeat medicine is bought again every 1 to 365 days');
     }
+    if ((p.cost ?? 0) < 0) throw StockRefused('The cost cannot be less than zero');
     final t = now ?? DateTime.now();
+    final o = p.id == null ? p.opening : null;
+    if (o != null) {
+      if (o.qty < 0) throw StockRefused('Opening stock cannot be less than zero');
+      if (o.qty > 0) {
+        if (o.expiry == null || DateTime.tryParse(o.expiry!) == null) throw StockRefused('Give the expiry date of the opening stock');
+        if (o.expiry!.compareTo(dayOf(t)) <= 0) throw StockRefused('The opening stock has expired already (${o.expiry})');
+        if (o.batchNo.trim().length > 40) throw StockRefused('Keep batch numbers to 40 characters');
+      }
+    }
     return db.transaction(() {
       final clash = db.select('SELECT id FROM product WHERE name = ? COLLATE NOCASE AND form = ? AND id <> ? AND active = 1',
           [name, p.form.trim(), p.id ?? '']);
@@ -341,15 +365,111 @@ class Medicines {
               summary: 'Packs of $name: ${packs.isEmpty ? 'none' : show(packs)}', entity: 'product', entityId: id, now: t);
         }
       }
+      if (p.cost != null) {
+        final was = db.select('SELECT cost FROM product WHERE id = ?', [id]).first['cost']! as int;
+        if (was != p.cost) {
+          db.execute('UPDATE product SET cost = ? WHERE id = ?', [p.cost, id]);
+          if (p.id != null) {
+            audit(db, userId: session.userId, action: 'cost_change',
+                summary: 'Cost of $name changed from UGX ${shillings(was)} to UGX ${shillings(p.cost!)}', entity: 'product', entityId: id, now: t);
+          }
+        }
+      }
+      if (o != null && o.qty > 0) {
+        final batchId = newId();
+        final unitCost = o.cost ?? p.cost ?? 0;
+        db.execute('INSERT INTO batch (id, product_id, batch_no, expiry, cost, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [batchId, id, o.batchNo.trim(), o.expiry, unitCost, t.millisecondsSinceEpoch]);
+        final mid = newId();
+        db.execute(
+            'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, user_id, note) '
+            "VALUES (?, ?, ?, ?, ?, ?, 'receive', 'opening_stock', ?, ?, 'Opening stock')",
+            [mid, t.millisecondsSinceEpoch, dayOf(t), batchId, id, o.qty, id, session.userId]);
+        audit(db, userId: session.userId, action: 'opening_stock',
+            summary: 'Opening stock of $name: ${o.qty} at UGX ${shillings(unitCost)}, expires ${o.expiry}', entity: 'product', entityId: id, now: t);
+        recordChange(db, t, session.tillCode, 'opening_stock', mid, {
+          'id': mid, 'batchId': batchId, 'productId': id, 'batchNo': o.batchNo.trim(), 'expiry': o.expiry, 'cost': unitCost,
+          'qty': o.qty, 'kind': 'receive', 'docType': 'opening_stock', 'docId': id, 'userId': session.userId,
+          'at': t.millisecondsSinceEpoch, 'day': dayOf(t),
+        });
+      }
       recordChange(db, t, session.tillCode, 'product', id, productRecord(db, id));
       return id;
+    });
+  }
+
+  /// Sells a medicine by a smaller unit from now on: one old [unit] holds [perOld] of the [newUnit] (a box of 100 tablets).
+  /// Stock on every batch is multiplied by a movement of its own (movements are never changed), batch costs, the price,
+  /// cost and wholesale price are divided, the reorder level and packs are multiplied, and the old unit becomes a pack at
+  /// its old price, so the till still sells a whole box for what it did. Past sales keep the unit they were sold in.
+  void changeUnit(Session session, String productId, {required String newUnit, required int perOld, String? packName, DateTime? now}) {
+    if (!session.can('stock_edit')) throw StockRefused('Your role may not change medicines');
+    final unit = newUnit.trim().toLowerCase();
+    if (unit.isEmpty) throw StockRefused('Name the new unit, such as tablet');
+    if (perOld < 2) throw StockRefused('Say how many of the new unit are in one of the old (2 or more)');
+    if (perOld > 10000) throw StockRefused('Keep it to 10,000 or fewer in one');
+    final t = now ?? DateTime.now();
+    final rows = db.select('SELECT * FROM product WHERE id = ?', [productId]);
+    if (rows.isEmpty) throw StockRefused('That medicine is no longer on the list');
+    final p = rows.first;
+    final oldUnit = p['unit']! as String;
+    if (p['is_kit'] == 1) throw StockRefused('A kit has no unit of its own');
+    if (unit == oldUnit.toLowerCase()) throw StockRefused('It is already sold by the $unit');
+    if (StockControl(db).openCount() != null) throw StockRefused('Finish the open stock count first');
+    if (db.select("SELECT 1 FROM purchase_order_line l JOIN purchase_order o ON o.id = l.order_id "
+        "WHERE l.product_id = ? AND o.status IN ('requested', 'draft', 'sent')", [productId]).isNotEmpty) {
+      throw StockRefused('An open purchase order has it: receive or cancel that first');
+    }
+    if (db.select('SELECT 1 FROM kit_item WHERE product_id = ?', [productId]).isNotEmpty) {
+      throw StockRefused('A kit uses it: take it out of the kit first');
+    }
+    final name = p['name']! as String;
+    final f = perOld;
+    int down(int v) => (v / f).round();
+    final oldPacks = packsOf(db, [productId])[productId] ?? const <Pack>[];
+    final label = (packName ?? '').trim().isNotEmpty
+        ? packName!.trim()
+        : '${oldUnit.isEmpty ? 'Pack' : oldUnit[0].toUpperCase()}${oldUnit.length > 1 ? oldUnit.substring(1) : ''}';
+    final packs = [
+      Pack(label, f, retailPrice: p['retail_price']! as int, wholesalePrice: p['wholesale_price'] as int?),
+      for (final k in oldPacks) Pack(k.name, k.size * f, retailPrice: k.retailPrice, wholesalePrice: k.wholesalePrice),
+    ];
+    final sellAs = p['sell_as'] as int?;
+    final at = t.millisecondsSinceEpoch;
+    final today = dayOf(t);
+    db.transaction(() {
+      final moves = <Map<String, Object?>>[];
+      for (final b in db.select('SELECT id, qty, cost FROM batch WHERE product_id = ?', [productId])) {
+        final qty = b['qty']! as int;
+        db.execute('UPDATE batch SET cost = ? WHERE id = ?', [down(b['cost']! as int), b['id']]);
+        if (qty == 0) continue;
+        final mid = newId();
+        db.execute(
+            'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, user_id, note) '
+            "VALUES (?, ?, ?, ?, ?, ?, 'adjust', 'unit_change', ?, ?, ?)",
+            [mid, at, today, b['id'], productId, qty * (f - 1), productId, session.userId, 'Now by the $unit: 1 $oldUnit = $f']);
+        moves.add({'id': mid, 'batchId': b['id'], 'qty': qty * (f - 1)});
+      }
+      final wholesale = p['wholesale_price'] as int?;
+      db.execute(
+          'UPDATE product SET unit = ?, retail_price = ?, wholesale_price = ?, cost = ?, reorder_level = ?, sell_as = ?, loose = 1, '
+          'updated_at = ? WHERE id = ?',
+          [unit, down(p['retail_price']! as int), wholesale == null ? null : down(wholesale), down(p['cost']! as int),
+            (p['reorder_level']! as int) * f, sellAs == null ? f : sellAs * f, at, productId]);
+      savePacks(db, productId, packs);
+      audit(db, userId: session.userId, action: 'unit_change',
+          summary: '$name now sold by the $unit: one $oldUnit is $f. Stock, prices and packs changed to match',
+          entity: 'product', entityId: productId, now: t);
+      recordChange(db, t, session.tillCode, 'unit_change', productId,
+          {'productId': productId, 'oldUnit': oldUnit, 'unit': unit, 'per': f, 'at': at, 'userId': session.userId, 'movements': moves});
+      recordChange(db, t, session.tillCode, 'product', productId, productRecord(db, productId));
     });
   }
 
   /// Every movement of one medicine, newest first, with the balance after each.
   List<StockCardLine> card(String productId, {int limit = 300}) {
     final rows = db.select('''
-      SELECT m.at, CASE WHEN m.doc_type = 'supplier_return' THEN 'supplier_return' ELSE m.kind END AS kind, m.qty, m.doc_type, m.doc_id,
+      SELECT m.at, CASE WHEN m.doc_type IN ('supplier_return', 'unit_change', 'opening_stock') THEN m.doc_type ELSE m.kind END AS kind, m.qty, m.doc_type, m.doc_id,
         m.note, b.batch_no, b.expiry, u.name AS user_name,
         COALESCE(s.number, r.number, pu.number, a.number, c.number, sr.number, '') AS doc_number,
         SUM(m.qty) OVER (ORDER BY m.at, m.rowid) AS balance
@@ -406,6 +526,8 @@ class StockCardLine {
         'sale_return' => 'Returned',
         'adjust' => 'Adjusted',
         'supplier_return' => 'Back to supplier',
+        'unit_change' => 'Unit changed',
+        'opening_stock' => 'Opening stock',
         'count' => 'Counted',
         'expire' => 'Expired',
         'transfer_out' => 'Sent out',
@@ -463,7 +585,9 @@ class Delivery {
     this.paidWith = '',
     this.note = '',
     this.orderId,
+    this.invoiceTotal,
   });
+  final int? invoiceTotal; // the total printed on the invoice, when typed: the lines must add up to it
   final String supplierId;
   final String? orderId; // the purchase order this delivery fills, which becomes Received
   final String invoiceNo;
@@ -546,6 +670,7 @@ class Purchasing {
   /// Things worth a second look before a delivery is saved. None of them stops it.
   List<String> warnings(Delivery d, {required DateTime now}) {
     final out = <String>[];
+    final rules = Settings.read(db);
     final today = dayOf(now);
     final soon = dayOf(now.add(const Duration(days: 180)));
     final invDay = DateTime.tryParse(d.invoiceDate);
@@ -563,6 +688,17 @@ class Purchasing {
       if (last > 0 && l.unitCost >= last * 2) out.add('$name costs ${l.unitCost} a unit, twice the last cost or more (was $last)');
       if (last > 0 && l.unitCost * 2 <= last && l.unitCost > 0) out.add('$name costs ${l.unitCost} a unit, half the last cost or less (was $last)');
       if (l.unitCost > price) out.add('$name will sell below its cost (cost ${l.unitCost}, price $price)');
+      // The cost of one pack typed as the line total: the units come out far too cheap.
+      final onePack = last * l.packSize;
+      if (l.packs >= 2 && last > 0 && (l.total - onePack).abs() * 5 <= onePack) {
+        out.add('$name: UGX ${shillings(l.total)} looks like the cost of one ${l.packSize > 1 ? 'pack' : 'unit'}, not of all ${l.packs}. '
+            'Type what the whole line cost');
+      }
+      final keep = marginOf(price, l.unitCost);
+      if (keep != null && l.unitCost <= price && keep < rules.targetMarginPct) {
+        out.add('$name keeps $keep% at UGX ${shillings(price)}; to keep ${rules.targetMarginPct}% sell at '
+            'UGX ${shillings(priceForMargin(l.unitCost, rules.targetMarginPct, roundTo: rules.priceRoundTo))}');
+      }
       if (l.expiry != null && l.expiry!.compareTo(soon) < 0 && l.expiry!.compareTo(today) >= 0) out.add('$name expires in under 6 months (${l.expiry})');
       final most = db.select('SELECT COALESCE(MAX(qty), 0) AS m FROM purchase_line WHERE product_id = ?', [l.productId]).first['m']! as int;
       if (most > 0 && l.qty >= most * 5 && l.qty >= 20) out.add('$name: ${l.qty} units is five times the most ever received');
@@ -589,6 +725,10 @@ class Purchasing {
       if (l.batchNo.length > 40) throw StockRefused('Keep batch numbers to 40 characters');
     }
     final total = d.total;
+    if (d.invoiceTotal != null && d.invoiceTotal != total) {
+      throw StockRefused('The lines add up to UGX ${shillings(total)} but the invoice says UGX ${shillings(d.invoiceTotal!)}. '
+          'Check each line against the invoice');
+    }
     if (d.paid < 0 || d.paid > total) throw StockRefused('Paid now must be between 0 and the delivery total');
     if (d.paid > 0 && !const ['cash', 'bank', 'mobile_money'].contains(d.paidWith)) throw StockRefused('Say how it was paid');
     final at = t.millisecondsSinceEpoch;
@@ -1066,7 +1206,8 @@ class StockControl {
 
   /// What to order: medicines whose stock will not last the lead time plus the cover wanted, or that are at or under
   /// their reorder level. [days] of sales give the rate of sale.
-  List<ReorderRow> reorder({required String today, int days = 30, int leadDays = 3, int coverDays = 14}) {
+  /// With [wholePacks], an order is rounded up to the pack the medicine was last bought in (or its biggest pack).
+  List<ReorderRow> reorder({required String today, int days = 30, int leadDays = 3, int coverDays = 14, bool wholePacks = false}) {
     final from = dayOf(DateTime.parse(today).subtract(Duration(days: days)));
     final rows = db.select('''
       SELECT p.id, p.name, p.unit, p.reorder_level, p.cost,
@@ -1079,7 +1220,10 @@ class StockControl {
            WHERE l.product_id = p.id ORDER BY pu.at DESC LIMIT 1) AS supplier,
         (SELECT COALESCE(SUM(l.qty), 0) FROM purchase_order_line l JOIN purchase_order o ON o.id = l.order_id
            WHERE l.product_id = p.id AND o.status IN ('requested', 'draft', 'sent')) AS on_order,
-        (SELECT COALESCE(SUM(qty), 0) FROM missed_sale WHERE product_id = p.id AND day >= ? AND day <= ?) AS missed
+        (SELECT COALESCE(SUM(qty), 0) FROM missed_sale WHERE product_id = p.id AND day >= ? AND day <= ?) AS missed,
+        COALESCE((SELECT l.pack_size FROM purchase_line l JOIN purchase pu ON pu.id = l.purchase_id
+           WHERE l.product_id = p.id AND l.pack_size > 1 ORDER BY pu.at DESC LIMIT 1),
+          (SELECT MAX(size) FROM product_pack WHERE product_id = p.id), 1) AS pack_size
       FROM product p WHERE p.active = 1 AND p.is_kit = 0''', [today, from, today, from, today]);
     final out = <ReorderRow>[];
     for (final r in rows) {
@@ -1101,9 +1245,11 @@ class StockControl {
       // Units already on open purchase orders are on their way; order only the rest.
       final onOrder = r['on_order']! as int;
       qty = qty > onOrder ? qty - onOrder : 0;
+      final pack = r['pack_size']! as int;
+      if (wholePacks && pack > 1 && qty > 0) qty = (qty + pack - 1) ~/ pack * pack;
       out.add(ReorderRow(r['id']! as String, r['name']! as String, r['unit']! as String, stock, sold, perDay,
           daysLeft.isFinite ? daysLeft.floor() : null, qty, r['cost']! as int, r['supplier'] as String?,
-          supplierId: r['supplier_id'] as String?, onOrder: onOrder, missed: missed));
+          supplierId: r['supplier_id'] as String?, onOrder: onOrder, missed: missed, packSize: pack));
     }
     out.sort((a, b) => (a.daysLeft ?? 99999).compareTo(b.daysLeft ?? 99999));
     return out;
@@ -1153,7 +1299,8 @@ class CountLine {
 
 class ReorderRow {
   const ReorderRow(this.productId, this.name, this.unit, this.stock, this.sold, this.perDay, this.daysLeft, this.qty, this.cost, this.supplier,
-      {this.supplierId, this.onOrder = 0, this.missed = 0});
+      {this.supplierId, this.onOrder = 0, this.missed = 0, this.packSize = 1});
+  final int packSize; // the pack it was last bought in; 1 when bought loose
   final String productId;
   final String name;
   final String unit;

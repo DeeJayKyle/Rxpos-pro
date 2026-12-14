@@ -169,7 +169,30 @@ class Settings {
     this.loyaltyMin = 100,
     this.stockLossLimit = 50000,
     this.clientRequired = false,
+    this.retailMarkupPct = 40,
+    this.wholesaleMarkupPct = 20,
+    this.priceRoundTo = 100,
+    this.targetMarginPct = 25,
+    this.orderLeadDays = 3,
+    this.orderWindowDays = 30,
+    this.orderCoverDays = 14,
+    this.orderWholePacks = true,
   });
+
+  /// A price filled from the cost: cost plus this markup, rounded up to [priceRoundTo] shillings.
+  final int retailMarkupPct;
+  final int wholesaleMarkupPct;
+  final int priceRoundTo;
+
+  /// A delivery whose price would earn less than this (as a share of the price) is pointed out with a suggested price.
+  final int targetMarginPct;
+
+  /// The reorder list: deliveries take [orderLeadDays], the rate of sale is from the last [orderWindowDays], an order
+  /// should last [orderCoverDays], and is rounded up to whole packs when [orderWholePacks].
+  final int orderLeadDays;
+  final int orderWindowDays;
+  final int orderCoverDays;
+  final bool orderWholePacks;
 
   /// Every sale on the till names its client: walk-in sales are refused.
   final bool clientRequired;
@@ -236,9 +259,20 @@ class Settings {
       loyaltyMin: _positive(db.setting('loyalty.min'), d.loyaltyMin),
       stockLossLimit: switch (db.setting('stock.loss_limit')) { final int v when v >= 0 => v, _ => d.stockLossLimit },
       clientRequired: pick('till.client_required', d.clientRequired),
+      retailMarkupPct: _zeroUp(db.setting('price.retail_markup'), d.retailMarkupPct),
+      wholesaleMarkupPct: _zeroUp(db.setting('price.wholesale_markup'), d.wholesaleMarkupPct),
+      priceRoundTo: _positive(db.setting('price.round_to'), d.priceRoundTo),
+      targetMarginPct: _zeroUp(db.setting('price.target_margin'), d.targetMarginPct),
+      orderLeadDays: _positive(db.setting('order.lead_days'), d.orderLeadDays),
+      orderWindowDays: switch (db.setting('order.window_days')) { final int v when const [30, 60, 90].contains(v) => v, _ => d.orderWindowDays },
+      orderCoverDays: _positive(db.setting('order.cover_days'), d.orderCoverDays),
+      orderWholePacks: pick('order.whole_packs', d.orderWholePacks),
     );
   }
 }
 
 /// A missing, zero or negative setting falls back to its default.
 int _positive(Object? v, int fallback) => v is int && v > 0 ? v : fallback;
+
+/// A missing or negative setting falls back to its default; zero is kept.
+int _zeroUp(Object? v, int fallback) => v is int && v >= 0 ? v : fallback;

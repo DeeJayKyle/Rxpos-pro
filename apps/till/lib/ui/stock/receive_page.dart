@@ -13,6 +13,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/record_link.dart';
 import '../widgets/table.dart';
 import 'delivery_detail.dart';
+import 'medicines_page.dart' show editMedicine;
 import 'suppliers.dart';
 import '../widgets/glass.dart';
 import '../money/money_widgets.dart';
@@ -98,6 +99,8 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
   final _date = TextEditingController();
   final _paid = TextEditingController(text: '0');
   final _note = TextEditingController();
+  final _invoiceTotal = TextEditingController();
+  bool _checked = false; // "I have checked every line against the invoice"
   String _paidWith = 'cash';
   final _lines = <_Line>[];
   String? _problem;
@@ -159,7 +162,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
 
   @override
   void dispose() {
-    for (final c in [_invoice, _date, _paid, _note]) {
+    for (final c in [_invoice, _date, _paid, _note, _invoiceTotal]) {
       c.dispose();
     }
     for (final l in _lines) {
@@ -177,6 +180,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
         paidWith: _paidWith,
         note: _note.text,
         orderId: _orderId,
+        invoiceTotal: _invoiceTotal.text.trim().isEmpty ? null : amountOf(_invoiceTotal.text),
       );
 
   void _clear() {
@@ -187,12 +191,18 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     _invoice.clear();
     _paid.text = '0';
     _note.clear();
+    _invoiceTotal.clear();
+    _checked = false;
     _problem = null;
     _orderId = null;
     _orderNumber = '';
   }
 
   Future<void> _save() async {
+    if (_invoiceTotal.text.trim().isNotEmpty && amountOf(_invoiceTotal.text) == null) {
+      setState(() => _problem = 'The invoice total is not a number');
+      return;
+    }
     if (_supplier == null) {
       setState(() => _problem = 'Pick the supplier');
       return;
@@ -294,6 +304,8 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 const SizedBox(width: 16),
                 Flexible(child: SizedBox(width: 200, child: Field('Invoice number', _invoice))),
                 const SizedBox(width: 12),
+                Flexible(child: SizedBox(width: 170, child: Field('Invoice total, UGX', _invoiceTotal, digits: true, hint: 'As printed'))),
+                const SizedBox(width: 12),
                 SizedBox(
                   width: 170,
                   // Picked, never typed: the invoice date cannot be in the future.
@@ -308,6 +320,19 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
               const SizedBox(height: 6),
               Row(children: [
                 _AddMedicine(key: ValueKey(_addKey), onPick: _pick),
+                if (ref.watch(sessionProvider).can('stock_edit')) ...[
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    onPressed: () async {
+                      final id = await editMedicine(context, ref, null);
+                      if (id == null || !mounted) return;
+                      final p = Medicines(ref.read(databaseProvider)).byId(id);
+                      if (p != null) _pick(p);
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('New medicine'),
+                  ),
+                ],
                 const SizedBox(width: 16),
                 Expanded(child: _OrderPicker(
                   supplierId: _supplier,
@@ -373,8 +398,13 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 16),
-                FilledButton(onPressed: _lines.isEmpty ? null : _save, child: const Text('Save delivery')),
+                const SizedBox(width: 12),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Checkbox(value: _checked, onChanged: (v) => setState(() => _checked = v ?? false), semanticLabel: 'I checked every line'),
+                  const Text('I checked every line', style: TextStyle(fontSize: 15)),
+                ]),
+                const SizedBox(width: 12),
+                FilledButton(onPressed: _lines.isEmpty || !_checked ? null : _save, child: const Text('Save delivery')),
               ]),
               if (_problem != null) Text(_problem!, style: TextStyle(fontSize: 15, color: Palette.bad)),
             ]),

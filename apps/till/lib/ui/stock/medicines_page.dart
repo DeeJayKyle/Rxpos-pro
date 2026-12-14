@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
+import '../../core/pricing.dart';
 import '../../data/catalog.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
@@ -13,6 +14,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/stock_marks.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
+import 'receive_page.dart' show readExpiry;
 import 'labels_page.dart' show labelsToPrintProvider;
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
@@ -193,6 +195,9 @@ class _Detail extends ConsumerWidget {
         if (canAdjust && batches.isNotEmpty)
           OutlinedButton.icon(
               onPressed: () => showAdjust(context, ref, p.id), icon: const Icon(Icons.tune), label: const Text('Adjust stock')),
+        if (onEdit != null)
+          OutlinedButton.icon(
+              onPressed: () => showChangeUnit(context, ref, p), icon: const Icon(Icons.call_split), label: const Text('Change the unit')),
         if (!ref.watch(sessionProvider).modulesOff.contains('stock.labels'))
           OutlinedButton.icon(
             onPressed: () {
@@ -260,6 +265,11 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
   final shelf = TextEditingController(text: p?.shelf ?? '');
   final category = TextEditingController(text: p?.category ?? '');
   final refill = TextEditingController(text: p?.refillDays == null ? '' : '${p!.refillDays}');
+  final cost = TextEditingController(text: p == null || p.cost == 0 ? '' : '${p.cost}');
+  final openQty = TextEditingController();
+  final openBatch = TextEditingController();
+  final openExpiry = TextEditingController();
+  final rules = ref.read(settingsProvider);
   var form = p?.form ?? 'Tablets';
   var rxOnly = p?.rxOnly ?? false;
   var controlled = p?.controlled ?? false;
@@ -288,6 +298,16 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
           if (level == null) return 'The reorder level is not a number';
           final every = refill.text.trim().isEmpty ? null : int.tryParse(refill.text.trim());
           if (refill.text.trim().isNotEmpty && every == null) return 'Repeat every: write a number of days';
+          final unitCost = cost.text.trim().isEmpty ? null : amountOf(cost.text);
+          if (cost.text.trim().isNotEmpty && unitCost == null) return 'The cost is not a number';
+          OpeningStock? opening;
+          if (p == null && openQty.text.trim().isNotEmpty) {
+            final q = int.tryParse(openQty.text.trim());
+            if (q == null) return 'Opening stock: write how many';
+            final exp = openExpiry.text.trim().isEmpty ? null : readExpiry(openExpiry.text);
+            if (q > 0 && exp == null) return 'Give the expiry of the opening stock, like 06/2028';
+            opening = OpeningStock(qty: q, batchNo: openBatch.text, expiry: exp);
+          }
           final packs = <Pack>[];
           for (final r in packRows) {
             if (r.name.text.trim().isEmpty && r.size.text.trim().isEmpty) continue;
@@ -307,7 +327,8 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
                     id: p?.id, name: name.text, generic: generic.text, form: form, pack: pack.text, unit: unit.text,
                     barcode: barcode.text, retailPrice: retail, wholesalePrice: ws, vatRateBp: (v * 100).round(), reorderLevel: level,
                     shelf: shelf.text, category: category.text, rxOnly: rxOnly || controlled, controlled: controlled, active: active,
-                    packs: packs, loose: loose, sellAs: sellAs, aliases: [aliases.text], refillDays: every),
+                    packs: packs, loose: loose, sellAs: sellAs, aliases: [aliases.text], refillDays: every, cost: unitCost,
+                    opening: opening),
                 now: ref.read(clockProvider)());
             ref.read(dataVersionProvider.notifier).bump();
             return null;
@@ -342,6 +363,25 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             Expanded(child: Field('Barcode', barcode)),
           ]),
           Row(children: [
+            Expanded(child: Field('Cost of one, UGX', cost, digits: true, hint: 'What you pay for one')),
+            const SizedBox(width: 12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.calculate_outlined, size: 18),
+                label: Text('Prices from cost (+${rules.retailMarkupPct}%)'),
+                onPressed: () {
+                  final c = amountOf(cost.text) ?? 0;
+                  if (c <= 0) return;
+                  set(() {
+                    price.text = '${priceFromCost(c, rules.retailMarkupPct, roundTo: rules.priceRoundTo)}';
+                    wholesale.text = '${priceFromCost(c, rules.wholesaleMarkupPct, roundTo: rules.priceRoundTo)}';
+                  });
+                },
+              ),
+            ),
+          ]),
+          Row(children: [
             Expanded(child: Field('Price of one, UGX', price, required: true, digits: true)),
             const SizedBox(width: 12),
             Expanded(child: Field('Wholesale price, UGX', wholesale, digits: true, hint: 'Leave empty for none')),
@@ -357,6 +397,20 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             const SizedBox(width: 12),
             SizedBox(width: 190, child: Field('Refill every, days', refill, digits: true, hint: 'Chronic medicines')),
           ]),
+          if (p == null) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 8),
+              child: Text('Stock already on the shelf (leave empty when it comes with a delivery)',
+                  style: TextStyle(fontSize: 14, color: Palette.quiet)),
+            ),
+            Row(children: [
+              SizedBox(width: 150, child: Field('Opening stock', openQty, digits: true, hint: 'Units')),
+              const SizedBox(width: 12),
+              Expanded(child: Field('Batch number', openBatch)),
+              const SizedBox(width: 12),
+              SizedBox(width: 160, child: Field('Expiry', openExpiry, hint: 'MM/YYYY')),
+            ]),
+          ],
           Padding(
             padding: EdgeInsets.only(top: 2, bottom: 8),
             child: Text('Packs: sold by the strip or box. Leave a pack price empty to charge the price of one times the units.',
@@ -417,7 +471,8 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
       ),
     ),
   );
-  for (final t in [name, generic, aliases, pack, unit, barcode, price, wholesale, vat, reorder, shelf, category, refill]) {
+  for (final t in [name, generic, aliases, pack, unit, barcode, price, wholesale, vat, reorder, shelf, category, refill, cost, openQty,
+    openBatch, openExpiry]) {
     disposeLater(t.dispose);
   }
   for (final r in packRows) {
@@ -453,4 +508,50 @@ class _Tick extends StatelessWidget {
         Checkbox(value: value, onChanged: onChanged == null ? null : (v) => onChanged!(v ?? false)),
         Text(label, style: TextStyle(fontSize: 15.5, color: onChanged == null ? Palette.faint : Palette.ink)),
       ]);
+}
+
+
+/// Sells a medicine by a smaller unit from now on (a box of 100 becomes 100 tablets).
+Future<void> showChangeUnit(BuildContext context, WidgetRef ref, ProductRow p) async {
+  final unit = TextEditingController();
+  final per = TextEditingController();
+  final packName = TextEditingController(text: p.unit.isEmpty ? '' : '${p.unit[0].toUpperCase()}${p.unit.substring(1)}');
+  await showGlass<bool>(
+    context: context,
+    builder: (c) => SaveDialog(
+      title: 'Change the unit of ${p.name}',
+      saveLabel: 'Change the unit',
+      onSave: () {
+        final n = int.tryParse(per.text.trim());
+        if (n == null) return 'Say how many of the new unit are in one ${p.unit}';
+        try {
+          Medicines(ref.read(databaseProvider))
+              .changeUnit(ref.read(sessionProvider), p.id, newUnit: unit.text, perOld: n, packName: packName.text, now: ref.read(clockProvider)());
+          ref.read(dataVersionProvider.notifier).bump();
+          return null;
+        } on StockRefused catch (e) {
+          return e.message;
+        }
+      },
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('It is sold by the ${p.unit} now, at UGX ${shillings(p.retailPrice)}, with ${p.stock} in stock. '
+            'After the change the stock is counted in the new unit, its price is the old price shared out, and a '
+            '${p.unit} stays on the till as a pack at its old price. Past sales keep the unit they were sold in.',
+            style: TextStyle(fontSize: 15, color: Palette.quiet)),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: Field('New unit', unit, required: true, autofocus: true, hint: 'tablet')),
+          const SizedBox(width: 12),
+          SizedBox(width: 190, child: Field('How many in one ${p.unit}', per, required: true, digits: true)),
+          const SizedBox(width: 12),
+          Expanded(child: Field('The old unit as a pack', packName)),
+        ]),
+      ]),
+    ),
+  );
+  disposeLater(() {
+    unit.dispose();
+    per.dispose();
+    packName.dispose();
+  });
 }
