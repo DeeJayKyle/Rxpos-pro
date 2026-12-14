@@ -270,6 +270,65 @@ class CartEditing {
       : null;
 }
 
+/// The prescription a sale is dispensing: a waiting one brought in earlier, a refill of one dispensed before, or a
+/// new one typed at the till. Saved with the sale as its prescription.
+class CartRx {
+  const CartRx({
+    this.pendingId,
+    this.refillOf,
+    required this.patient,
+    this.patientId = '',
+    required this.prescriber,
+    this.prescriberReg = '',
+    this.rxNo = '',
+    this.facility = '',
+    required this.issuedOn,
+    this.diagnosis = '',
+    this.refillsAllowed = 0,
+    this.refillDays,
+    this.note = '',
+    this.label = '',
+  });
+  final String? pendingId;
+  final String? refillOf;
+  final String patient;
+  final String patientId;
+  final String prescriber;
+  final String prescriberReg;
+  final String rxNo;
+  final String facility;
+  final String issuedOn;
+  final String diagnosis;
+  final int refillsAllowed;
+  final int? refillDays;
+  final String note;
+  final String label; // what the till shows: "Refill 2 of 3", "Waiting prescription"
+
+  Map<String, Object?> toJson() => {
+        'pendingId': pendingId, 'refillOf': refillOf, 'patient': patient, 'patientId': patientId, 'prescriber': prescriber,
+        'prescriberReg': prescriberReg, 'rxNo': rxNo, 'facility': facility, 'issuedOn': issuedOn, 'diagnosis': diagnosis,
+        'refillsAllowed': refillsAllowed, 'refillDays': refillDays, 'note': note, 'label': label,
+      };
+  static CartRx? fromJson(Object? j) => j is Map
+      ? CartRx(
+          pendingId: j['pendingId'] as String?,
+          refillOf: j['refillOf'] as String?,
+          patient: (j['patient'] as String?) ?? '',
+          patientId: (j['patientId'] as String?) ?? '',
+          prescriber: (j['prescriber'] as String?) ?? '',
+          prescriberReg: (j['prescriberReg'] as String?) ?? '',
+          rxNo: (j['rxNo'] as String?) ?? '',
+          facility: (j['facility'] as String?) ?? '',
+          issuedOn: (j['issuedOn'] as String?) ?? '',
+          diagnosis: (j['diagnosis'] as String?) ?? '',
+          refillsAllowed: (j['refillsAllowed'] as int?) ?? 0,
+          refillDays: j['refillDays'] as int?,
+          note: (j['note'] as String?) ?? '',
+          label: (j['label'] as String?) ?? '',
+        )
+      : null;
+}
+
 class Cart {
   const Cart({
     this.lines = const [],
@@ -286,7 +345,11 @@ class Cart {
     this.expiredReason,
     this.creditReason,
     this.editing,
+    this.rx,
   });
+
+  /// The prescription this sale dispenses, when it comes from one.
+  final CartRx? rx;
 
   /// Set when this cart corrects a past sale.
   final CartEditing? editing;
@@ -376,6 +439,8 @@ class Cart {
     String? creditReason,
     CartEditing? editing,
     bool noEditing = false,
+    CartRx? rx,
+    bool noRx = false,
   }) {
     final nextCustomer = walkIn ? null : (customer ?? this.customer);
     // A new client never spends the last one's points, nor a voucher that was for someone else.
@@ -397,6 +462,7 @@ class Cart {
       expiredReason: noExpiredReason ? null : (expiredReason ?? this.expiredReason),
       creditReason: sameClient ? (creditReason ?? this.creditReason) : creditReason,
       editing: noEditing ? null : (editing ?? this.editing),
+      rx: noRx ? null : (rx ?? this.rx),
     );
   }
 
@@ -526,6 +592,7 @@ class Cart {
         if (quoteId != null) 'quoteId': quoteId,
         if (insurance != null) 'insurance': insurance!.toJson(),
         if (editing != null) 'editing': editing!.toJson(),
+        if (rx != null) 'rx': rx!.toJson(),
       };
 
   factory Cart.fromJson(Map<String, Object?> j) {
@@ -541,6 +608,7 @@ class Cart {
       quoteId: j['quoteId'] as String?,
       insurance: CartInsurance.fromJson(j['insurance']),
       editing: CartEditing.fromJson(j['editing']),
+      rx: CartRx.fromJson(j['rx']),
     );
   }
 }

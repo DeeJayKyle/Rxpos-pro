@@ -1012,6 +1012,12 @@ class TillPageState extends ConsumerState<TillPage> {
   }
 
   /// Leaves a correction: the past sale stays as it was and the till is empty again.
+  /// Keeps the medicines and sells them without the prescription.
+  void dropRx() {
+    ref.read(cartProvider.notifier).set(cart.copyWith(noRx: true));
+    notify(context, 'The prescription was taken off this sale. It stays as it was on the Prescriptions page.');
+  }
+
   void cancelEdit() {
     ref.read(cartProvider.notifier).clear();
     notify(context, 'Correction cancelled. The sale stays as it was.');
@@ -1069,6 +1075,7 @@ class TillPageState extends ConsumerState<TillPage> {
               width: 470,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (c.editing != null) _EditingBanner(editing: c.editing!, onCancel: cancelEdit),
+                if (c.rx != null) _RxBanner(rx: c.rx!, onDrop: dropRx),
                 Expanded(child: TourTarget(id: 'cart', child: CartPanel(
                 dim: ref.watch(nightTillProvider),
                 cart: c,
@@ -1380,6 +1387,29 @@ class _EditingBanner extends StatelessWidget {
                 style: TextStyle(fontSize: 14.5, color: Palette.ink)),
           ),
           TextButton(onPressed: onCancel, child: const Text('Cancel')),
+        ]),
+      );
+}
+
+class _RxBanner extends StatelessWidget {
+  const _RxBanner({required this.rx, required this.onDrop});
+  final CartRx rx;
+  final VoidCallback onDrop;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        decoration: BoxDecoration(color: Palette.goodSoft, borderRadius: BorderRadius.circular(10)),
+        child: Row(children: [
+          Icon(Icons.medication_outlined, color: Palette.good),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+                '${rx.label.isEmpty ? 'Prescription for ${rx.patient}' : rx.label} · ${rx.prescriber}'
+                '${rx.diagnosis.isEmpty ? '' : ' · ${rx.diagnosis}'}. Paying saves it with the sale.',
+                style: TextStyle(fontSize: 14.5, color: Palette.ink)),
+          ),
+          TextButton(onPressed: onDrop, child: const Text('Take off')),
         ]),
       );
 }

@@ -13,6 +13,7 @@ import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
 import 'expiry_calendar.dart';
+import 'recall_dialog.dart';
 import 'expiry_timeline.dart';
 import '../widgets/glass.dart';
 import 'medicines_page.dart' show medicineToOpenProvider;
@@ -85,6 +86,9 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
     return PageFrame(
       title: 'Expiry and adjustments',
       trailing: Row(children: [
+        OutlinedButton.icon(
+            onPressed: () => findBatchToRecall(context, ref), icon: const Icon(Icons.campaign_outlined), label: const Text('Batch recall')),
+        const SizedBox(width: 10),
         SegmentedButton<bool>(
           segments: const [ButtonSegment(value: false, label: Text('Expiring')), ButtonSegment(value: true, label: Text('Adjustments made'))],
           selected: {_history},

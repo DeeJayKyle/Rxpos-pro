@@ -14,6 +14,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/stock_marks.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
+import 'recall_dialog.dart';
 import 'receive_page.dart' show readExpiry;
 import 'labels_page.dart' show labelsToPrintProvider;
 import '../widgets/dispose_later.dart';
@@ -223,6 +224,12 @@ class _Detail extends ConsumerWidget {
             ),
             SizedBox(width: 70, child: cellText('${b.qty}', right: true, style: strongCell)),
             SizedBox(width: 90, child: cellText('@ ${shillings(b.cost)}', right: true, style: quietCell)),
+            IconButton(
+              tooltip: 'Recall this batch',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => showRecall(context, ref, b.id),
+              icon: const Icon(Icons.campaign_outlined, size: 20),
+            ),
           ]),
         ),
       const SizedBox(height: 16),

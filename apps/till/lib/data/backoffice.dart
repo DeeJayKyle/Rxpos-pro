@@ -3,7 +3,7 @@ import '../core/money.dart';
 import 'audit.dart';
 import 'database.dart';
 import 'docs.dart';
-import 'money.dart' show Money;
+import 'money.dart' show Money, csvCell;
 import 'sales.dart';
 import 'stock.dart' show StockRefused, expectedCashIn, methodWords;
 
@@ -324,7 +324,8 @@ class Prescriptions {
 
   /// Records the prescription a sale was made against. A sale has at most one.
   String add(Session session, {required String saleId, required String patient, required String prescriber, String prescriberReg = '',
-      String facility = '', required String issuedOn, String note = '', int? refillDays, DateTime? now}) {
+      String facility = '', required String issuedOn, String note = '', int? refillDays, String diagnosis = '', int refillsAllowed = 0,
+      String rxNo = '', DateTime? now}) {
     if (!session.can('prescriptions') && !session.can('sell')) throw BackOfficeRefused('Your role may not record prescriptions');
     if (patient.trim().length < 2) throw BackOfficeRefused('Enter the patient\'s name');
     if (prescriber.trim().length < 2) throw BackOfficeRefused('Enter the prescriber\'s name');
@@ -332,6 +333,7 @@ class Prescriptions {
     if (DateTime.tryParse(issuedOn) == null) throw BackOfficeRefused('Enter the date on the prescription');
     if (issuedOn.compareTo(dayOf(t)) > 0) throw BackOfficeRefused('The prescription date cannot be in the future');
     if (refillDays != null && (refillDays < 1 || refillDays > 365)) throw BackOfficeRefused('Refills are every 1 to 365 days');
+    if (refillsAllowed < 0 || refillsAllowed > 12) throw BackOfficeRefused('Refills allowed: 0 to 12');
     return db.transaction(() {
       if (db.select('SELECT 1 FROM sale WHERE id = ?', [saleId]).isEmpty) throw BackOfficeRefused('That sale is not on this till');
       if (db.select('SELECT 1 FROM prescription WHERE sale_id = ?', [saleId]).isNotEmpty) {
@@ -340,14 +342,14 @@ class Prescriptions {
       final id = newId();
       final at = t.millisecondsSinceEpoch;
       final values = [id, saleId, patient.trim(), prescriber.trim(), prescriberReg.trim(), facility.trim(), issuedOn, note.trim(), at, session.userId,
-        refillDays];
+        refillDays, diagnosis.trim(), refillsAllowed, rxNo.trim()];
       db.execute(
-          'INSERT INTO prescription (id, sale_id, patient, prescriber, prescriber_reg, facility, issued_on, note, at, user_id, refill_days) '
-          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', values);
+          'INSERT INTO prescription (id, sale_id, patient, prescriber, prescriber_reg, facility, issued_on, note, at, user_id, refill_days, '
+          'diagnosis, refills_allowed, rx_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', values);
       recordChange(db, t, session.tillCode, 'prescription', id, {
         'id': id, 'saleId': saleId, 'patient': patient.trim(), 'prescriber': prescriber.trim(), 'prescriberReg': prescriberReg.trim(),
         'facility': facility.trim(), 'issuedOn': issuedOn, 'note': note.trim(), 'at': at, 'userId': session.userId,
-        'refillDays': refillDays,
+        'refillDays': refillDays, 'diagnosis': diagnosis.trim(), 'refillsAllowed': refillsAllowed, 'rxNo': rxNo.trim(),
       });
       return id;
     });
@@ -411,4 +413,15 @@ class Prescriptions {
             r['patient']! as String, r['prescriber']! as String),
     ];
   }
+}
+
+/// The controlled-drug register as a spreadsheet, for the inspector.
+String registerCsv(List<RegisterLine> lines) {
+  final out = StringBuffer()
+    ..writeln(['When', 'Medicine', 'Unit', 'Document', 'What', 'Batch', 'In', 'Out', 'Balance', 'Patient', 'Prescriber', 'By'].map(csvCell).join(','));
+  for (final l in lines) {
+    out.writeln([l.at.toIso8601String().substring(0, 16).replaceFirst('T', ' '), l.medicine, l.unit, l.document, l.kind, l.batch,
+      l.qty > 0 ? l.qty : '', l.qty < 0 ? -l.qty : '', l.balance, l.patient, l.prescriber, l.who].map(csvCell).join(','));
+  }
+  return out.toString();
 }

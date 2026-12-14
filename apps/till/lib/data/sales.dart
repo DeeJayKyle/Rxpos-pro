@@ -11,6 +11,7 @@ import 'database.dart';
 import 'docs.dart' show owedSql, recordChange, rowOf;
 import 'loyalty.dart';
 import 'people.dart' show permissionsOf;
+import 'rx.dart';
 import 'till_checks.dart';
 
 const _uuid = Uuid();
@@ -212,7 +213,14 @@ class Sales {
     final at = t.millisecondsSinceEpoch;
     final day = dayOf(t);
 
+    final rx = cart.rx;
+    if (rx != null) {
+      final no = RxBook.check(patient: rx.patient, prescriber: rx.prescriber, issuedOn: rx.issuedOn, refillsAllowed: rx.refillsAllowed,
+          refillDays: rx.refillDays, today: dayOf(now ?? DateTime.now()));
+      if (no != null) throw SaleRefused('Prescription: $no');
+    }
     return db.transaction(() {
+      if (rx != null) RxBook.checkSale(db, rx);
       final id = newId();
       final open = db.select('SELECT id FROM shift WHERE till_code = ? AND closed_at IS NULL', [session.tillCode]);
       final shiftId = open.isEmpty ? null : open.first['id'] as String;
@@ -452,20 +460,8 @@ class Sales {
         audit(db, userId: session.userId, action: 'sell_expired', entity: 'sale', entityId: id, now: t,
             summary: 'Expired stock sold on $number: ${soldExpired.join(', ')}. Why: $expiredReason');
       }
-      if (register != null && controlled.isNotEmpty) {
-        final rid = newId();
-        final values = {
-          'id': rid, 'saleId': id, 'patient': register.patient.trim(), 'patientId': register.patientId.trim(),
-          'prescriber': register.prescriber.trim(), 'prescriberReg': register.prescriberReg.trim(), 'rxNo': register.rxNo.trim(),
-          'facility': register.facility.trim(), 'issuedOn': register.issuedOn, 'note': '', 'at': at, 'userId': session.userId,
-        };
-        db.execute(
-            'INSERT INTO prescription (id, sale_id, patient, patient_id, prescriber, prescriber_reg, rx_no, facility, issued_on, at, user_id) '
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [rid, id, values['patient'], values['patientId'], values['prescriber'], values['prescriberReg'], values['rxNo'],
-              values['facility'], register.issuedOn, at, session.userId]);
-        recordChange(db, t, session.tillCode, 'prescription', rid, values);
-      }
+      // The prescription the sale dispenses, joined with the controlled-drug register details.
+      RxBook.saveForSale(db, t, session, id, cart.rx, controlled.isNotEmpty ? register : null);
 
       _record(at, session.tillCode, 'sale', id, {
         'id': id, 'number': number, 'at': at, 'day': day, 'branchId': session.branchId, 'userId': session.userId,
