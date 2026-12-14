@@ -731,8 +731,11 @@ from the next one without asking.
 
 ## Still to do
 
-1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).
-2. Updates: an in-app updater needs GitHub releases, so ask Herbert before making one.
+1. Done: merged into `main`; the Till workflow is green there (run #202).
+2. Done: version set to 1.0.0 (pubspec, installer, CI). Release `v1.0.0` is published by the Till workflow's
+   "Publish the release" job when the tag `v1.0.0` is pushed; notes are in docs/releases/v1.0.0.md. For a later
+   release: raise the version in those places, add docs/releases/vX.Y.Z.md, push the tag (ask Herbert first).
+   An in-app updater is still to do.
 3. The shared cloud connection: built (batches 32 and 33) and tested on local copies. Linking a real pharmacy to the
    live RxPOS cloud waits for Herbert's go-ahead. Expenses, client payments, loyalty, vouchers and sales slips are shared; Mobile Money requests and the
    shop window are built. What is left is in docs/RXPOS_COMPARISON.md ("Still to do").
