@@ -354,6 +354,21 @@ from the next one without asking.
     pad fills the left half (`NumberPad`, `PadKeys`). Needs checking on a real touch screen.
   - Tests: `test/lists_test.dart` (3), a touch test in `till_flow_test.dart`. Full suite 370 pass; walk 499, 0 problems.
 
+- Batch 15 (98–101), till second set.
+  - In place: the chosen line's "2 strips × 1,000" opens two boxes (how many, price). Enter keeps, Esc puts back, and
+    the keys go back to the search. A lower price becomes the line's percent discount (rounded to a whole percent,
+    within the person's own limit, and refused without the discount right); a higher one is refused (prices are set
+    in Medicines and prices). No new money field: the sale is saved as before.
+  - Cheaper same medicine (`Catalog.cheaperSame`, `Catalog.strengthOf`): offered on the chosen line when another
+    medicine has the same generic, form, unit, pack and strength (read from the name), costs less, and has enough in
+    stock. Retail prices only. One click swaps (`Cart.swapLine`: same amount, same pack size if it has one, keeps
+    directions, drops the old discount), with Undo.
+  - Pack or units: a two-way switch on every line that can be sold both ways (the menu when there are more choices).
+  - F2 Hold asks for a short name (the client's name filled in), shown on Held sales.
+  - Fixed on the way: the till's line callbacks used the cart as it was when the page was built, so two quick changes
+    could undo each other; they read the cart as it is now.
+  - Tests: `test/till_lines_test.dart` (6). Full suite 376 pass; walk 498, 0 problems.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

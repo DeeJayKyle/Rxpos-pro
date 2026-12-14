@@ -25,6 +25,7 @@ import '../../state/customer_display.dart';
 import '../money/shift_dialogs.dart';
 import '../stock/drug_info_page.dart';
 import '../theme.dart';
+import '../widgets/memo.dart';
 import '../widgets/common.dart';
 import '../widgets/dimmable.dart';
 import '../widgets/tour.dart';
@@ -595,14 +596,69 @@ class TillPageState extends ConsumerState<TillPage> {
 
   bool get training => ref.read(trainingProvider);
 
-  void hold() {
+  /// A price typed on line [i]. The same as the list price clears its discount; lower becomes a discount, within the
+  /// person's own limit; higher is refused, since prices are set in Medicines and prices.
+  String? setLinePrice(int i, int typed) {
+    final c = cart;
+    if (i < 0 || i >= c.lines.length) return null;
+    final list = c.lines[i].price(c.priceList);
+    final session = ref.read(sessionProvider);
+    if (typed == list) {
+      setCart(c.setPctOff(i, 0));
+      focusSearch();
+      return null;
+    }
+    if (typed > list) return 'Higher prices are set in Medicines and prices';
+    if (list == 0) return null;
+    if (!session.can('discount')) return 'Lower prices need someone who can give discounts';
+    final pct = ((list - typed) * 100 / list).round().clamp(1, 100);
+    if (pct > session.maxDiscountPct) return 'That is $pct% off; your limit is ${session.maxDiscountPct}%';
+    setCart(c.setPctOff(i, pct));
+    final now = cart.lines[i].price(c.priceList) * (100 - pct) ~/ 100;
+    if (now != typed) notify(context, 'Kept as $pct% off: UGX ${shillings(now)} each');
+    focusSearch();
+    return null;
+  }
+
+  final _cheaperMemo = Memo();
+
+  /// The same medicine for less, for the chosen line, on retail prices only.
+  (int, ProductHit, int)? _cheaper(Cart c, int version) {
+    final i = c.lastAdded;
+    if (i == null || i < 0 || i >= c.lines.length || c.priceList != PriceList.retail) return null;
+    final line = c.lines[i];
+    if (line.kit != null) return null;
+    final hit = _cheaperMemo.of('cheaper', (line.productId, line.units, version),
+        () => ref.read(catalogProvider).cheaperSame(line.productId, line.units, _today));
+    if (hit == null) return null;
+    final saving = (line.unitRetail - hit.retailPrice) * line.units;
+    return saving > 0 ? (i, hit, saving) : null;
+  }
+
+  void swapCheaper((int, ProductHit, int) offer) {
+    final (i, hit, saving) = offer;
+    final before = cart;
+    setCart(before.swapLine(i, hit));
+    notify(context, 'Swapped to ${hit.name}. The client saves UGX ${shillings(saving)}.',
+        action: SnackBarAction(label: 'Undo', onPressed: () => setCart(before)), duration: const Duration(seconds: 6));
+    focusSearch();
+  }
+
+  Future<void> hold() async {
     if (cart.isEmpty) return;
     if (training) {
       notify(context, 'Practice sales cannot be held. Stop training to hold a real sale.');
       return;
     }
     final c = cart;
-    final label = '${c.customer?.name ?? 'Walk-in'} · ${c.lines.length} item${c.lines.length == 1 ? '' : 's'} '
+    // A short name to find it by in Held sales: the client's name, "lady in red", "boda man".
+    final name = await showHoldNameDialog(context, c.customer?.name ?? '');
+    if (name == null || !mounted) {
+      focusSearch();
+      return;
+    }
+    if (!identical(c, cart)) return;
+    final label = '${name.isEmpty ? (c.customer?.name ?? 'Walk-in') : name} · ${c.lines.length} item${c.lines.length == 1 ? '' : 's'} '
         '· UGX ${shillings(c.figures.total)}';
     ref.read(salesProvider).hold(c, ref.read(sessionProvider), label);
     ref.read(cartProvider.notifier).clear();
@@ -827,7 +883,8 @@ class TillPageState extends ConsumerState<TillPage> {
     });
     ref.listen(cartProvider, (_, _) => showOnDisplay());
     final c = ref.watch(cartProvider);
-    ref.watch(dataVersionProvider);
+    final version = ref.watch(dataVersionProvider);
+    final cheaper = mode == TillMode.selling ? _cheaper(c, version) : null;
     final practising = ref.watch(trainingProvider);
     final number = practising ? 'Practice' : ref.read(salesProvider).peekNumber(ref.watch(sessionProvider).tillCode);
     final selling = mode == TillMode.selling;
@@ -857,26 +914,29 @@ class TillPageState extends ConsumerState<TillPage> {
                 onCustomer: pickCustomer,
                 onInsurance: _insuranceOffered || c.insurance != null ? insurance : null,
                 onSelect: (i) {
-                  setCart(c.copyWith(lastAdded: i));
+                  setCart(cart.copyWith(lastAdded: i));
                   focusSearch();
                 },
                 onQty: (i, q) {
                   if (q <= 0) {
                     removeLine(i);
                   } else {
-                    setCart(c.setQty(i, q));
+                    setCart(cart.setQty(i, q));
                   }
                   focusSearch();
                 },
                 onPack: (i, k) {
-                  setCart(c.setPack(i, k));
+                  setCart(cart.setPack(i, k));
                   focusSearch();
                 },
+                onPrice: setLinePrice,
+                cheaper: cheaper == null ? null : (name: cheaper.$2.name, saving: cheaper.$3),
+                onCheaper: cheaper == null ? null : () => swapCheaper(cheaper),
                 onSwap: (i, part) async {
                   await swapKitPart(i, part);
                   focusSearch();
                 },
-                onTold: (i, v) => setCart(c.setTold(i, v)),
+                onTold: (i, v) => setCart(cart.setTold(i, v)),
                 onDirections: writeDirections,
                 onDrugInfo: ref.read(sessionProvider).modulesOff.contains('stock.druginfo') ? null : drugInfo,
                 safety: safety,

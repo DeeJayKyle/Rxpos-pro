@@ -358,6 +358,21 @@ class Cart {
   /// Units of [productId] in the cart, all lines together, kits included.
   int unitsOf(String productId) => lines.fold(0, (a, l) => a + l.unitsOf(productId));
 
+  /// Line [index] becomes [replacement] (a cheaper medicine that is the same thing): the same amount, in the same pack
+  /// when it has one that size, and the same directions. A discount on the old line does not carry over.
+  Cart swapLine(int index, ProductHit replacement) {
+    if (index < 0 || index >= lines.length) return this;
+    final old = lines[index];
+    Pack? pack;
+    for (final k in replacement.packs) {
+      if (k.size == old.packSize) pack = k;
+    }
+    final line = (old.packSize > 1 && pack != null ? CartLine.of(replacement, old.qty, pack: pack) : CartLine.of(replacement, old.units))
+        .copyWith(directions: old.directions);
+    final next = [...lines]..[index] = line;
+    return _keepDiscountValid(copyWith(lines: next, lastAdded: index));
+  }
+
   /// For this sale only: [replacement] goes in kit line [index] in place of its part [part].
   Cart swapKitPart(int index, int part, ProductHit replacement) {
     if (index < 0 || index >= lines.length) return this;

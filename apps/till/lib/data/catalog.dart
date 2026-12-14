@@ -337,5 +337,35 @@ class Catalog {
     return _withPacks([for (final r in rows) _hit(r)], today);
   }
 
+  /// The strength written in a medicine's name, made comparable: "Amoxicillin 500 mg" and "AMOXIL 500mg" both give
+  /// "500mg"; "Coartem 20/120 mg" gives "20/120mg". Null when the name gives none.
+  static String? strengthOf(String name) {
+    final m = RegExp(r'(\d+(?:[.,]\d+)?(?:\s*/\s*\d+(?:[.,]\d+)?)?)\s*(mg|mcg|µg|g|ml|iu|%)(\s*/\s*\d*\s*ml)?', caseSensitive: false)
+        .firstMatch(name);
+    return m == null ? null : m[0]!.toLowerCase().replaceAll(RegExp(r'\s+'), '').replaceAll(',', '.');
+  }
+
+  /// The cheapest medicine that is the same thing as [productId] at a lower price: the same generic, form, unit, pack
+  /// and strength, active and with at least [units] in stock. Null when there is none, or the medicine has no generic
+  /// name or strength to be sure by.
+  ProductHit? cheaperSame(String productId, int units, String today) {
+    final me = db.select('SELECT generic, form, unit, pack, name, retail_price FROM product WHERE id = ?', [productId]);
+    if (me.isEmpty) return null;
+    final m = me.first;
+    final generic = (m['generic']! as String).trim();
+    final strength = strengthOf(m['name']! as String);
+    if (generic.isEmpty || strength == null) return null;
+    final rows = db.select('''
+      SELECT $_columns FROM product p
+      WHERE lower(trim(p.generic)) = lower(?2) AND p.form = ?3 AND p.unit = ?4 AND lower(p.pack) = lower(?5) AND p.id <> ?6
+        AND p.active = 1 AND p.is_kit = 0 AND p.merged_into IS NULL AND p.retail_price < ?7
+      ORDER BY p.retail_price, p.name''', [today, generic, m['form'], m['unit'], m['pack'], productId, m['retail_price']]);
+    for (final r in rows) {
+      if (strengthOf(r['name']! as String) != strength || (r['stock']! as int) < units) continue;
+      return _withPacks([_hit(r)], today).first;
+    }
+    return null;
+  }
+
   int get productCount => db.select('SELECT COUNT(*) AS n FROM product').first['n'] as int;
 }

@@ -222,3 +222,37 @@ Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart
     }),
   ).whenComplete(member.dispose);
 }
+
+/// F2: a short name for the sale being held, so it is easy to find in Held sales. Returns the name (may be empty), or
+/// null when the hold is called off.
+Future<String?> showHoldNameDialog(BuildContext context, String suggested) {
+  final name = TextEditingController(text: suggested);
+  return showGlass<String>(
+    context: context,
+    builder: (context) {
+      void keep() => Navigator.pop(context, name.text.trim());
+      return AlertDialog(
+        title: const Text('Hold this sale'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('A short name to find it by, such as the client\'s name or "lady in red".', style: TextStyle(color: Palette.quiet)),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('hold name'),
+              controller: name,
+              autofocus: true,
+              inputFormatters: [LengthLimitingTextInputFormatter(40)],
+              decoration: const InputDecoration(hintText: 'Walk-in'),
+              onSubmitted: (_) => keep(),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: keep, child: const Text('Hold (Enter)')),
+        ],
+      );
+    },
+  );
+}

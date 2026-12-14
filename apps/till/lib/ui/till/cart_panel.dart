@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/clinical.dart';
 import '../../core/money.dart';
@@ -7,6 +8,7 @@ import '../../data/catalog.dart';
 import '../../state/cart.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/table.dart' show ShillingsFormatter;
 import '../widgets/dimmable.dart';
 import '../widgets/tour.dart';
 
@@ -44,8 +46,18 @@ class CartPanel extends StatelessWidget {
     this.onRemoveVoucher,
     this.onDirections,
     this.onDrugInfo,
+    this.onPrice,
+    this.cheaper,
+    this.onCheaper,
     this.dim = false,
   });
+
+  /// A price typed on a line: null when taken, else why not (above the list price, over the person's limit).
+  final String? Function(int index, int price)? onPrice;
+
+  /// On the chosen line: the same medicine for less, in stock, and how much the client saves.
+  final ({String name, int saving})? cheaper;
+  final VoidCallback? onCheaper;
 
   /// Night till: all but the total and Pay is dimmed.
   final bool dim;
@@ -126,6 +138,9 @@ class CartPanel extends StatelessWidget {
                       onTold: onTold == null ? null : (v) => onTold!(i, v),
                       onDirections: onDirections == null ? null : () => onDirections!(i),
                       onDrugInfo: onDrugInfo == null ? null : () => onDrugInfo!(i),
+                      onPrice: onPrice == null ? null : (v) => onPrice!(i, v),
+                      cheaper: cart.lastAdded == i ? cheaper : null,
+                      onCheaper: onCheaper,
                     ),
                   ),
                 ),
@@ -326,8 +341,14 @@ class _LineRow extends StatelessWidget {
     this.onTold,
     this.onDirections,
     this.onDrugInfo,
+    this.onPrice,
+    this.cheaper,
+    this.onCheaper,
   });
 
+  final String? Function(int price)? onPrice;
+  final ({String name, int saving})? cheaper;
+  final VoidCallback? onCheaper;
   final VoidCallback? onDirections;
   final VoidCallback? onDrugInfo;
   final ValueChanged<Pack?>? onPack;
@@ -353,8 +374,8 @@ class _LineRow extends StatelessWidget {
       '${line.qty} $_unitWord × ${shillings(price)}',
       if (line.byPack) '${line.units} ${line.units == 1 ? line.baseUnit : _plural(line.baseUnit)}',
       if (line.pctOff > 0) '${line.pctOff}% off',
-      if (selected) 'just added',
     ].join(' · ');
+    final packs = onPack != null && line.kit == null && line.choices.length > 1;
     return TweenAnimationBuilder<double>(
       // a new line slides in and fades up, quickly
       tween: Tween(begin: 0, end: 1),
@@ -392,9 +413,22 @@ class _LineRow extends StatelessWidget {
                     ]),
                     const SizedBox(height: 3),
                     Row(children: [
-                      Expanded(child: Text(detail, style: TextStyle(fontSize: 15, color: Palette.quiet))),
-                      if (selected && onPack != null && line.choices.length > 1) ...[
-                        _PackChooser(line: line, onPack: onPack!),
+                      Expanded(
+                        child: selected && line.kit == null
+                            ? _InPlace(
+                                key: ValueKey('edit ${line.productId}/${line.packSize}'),
+                                line: line,
+                                price: price,
+                                detail: detail,
+                                onQty: onQty,
+                                onPrice: onPrice,
+                                onDone: onTap,
+                              )
+                            : Text(detail, style: TextStyle(fontSize: 15, color: Palette.quiet)),
+                      ),
+                      // Pack or units, on every line that can be sold both ways.
+                      if (packs) ...[
+                        line.choices.length == 2 ? _PackSwitch(line: line, onPack: onPack!) : _PackChooser(line: line, onPack: onPack!),
                         const SizedBox(width: 6),
                       ],
                       if (selected) ...[
@@ -405,6 +439,16 @@ class _LineRow extends StatelessWidget {
                         _QtyButton(icon: Icons.close, tip: 'Remove (Delete)', onTap: () => onQty(0)),
                       ],
                     ]),
+                    if (cheaper case final ch? when onCheaper != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: _LineAction(
+                          icon: Icons.savings_outlined,
+                          label: 'Cheaper: ${ch.name}, ${shillings(ch.saving)} less',
+                          done: true,
+                          onTap: onCheaper!,
+                        ),
+                      ),
                     if (line.kit case final kit?) _KitDetail(kit: kit, told: line.told, onSwap: onSwap, onTold: onTold),
                     if (line.kit == null && line.directions != null)
                       Padding(
@@ -432,6 +476,205 @@ class _LineRow extends StatelessWidget {
             ]),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The chosen line's "2 strips × 1,000", which a click turns into two boxes: how many, and the price. Enter keeps
+/// both; Esc puts them back. A lower price becomes a discount, within the person's own limit.
+class _InPlace extends StatefulWidget {
+  const _InPlace({super.key, required this.line, required this.price, required this.detail, required this.onQty, required this.onDone, this.onPrice});
+
+  /// Hands the keys back to the till's search box.
+  final VoidCallback onDone;
+  final CartLine line;
+  final int price;
+  final String detail;
+  final ValueChanged<int> onQty;
+  final String? Function(int price)? onPrice;
+  @override
+  State<_InPlace> createState() => _InPlaceState();
+}
+
+class _InPlaceState extends State<_InPlace> {
+  bool _editing = false;
+  String? _problem;
+  final _qty = TextEditingController();
+  final _price = TextEditingController();
+  final _qtyFocus = FocusNode(debugLabel: 'line qty');
+
+  int get _shownPrice => widget.price * (100 - widget.line.pctOff) ~/ 100;
+
+  void _open() {
+    _qty.text = '${widget.line.qty}';
+    _price.text = shillings(_shownPrice);
+    setState(() {
+      _editing = true;
+      _problem = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _qtyFocus.requestFocus();
+      _qty.selection = TextSelection(baseOffset: 0, extentOffset: _qty.text.length);
+    });
+  }
+
+  void _undo() {
+    setState(() {
+      _editing = false;
+      _problem = null;
+    });
+    _handBack();
+  }
+
+  /// After the boxes have gone, so the focus they held does not fall back to the page.
+  void _handBack() => WidgetsBinding.instance.addPostFrameCallback((_) => widget.onDone());
+
+  void _keep() {
+    final q = int.tryParse(_qty.text.trim());
+    final p = parseShillings(_price.text);
+    if (q == null || q < 0) return setState(() => _problem = 'Type how many, such as 2');
+    if (p == null) return setState(() => _problem = 'Type the price, such as 1,000');
+    // How many first, then the price, so the price is taken on the line as it now is.
+    if (q != widget.line.qty) widget.onQty(q);
+    if (q == 0) return;
+    if (p != _shownPrice && widget.onPrice != null) {
+      final no = widget.onPrice!(p);
+      if (no != null) return setState(() => _problem = no);
+    }
+    setState(() => _editing = false);
+    _handBack();
+  }
+
+  @override
+  void dispose() {
+    _qty.dispose();
+    _price.dispose();
+    _qtyFocus.dispose();
+    super.dispose();
+  }
+
+  InputDecoration _box(String? suffix) => InputDecoration(
+        isDense: true,
+        suffixText: suffix,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_editing) {
+      return Tooltip(
+        message: 'Click to change how many or the price',
+        waitDuration: const Duration(milliseconds: 500),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(4),
+          onTap: _open,
+          child: Row(children: [
+            Flexible(child: Text(widget.detail, style: TextStyle(fontSize: 15, color: Palette.quiet, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted, decorationColor: Palette.faint))),
+            const SizedBox(width: 4),
+            Icon(Icons.edit_outlined, size: 14, color: Palette.faint),
+          ]),
+        ),
+      );
+    }
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, e) {
+        if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
+          _undo();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          SizedBox(
+            width: 64,
+            child: TextField(
+              key: const ValueKey('line qty'),
+              controller: _qty,
+              focusNode: _qtyFocus,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: const TextStyle(fontSize: 15),
+              decoration: _box(null),
+              onEditingComplete: () {}, // Enter keeps the focus here, so a refused price can be put right or Esc'd
+              onSubmitted: (_) => _keep(),
+            ),
+          ),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Text('×', style: TextStyle(fontSize: 15, color: Palette.quiet))),
+          SizedBox(
+            width: 110,
+            child: TextField(
+              key: const ValueKey('line price'),
+              controller: _price,
+              enabled: widget.onPrice != null,
+              keyboardType: TextInputType.number,
+              inputFormatters: [ShillingsFormatter()],
+              style: const TextStyle(fontSize: 15),
+              decoration: _box(null),
+              onEditingComplete: () {}, // Enter keeps the focus here, so a refused price can be put right or Esc'd
+              onSubmitted: (_) => _keep(),
+            ),
+          ),
+          const SizedBox(width: 6),
+          IconButton(tooltip: 'Keep (Enter)', visualDensity: VisualDensity.compact, icon: Icon(Icons.check, size: 18, color: Palette.good), onPressed: _keep),
+          IconButton(tooltip: 'Put back (Esc)', visualDensity: VisualDensity.compact, icon: Icon(Icons.undo, size: 18, color: Palette.quiet), onPressed: _undo),
+        ]),
+        if (_problem != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(_problem!, style: TextStyle(fontSize: 13.5, color: Palette.warn)),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Pack or units, for a medicine sold both ways: two small buttons, the one in use filled.
+class _PackSwitch extends StatelessWidget {
+  const _PackSwitch({required this.line, required this.onPack});
+  final CartLine line;
+  final ValueChanged<Pack?> onPack;
+  @override
+  Widget build(BuildContext context) {
+    String label(Pack? k) => k == null ? upFirst(line.baseUnit) : upFirst(k.name);
+    Widget side(Pack? k, {required bool first}) {
+      final on = (k?.size ?? 1) == line.packSize;
+      return Semantics(
+        button: true,
+        selected: on,
+        label: 'Sell by the ${label(k).toLowerCase()}',
+        child: InkWell(
+          onTap: on ? null : () => onPack(k),
+          borderRadius: BorderRadius.horizontal(left: Radius.circular(first ? 6 : 0), right: Radius.circular(first ? 0 : 6)),
+          child: Container(
+            height: 26,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? Palette.accentWash : null,
+              borderRadius: BorderRadius.horizontal(left: Radius.circular(first ? 6 : 0), right: Radius.circular(first ? 0 : 6)),
+            ),
+            child: Text(label(k), style: TextStyle(fontSize: 13.5, color: on ? Palette.ink : Palette.quiet, fontWeight: on ? FontWeight.w600 : null)),
+          ),
+        ),
+      );
+    }
+
+    final c = line.choices;
+    return Tooltip(
+      message: 'Sell by the pack or one at a time (/)',
+      waitDuration: const Duration(milliseconds: 600),
+      child: Container(
+        decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(7)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          side(c[0], first: true),
+          Container(width: 1, height: 26, color: Palette.line),
+          side(c[1], first: false),
+        ]),
       ),
     );
   }
