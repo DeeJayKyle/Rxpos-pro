@@ -489,6 +489,13 @@ from the next one without asking.
     "Next: shelf" button moved up beside the progress line, so it stays in view under the tabs.
     Full suite 415 pass; walk 555 on 55 pages, 0 problems.
 
+- Batch 22b, a shorter menu. One flat list of 12 entries, no groups to open: Dashboard, Till, Sales, Customers,
+  Medicines, Buying, Stock checks, Money, Reports, Owner checks, Team, Settings (table in GAPS_PLAN.md). Each
+  `NavSection` in `ui/nav.dart` is now one menu entry and its pages are the entry's tabs; `hubOf`/`entriesOf` are gone,
+  `tabsOf` returns the section's visible pages. `_MenuRow` in `shell.dart` draws a row (icon, name, summed badge, key);
+  the folded rail on the till is 53 px an item so all 12 fit at 768 px high. `tabTitleOf` shortens tab names so the
+  eight Reports tabs fit at 1366 px. Going back to an entry opens its last tab (`_lastTab` by section id).
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

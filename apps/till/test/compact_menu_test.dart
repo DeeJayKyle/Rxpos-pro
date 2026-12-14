@@ -14,35 +14,35 @@ import 'support/fonts.dart';
 void main() {
   final now = DateTime(2026, 12, 14, 9);
 
-  test('every page is in one entry, and the menu has 18 entries for the owner', () {
+  test('the menu is one short list: 12 entries for the owner, every page in exactly one', () {
     final db = AppDatabase.memory();
     addTearDown(db.close);
     SampleData.install(db, now: now);
     final owner = SampleData.firstSession(db, role: 'owner');
-    final entries = [for (final s in visibleSections(owner)) ...entriesOf(s)];
-    expect(entries.length, 18);
-    final all = [for (final e in entries) ...e.map((p) => p.id)];
+    final entries = visibleSections(owner);
+    expect(entries.map((s) => s.title), ['Dashboard', 'Till', 'Sales', 'Customers', 'Medicines', 'Buying', 'Stock checks', 'Money',
+      'Reports', 'Owner checks', 'Team', 'Settings']);
+    final all = [for (final e in entries) ...e.pages.map((p) => p.id)];
     expect(all.toSet().length, all.length);
-    expect(all.length, sections.expand((s) => s.pages).length);
-    // pages with a hub sit together, so a hub is never split in two entries
-    final hubs = [for (final e in entries) if (e.first.hub != null) e.first.hub];
-    expect(hubs.toSet().length, hubs.length);
-    expect(sectionOf('team.reminders').id, 'sales');
+    expect(all.length, 55);
+    expect(sectionOf('team.reminders').id, 'customers');
+    expect(sectionOf('team.board').id, 'checks');
     expect(tabsOf(owner, 'stock.labels').map((p) => p.id), contains('stock.medicines'));
     expect(tabsOf(owner, 'sell.till'), isEmpty);
+    expect(tabsOf(owner, 'reports.dashboard'), isEmpty);
   });
 
-  test('a cashier sees only the tabs they may open; one left becomes a plain page', () {
+  test('a cashier sees a shorter list still, with only the tabs they may open', () {
     final db = AppDatabase.memory();
     addTearDown(db.close);
     SampleData.install(db, now: now);
     final cashier = SampleData.firstSession(db, role: 'cashier');
-    for (final s in visibleSections(cashier)) {
-      for (final e in entriesOf(s)) {
-        for (final p in e) {
-          expect(p.needs.isEmpty || cashier.can(p.needs), isTrue, reason: p.id);
-        }
-        if (e.length == 1) expect(entryTitle(e), e.first.title);
+    final entries = visibleSections(cashier);
+    expect(entries.length, lessThan(12));
+    expect(entries.map((s) => s.id), isNot(contains('settings')));
+    for (final s in entries) {
+      for (final p in s.pages) {
+        expect(p.needs.isEmpty || cashier.can(p.needs), isTrue, reason: p.id);
       }
     }
   });
@@ -75,14 +75,14 @@ void main() {
     // the menu shows the entry, not its seven pages
     expect(find.text('Medicines'), findsWidgets);
     expect(find.text('Buying'), findsOneWidget);
-    expect(find.text('Receive a delivery'), findsNothing);
+    expect(find.text('Receive'), findsNothing);
     await tester.tap(find.descendant(of: tabs, matching: find.text('Kits')));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(c.read(pageProvider), 'stock.kits');
     await tester.tap(find.text('Buying'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(c.read(pageProvider), 'stock.reorder');
-    expect(find.text('Receive a delivery'), findsOneWidget);
+    expect(find.text('Receive'), findsOneWidget);
     await tester.tap(find.text('Medicines').first);
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(c.read(pageProvider), 'stock.kits');

@@ -619,7 +619,7 @@ class _UserMenu extends ConsumerWidget {
   }
 }
 
-/// The menu: six sections. Folded to icons on the till, so the till gets the room; open everywhere else.
+/// The menu: twelve entries, one row each. Folded to icons on the till, so the till gets the room; open everywhere else.
 /// The counts beside menu pages: medicines to reorder, batches expired or expiring, and so on, from today's alerts.
 final menuCountsProvider = Provider<Map<String, int>>((ref) {
   ref.watch(dataVersionProvider);
@@ -657,7 +657,7 @@ class SideMenu extends ConsumerWidget {
           maxWidth: folded ? 100 : width,
           child: folded
               ? SingleChildScrollView(child: Column(children: [
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 2),
                   IconButton(
                     tooltip: 'Open the menu',
                     icon: Icon(Icons.menu, color: Palette.menuQuiet),
@@ -667,7 +667,7 @@ class SideMenu extends ConsumerWidget {
                     _RailItem(
                       section: s,
                       selected: s.id == current.id,
-                      onTap: () => ref.read(pageProvider.notifier).open(s.pages.first.id),
+                      onTap: () => _openSection(ref, s),
                     ),
                 ]))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -693,32 +693,14 @@ class SideMenu extends ConsumerWidget {
                             label: const Text('Fold the menu'),
                           ),
                         ),
-                      for (final s in visible) ...[
-                        _SectionRow(
+                      // One row per entry; an entry's pages are the tabs along the top of the page.
+                      for (final s in visible)
+                        _MenuRow(
                           section: s,
-                          open: s.id == current.id,
-                          count: s.pages.fold<int>(0, (n, p) => n + (counts[p.id] ?? 0)),
-                          onTap: () => ref.read(pageProvider.notifier).open(s.pages.first.id),
+                          selected: s.id == current.id,
+                          badge: _sum(s.pages, counts),
+                          onTap: () => _openSection(ref, s),
                         ),
-                        // Only the open group shows its pages; opening another folds this one away.
-                        AnimatedSize(
-                          duration: Motion.of(context, Motion.normal),
-                          curve: Motion.curve,
-                          alignment: Alignment.topCenter,
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                            // a section that is one entry (Settings) needs no row under it
-                            if (s.id == current.id && entriesOf(s).length > 1)
-                              for (final e in entriesOf(s))
-                                _PageRow(
-                                  page: e.first,
-                                  title: entryTitle(e),
-                                  selected: e.any((p) => p.id == page),
-                                  badge: _sum(e, counts),
-                                  onTap: () => ref.read(pageProvider.notifier).open(_lastTab[e.first.hub] ?? e.first.id),
-                                ),
-                          ]),
-                        ),
-                      ],
                     ]),
                     ),
                   ),
@@ -746,12 +728,12 @@ class _RailItem extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            height: 84,
+            height: 53,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               AnimatedContainer(
                 duration: Motion.fast,
-                width: 40,
-                height: 40,
+                width: 30,
+                height: 30,
                 decoration: BoxDecoration(
                   color: selected ? Palette.menuSel : Colors.transparent,
                   border: Border.all(
@@ -759,12 +741,13 @@ class _RailItem extends StatelessWidget {
                       width: selected ? 2 : 1.2),
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(section.icon, size: 22, color: selected ? Palette.menuSelInk : Palette.menuQuiet),
+                child: Icon(section.icon, size: 18, color: selected ? Palette.menuSelInk : Palette.menuQuiet),
               ),
-              const SizedBox(height: 7),
+              const SizedBox(height: 2),
               Text(section.railLabel,
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 11.5,
+                    height: 1.1,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                     color: selected ? Palette.menuInk : Palette.menuQuiet,
                   )),
@@ -774,41 +757,67 @@ class _RailItem extends StatelessWidget {
       );
 }
 
-class _SectionRow extends StatelessWidget {
-  const _SectionRow({required this.section, required this.open, required this.onTap, this.count = 0});
+/// One entry of the menu: its icon, its name, the count of what needs a look across its pages, and its key.
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.section, required this.selected, required this.onTap, this.badge});
   final NavSection section;
-  final bool open;
+  final bool selected;
   final VoidCallback onTap;
-
-  /// What its pages count between them, shown while the group is folded.
-  final int count;
+  final String? badge;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          child: Row(children: [
-            Icon(section.icon, size: 22, color: open ? Palette.menuMark : Palette.menuQuiet),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(section.title,
-                  style: TextStyle(fontSize: 17, color: Palette.menuInk, fontWeight: open ? FontWeight.w600 : FontWeight.w400)),
-            ),
-            if (!open && count > 0)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-                decoration: BoxDecoration(color: Palette.menuSel, borderRadius: BorderRadius.circular(10)),
-                child: Text(countWord(count), style: TextStyle(fontSize: 13.5, color: Palette.menuSelInk, fontWeight: FontWeight.w500)),
-              ),
-          ]),
+  Widget build(BuildContext context) {
+    final key = section.pages.length == 1 ? section.pages.single.key : null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: selected ? Palette.menuSel : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: selected ? BorderSide(color: Palette.menuMark, width: 1.5) : BorderSide.none,
         ),
-      );
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Row(children: [
+              Icon(section.icon, size: 22, color: selected ? Palette.menuSelInk : Palette.menuQuiet),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(section.title,
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      color: selected ? Palette.menuSelInk : Palette.menuInk,
+                    )),
+              ),
+              if (badge != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                  decoration: BoxDecoration(color: selected ? Palette.menu : Palette.menuSel, borderRadius: BorderRadius.circular(10)),
+                  child: Text(badge!,
+                      style: TextStyle(fontSize: 13.5, color: selected ? Palette.menuInk : Palette.menuSelInk, fontWeight: FontWeight.w500)),
+                ),
+              if (key != null) ...[
+                const SizedBox(width: 8),
+                Text(key, style: TextStyle(fontSize: 13.5, color: selected ? Palette.menuSelInk : Palette.menuQuiet)),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The tab last open on each entry with tabs, so going back to an entry lands where you were.
-final _lastTab = <String?, String>{};
+final _lastTab = <String, String>{};
+
+void _openSection(WidgetRef ref, NavSection s) {
+  final last = _lastTab[s.id];
+  ref.read(pageProvider.notifier).open(last != null && s.pages.any((p) => p.id == last) ? last : s.pages.first.id);
+}
 
 String? _sum(List<NavPage> entry, Map<String, int> counts) {
   final n = entry.fold<int>(0, (n, p) => n + (counts[p.id] ?? 0));
@@ -826,7 +835,7 @@ class HubTabs extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final held = ref.watch(heldCountProvider);
     final counts = {...ref.watch(menuCountsProvider), if (held > 0) 'sell.held': held};
-    if (tabs.first.hub != null) _lastTab[tabs.first.hub] = page;
+    _lastTab[sectionOf(page).id] = page;
     return Container(
       height: 46,
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -859,7 +868,7 @@ class _HubTab extends StatelessWidget {
           onTap: onTap,
           child: AnimatedContainer(
             duration: Motion.fast,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: selected ? Palette.accent : Colors.transparent, width: 3)),
             ),
@@ -879,51 +888,6 @@ class _HubTab extends StatelessWidget {
                 ),
               ],
             ]),
-          ),
-        ),
-      );
-}
-
-class _PageRow extends StatelessWidget {
-  const _PageRow({required this.page, required this.selected, required this.onTap, this.badge, this.title});
-  final NavPage page;
-  final String? title;
-  final bool selected;
-  final VoidCallback onTap;
-  final String? badge;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(left: 36, bottom: 4),
-        child: Material(
-          color: selected ? Palette.menuSel : Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: selected ? BorderSide(color: Palette.menuMark, width: 1.5) : BorderSide.none,
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(children: [
-                Expanded(
-                  child: Text(title ?? page.title,
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                        color: !page.built ? Palette.menuQuiet : selected ? Palette.menuSelInk : Palette.menuInk,
-                      )),
-                ),
-                if (badge != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-                    decoration: BoxDecoration(color: Palette.menuSel, borderRadius: BorderRadius.circular(10)),
-                    child: Text(badge!, style: TextStyle(fontSize: 13.5, color: Palette.menuSelInk, fontWeight: FontWeight.w500)),
-                  ),
-                if (page.key != null && (title == null || title == page.title)) Text(page.key!, style: TextStyle(fontSize: 13.5, color: Palette.menuQuiet)),
-              ]),
-            ),
           ),
         ),
       );

@@ -12,39 +12,33 @@ SMS accounts are secrets); no tokens or pharmacy data in this public repo.
 
 (Each batch adds a line here and a block in HANDOFF.md.)
 
-- Batch 22: the compact menu, 55 pages in 18 entries with tabs.
+- Batch 22: the compact menu with tabs. 22b: one flat list of 12 entries.
 - Batch 23: prescription checked, register before the sale, expired stock per sale with a reason, manager PIN over the
   stock loss limit, a stock and safety rules section in settings.
 
-## Part 1: a compact app (batch 22)
+## Part 1: a compact app (batch 22, made shorter in 22b)
 
-The menu had 57 pages. They become 18 menu entries. Pages that belong together become **tabs** of one entry.
-Every page keeps its id, so alerts, links, permissions, modules and tests still land in the right place:
-opening `stock.labels` opens the Medicines entry on its Labels tab.
+The menu had 55 pages in 7 groups. It is now **one flat list of 12 entries**, with nothing to open or fold. The pages
+of an entry are **tabs** along its top. Every page keeps its id, so alerts, links, permissions, modules and tests still
+land in the right place: opening `stock.labels` opens Medicines on its Shelf labels tab.
 
-| Menu group | Entry | Tabs |
-|---|---|---|
-| Sell | Till | (alone) |
-| Sell | Held, quotes and returns | Held sales · Quotations · Returns and refunds |
-| Sales | Sales history | (alone) |
-| Sales | Customers | Customers and credit · Insurers · Loyalty and vouchers · Reminders |
-| Sales | Prescriptions | Prescriptions · Controlled-drug register |
-| Stock | Medicines | Medicines and prices · Kits · Shelf labels · Shelves · Tidy names · Import · Drug information |
-| Stock | Buying | Reorder list · Purchase orders · Receive a delivery · Returns to supplier · Transfers |
-| Stock | Checks | Stock count · Expiry and adjustments · Cold chain |
-| Money | Shifts and day close | (alone) |
-| Money | Spending and debts | Expenses · Suppliers and payments · Debtors and creditors |
-| Money | Banks and pay | Banks and accounts · Cash book · Staff pay |
-| Team | Team | Calendar · Notes and SOPs · Drug quiz · Staff sales board |
-| Team | Get help | (alone) |
-| Reports | Dashboard | (alone) |
-| Reports | Sales reports | Sales and profit · Sales lines · Weekly summary · Busy hours |
-| Reports | Stock reports | Stock value and movements · Stock health · Daily stock sheet |
-| Reports | Accounts and checks | Balance sheet and cash flow · Safety check · Audit log |
-| Settings | Settings | Users · Tills and printers · Receipt, tax and payments · Cloud and backups · Modules · Look |
+| Entry | Tabs |
+|---|---|
+| Dashboard | (alone) |
+| Till (F1) | (alone) |
+| Sales | Sales history · Held sales · Quotations · Returns and refunds |
+| Customers | Customers and credit · Insurers · Loyalty and vouchers · Reminders · Prescriptions · Controlled register |
+| Medicines | Medicines and prices · Kits · Shelf labels · Shelves · Tidy names · Import · Drug information |
+| Buying | Reorder list · Purchase orders · Receive · Returns to supplier · Transfers |
+| Stock checks | Stock count · Expiry and adjustments · Cold chain |
+| Money | Shifts and day close · Expenses · Suppliers · Debts · Banks · Cash book · Staff pay |
+| Reports | Sales and profit · Sales lines · Weekly · Busy hours · Stock value · Stock health · Daily sheet · Balance sheet |
+| Owner checks | Safety check · Audit log · Staff sales board |
+| Team | Calendar · Notes and SOPs · Drug quiz · Get help |
+| Settings | Users and roles · Tills and printers · Receipt, tax and payments · Cloud and backups · Modules · Look |
 
-A tab a person may not open (permission or module off) is not shown; an entry with no tab left is not shown.
-The menu badge of an entry adds up its tabs' badges, and each tab shows its own.
+A tab a person may not open (permission or module off) is not shown; an entry with no tab left is not shown. The menu
+badge of an entry adds up its tabs' badges, and each tab shows its own.
 
 ## Part 2: the gaps, in batches
 

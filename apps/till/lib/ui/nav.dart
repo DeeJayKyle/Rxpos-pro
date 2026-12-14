@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/sales.dart' show Session;
 
-/// One page of the app. Each page is in exactly one section, so nothing appears twice.
+/// One page of the app. Each page is in exactly one section, so nothing appears twice. A section is one entry in the
+/// menu; its pages are the tabs along the top of the entry.
 class NavPage {
   const NavPage(this.id, this.title,
       {required this.needs, this.key, this.built = false, this.holds = '', this.phase = '', this.optional = false, this.about = ''});
@@ -15,76 +16,31 @@ class NavPage {
   final String phase;
   final bool optional; // the administrator may turn it off
   final String about; // one line on what it is for, shown on the modules page
-
-  /// The menu entry this page is a tab of, when it shares one with other pages.
-  String? get hub => hubOf[id];
 }
-
-/// Pages that share one menu entry, shown as tabs along its top: the title of the entry for each page.
-/// Every page keeps its own id, so anything that opens a page opens its entry on that tab.
-const hubOf = <String, String>{
-  'sell.held': 'Held, quotes and returns',
-  'sell.quotes': 'Held, quotes and returns',
-  'sell.returns': 'Held, quotes and returns',
-  'sales.customers': 'Customers',
-  'sales.insurers': 'Customers',
-  'sales.loyalty': 'Customers',
-  'team.reminders': 'Customers',
-  'sales.prescriptions': 'Prescriptions',
-  'sales.controlled': 'Prescriptions',
-  'stock.medicines': 'Medicines',
-  'stock.kits': 'Medicines',
-  'stock.labels': 'Medicines',
-  'stock.shelves': 'Medicines',
-  'stock.names': 'Medicines',
-  'stock.import': 'Medicines',
-  'stock.druginfo': 'Medicines',
-  'stock.reorder': 'Buying',
-  'stock.orders': 'Buying',
-  'stock.receive': 'Buying',
-  'stock.returns': 'Buying',
-  'stock.transfers': 'Buying',
-  'stock.count': 'Stock checks',
-  'stock.expiry': 'Stock checks',
-  'stock.storage': 'Stock checks',
-  'money.expenses': 'Spending and debts',
-  'money.suppliers': 'Spending and debts',
-  'money.debts': 'Spending and debts',
-  'money.accounts': 'Banks and pay',
-  'money.cashbook': 'Banks and pay',
-  'money.payroll': 'Banks and pay',
-  'team.calendar': 'Team',
-  'team.notes': 'Team',
-  'team.quiz': 'Team',
-  'team.board': 'Team',
-  'reports.sales': 'Sales reports',
-  'reports.lines': 'Sales reports',
-  'reports.weekly': 'Sales reports',
-  'reports.busy': 'Sales reports',
-  'reports.stock': 'Stock reports',
-  'reports.health': 'Stock reports',
-  'reports.sheet': 'Stock reports',
-  'reports.statements': 'Accounts and checks',
-  'reports.safety': 'Accounts and checks',
-  'reports.audit': 'Accounts and checks',
-  'settings.people': 'Settings',
-  'settings.tills': 'Settings',
-  'settings.receipt': 'Settings',
-  'settings.cloud': 'Settings',
-  'settings.modules': 'Settings',
-  'settings.look': 'Settings',
-};
 
 /// The short name a page has as a tab.
 const tabTitleOf = <String, String>{
+  'sales.history': 'Sales history',
+  'sell.held': 'Held sales',
   'sales.customers': 'Customers and credit',
+  'sales.controlled': 'Controlled register',
+  'stock.receive': 'Receive',
   'team.reminders': 'Reminders',
   'stock.medicines': 'Medicines and prices',
   'stock.import': 'Import',
   'stock.transfers': 'Transfers',
   'stock.storage': 'Cold chain',
   'money.suppliers': 'Suppliers',
-  'reports.statements': 'Balance sheet and cash flow',
+  'money.accounts': 'Banks',
+  'reports.stock': 'Stock value',
+  'reports.weekly': 'Weekly',
+  'reports.sheet': 'Daily sheet',
+  'reports.sales': 'Sales and profit',
+  'money.shifts': 'Shifts and day close',
+  'money.debts': 'Debts',
+  'money.payroll': 'Staff pay',
+  'team.board': 'Staff sales board',
+  'reports.statements': 'Balance sheet',
   'settings.people': 'Users and roles',
   'settings.receipt': 'Receipt, tax and payments',
   'settings.modules': 'Modules',
@@ -93,28 +49,11 @@ const tabTitleOf = <String, String>{
 
 String tabTitle(NavPage p) => tabTitleOf[p.id] ?? p.title;
 
-/// The menu entries of a section: pages sharing a hub make one entry, in menu order.
-List<List<NavPage>> entriesOf(NavSection s) {
-  final out = <List<NavPage>>[];
-  for (final p in s.pages) {
-    if (out.isNotEmpty && p.hub != null && out.last.first.hub == p.hub) {
-      out.last.add(p);
-    } else {
-      out.add([p]);
-    }
-  }
-  return out;
-}
-
-/// What an entry is called in the menu: its hub, or the page itself when only one of its pages is left.
-String entryTitle(List<NavPage> entry) => entry.length > 1 ? entry.first.hub! : entry.first.title;
-
-/// The tabs [session] sees on the entry [pageId] belongs to: empty when the page stands alone.
+/// The tabs [session] sees on the menu entry [pageId] belongs to: the section's pages they may open, or none when
+/// only that page is left.
 List<NavPage> tabsOf(Session session, String pageId) {
   for (final s in visibleSections(session)) {
-    for (final e in entriesOf(s)) {
-      if (e.any((p) => p.id == pageId)) return e.length > 1 ? e : const [];
-    }
+    if (s.pages.any((p) => p.id == pageId)) return s.pages.length > 1 ? s.pages : const [];
   }
   return const [];
 }
@@ -130,14 +69,19 @@ class NavSection {
 }
 
 const sections = <NavSection>[
-  NavSection('sell', 'Sell', Icons.point_of_sale_outlined, [
+  NavSection('dashboard', 'Dashboard', Icons.space_dashboard_outlined, [
+    NavPage('reports.dashboard', 'Dashboard', needs: 'reports', built: true),
+  ]),
+  NavSection('sell', 'Till', Icons.point_of_sale_outlined, [
     NavPage('sell.till', 'Till', needs: 'sell', key: 'F1', built: true),
+  ]),
+  NavSection('sales', 'Sales', Icons.receipt_long_outlined, [
+    NavPage('sales.history', 'Sales history', needs: 'sales_view', built: true),
     NavPage('sell.held', 'Held sales', needs: 'sell', built: true, optional: true, about: 'Park a sale (F2) and finish it later.'),
     NavPage('sell.quotes', 'Quotations', needs: 'quotes', built: true, optional: true, about: 'Price quotations that can be sold later.'),
     NavPage('sell.returns', 'Returns and refunds', needs: 'refund', built: true),
   ]),
-  NavSection('sales', 'Sales and customers', Icons.receipt_long_outlined, short: 'Sales', [
-    NavPage('sales.history', 'Sales history', needs: 'sales_view', built: true),
+  NavSection('customers', 'Customers', Icons.people_alt_outlined, [
     NavPage('sales.customers', 'Customers and credit', needs: 'customers', built: true, optional: true,
         about: 'Named customers, selling on credit, payments and statements.'),
     NavPage('sales.insurers', 'Insurers', needs: 'customers', built: true, optional: true,
@@ -151,7 +95,7 @@ const sections = <NavSection>[
     NavPage('sales.controlled', 'Controlled-drug register', needs: 'prescriptions', built: true, optional: true,
         about: 'The register of controlled medicines, ready for an inspector.'),
   ]),
-  NavSection('stock', 'Stock', Icons.inventory_2_outlined, [
+  NavSection('medicines', 'Medicines', Icons.medication_outlined, [
     NavPage('stock.medicines', 'Medicines and prices', needs: 'stock_view', built: true),
     NavPage('stock.kits', 'Kits', needs: 'stock_view', built: true, optional: true,
         about: 'Several medicines and services sold as one item, from their own stock.'),
@@ -165,6 +109,8 @@ const sections = <NavSection>[
         about: 'Bring a list of medicines, prices and opening stock in from a spreadsheet saved as CSV.'),
     NavPage('stock.druginfo', 'Drug information', needs: 'sell', built: true, optional: true,
         about: 'Read a medicine\'s label (uses, dosage, warnings, interactions) and print a sheet for the client. Needs the internet the first time.'),
+  ]),
+  NavSection('buying', 'Buying', Icons.local_shipping_outlined, [
     NavPage('stock.reorder', 'Reorder list', needs: 'stock_view', built: true, optional: true, about: 'What to order, from the rate of sale.'),
     NavPage('stock.orders', 'Purchase orders', needs: 'receive', built: true, optional: true,
         about: 'Orders to suppliers, made from the reorder list or by hand, then received against.'),
@@ -173,6 +119,8 @@ const sections = <NavSection>[
         about: 'Expired, damaged or wrong stock sent back, with a credit note or money back.'),
     NavPage('stock.transfers', 'Transfers between branches', needs: 'receive', built: true, optional: true,
         about: 'Send stock to the pharmacy\'s other branches and receive what they send. Needs the shared cloud.'),
+  ]),
+  NavSection('stock', 'Stock checks', Icons.inventory_2_outlined, short: 'Checks', [
     NavPage('stock.count', 'Stock count', needs: 'count', built: true, optional: true, about: 'Count shelves while selling goes on.'),
     NavPage('stock.expiry', 'Expiry and adjustments', needs: 'stock_view', built: true),
     NavPage('stock.storage', 'Cold chain and weather', needs: 'stock_view', built: true, optional: true,
@@ -192,19 +140,7 @@ const sections = <NavSection>[
     NavPage('money.payroll', 'Staff pay', needs: 'payroll', built: true, optional: true,
         about: 'Staff, attendance, salary advances and monthly pay with PAYE and NSSF.'),
   ]),
-  NavSection('team', 'Team and care', Icons.groups_outlined, short: 'Team', [
-    NavPage('team.calendar', 'Calendar', needs: 'sell', built: true, optional: true,
-        about: 'Team events with repeats, refills falling due and batches expiring, on one month.'),
-    NavPage('team.notes', 'Notes and SOPs', needs: 'sell', built: true, optional: true,
-        about: 'Procedures, checklists and handovers, with pages under pages, shared by every till.'),
-    NavPage('team.quiz', 'Drug quiz', needs: 'sell', built: true, optional: true,
-        about: 'Eight quick questions on the medicines you stock, and a team board for the month.'),
-    NavPage('team.board', 'Staff sales board', needs: 'owner', built: true, optional: true,
-        about: 'Each person\'s sales for the month, best first, with discounts, returns and voids. Only the owner sees it.'),
-    NavPage('team.help', 'Get help', needs: '', built: true),
-  ]),
   NavSection('reports', 'Reports', Icons.insert_chart_outlined, [
-    NavPage('reports.dashboard', 'Dashboard', needs: 'reports', built: true),
     NavPage('reports.sales', 'Sales and profit', needs: 'reports', built: true),
     NavPage('reports.lines', 'Sales lines', needs: 'reports', built: true, optional: true,
         about: 'Every medicine on every receipt, with what it made. Filters by dispenser, payment, customer and medicine.'),
@@ -219,8 +155,21 @@ const sections = <NavSection>[
         about: 'One line a day: sales, stock at the start and end, stock added, cost of what sold, profit and expenses. Saves as CSV.'),
     NavPage('reports.statements', 'Balance sheet and cash flow', needs: 'reports', built: true, optional: true,
         about: 'What the pharmacy owns and owes on a day, and where the cash came from and went.'),
+  ]),
+  NavSection('checks', 'Owner checks', Icons.verified_user_outlined, short: 'Owner', [
     NavPage('reports.safety', 'Safety check', needs: 'audit', built: true),
     NavPage('reports.audit', 'Audit log', needs: 'audit', built: true),
+    NavPage('team.board', 'Staff sales board', needs: 'owner', built: true, optional: true,
+        about: 'Each person\'s sales for the month, best first, with discounts, returns and voids. Only the owner sees it.'),
+  ]),
+  NavSection('team', 'Team', Icons.groups_outlined, [
+    NavPage('team.calendar', 'Calendar', needs: 'sell', built: true, optional: true,
+        about: 'Team events with repeats, refills falling due and batches expiring, on one month.'),
+    NavPage('team.notes', 'Notes and SOPs', needs: 'sell', built: true, optional: true,
+        about: 'Procedures, checklists and handovers, with pages under pages, shared by every till.'),
+    NavPage('team.quiz', 'Drug quiz', needs: 'sell', built: true, optional: true,
+        about: 'Eight quick questions on the medicines you stock, and a team board for the month.'),
+    NavPage('team.help', 'Get help', needs: '', built: true),
   ]),
   NavSection('settings', 'Settings', Icons.settings_outlined, [
     NavPage('settings.people', 'Branches, users and roles', needs: 'settings', built: true),
