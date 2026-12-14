@@ -32,6 +32,7 @@ import 'reports/report_pages.dart';
 import 'reports/sales_lines_page.dart';
 import 'reports/staff_board_page.dart';
 import 'reports/statements_page.dart';
+import 'reports/losses_page.dart';
 import 'reports/stock_sheet_page.dart';
 import 'reports/weekly_glance.dart';
 import 'reports/weekly_page.dart';
@@ -391,6 +392,7 @@ class _ShellState extends ConsumerState<Shell> {
         'money.shifts' => const ShiftsPage(),
         'settings.people' => const PeoplePage(),
         'reports.audit' => const AuditPage(),
+        'checks.losses' => const LossesPage(),
         'settings.tills' => const PrintersPage(),
         'settings.cloud' => const CloudPage(),
         'settings.receipt' => const ReceiptSettingsPage(),

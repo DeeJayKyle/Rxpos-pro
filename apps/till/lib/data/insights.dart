@@ -95,7 +95,17 @@ List<DeadLine> deadStock(AppDatabase db, {required String since}) => [
 
 /// A medicine whose margin at today's price, on the cost of its last delivery, is under the level set.
 class MarginLine {
-  const MarginLine(this.productId, this.name, this.price, this.cost, this.marginBp, this.beforeBp, this.supplier, this.day);
+  const MarginLine(this.productId, this.name, this.price, this.cost, this.marginBp, this.beforeBp, this.supplier, this.day, {this.vatBp = 0});
+  final int vatBp;
+
+  /// The lowest price, with VAT and rounded up to [roundTo], that keeps [pct] percent on the price without VAT.
+  int priceFor(int pct, {int roundTo = 1}) {
+    final m = pct.clamp(0, 95);
+    final ex = (cost * 100 + (100 - m) - 1) ~/ (100 - m);
+    final inc = (ex * (10000 + vatBp) + 9999) ~/ 10000;
+    final step = roundTo < 1 ? 1 : roundTo;
+    return (inc + step - 1) ~/ step * step;
+  }
   final String productId;
   final String name;
   final int price; // retail, with VAT, one unit
@@ -135,7 +145,18 @@ List<MarginLine> marginWatch(AppDatabase db, {required int floorPct}) {
     final m = marginBp(price, vat, r['unit_cost']! as int);
     if (m >= floorPct * 100) continue;
     out.add(MarginLine(id, r['name']! as String, price, r['unit_cost']! as int, m,
-        before[id] == null ? null : marginBp(price, vat, before[id]!), r['supplier']! as String, r['day']! as String));
+        before[id] == null ? null : marginBp(price, vat, before[id]!), r['supplier']! as String, r['day']! as String, vatBp: vat));
+  }
+  // Medicines never delivered here but with a cost typed on the medicine (opening stock, imports).
+  for (final r in db.select('''
+      SELECT p.id, p.name, p.retail_price, p.vat_rate_bp, p.cost FROM product p
+      WHERE p.active = 1 AND p.is_kit = 0 AND p.merged_into IS NULL AND p.cost > 0
+        AND NOT EXISTS (SELECT 1 FROM purchase_line pl WHERE pl.product_id = p.id)''')) {
+    final price = r['retail_price']! as int;
+    final vat = r['vat_rate_bp']! as int;
+    final m = marginBp(price, vat, r['cost']! as int);
+    if (m >= floorPct * 100) continue;
+    out.add(MarginLine(r['id']! as String, r['name']! as String, price, r['cost']! as int, m, null, '', '', vatBp: vat));
   }
   out.sort((a, b) => a.marginBp.compareTo(b.marginBp));
   return out;

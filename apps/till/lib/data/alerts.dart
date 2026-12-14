@@ -3,6 +3,7 @@ import 'calendar.dart';
 import 'care.dart';
 import 'database.dart';
 import 'device_prefs.dart';
+import 'losses.dart';
 import 'reports.dart';
 import 'safety.dart';
 import 'sales.dart';
@@ -35,7 +36,7 @@ class Alert {
   /// The topic it belongs to in the bell: expiry, stock, cold chain and storage, refills, or today's other business.
   AlertGroup get group => switch (kind) {
         'expired' || 'expiring' => AlertGroup.expiry,
-        'low' || 'slow' => AlertGroup.stock,
+        'low' || 'slow' || 'loss' || 'no_delivery' || 'order_day' => AlertGroup.stock,
         'storage' || 'hot' || 'rain' => AlertGroup.coldChain,
         'refills' => AlertGroup.refills,
         _ => AlertGroup.today,
@@ -105,6 +106,29 @@ class Alerts {
         final places = reading.map((r) => placeName(r.place).toLowerCase()).join(' and ');
         out.add(Alert('storage', AlertLevel.urgent, 'The last $places reading is out of range',
             'Check the ${reading.first.place == 'fridge' ? 'fridge door and power' : 'room'}, then record it again.', 'stock.storage', reading.length));
+      }
+    }
+    if (s.can('receive')) {
+      final last = db.select('SELECT MAX(day) AS d FROM purchase').first['d'] as String?;
+      if (last != null && DateTime.parse(today).difference(DateTime.parse(last)).inDays >= 7) {
+        final days = DateTime.parse(today).difference(DateTime.parse(last)).inDays;
+        out.add(Alert('no_delivery', AlertLevel.info, 'No delivery received in $days days',
+            'If stock came in, record it so the shelves and the books agree.', 'stock.receive', days));
+      }
+      if (settings.orderDay != 0 && now.weekday == settings.orderDay) {
+        final n = StockControl(db)
+            .reorder(today: today, days: settings.orderWindowDays, leadDays: settings.orderLeadDays, coverDays: settings.orderCoverDays)
+            .where((r) => r.qty > 0)
+            .length;
+        out.add(Alert('order_day', AlertLevel.attention, 'Order day: $n medicine${n == 1 ? '' : 's'} on the reorder list',
+            'Look over the list and send the purchase orders.', 'stock.reorder', n));
+      }
+    }
+    if (s.can('audit')) {
+      final w = lossWatch(db, now: now, dailyLimit: settings.dailyLossLimit);
+      if (!w.clear) {
+        out.add(Alert('loss', AlertLevel.urgent, 'Loss watch: ${w.overLimit ? 'stock lost today is over the limit' : 'many adjustments in an hour'}',
+            '${w.words}. Look at the stock losses.', 'checks.losses', w.overLimit ? (w.lossToday ~/ 1000) : w.busiest!.$2));
       }
     }
     if (s.can('reports')) {

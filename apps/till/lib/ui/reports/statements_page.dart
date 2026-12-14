@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/money.dart';
+import '../../data/reports.dart';
 import '../../state/app_state.dart';
 import '../money/money_widgets.dart';
 import '../theme.dart';
@@ -11,7 +12,8 @@ import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 
-/// Reports > Balance sheet and cash flow: what the pharmacy owns and owes on a day, and where the cash came from and went.
+/// Reports > Accounts: the income statement, what the pharmacy owns and owes on a day, where the cash came from and went,
+/// and what was bought from each supplier.
 class StatementsPage extends ConsumerStatefulWidget {
   const StatementsPage({super.key});
   @override
@@ -19,7 +21,7 @@ class StatementsPage extends ConsumerStatefulWidget {
 }
 
 class _StatementsPageState extends ConsumerState<StatementsPage> {
-  int _tab = 0;
+  int _tab = 2; // 2 income statement, 0 balance sheet, 1 cash flow, 3 purchases
   String? _day;
   Period _period = recall('statements.period1', Period.month);
 
@@ -27,21 +29,26 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
   Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
     final money = Money(ref.watch(databaseProvider));
+    final reports = Reports(ref.watch(databaseProvider));
     final now = ref.watch(clockProvider)();
     final day = _day ?? dayOf(now);
     return PageFrame(
-      title: 'Balance sheet and cash flow',
-      trailing: PdfButton(onPressed: () => _pdf(money, day, now)),
+      title: 'Accounts',
+      trailing: PdfButton(onPressed: () => _pdf(money, reports, day, now)),
       // The switch and its day or period sit above the page: the long title leaves the header room only for the PDF.
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
+        Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
           SegmentedButton<int>(
-            segments: const [ButtonSegment(value: 0, label: Text('Balance sheet')), ButtonSegment(value: 1, label: Text('Cash flow'))],
+            segments: const [
+              ButtonSegment(value: 2, label: Text('Income statement')),
+              ButtonSegment(value: 0, label: Text('Balance sheet')),
+              ButtonSegment(value: 1, label: Text('Cash flow')),
+              ButtonSegment(value: 3, label: Text('Purchases')),
+            ],
             selected: {_tab},
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _tab = s.first),
           ),
-          const Spacer(),
           if (_tab == 0)
             SizedBox(width: 200, child: DayField(label: 'On', value: day, last: now, onChanged: (v) => setState(() => _day = v)))
           else
@@ -51,7 +58,14 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
         Expanded(
           child: AnimatedSwitcher(
             duration: Motion.fast,
-            child: KeyedSubtree(key: ValueKey(_tab), child: _tab == 0 ? _sheet(money.balanceSheet(day)) : _flow(money, now)),
+            child: KeyedSubtree(
+                key: ValueKey(_tab),
+                child: switch (_tab) {
+                  0 => _sheet(money.balanceSheet(day)),
+                  1 => _flow(money, now),
+                  2 => _income(reports, now),
+                  _ => _purchases(reports, now),
+                }),
           ),
         ),
       ]),
@@ -66,7 +80,42 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
         totals: ['Total', shillings(total)],
       );
 
-  void _pdf(Money money, String day, DateTime now) {
+  List<StatementLine> _incomeLines(IncomeStatement i) => [
+        StatementLine('Sales, without VAT, after returns', i.sales),
+        StatementLine('Cost of what was sold', -i.costOfSales),
+        StatementLine('Gross profit', i.gross),
+        for (final (c, a) in i.expenses) StatementLine('Expense: $c', -a),
+        if (i.expired != 0) StatementLine('Expired stock written off', -i.expired),
+        if (i.otherLoss != 0) StatementLine(i.otherLoss > 0 ? 'Other stock lost' : 'Stock found over losses', -i.otherLoss),
+      ];
+
+  void _pdf(Money money, Reports reports, String day, DateTime now) {
+    if (_tab == 2 || _tab == 3) {
+      final (from, to) = _period.range(now);
+      if (_tab == 2) {
+        final i = reports.incomeStatement(from: from, to: to);
+        exportReportPdf(context, ref,
+            title: 'Income statement',
+            subtitle: '${dayShown(from)} to ${dayShown(to)}',
+            figures: [('Gross profit', 'UGX ${shillings(i.gross)}'), ('Net profit', 'UGX ${shillings(i.net)}'), ('VAT collected', 'UGX ${shillings(i.vat)}')],
+            tables: [_table('Income statement', _incomeLines(i), i.net)]);
+      } else {
+        final p = reports.purchasesBySupplier(from: from, to: to);
+        exportReportPdf(context, ref,
+            title: 'Purchases by supplier',
+            subtitle: '${dayShown(from)} to ${dayShown(to)}',
+            figures: [('Bought', 'UGX ${shillings(p.fold(0, (a, l) => a + l.total))}'), ('On credit', 'UGX ${shillings(p.fold(0, (a, l) => a + l.onCredit))}')],
+            tables: [
+              ReportTable(
+                heading: 'Deliveries',
+                columns: const ['Supplier', 'Deliveries', 'Bought', 'Paid on delivery', 'On credit'],
+                right: const {1, 2, 3, 4},
+                rows: [for (final l in p) [l.supplier, '${l.deliveries}', shillings(l.total), shillings(l.paidOnDelivery), shillings(l.onCredit)]],
+              ),
+            ]);
+      }
+      return;
+    }
     if (_tab == 0) {
       final b = money.balanceSheet(day);
       exportReportPdf(context, ref,
@@ -111,6 +160,55 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
           ),
       ]);
 
+  Widget _income(Reports reports, DateTime now) {
+    final (from, to) = _period.range(now);
+    final i = reports.incomeStatement(from: from, to: to);
+    return ListView(children: [
+      FigureRow([
+        Figure('Sales', 'UGX ${shillings(i.sales)}', note: 'without VAT, after returns'),
+        Figure('Gross profit', 'UGX ${shillings(i.gross)}', note: i.sales == 0 ? null : '${(i.gross * 100 / i.sales).round()}% of sales'),
+        Figure('Net profit', '${i.net < 0 ? '−' : ''}UGX ${shillings(i.net.abs())}', tone: i.net < 0 ? Palette.bad : Palette.good, hero: true),
+        Figure('VAT collected', 'UGX ${shillings(i.vat)}', note: 'owed to URA, not income'),
+      ]),
+      const SizedBox(height: 16),
+      _block('Income statement, ${dayShown(from)} to ${dayShown(to)}', _incomeLines(i), i.net, totalLabel: 'Net profit'),
+    ]);
+  }
+
+  Widget _purchases(Reports reports, DateTime now) {
+    final (from, to) = _period.range(now);
+    final p = reports.purchasesBySupplier(from: from, to: to);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      FigureRow([
+        Figure('Bought', 'UGX ${shillings(p.fold(0, (a, l) => a + l.total))}', note: '${p.fold(0, (a, l) => a + l.deliveries)} deliveries'),
+        Figure('Paid on delivery', 'UGX ${shillings(p.fold(0, (a, l) => a + l.paidOnDelivery))}'),
+        Figure('On credit', 'UGX ${shillings(p.fold(0, (a, l) => a + l.onCredit))}', note: 'paid later from Suppliers'),
+      ]),
+      const SizedBox(height: 16),
+      Expanded(
+        child: RowList<PurchaseLine>(
+          cols: const [
+            Col('Supplier', flex: 2),
+            Col('Deliveries', width: 110, right: true),
+            Col('Bought', width: 140, right: true),
+            Col('Paid on delivery', width: 160, right: true),
+            Col('On credit', width: 140, right: true),
+          ],
+          rows: p,
+          empty: 'No deliveries in these days',
+          emptyIcon: Icons.local_shipping_outlined,
+          cells: (l) => [
+            cellText(l.supplier, style: strongCell),
+            cellText('${l.deliveries}', right: true),
+            cellText(shillings(l.total), right: true),
+            cellText(shillings(l.paidOnDelivery), right: true),
+            cellText(shillings(l.onCredit), right: true, style: l.onCredit > 0 ? strongCell : quietCell),
+          ],
+        ),
+      ),
+    ]);
+  }
+
   Widget _flow(Money money, DateTime now) {
     final (from, to) = _period.range(now);
     final f = money.cashFlow(from: from, to: to);
@@ -130,7 +228,7 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
     ]);
   }
 
-  Widget _block(String title, List<StatementLine> lines, int total) => Container(
+  Widget _block(String title, List<StatementLine> lines, int total, {String totalLabel = 'Total'}) => Container(
         padding: const EdgeInsets.all(18),
         decoration: Palette.softBox(radius: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -144,7 +242,7 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
             ),
           const Divider(height: 18),
           Row(children: [
-            const Expanded(child: Text('Total', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600))),
+            Expanded(child: Text(totalLabel, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600))),
             SizedBox(width: 140, child: moneyText(total, strong: true)),
           ]),
         ]),

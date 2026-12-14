@@ -50,13 +50,15 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late final coverDays = TextEditingController(text: '${ref.read(settingsProvider).orderCoverDays}');
   late int windowDays = ref.read(settingsProvider).orderWindowDays;
   late bool wholePacks = ref.read(settingsProvider).orderWholePacks;
+  late final dailyLoss = TextEditingController(text: '${ref.read(settingsProvider).dailyLossLimit}');
+  late int orderDay = ref.read(settingsProvider).orderDay;
   final _unsaved = <String>{}; // the sections with changes not saved yet
   bool get dirty => _unsaved.isNotEmpty;
 
   @override
   void dispose() {
     for (final c in [address, phone, tin, footer, hours, bank, momo, terms, warnDays, lossLimit, refundAbove, retailMarkup, wholesaleMarkup,
-      roundTo, targetMargin, leadDays, coverDays]) {
+      roundTo, targetMargin, leadDays, coverDays, dailyLoss]) {
       c.dispose();
     }
     super.dispose();
@@ -123,6 +125,8 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
       db.setSetting('order.cover_days', int.tryParse(coverDays.text.trim()) ?? d.orderCoverDays);
       db.setSetting('order.window_days', windowDays);
       db.setSetting('order.whole_packs', wholePacks);
+      db.setSetting('order.day', orderDay);
+      db.setSetting('stock.daily_loss_limit', int.tryParse(dailyLoss.text.trim()) ?? d.dailyLossLimit);
     });
     ref.read(dataVersionProvider.notifier).bump();
     setState(_unsaved.clear);
@@ -288,6 +292,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 clientRequired = d.clientRequired;
                 warnDays.text = '${d.expiryWarnDays}';
                 lossLimit.text = '${d.stockLossLimit}';
+                dailyLoss.text = '${d.dailyLossLimit}';
                 refundAbove.text = '${d.refundApproveAbove}';
                 _touch(_rules);
               },
@@ -331,6 +336,12 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                   child: FormText(controller: lossLimit, digitsOnly: true, onChanged: (_) => _touch(_rules)),
                 ),
                 FormRow(
+                  label: 'Loss watch: a day\'s loss over, UGX',
+                  help: 'Stock lost in one day (at cost) over this rings the owner\'s bell. 0: never',
+                  controlWidth: 140,
+                  child: FormText(controller: dailyLoss, digitsOnly: true, onChanged: (_) => _touch(_rules)),
+                ),
+                FormRow(
                   label: 'Refund a manager approves, UGX',
                   help: 'Money back above this needs a manager\'s PIN. 0: never',
                   controlWidth: 140,
@@ -352,6 +363,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 coverDays.text = '${d.orderCoverDays}';
                 windowDays = d.orderWindowDays;
                 wholePacks = d.orderWholePacks;
+                orderDay = d.orderDay;
                 _touch(_pricing);
               },
               children: [
@@ -394,6 +406,24 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                     value: windowDays,
                     onChanged: (v) {
                       setState(() => windowDays = v);
+                      _touch(_pricing);
+                    },
+                  ),
+                ),
+                FormRow(
+                  label: 'Order day',
+                  help: 'That day the bell reminds whoever receives stock to look at the reorder list',
+                  controlWidth: 200,
+                  child: DropdownButton<int>(
+                    isExpanded: true,
+                    value: orderDay,
+                    items: [
+                      for (final (v, n) in const [(0, 'None'), (1, 'Monday'), (2, 'Tuesday'), (3, 'Wednesday'), (4, 'Thursday'),
+                        (5, 'Friday'), (6, 'Saturday'), (7, 'Sunday')])
+                        DropdownMenuItem(value: v, child: Text(n)),
+                    ],
+                    onChanged: (v) {
+                      setState(() => orderDay = v ?? orderDay);
                       _touch(_pricing);
                     },
                   ),

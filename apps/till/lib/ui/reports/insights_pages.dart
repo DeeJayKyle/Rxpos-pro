@@ -147,7 +147,7 @@ class _StockHealthPageState extends ConsumerState<StockHealthPage> {
   Period _period = Period.quarter;
   int _priceMonths = 12;
 
-  int get _floor => switch (ref.read(databaseProvider).setting('reports.margin_floor')) { final int v => v, _ => 20 };
+  int get _floor => switch (ref.read(databaseProvider).setting('reports.margin_floor')) { final int v => v, _ => ref.read(settingsProvider).targetMarginPct };
 
   void _openMedicine(String id) {
     ref.read(medicineToOpenProvider.notifier).set(id);
@@ -172,7 +172,7 @@ class _StockHealthPageState extends ConsumerState<StockHealthPage> {
     return PageFrame(
       title: 'Stock health',
       trailing: Choice<_View>(
-        options: const [(_View.dead, 'Not selling'), (_View.margin, 'Margin watch'), (_View.abc, 'ABC groups'), (_View.prices, 'Supplier prices')],
+        options: const [(_View.dead, 'Not selling'), (_View.margin, 'Price check'), (_View.abc, 'ABC groups'), (_View.prices, 'Supplier prices')],
         value: _view,
         onChanged: (v) => setState(() => _view = v),
       ),
@@ -241,14 +241,15 @@ class _StockHealthPageState extends ConsumerState<StockHealthPage> {
           )),
       Expanded(
         child: RowList<MarginLine>(
-          cols: const [
-            Col('Medicine'),
-            Col('Price', width: 100, right: true),
-            Col('Last cost', width: 100, right: true),
-            Col('Margin', width: 90, right: true),
-            Col('Before', width: 90, right: true),
-            Col('Supplier', width: 170),
-            Col('Delivered', width: 130, right: true),
+          cols: [
+            const Col('Medicine'),
+            const Col('Price', width: 100, right: true),
+            const Col('Last cost', width: 100, right: true),
+            const Col('Margin', width: 90, right: true),
+            const Col('Before', width: 90, right: true),
+            Col('Price for $floor%', width: 130, right: true),
+            const Col('Supplier', width: 170),
+            const Col('Delivered', width: 130, right: true),
           ],
           rows: rows,
           empty: 'Every medicine makes at least $floor% on its last delivery',
@@ -260,8 +261,9 @@ class _StockHealthPageState extends ConsumerState<StockHealthPage> {
             cellText(shillings(r.cost), right: true),
             cellText(_pct(r.marginBp), right: true, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: r.marginBp < 0 ? Palette.warn : Palette.amber)),
             cellText(r.beforeBp == null ? '–' : _pct(r.beforeBp!), right: true, style: quietCell),
-            cellText(r.supplier, style: quietCell),
-            cellText(_day(r.day), right: true, style: quietCell),
+            cellText(shillings(r.priceFor(floor, roundTo: ref.read(settingsProvider).priceRoundTo)), right: true, style: strongCell),
+            cellText(r.supplier.isEmpty ? 'Cost typed' : r.supplier, style: quietCell),
+            cellText(r.day.isEmpty ? '–' : _day(r.day), right: true, style: quietCell),
           ],
         ),
       ),

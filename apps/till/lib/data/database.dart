@@ -177,7 +177,15 @@ class Settings {
     this.orderWindowDays = 30,
     this.orderCoverDays = 14,
     this.orderWholePacks = true,
+    this.dailyLossLimit = 100000,
+    this.orderDay = 0,
   });
+
+  /// The loss watch speaks up when a day's stock lost (net, at cost) passes this. 0 turns it off.
+  final int dailyLossLimit;
+
+  /// The weekday orders are made (1 Monday to 7 Sunday); 0 for none. That day the bell reminds whoever receives stock.
+  final int orderDay;
 
   /// A price filled from the cost: cost plus this markup, rounded up to [priceRoundTo] shillings.
   final int retailMarkupPct;
@@ -267,6 +275,8 @@ class Settings {
       orderWindowDays: switch (db.setting('order.window_days')) { final int v when const [30, 60, 90].contains(v) => v, _ => d.orderWindowDays },
       orderCoverDays: _positive(db.setting('order.cover_days'), d.orderCoverDays),
       orderWholePacks: pick('order.whole_packs', d.orderWholePacks),
+      dailyLossLimit: _zeroUp(db.setting('stock.daily_loss_limit'), d.dailyLossLimit),
+      orderDay: switch (db.setting('order.day')) { final int v when v >= 0 && v <= 7 => v, _ => d.orderDay },
     );
   }
 }

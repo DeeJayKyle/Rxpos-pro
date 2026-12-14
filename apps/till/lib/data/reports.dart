@@ -258,3 +258,69 @@ String movementWords(String kind) => switch (kind) {
       'count' => 'Stock count',
       _ => kind,
     };
+
+
+/// The income statement for a stretch of days: what was earned after the cost of what was sold, the running costs and
+/// the stock lost. Sales are without VAT; the VAT collected is shown on its own, as it is owed to the tax office.
+class IncomeStatement {
+  const IncomeStatement({
+    required this.sales,
+    required this.costOfSales,
+    required this.expenses,
+    required this.expired,
+    required this.otherLoss,
+    required this.vat,
+  });
+  final int sales; // after returns, without VAT
+  final int costOfSales;
+  final List<(String category, int amount)> expenses;
+  final int expired; // written off at cost
+  final int otherLoss; // net of adjustments and counts, at cost; negative when more was found than lost
+  final int vat; // collected, after returns
+  int get gross => sales - costOfSales;
+  int get totalExpenses => expenses.fold(0, (a, e) => a + e.$2);
+  int get net => gross - totalExpenses - expired - otherLoss;
+}
+
+/// Deliveries from one supplier in a stretch of days.
+class PurchaseLine {
+  const PurchaseLine(this.supplier, this.deliveries, this.total, this.paidOnDelivery);
+  final String supplier;
+  final int deliveries;
+  final int total;
+  final int paidOnDelivery;
+  int get onCredit => total - paidOnDelivery;
+}
+
+extension Statements on Reports {
+  IncomeStatement incomeStatement({required String from, required String to}) {
+    final t = totals(from: from, to: to);
+    int one(String sql) => (db.select(sql, [from, to]).first.values.first as int?) ?? 0;
+    final expired = one('''SELECT COALESCE(SUM(-m.qty * b.cost), 0) FROM stock_movement m JOIN batch b ON b.id = m.batch_id
+        WHERE m.kind = 'expire' AND m.day >= ? AND m.day <= ?''');
+    final other = one('''SELECT COALESCE(SUM(-m.qty * b.cost), 0) FROM stock_movement m JOIN batch b ON b.id = m.batch_id
+        WHERE m.kind IN ('adjust', 'count') AND m.doc_type NOT IN ('supplier_return', 'unit_change', 'opening_stock')
+          AND m.note NOT LIKE 'Opening stock%' AND m.day >= ? AND m.day <= ?''');
+    return IncomeStatement(
+      sales: t.netWithoutVat,
+      costOfSales: t.cost,
+      expenses: [
+        for (final r in db.select('SELECT category, SUM(amount) AS a FROM expense WHERE day >= ? AND day <= ? GROUP BY category ORDER BY a DESC',
+            [from, to]))
+          (r['category']! as String, r['a']! as int),
+      ],
+      expired: expired,
+      otherLoss: other,
+      vat: t.salesVat - t.returnsVat,
+    );
+  }
+
+  /// Deliveries by supplier, the biggest first: what was bought, paid on delivery and left on credit.
+  List<PurchaseLine> purchasesBySupplier({required String from, required String to}) => [
+        for (final r in db.select('''
+          SELECT s.name, COUNT(*) AS n, SUM(pu.total) AS total, SUM(pu.paid) AS paid
+          FROM purchase pu JOIN supplier s ON s.id = pu.supplier_id WHERE pu.day >= ? AND pu.day <= ?
+          GROUP BY s.id ORDER BY total DESC''', [from, to]))
+          PurchaseLine(r['name']! as String, r['n']! as int, r['total']! as int, r['paid']! as int),
+      ];
+}

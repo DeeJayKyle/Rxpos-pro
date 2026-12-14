@@ -89,6 +89,13 @@ const pageHelp = <String, PageHelp>{
     'Who did what and when, one day at a time. Narrow it by person or kind of action; the flag marks risky actions such as voids, '
         'refunds, price changes, stock adjustments and wrong PINs.',
   ]),
+  'checks.losses': PageHelp([
+    'Stock taken off by hand, by counts and as expired, and stock found, at the cost of its batch. Returns to suppliers, '
+        'transfers and unit changes are not losses and are left out.',
+    'Shrinkage is the net loss as a share of what the stock sold cost: most pharmacies keep it under 2%. Save the lines as CSV.',
+    'The loss watch warns the owner when a day\'s loss passes the limit in Settings, or when one person makes ten or more '
+        'adjustments within an hour.',
+  ]),
   'team.board': PageHelp([
     'Each person\'s sales for the month, best first. Only the owner sees this page.',
     'Use the arrows to go back a month. Voided sales do not count toward a total and show on the right.',

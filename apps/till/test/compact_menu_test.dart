@@ -24,7 +24,7 @@ void main() {
       'Reports', 'Owner checks', 'Team', 'Settings']);
     final all = [for (final e in entries) ...e.pages.map((p) => p.id)];
     expect(all.toSet().length, all.length);
-    expect(all.length, 55);
+    expect(all.length, 56);
     expect(sectionOf('team.reminders').id, 'customers');
     expect(sectionOf('team.board').id, 'checks');
     expect(tabsOf(owner, 'stock.labels').map((p) => p.id), contains('stock.medicines'));
