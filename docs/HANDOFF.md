@@ -581,6 +581,36 @@ from the next one without asking.
   - Audit kinds: `sale_edit` (sales), `unit_change`, `cost_change`, `opening_stock` (stock).
   - Tests: `test/sale_edit_test.dart` (3).
 
+- Batch 29, prescriptions, register and receipt (GAPS_PLAN.md).
+  - Migration 025: `prescription` gains `diagnosis`, `refills_allowed` (0–12), `refill_of` (a refill sale points to the
+    first prescription), `pending_id`. New append-only tables `rx_pending` + `rx_pending_line` (a prescription brought
+    in, not dispensed yet) and `rx_status` (dispensed with its sale, completed, cancelled; with why). Change-record
+    entities `rx_pending`, `rx_status`.
+  - `data/rx.dart` `RxBook`: `addPending`, `items`, `list(query, status)` (waiting ones and first prescriptions; refills
+    are counted on the first), `card`, `refills`, `dispenseCart` (lines, directions as a note, client, register filled
+    from the prescription), `refillCart` (the first sale's lines and directions at today's prices), `whyNoRefill`,
+    `close(cancel:)`, static `checkSale` (inside the sale transaction) and `saveForSale` (one `prescription` row per sale
+    from `Cart.rx` joined with the controlled register; marks a waiting one dispensed). Status: waiting; dispensed while
+    refills are left; completed when used up or closed; cancelled.
+  - `Cart.rx` (`CartRx`, kept in the saved open cart). `Sales.complete` checks and saves it. The till shows a green
+    banner with "Take off" (sells the medicines without the prescription).
+  - `Prescriptions.add` (recorded after the sale) takes diagnosis, refills allowed and the prescription number.
+  - Prescriptions page: Sales without one / Waiting / Refills left / All, search, New prescription (medicine finder,
+    quantity and directions per line), Dispense, Refill, menu Mark completed / Cancel it. Next due turns red when due.
+  - Controlled register: PDF (one table per medicine) and CSV (`registerCsv` in backoffice.dart).
+  - `data/recall.dart` `Recalls.find(batchNo)`, `of(batchId)` → `BatchRecall` (left, received, sold, brought back,
+    `holders` with what each client still has, every movement, `csv()`). `ui/stock/recall_dialog.dart`: `showRecall`
+    (from the recall icon on each batch in the medicine detail) and `findBatchToRecall` (Batch recall button on Expiry).
+  - Receipt (`print/receipt.dart`): `ReceiptItem.batches` (`batchesOf`) and `vatBp`; letters A/E after amounts when the
+    sale has VAT, with a key line; `owedAfter` (balance on account as it stood after a credit sale); `returns` and
+    `refunded` (REFUNDED at the top, returns and "Kept after returns" at the foot of a reprint). `ReceiptStyle.batches`
+    (setting `receipt.batches`, switch in Settings > Receipt). `print/receipt_pdf.dart` makes a roll-width PDF; the
+    sale-done panel has "PDF (D)".
+  - Cash drawer pin: `PrinterSetup.drawerPin` (setting `printer.drawer_pin`, 2 or 5) in Tills and printers;
+    `EscPos.openDrawer(pin:)`. Needs a real drawer to confirm.
+  - Audit kinds: `rx_pending`, `rx_cancelled`, `rx_completed` (sales).
+  - Tests: `test/rx_receipt_test.dart` (9).
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

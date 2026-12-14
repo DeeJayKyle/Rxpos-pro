@@ -30,7 +30,19 @@ class ReceiptData {
     this.rewards = const [],
     this.pointsEarned = 0,
     this.pointsBalance,
+    this.owedAfter,
+    this.returns = const [],
+    this.refunded = false,
   });
+
+  /// What the client owed on account once this sale was saved; null when no credit was used.
+  final int? owedAfter;
+
+  /// Returns made against the sale since: (credit note, when, value). Shown on a reprint.
+  final List<(String, DateTime, int)> returns;
+
+  /// Everything on the sale has come back.
+  final bool refunded;
 
   /// Loyalty points and vouchers taken off, each with its own line: ("Voucher V-7K2M9P", 5000).
   final List<(String, int)> rewards;
@@ -65,17 +77,18 @@ class ReceiptData {
         pharmacy: pharmacy, branch: branch, number: practiceNumber, at: at, cashier: cashier, customer: customer,
         lines: lines, subtotal: subtotal, discount: discount, vat: vat, total: total, payments: payments,
         voided: false, insurer: insurer, memberNo: memberNo, insurerShare: insurerShare, training: true,
-        rewards: rewards, pointsEarned: pointsEarned, pointsBalance: pointsBalance);
+        rewards: rewards, pointsEarned: pointsEarned, pointsBalance: pointsBalance, owedAfter: owedAfter);
 
   Map<String, Object?> toJson() => {
         'pharmacy': pharmacy, 'branch': branch, 'number': number, 'at': at.millisecondsSinceEpoch, 'cashier': cashier,
         'customer': customer, 'subtotal': subtotal, 'discount': discount, 'vat': vat, 'total': total,
         'insurer': insurer, 'member_no': memberNo, 'insurer_share': insurerShare, 'training': training,
         'rewards': [for (final (l, a) in rewards) {'label': l, 'amount': a}],
-        'points_earned': pointsEarned, 'points_balance': pointsBalance,
+        'points_earned': pointsEarned, 'points_balance': pointsBalance, 'owed_after': owedAfter,
         'lines': [
           for (final l in lines)
             {'name': l.name, 'unit': l.unit, 'qty': l.qty, 'unit_price': l.unitPrice, 'discount': l.discount, 'total': l.total, 'contains': l.contains,
+              'batches': l.batches, 'vat_bp': l.vatBp,
               if (l.directions != null) 'directions': l.directions!.toJson()},
         ],
         'payments': [
@@ -105,11 +118,13 @@ class ReceiptData {
         ],
         pointsEarned: (j['points_earned'] as int?) ?? 0,
         pointsBalance: j['points_balance'] as int?,
+        owedAfter: j['owed_after'] as int?,
         lines: [
           for (final l in (j['lines']! as List<Object?>).cast<Map<String, Object?>>())
             ReceiptItem(
               name: l['name']! as String, unit: l['unit']! as String, qty: l['qty']! as int, unitPrice: l['unit_price']! as int,
               discount: l['discount']! as int, total: l['total']! as int, contains: l['contains']! as String,
+              batches: (l['batches'] as String?) ?? '', vatBp: (l['vat_bp'] as int?) ?? 0,
               directions: l['directions'] is Map ? Directions.fromJson((l['directions']! as Map<Object?, Object?>).cast<String, Object?>()) : null),
         ],
         payments: [
@@ -142,7 +157,30 @@ class ReceiptData {
           'AND rowid <= (SELECT MAX(rowid) FROM loyalty_entry WHERE sale_id = ? AND return_id IS NULL)',
           [r['customer_id'], saleId]).first['p']! as int;
     }
+    int? owedAfter;
+    final cid = r['customer_id'] as String?;
+    if (cid != null && pays.any((p) => p['method'] == 'credit')) {
+      // What they owed once this sale was saved: credit taken up to it, less credit returned and payments made by then.
+      final at = r['at'] as int;
+      owedAfter = db.select('''
+        SELECT (SELECT COALESCE(SUM(p.amount), 0) FROM payment p JOIN sale s ON s.id = p.sale_id
+                 WHERE s.customer_id = ?1 AND p.method = 'credit' AND (s.at < ?2 OR (s.at = ?2 AND s.rowid <= ?3)))
+             - (SELECT COALESCE(SUM(rp.amount), 0) FROM refund_payment rp JOIN sale_return x ON x.id = rp.return_id
+                 JOIN sale s ON s.id = x.sale_id WHERE s.customer_id = ?1 AND rp.method = 'credit' AND x.at <= ?2)
+             - (SELECT COALESCE(SUM(amount), 0) FROM customer_payment WHERE customer_id = ?1 AND at <= ?2) AS owed''',
+          [cid, at, db.select('SELECT rowid FROM sale WHERE id = ?', [saleId]).first['rowid']]).first['owed']! as int;
+    }
+    final returns = [
+      for (final x in db.select('SELECT number, at, amount FROM sale_return WHERE sale_id = ? ORDER BY at', [saleId]))
+        (x['number']! as String, DateTime.fromMillisecondsSinceEpoch(x['at']! as int), x['amount']! as int),
+    ];
+    final left = db.select('''
+      SELECT COALESCE(SUM(l.qty), 0) - COALESCE((SELECT SUM(rl.qty) FROM return_line rl JOIN sale_line l2 ON l2.id = rl.sale_line_id
+        WHERE l2.sale_id = ?1), 0) AS left FROM sale_line l WHERE l.sale_id = ?1''', [saleId]).first['left']! as int;
     return ReceiptData(
+      owedAfter: owedAfter,
+      returns: returns,
+      refunded: returns.isNotEmpty && left <= 0,
       rewards: rewards,
       pointsEarned: own.where((e) => e['kind'] == 'earn').fold(0, (a, e) => a + (e['points']! as int)),
       pointsBalance: balance,
@@ -166,6 +204,8 @@ class ReceiptData {
             total: l['total'] as int,
             contains: kitContents(db, l['id'] as String),
             directions: directionsOf(db, l['id'] as String),
+            batches: batchesOf(db, l['id'] as String),
+            vatBp: l['vat_rate_bp'] as int,
           ),
       ],
       subtotal: r['subtotal'] as int,
@@ -196,7 +236,15 @@ class ReceiptItem {
     required this.total,
     this.contains = '',
     this.directions,
+    this.batches = '',
+    this.vatBp = 0,
   });
+
+  /// The batches it came from: "B123 exp 02/28".
+  final String batches;
+
+  /// The VAT rate on the line, in basis points (1800 = 18%); 0 when exempt.
+  final int vatBp;
   final String name;
   final String unit;
   final int qty;
@@ -206,6 +254,17 @@ class ReceiptItem {
   final String contains; // a kit's contents, as sold: "2 x A, 1 x B · A instead of C"
   final Directions? directions;
 }
+
+/// The batches a sale line was taken from, with their expiry: "B123 exp 02/28, B124 exp 05/28".
+String batchesOf(AppDatabase db, String saleLineId) => [
+      for (final b in db.select('''
+        SELECT b.batch_no, b.expiry FROM stock_movement m JOIN batch b ON b.id = m.batch_id
+        WHERE m.line_id = ? AND m.kind = 'sale' GROUP BY b.id ORDER BY MIN(m.rowid)''', [saleLineId]))
+        [
+          if ((b['batch_no']! as String).isNotEmpty) b['batch_no']! as String,
+          if (b['expiry'] case final String e) 'exp ${e.substring(5, 7)}/${e.substring(2, 4)}',
+        ].join(' '),
+    ].where((x) => x.isNotEmpty).join(', ');
 
 /// The directions written for a sale line, if any.
 Directions? directionsOf(AppDatabase db, String saleLineId) {
@@ -265,7 +324,11 @@ class ReceiptStyle {
     this.showCashier = true,
     this.logo,
     this.qr = true,
+    this.batches = true,
   });
+
+  /// Each line shows the batch number and expiry it was taken from.
+  final bool batches;
 
   /// Characters per line: 32 for 58 mm paper, 48 for 80 mm paper.
   final int width;
@@ -333,6 +396,7 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
     if (copy) const PrintLine('COPY', align: Align.center, bold: true),
     if (r.voided) const PrintLine('VOIDED', align: Align.center, bold: true),
     if (r.training) const PrintLine('TRAINING - NOT A SALE', align: Align.center, bold: true),
+    if (r.refunded && !r.voided) const PrintLine('REFUNDED', align: Align.center, bold: true),
     rule,
     PrintLine(spread('Sale ${r.number}', receiptTime(r.at), w)),
     if (st.showCashier) PrintLine('Served by ${r.cashier}'),
@@ -342,7 +406,10 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
   for (final l in r.lines) {
     out.addAll([for (final t in wrap(l.contains.isEmpty ? l.name : 'KIT ${l.name}', w)) PrintLine(t)]);
     if (l.contains.isNotEmpty) out.addAll([for (final t in wrap(l.contains, w - 2)) PrintLine('  $t')]);
-    out.add(PrintLine(spread('  ${l.qty} ${l.unit} x ${shillings(l.unitPrice)}', shillings(l.qty * l.unitPrice), w)));
+    // A letter after each amount says how it is taxed, when the sale carries VAT: A at the standard rate, E exempt.
+    final letter = r.vat > 0 ? (l.vatBp > 0 ? ' A' : ' E') : '';
+    out.add(PrintLine(spread('  ${l.qty} ${l.unit} x ${shillings(l.unitPrice)}', '${shillings(l.qty * l.unitPrice)}$letter', w)));
+    if (st.batches && l.batches.isNotEmpty) out.addAll([for (final t in wrap('Batch ${l.batches}', w - 4)) PrintLine('    $t')]);
     if (l.directions case final d?) {
       for (final t in [...d.lines, if (d.patient.isNotEmpty) 'For ${d.patient}']) {
         out.addAll([for (final x in wrap(t, w - 4)) PrintLine('    $x')]);
@@ -366,6 +433,11 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
       ? PrintLine(spread('TOTAL', totalText, w ~/ 2), bold: true, big: true)
       : PrintLine(spread('TOTAL', totalText, w), bold: true));
   out.add(PrintLine(spread(r.vat > 0 ? 'VAT included' : 'VAT', r.vat > 0 ? shillings(r.vat) : 'Exempt', w)));
+  if (r.vat > 0) {
+    final rates = {for (final l in r.lines) if (l.vatBp > 0) l.vatBp};
+    final rate = rates.length == 1 ? ' ${rates.first ~/ 100}%' : '';
+    out.add(PrintLine(r.lines.any((l) => l.vatBp == 0) ? 'A = VAT$rate  E = Exempt' : 'A = VAT$rate'));
+  }
   if (r.insurer != null) {
     out.addAll([for (final t in wrap(r.insurer!, w - 12)) PrintLine(t)]);
     out.add(PrintLine(spread('  Insurer pays', shillings(r.insurerShare), w)));
@@ -382,6 +454,16 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
     }
   }
   if (r.change > 0) out.add(PrintLine(spread('Change', shillings(r.change), w), bold: true));
+  if (r.owedAfter case final o?) out.add(PrintLine(spread('Balance on account', 'UGX ${shillings(o)}', w), bold: true));
+  if (r.returns.isNotEmpty) {
+    out.add(rule);
+    if (r.refunded) out.add(const PrintLine('REFUNDED IN FULL', align: Align.center, bold: true));
+    for (final (number, at, amount) in r.returns) {
+      out.add(PrintLine(spread('Returned $number ${receiptTime(at).substring(0, 10)}', shillings(-amount), w)));
+    }
+    final back = r.returns.fold(0, (a, x) => a + x.$3);
+    out.add(PrintLine(spread('Kept after returns', 'UGX ${shillings(r.total - back)}', w), bold: true));
+  }
   if (r.pointsBalance != null) {
     out.add(rule);
     out.addAll([for (final t in wrap('Points earned: ${r.pointsEarned} · Points balance: ${r.pointsBalance}', w)) PrintLine(t)]);
@@ -646,9 +728,9 @@ String plainText(List<PrintLine> lines, int width) {
   return b.toString();
 }
 
-Uint8List receiptBytes(List<PrintLine> lines, {required bool cut, required bool drawer}) {
+Uint8List receiptBytes(List<PrintLine> lines, {required bool cut, required bool drawer, int pin = 2}) {
   final p = EscPos();
-  if (drawer) p.openDrawer(); // first, so the drawer is open while the receipt prints
+  if (drawer) p.openDrawer(pin: pin); // first, so the drawer is open while the receipt prints
   for (final l in lines) {
     if (l.logo case final logo?) {
       p.align(Align.center).raster(logo.width ~/ 8, logo.height, logo.bits);
@@ -663,7 +745,7 @@ Uint8List receiptBytes(List<PrintLine> lines, {required bool cut, required bool 
   return p.bytes();
 }
 
-Uint8List drawerOnlyBytes() => (EscPos()..openDrawer()).bytes();
+Uint8List drawerOnlyBytes({int pin = 2}) => (EscPos()..openDrawer(pin: pin)).bytes();
 
 Uint8List testPageBytes(String printerName, int width, {required bool cut}) {
   final lines = [
@@ -688,7 +770,9 @@ ReceiptStyle readReceiptStyle(AppDatabase db, {required int width}) {
 
   final cashier = db.setting('receipt.show_cashier');
   final qr = db.setting('receipt.qr');
+  final batches = db.setting('receipt.batches');
   return ReceiptStyle(
+    batches: batches is bool ? batches : d.batches,
     logo: ReceiptLogo.decode(db.setting('receipt.logo')),
     qr: qr is bool ? qr : d.qr,
     width: width,
@@ -707,5 +791,6 @@ void saveReceiptStyle(AppDatabase db, ReceiptStyle s) {
   db.setSetting('receipt.footer', s.footer);
   db.setSetting('receipt.show_cashier', s.showCashier);
   db.setSetting('receipt.qr', s.qr);
+  db.setSetting('receipt.batches', s.batches);
   db.setSetting('receipt.logo', s.logo?.encode() ?? '');
 }

@@ -26,6 +26,7 @@ class PrinterSetup {
     this.width = 48,
     this.cut = true,
     this.copies = 1,
+    this.drawerPin = 2,
   });
 
   final PrinterMode mode;
@@ -35,6 +36,9 @@ class PrinterSetup {
   final int width;
   final bool cut;
   final int copies;
+
+  /// The pin the cash drawer is wired to in the printer's drawer port: 2 on most drawers, 5 on some.
+  final int drawerPin;
 
   bool get ready => switch (mode) {
         PrinterMode.none => false,
@@ -54,6 +58,7 @@ class PrinterSetup {
     final port = db.setting('printer.port');
     final copies = db.setting('printer.copies');
     final cut = db.setting('printer.cut');
+    final pin = db.setting('printer.drawer_pin');
     return PrinterSetup(
       mode: PrinterMode.of(db.setting('printer.mode')),
       name: (db.setting('printer.name') as String?) ?? '',
@@ -62,6 +67,7 @@ class PrinterSetup {
       width: width == 32 ? 32 : d.width,
       cut: cut is bool ? cut : d.cut,
       copies: copies is int ? copies.clamp(1, 3) : d.copies,
+      drawerPin: pin == 5 ? 5 : 2,
     );
   }
 
@@ -73,9 +79,10 @@ class PrinterSetup {
     db.setSetting('printer.width', width);
     db.setSetting('printer.cut', cut);
     db.setSetting('printer.copies', copies);
+    db.setSetting('printer.drawer_pin', drawerPin);
   }
 
-  PrinterSetup copyWith({PrinterMode? mode, String? name, String? host, int? port, int? width, bool? cut, int? copies}) =>
+  PrinterSetup copyWith({PrinterMode? mode, String? name, String? host, int? port, int? width, bool? cut, int? copies, int? drawerPin}) =>
       PrinterSetup(
         mode: mode ?? this.mode,
         name: name ?? this.name,
@@ -84,6 +91,7 @@ class PrinterSetup {
         width: width ?? this.width,
         cut: cut ?? this.cut,
         copies: copies ?? this.copies,
+        drawerPin: drawerPin ?? this.drawerPin,
       );
 }
 

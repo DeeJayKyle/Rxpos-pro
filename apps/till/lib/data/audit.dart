@@ -47,7 +47,7 @@ enum AuditKind {
 }
 
 const _kinds = <AuditKind, Set<String>>{
-  AuditKind.sales: {'void', 'return', 'sale_edit', 'sell_expired', 'held_discard', 'till_price', 'credit_over_limit', 'quote', 'safety_override', 'missed_sale', 'vouchers_issued', 'voucher_used', 'voucher_cancelled',
+  AuditKind.sales: {'void', 'return', 'sale_edit', 'rx_pending', 'rx_cancelled', 'rx_completed', 'sell_expired', 'held_discard', 'till_price', 'credit_over_limit', 'quote', 'safety_override', 'missed_sale', 'vouchers_issued', 'voucher_used', 'voucher_cancelled',
     'voucher_back', 'loyalty_spent', 'loyalty_back', 'credit_payment', 'credit_limit', 'customer_add', 'insurer_payment'},
   AuditKind.money: {'shift_open', 'shift_close', 'day_close', 'day_reopen', 'day_checks', 'expense', 'expense_category', 'money_account',
     'bank_move', 'loan', 'loan_payment', 'salary_advance', 'payroll_paid', 'handover', 'handover_read'},

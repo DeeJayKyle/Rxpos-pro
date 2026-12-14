@@ -72,7 +72,7 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
   void _resetPrinter() {
     const usual = PrinterSetup();
     port.text = '${usual.port}';
-    _change(setup.copyWith(width: usual.width, cut: usual.cut, copies: usual.copies, port: usual.port));
+    _change(setup.copyWith(width: usual.width, cut: usual.cut, copies: usual.copies, port: usual.port, drawerPin: usual.drawerPin));
   }
 
   void _resetTill() {
@@ -262,6 +262,15 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
                 label: 'Test the printer',
                 controlWidth: 560,
                 child: _test('printer', 'Print a test page', () => ref.read(printJobsProvider).test(_current)),
+              ),
+              FormRow(
+                label: 'Drawer wired to',
+                controlWidth: 560,
+                child: Choice<int>(
+                  options: const [(2, 'Pin 2 (most drawers)'), (5, 'Pin 5')],
+                  value: s.drawerPin,
+                  onChanged: (v) => _change(s.copyWith(drawerPin: v)),
+                ),
               ),
               FormRow(
                 label: 'Test the cash drawer',

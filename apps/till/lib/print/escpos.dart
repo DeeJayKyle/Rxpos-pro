@@ -48,8 +48,9 @@ class EscPos {
   }
 
   /// Opens a cash drawer plugged into the printer (pin 2, 50 ms on, 500 ms off).
-  EscPos openDrawer() {
-    _b.add([_esc, 0x70, 0x00, 0x19, 0xfa]);
+  /// Opens the cash drawer on pin 2 (m = 0) or pin 5 (m = 1) of the drawer port.
+  EscPos openDrawer({int pin = 2}) {
+    _b.add([_esc, 0x70, pin == 5 ? 0x01 : 0x00, 0x19, 0xfa]);
     return this;
   }
 

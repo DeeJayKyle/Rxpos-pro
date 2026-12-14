@@ -41,11 +41,11 @@ class PrintJobs {
       if (print) {
         final lines = layoutReceipt(r, readReceiptStyle(db, width: s.width), copy: copy);
         for (var i = 0; i < (copy ? 1 : s.copies); i++) {
-          await service.send(s, receiptBytes(lines, cut: s.cut, drawer: kick && i == 0));
+          await service.send(s, receiptBytes(lines, cut: s.cut, drawer: kick && i == 0, pin: s.drawerPin));
         }
         return PrintOutcome.done('Receipt printed on ${s.where}'); // the drawer has its own line on the screen
       }
-      await service.send(s, drawerOnlyBytes());
+      await service.send(s, drawerOnlyBytes(pin: s.drawerPin));
       return const PrintOutcome.done('Drawer opened');
     } on PrintFailed catch (e) {
       return PrintOutcome.failed(e.message);
@@ -62,10 +62,10 @@ class PrintJobs {
     if (!s.ready) return PrintOutcome.none;
     try {
       if (print) {
-        await service.send(s, receiptBytes(layoutCreditNote(r, readReceiptStyle(db, width: s.width), copy: copy), cut: s.cut, drawer: kick));
+        await service.send(s, receiptBytes(layoutCreditNote(r, readReceiptStyle(db, width: s.width), copy: copy), cut: s.cut, drawer: kick, pin: s.drawerPin));
         return PrintOutcome.done(kick ? 'Credit note printed and drawer opened' : 'Credit note printed');
       }
-      await service.send(s, drawerOnlyBytes());
+      await service.send(s, drawerOnlyBytes(pin: s.drawerPin));
       return const PrintOutcome.done('Drawer opened');
     } on PrintFailed catch (e) {
       return PrintOutcome.failed(e.message);
@@ -125,7 +125,7 @@ class PrintJobs {
     final s = setup;
     if (!s.ready) return const PrintOutcome.failed('The drawer opens through the receipt printer, which is not set up yet');
     try {
-      await service.send(s, drawerOnlyBytes());
+      await service.send(s, drawerOnlyBytes(pin: s.drawerPin));
       return const PrintOutcome.done('Drawer opened');
     } on PrintFailed catch (e) {
       return PrintOutcome.failed(e.message);

@@ -7,6 +7,8 @@ import '../../data/backoffice.dart';
 import '../../data/sales.dart';
 import '../../print/print_jobs.dart';
 import '../../print/receipt.dart';
+import '../../print/receipt_pdf.dart';
+import '../widgets/a4_out.dart';
 import '../../state/app_state.dart';
 import '../sales/prescriptions_page.dart';
 import '../theme.dart';
@@ -121,6 +123,16 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
     if (error != null && mounted) notify(context, error);
   }
 
+  /// Saves the receipt as a PDF the width of the paper roll and opens it.
+  Future<void> _pdf() async {
+    final db = ref.read(databaseProvider);
+    final r = widget.practice ?? ReceiptData.load(db, widget.sale.id);
+    if (r == null) return;
+    final width = ref.read(printerSetupProvider).width;
+    await openA4(context, ref, folder: 'receipts', file: 'receipt-${r.number}.pdf', what: 'Receipt ${r.number}',
+        make: () => receiptPdf(layoutReceipt(r, readReceiptStyle(db, width: width)), width: width));
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
@@ -145,6 +157,10 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
     }
     if (ch == 'w' || ch == 'W') {
       _share(ShareWay.whatsapp);
+      return KeyEventResult.handled;
+    }
+    if (ch == 'd' || ch == 'D') {
+      _pdf();
       return KeyEventResult.handled;
     }
     if ((ch == 'r' || ch == 'R') && outcome != null && outcome!.failed) {
@@ -279,6 +295,8 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                         height: 56,
                         fontSize: 17,
                         onPressed: _practice ? null : () => _share(ShareWay.whatsapp))),
+                const SizedBox(width: 24),
+                Expanded(child: TillButton(label: 'PDF (D)', height: 56, fontSize: 17, onPressed: _pdf)),
               ]),
               const SizedBox(height: 22),
               TillButton(label: 'New sale (Enter)', primary: true, height: 66, fontSize: 23, onPressed: widget.onNewSale),

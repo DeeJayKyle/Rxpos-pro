@@ -34,6 +34,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late final terms = TextEditingController(text: a4.terms);
   late bool showCashier = style.showCashier;
   late bool qr = style.qr;
+  late bool batches = style.batches;
   late ReceiptLogo? logo = style.logo;
   late Set<String> methods = ref.read(settingsProvider).payMethods.toSet();
   late bool sellExpired = ref.read(settingsProvider).allowExpiredSales;
@@ -72,6 +73,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
         footer: footer.text.trim(),
         showCashier: showCashier,
         qr: qr,
+        batches: batches,
         logo: logo,
       );
 
@@ -99,6 +101,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     footer.text = usual.footer;
     showCashier = usual.showCashier;
     qr = usual.qr;
+    batches = usual.batches;
     logo = null;
     _touch(_onReceipt);
   }
@@ -143,9 +146,9 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
       cashier: s.userName,
       customer: null,
       lines: const [
-        ReceiptItem(name: 'Paracetamol 500 mg', unit: 'strip', qty: 2, unitPrice: 1000, discount: 0, total: 2000),
+        ReceiptItem(name: 'Paracetamol 500 mg', unit: 'strip', qty: 2, unitPrice: 1000, discount: 0, total: 2000, batches: 'PC2291 exp 02/28'),
         ReceiptItem(name: 'Amoxicillin 500 mg', unit: 'strip', qty: 1, unitPrice: 3000, discount: 300, total: 2700,
-            directions: Directions(dose: '1 capsule', often: '3 times a day', days: 5, warnings: ['full_course'])),
+            batches: 'AX0412 exp 11/27', directions: Directions(dose: '1 capsule', often: '3 times a day', days: 5, warnings: ['full_course'])),
       ],
       subtotal: 4700,
       discount: 0,
@@ -184,6 +187,14 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                   value: showCashier,
                   onChanged: (v) {
                     showCashier = v;
+                    _touch();
+                  },
+                ),
+                FormSwitch(
+                  label: 'Batch number and expiry under each medicine',
+                  value: batches,
+                  onChanged: (v) {
+                    batches = v;
                     _touch();
                   },
                 ),

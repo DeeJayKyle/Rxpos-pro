@@ -33,6 +33,12 @@ SMS accounts are secrets); no tokens or pharmacy data in this public repo.
   sellers without sales history see their own receipts of today. Correct a past sale (new permission): it opens on the
   till, and paying takes the old one back on a credit note and saves the corrected one, linked. Closed-day note on
   returns.
+- Batch 29: Prescriptions page with Sales without one, Waiting, Refills left and All: a prescription can be brought in
+  before it is dispensed (patient, prescriber, diagnosis, refills allowed, medicines with directions), dispensed or
+  refilled on the till, completed early or cancelled; next refill due shown. Controlled register as PDF and CSV. Batch
+  recall (medicine detail and Expiry page): what is left, who has the rest, every movement, PDF and CSV. Receipt: batch
+  and expiry under each line (can be turned off), VAT letters A and E, balance on account after credit, returns made and
+  REFUNDED on a reprint, receipt PDF from the sale-done panel (D). Cash drawer on pin 2 or 5.
 
 ## Part 1: a compact app (batch 22, made shorter in 22b)
 
