@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/device.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
@@ -200,7 +201,7 @@ class CartPanel extends StatelessWidget {
           ),
         ]),
         SizedBox(height: compact ? 10 : 16),
-        TourTarget(id: 'pay', child: TillButton(label: 'Pay (F12)', primary: true, height: compact ? 54 : 64, fontSize: compact ? 20 : 22, onPressed: cart.isEmpty ? null : onPay)),
+        TourTarget(id: 'pay', child: TillButton(label: keyless('Pay (F12)'), primary: true, height: compact ? 54 : 64, fontSize: compact ? 20 : 22, onPressed: cart.isEmpty ? null : onPay)),
       ]),
     );
     });
@@ -643,8 +644,8 @@ class _InPlaceState extends State<_InPlace> {
             ),
           ),
           const SizedBox(width: 6),
-          IconButton(tooltip: 'Keep (Enter)', visualDensity: VisualDensity.compact, icon: Icon(Icons.check, size: 18, color: Palette.good), onPressed: _keep),
-          IconButton(tooltip: 'Put back (Esc)', visualDensity: VisualDensity.compact, icon: Icon(Icons.undo, size: 18, color: Palette.quiet), onPressed: _undo),
+          IconButton(tooltip: keyless('Keep (Enter)'), visualDensity: VisualDensity.compact, icon: Icon(Icons.check, size: 18, color: Palette.good), onPressed: _keep),
+          IconButton(tooltip: keyless('Put back (Esc)'), visualDensity: VisualDensity.compact, icon: Icon(Icons.undo, size: 18, color: Palette.quiet), onPressed: _undo),
         ]),
         if (_problem != null)
           Padding(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/device.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -325,7 +326,7 @@ class _Detail extends ConsumerWidget {
       const SizedBox(height: 6),
       Expanded(
         child: lines.isEmpty
-            ? Text('Nothing on credit yet. Pick the customer on the till (F3) and pay by Credit.', style: quietCell)
+            ? Text(keyless('Nothing on credit yet. Pick the customer on the till (F3) and pay by Credit.'), style: quietCell)
             : ListView(children: [
                 for (final l in lines)
                   Container(

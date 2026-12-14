@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/device.dart';
 import '../data/device_prefs.dart';
 import 'app_state.dart';
 
@@ -8,7 +9,11 @@ import 'app_state.dart';
 /// Set per computer (Settings > Tills and printers > At the till), so the back office PC is not changed.
 class TouchMode extends Notifier<bool> {
   @override
-  bool build() => devicePref(ref.watch(databaseProvider), 'touch') == 'on';
+  bool build() {
+    final set = devicePref(ref.watch(databaseProvider), 'touch');
+    // An Android phone or tablet is worked by finger, so touch mode starts on there.
+    return set == null ? onAndroid : set == 'on';
+  }
 
   void set(bool on) {
     state = on;

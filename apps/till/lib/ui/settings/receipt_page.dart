@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/device.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/directions.dart';
@@ -328,7 +329,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 ),
                 FormSwitch(
                   label: 'Every sale needs a client',
-                  help: 'Walk-in sales are refused: pick the client or add them at the till (F3)',
+                  help: keyless('Walk-in sales are refused: pick the client or add them at the till (F3)'),
                   value: clientRequired,
                   onChanged: (v) {
                     clientRequired = v;

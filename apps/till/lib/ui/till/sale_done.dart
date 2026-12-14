@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/device.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -256,7 +257,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                       child: Text('Prescription needed: $rxItems. Record it now or later.',
                           style: const TextStyle(fontSize: 16.5)),
                     ),
-                    TextButton(onPressed: _recordRx, child: const Text('Record it (F9)', style: TextStyle(fontSize: 16))),
+                    TextButton(onPressed: _recordRx, child: Text(keyless('Record it (F9)'), style: TextStyle(fontSize: 16))),
                   ]),
                 ),
               ],
@@ -299,7 +300,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                 Expanded(child: TillButton(label: 'PDF (D)', height: 56, fontSize: 17, onPressed: _pdf)),
               ]),
               const SizedBox(height: 22),
-              TillButton(label: 'New sale (Enter)', primary: true, height: 66, fontSize: 23, onPressed: widget.onNewSale),
+              TillButton(label: keyless('New sale (Enter)'), primary: true, height: 66, fontSize: 23, onPressed: widget.onNewSale),
               const SizedBox(height: 12),
               Text('Or scan the next item: a new sale starts by itself',
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),

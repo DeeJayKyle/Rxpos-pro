@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/device.dart';
 import 'package:flutter/services.dart';
 
 import 'package:intl/intl.dart';
@@ -536,7 +537,7 @@ class SearchBox extends StatelessWidget {
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: controller.text.isEmpty
                     ? null
-                    : IconButton(tooltip: 'Clear (Esc)', icon: const Icon(Icons.close, size: 18), onPressed: _clear),
+                    : IconButton(tooltip: keyless('Clear (Esc)'), icon: const Icon(Icons.close, size: 18), onPressed: _clear),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
             ),

@@ -244,7 +244,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
                 onTap: (r) => setState(() => _picked = _picked == r.id ? null : r.id),
                 emptyIcon: Icons.health_and_safety_outlined,
                 emptyAction: mayChange ? OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New insurer')) : null,
-                empty: 'No insurers yet. Add one to bill part of a sale to it at the till (F6).',
+                empty: keyless('No insurers yet. Add one to bill part of a sale to it at the till (F6).'),
                 cells: (r) => [
                   cellText(r.archived ? '${r.name} (archived)' : r.name, style: r.archived ? quietCell : strongCell),
                   if (picked == null) cellText(r.activeSchemes.map((s) => '${s.name}: ${s.terms}').join('; '), style: quietCell),
@@ -354,7 +354,7 @@ class _DetailState extends ConsumerState<_Detail> {
                       ]),
                   ]))
             : (billed.isEmpty
-                ? Text('Nothing billed yet. On the till, pick the client (F3), then the insurance (F6).', style: quietCell)
+                ? Text(keyless('Nothing billed yet. On the till, pick the client (F3), then the insurance (F6).'), style: quietCell)
                 : ListView(children: [
                     for (final b in billed)
                       _line([

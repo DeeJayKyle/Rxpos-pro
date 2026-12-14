@@ -83,3 +83,9 @@ Future<void> restartApp() async {
   await Process.start(Platform.resolvedExecutable, const [], mode: ProcessStartMode.detached);
   exit(0);
 }
+
+final _keyHint = RegExp(r' ?\((?:F\d{1,2}|Esc|Enter|(?:Ctrl|Alt|Shift)\+[\w+]+)\)');
+
+/// Words for a button or a line, without the keyboard key in brackets ("Pay (F12)" is "Pay") on a touch device,
+/// which has no such keys.
+String keyless(String text) => onAndroid ? text.replaceAll(_keyHint, '') : text;
