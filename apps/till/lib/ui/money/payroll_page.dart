@@ -288,7 +288,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
     final day = _day ?? dayOf(now);
     final month = _month ?? dayOf(now).substring(0, 7);
     return PageFrame(
-      title: 'Staff pay',
+      title: 'Payroll & HR',
       trailing: Row(children: [
         if (_tab == 1) SizedBox(width: 190, child: DayField(label: 'Day', value: day, last: now, onChanged: (v) => setState(() => _day = v))),
         if (_tab == 3) SizedBox(width: 150, child: pickField('Month', month, [for (final m in _months(now)) (m, m)], (v) => setState(() => _month = v))),

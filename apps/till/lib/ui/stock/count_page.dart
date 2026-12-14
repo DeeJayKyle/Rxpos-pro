@@ -143,7 +143,7 @@ class _CountPageState extends ConsumerState<CountPage> {
     final control = StockControl(ref.watch(databaseProvider));
     final open = control.openCount();
     return PageFrame(
-      title: 'Stock count',
+      title: 'Stock Count',
       trailing: open == null
           ? Row(children: [
               SizedBox(width: 280, child: Field('Name', _name, hint: 'e.g. Shelf A or Antibiotics')),
@@ -188,7 +188,7 @@ class _CountPageState extends ConsumerState<CountPage> {
               if (ref.watch(sessionProvider).can('stock_adjust'))
                 FilledButton(onPressed: () => _post(open, control.lines(open.id)), child: const Text('Post the count'))
               else
-                Tooltip(message: 'Someone who may correct stock posts the count', child: FilledButton(onPressed: null, child: const Text('Post the count'))),
+                const Tooltip(message: 'Someone who may correct stock posts the count', child: FilledButton(onPressed: null, child: Text('Post the count'))),
             ]),
       child: open == null ? _History(counts: control.counts()) : _Counting(count: open, search: _search, onChanged: () => setState(() {})),
     );

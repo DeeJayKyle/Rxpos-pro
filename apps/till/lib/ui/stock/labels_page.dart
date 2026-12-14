@@ -82,7 +82,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
       if (_options.barcode && session.can('stock_edit')) made = labels.makeBarcodes(session, _items.keys, now: now);
       final items = [
         for (final e in _items.entries)
-          if (labels.item(e.key, today: dayOf(now), copies: e.value) case final i?) i,
+          ?labels.item(e.key, today: dayOf(now), copies: e.value),
       ];
       final pdf = await labelsPdf(items, _options, pharmacy: session.pharmacy);
       final path = await ref.read(labelsOutputProvider)(pdf, now);
@@ -108,7 +108,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
     final labels = ShelfLabels(db);
     final rows = [
       for (final e in _items.entries)
-        if (labels.item(e.key, today: today, copies: e.value) case final i?) i,
+        ?labels.item(e.key, today: today, copies: e.value),
     ];
     final total = rows.fold(0, (a, i) => a + i.copies);
     final changed = labels.priceChanged();
@@ -116,7 +116,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
     final noCode = rows.where((i) => i.barcode == null || i.barcode!.isEmpty).length;
     final pages = _options.size == LabelSize.sheet ? (total / 21).ceil() : total;
     return PageFrame(
-      title: 'Shelf labels',
+      title: 'Barcode Labels',
       trailing: Row(children: [
         if (changed.isNotEmpty)
           FilledButton.tonalIcon(

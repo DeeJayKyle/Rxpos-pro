@@ -635,7 +635,7 @@ class _InPlaceState extends State<_InPlace> {
               controller: _price,
               enabled: widget.onPrice != null,
               keyboardType: TextInputType.number,
-              inputFormatters: [ShillingsFormatter()],
+              inputFormatters: [const ShillingsFormatter()],
               style: const TextStyle(fontSize: 15),
               decoration: _box(null),
               onEditingComplete: () {}, // Enter keeps the focus here, so a refused price can be put right or Esc'd

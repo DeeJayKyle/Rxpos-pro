@@ -280,7 +280,7 @@ Future<Uint8List> statementPdf(CustomerRow c, List<StatementLine> oldestFirst, A
             ],
           ),
         pw.SizedBox(height: 16),
-        pw.Text('WHAT IS OWED, BY AGE', style: pw.TextStyle(fontSize: 8, color: a4Grey, letterSpacing: 0.8, fontWeight: pw.FontWeight.bold)),
+        pw.Text('WHAT IS OWED, BY AGE', style: const pw.TextStyle(fontSize: 8, color: a4Grey, letterSpacing: 0.8, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 4),
         a4Table(
           headers: [...ageingLabels, 'Total owed'],
@@ -293,7 +293,7 @@ Future<Uint8List> statementPdf(CustomerRow c, List<StatementLine> oldestFirst, A
         if (aged[2] + aged[3] > 0) ...[
           pw.SizedBox(height: 6),
           pw.Text('Some of this has been owed for over 60 days. Please settle it, or call us to agree a plan.',
-              style: pw.TextStyle(fontSize: 9.5, color: a4Red)),
+              style: const pw.TextStyle(fontSize: 9.5, color: a4Red)),
         ],
         if (pay != null && owed > 0) ...[pw.SizedBox(height: 14), pay],
       ]);

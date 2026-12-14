@@ -60,7 +60,7 @@ class HeldSalesPage extends ConsumerWidget {
     final time = DateFormat('HH:mm');
     final now = ref.read(clockProvider)();
     return PageFrame(
-      title: 'Held sales',
+      title: 'Drafts',
       child: held.isEmpty
           ? const EmptyState('No held sales. F2 on the till holds a sale; its slip code opens it at any till.',
               icon: Icons.pause_circle_outline)
@@ -134,7 +134,7 @@ class HeldSalesPage extends ConsumerWidget {
                         label: 'Take back to the till',
                         height: 42,
                         onPressed: () {
-                          if (!ref.read(cartProvider).isEmpty) {
+                          if (ref.read(cartProvider).isNotEmpty) {
                             notify(context, 'Finish or hold the sale on the till first', problem: true);
                             return;
                           }
@@ -259,8 +259,17 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
         );
 
     return PageFrame(
-      title: 'Sales history',
+      title: 'Sales History',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (mayOpen(ref.watch(sessionProvider), 'sell.held')) ...[
+          OutlinedButton.icon(
+            key: const Key('open-drafts'),
+            onPressed: () => ref.read(pageProvider.notifier).open('sell.held'),
+            icon: const Icon(Icons.pause_circle_outline, size: 18),
+            label: Text('Drafts${ref.watch(heldCountProvider) > 0 ? ' (${ref.watch(heldCountProvider)})' : ''}'),
+          ),
+          const SizedBox(width: 8),
+        ],
         if (everyone) ...[
           PdfButton(
             onPressed: () => exportReportPdf(context, ref,

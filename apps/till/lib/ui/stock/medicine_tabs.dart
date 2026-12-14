@@ -10,6 +10,7 @@ import '../../data/labels.dart';
 import '../../data/money.dart' show csvCell;
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
+import '../nav.dart' show mayOpen;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/dispose_later.dart';
@@ -90,6 +91,14 @@ class _MedicineListPageState extends ConsumerState<MedicineListPage> {
         _review
             ? FilledButton(key: const Key('needs-review'), onPressed: () => setState(() => _review = false), child: Text('Needs review ($issues)'))
             : OutlinedButton(key: const Key('needs-review'), onPressed: () => setState(() => _review = true), child: Text('Needs review${issues > 0 ? ' ($issues)' : ''}')),
+        if (mayOpen(ref.watch(sessionProvider), 'stock.names')) ...[
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+              key: const Key('tidy-names'),
+              onPressed: () => ref.read(pageProvider.notifier).open('stock.names'),
+              icon: const Icon(Icons.spellcheck, size: 18),
+              label: const Text('Tidy names')),
+        ],
         if (manage) ...[
           const SizedBox(width: 8),
           TextButton.icon(onPressed: () => ref.read(pageProvider.notifier).open('stock.names'), icon: const Icon(Icons.auto_fix_high, size: 20), label: const Text('Tidy names')),

@@ -407,7 +407,7 @@ class NameCheck {
       final sets = ['aliases = ?', 'updated_at = ?', for (final f in fill.keys) '$f = ?'];
       db.execute('UPDATE product SET ${sets.join(', ')} WHERE id = ?', [tidy, at, ...fill.values, keepId]);
       recordChange(db, t, session.tillCode, 'product', keepId, productRecord(db, keepId));
-      for (final k in db.select("SELECT DISTINCT kit_id FROM kit_item WHERE product_id = ?", [keepId])) {
+      for (final k in db.select('SELECT DISTINCT kit_id FROM kit_item WHERE product_id = ?', [keepId])) {
         recordChange(db, t, session.tillCode, 'product', k['kit_id']! as String, productRecord(db, k['kit_id']! as String));
       }
       audit(db, userId: session.userId, action: 'medicines_merged',

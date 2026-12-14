@@ -4,7 +4,7 @@ import 'database.dart';
 import 'docs.dart' show shareUser;
 import 'sales.dart' show newId;
 
-/// What a person may do. The administrator decides which roles get which, in Settings > Branches, users and roles.
+/// What a person may do. The administrator decides which roles get which, in Settings > Users & Roles.
 enum Permission {
   sell('sell', 'Sell at the till'),
   wholesale('wholesale', 'Sell at wholesale prices'),
@@ -378,10 +378,10 @@ class OnDuty {
 /// Who signed in on [day], earliest first, from the audit log, with their shift that day.
 List<OnDuty> onDuty(AppDatabase db, String day) => [
       for (final r in db.select(
-          "SELECT a.user_id, u.name, COALESCE(u.custom_role, u.role) AS role, MIN(a.at) AS first_in, MAX(a.at) AS last_in, "
-          "(SELECT s.opened_at FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS shift_from, "
-          "(SELECT s.closed_at FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS shift_to, "
-          "(SELECT s.till_code FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS till "
+          'SELECT a.user_id, u.name, COALESCE(u.custom_role, u.role) AS role, MIN(a.at) AS first_in, MAX(a.at) AS last_in, '
+          '(SELECT s.opened_at FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS shift_from, '
+          '(SELECT s.closed_at FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS shift_to, '
+          '(SELECT s.till_code FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS till '
           "FROM audit_log a JOIN app_user u ON u.id = a.user_id WHERE a.day = ? AND a.action = 'sign_in' "
           'GROUP BY a.user_id ORDER BY first_in',
           [day, day, day, day]))

@@ -38,7 +38,7 @@ void main() {
     expect(rows.length, 2);
     expect((rows.fold(0, (a, r) => a + r.amount) - cart.figures.total).abs(), lessThanOrEqualTo(1), reason: 'the discount is shared across the lines, to the shilling');
     final para = rows.firstWhere((r) => r.name == 'Paracetamol 500 mg');
-    final cost = db.select("SELECT SUM(-m.qty * b.cost) AS c FROM stock_movement m JOIN batch b ON b.id = m.batch_id "
+    final cost = db.select('SELECT SUM(-m.qty * b.cost) AS c FROM stock_movement m JOIN batch b ON b.id = m.batch_id '
         "WHERE m.kind = 'sale' AND m.product_id = (SELECT id FROM product WHERE name = 'Paracetamol 500 mg')").first['c']! as int;
     expect(para.cost, cost);
     expect(para.profit, para.amount - cost);

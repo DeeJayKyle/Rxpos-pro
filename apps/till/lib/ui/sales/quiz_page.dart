@@ -70,7 +70,7 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     final board = DrugQuiz(ref.watch(databaseProvider)).board(month);
     final me = ref.watch(sessionProvider).userId;
     return PageFrame(
-      title: 'Drug quiz',
+      title: 'Drug Quiz',
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           flex: 3,

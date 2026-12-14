@@ -638,7 +638,7 @@ class _OrderPicker extends ConsumerWidget {
             PopupMenuItem(value: o.id, child: Text('${o.number} · ${o.supplier} · ${counted(o.lines, 'line')}')),
         ],
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Text('Fill from an order', style: TextStyle(fontSize: 15, color: Palette.accent, fontWeight: FontWeight.w600)),
         ),
       ),

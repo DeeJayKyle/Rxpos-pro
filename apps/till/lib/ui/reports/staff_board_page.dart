@@ -34,7 +34,7 @@ class _StaffBoardPageState extends ConsumerState<StaffBoardPage> {
     final best = board.isEmpty ? 0 : board.map((s) => s.total).reduce((a, b) => a > b ? a : b);
     final thisMonth = _month.year == now.year && _month.month == now.month;
     return PageFrame(
-      title: 'Staff sales board',
+      title: 'Staff Sales Board',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         IconButton(
           tooltip: 'Month before',

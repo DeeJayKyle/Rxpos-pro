@@ -71,7 +71,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
     final orderable = needed.where((r) => !_left.contains(r.productId)).toList();
     final ticked = orderable.fold(0, (a, r) => a + r.qty * (source[r.productId]!.cost ?? r.cost));
     return PageFrame(
-      title: 'Reorder list',
+      title: 'Reorder suggestions',
       trailing: Row(children: [
         Text('${counted(rows.length, 'medicine')} · about UGX ${shillings(value)} at last cost', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
         const SizedBox(width: 16),
@@ -195,8 +195,8 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
               if (r.qty > 0) setState(() => _left.contains(r.productId) ? _left.remove(r.productId) : _left.add(r.productId));
             },
             cols: [const Col('', width: 44), const Col('Medicine', flex: 3), const Col('In stock', width: 90, right: true), Col('Sold in $_window days', width: 130, right: true),
-              Col('Lasts', width: 100, right: true), Col('On order', width: 90, right: true), Col('Order', width: 110, right: true),
-              Col('Buy from', flex: 2)],
+              const Col('Lasts', width: 100, right: true), const Col('On order', width: 90, right: true), const Col('Order', width: 110, right: true),
+              const Col('Buy from', flex: 2)],
             rows: rows,
             emptyIcon: Icons.inventory_2_outlined,
             empty: 'Nothing needs ordering',
@@ -309,7 +309,7 @@ extension on _ReorderPageState {
                     style: TextStyle(fontSize: 14.5, color: Palette.amber)),
               if (bySupplier.isNotEmpty && !draft)
                 Padding(
-                  padding: EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: 8),
                   child: Text('They are made as requests, for someone who may approve to approve.', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
                 ),
             ]),

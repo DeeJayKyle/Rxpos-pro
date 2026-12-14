@@ -497,7 +497,7 @@ class Sales {
         'customerId': cart.customer?.id, 'shiftId': shiftId, 'priceList': cart.priceList.name, 'subtotal': figures.subtotal,
         'discount': figures.discount, 'vat': figures.vat, 'total': figures.total,
         'lines': lineJson, 'payments': paymentJson, 'movements': movementJson, 'quoteId': cart.quoteId,
-        if (insuranceJson != null) 'insurance': insuranceJson,
+        'insurance': ?insuranceJson,
         if (rewardJson.isNotEmpty) 'rewards': rewardJson,
         if (loyaltyJson.isNotEmpty) 'loyalty': loyaltyJson,
       });

@@ -119,7 +119,7 @@ void main() {
 
     final saved = Sales(db).complete(
         cart: cart,
-        tender: Tender(cart.clientDue, [PaymentPart(PayMethod.cash, 10000)]),
+        tender: Tender(cart.clientDue, [const PaymentPart(PayMethod.cash, 10000)]),
         session: cashier,
         settings: settings,
         now: now);

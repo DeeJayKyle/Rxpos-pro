@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/audit.dart';
 import '../../state/app_state.dart';
+import '../nav.dart' show mayOpen;
 import '../theme.dart';
 import '../../core/money.dart';
 import '../widgets/page_frame.dart';
@@ -45,17 +46,27 @@ class _AuditPageState extends ConsumerState<AuditPage> {
     final time = from == to ? DateFormat('HH:mm:ss') : DateFormat('d MMM HH:mm');
     final filtered = _who != null || _kind != null || _risky || _search.text.trim().isNotEmpty;
     return PageFrame(
-      title: 'Audit log',
-      trailing: BusyButton(
-        onPressed: () async {
-          if (entries.isEmpty) return notify(context, 'Nothing to save');
-          final path = await ref.read(returnsOutputProvider)('Audit log $from to $to.csv', auditCsv(entries));
-          if (context.mounted) notify(context, 'Saved $path');
-        },
-        icon: Icons.download_outlined,
-        label: 'CSV',
-        busyLabel: 'Saving…',
-      ),
+      title: 'Audit Log',
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (mayOpen(ref.watch(sessionProvider), 'reports.safety')) ...[
+          OutlinedButton.icon(
+              key: const Key('safety-check'),
+              onPressed: () => ref.read(pageProvider.notifier).open('reports.safety'),
+              icon: const Icon(Icons.health_and_safety_outlined, size: 18),
+              label: const Text('Safety check')),
+          const SizedBox(width: 8),
+        ],
+        BusyButton(
+          onPressed: () async {
+            if (entries.isEmpty) return notify(context, 'Nothing to save');
+            final path = await ref.read(returnsOutputProvider)('Audit log $from to $to.csv', auditCsv(entries));
+            if (context.mounted) notify(context, 'Saved $path');
+          },
+          icon: Icons.download_outlined,
+          label: 'CSV',
+          busyLabel: 'Saving…',
+        ),
+      ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 14, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
           PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('audit.period', p))),
@@ -110,7 +121,7 @@ class _AuditPageState extends ConsumerState<AuditPage> {
         const SizedBox(height: 6),
         Expanded(
           child: RowList<AuditEntry>(
-            cols: [const Col('', width: 36), Col(from == to ? 'Time' : 'When', width: from == to ? 100 : 130), Col('Who', width: 180), Col('Kind', width: 200), Col('What happened', flex: 4)],
+            cols: [const Col('', width: 36), Col(from == to ? 'Time' : 'When', width: from == to ? 100 : 130), const Col('Who', width: 180), const Col('Kind', width: 200), const Col('What happened', flex: 4)],
             rows: entries,
             emptyIcon: Icons.history,
             empty: filtered ? 'Nothing in this time matches' : 'Nothing recorded in this time',

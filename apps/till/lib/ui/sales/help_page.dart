@@ -197,12 +197,12 @@ class _HelpPageState extends ConsumerState<HelpPage> {
                       ]),
               ),
               if (support.remoteHelp)
-                _Panel(
+                const _Panel(
                   title: 'Remote help',
                   child: Text(
                     'Install AnyDesk, open it and send support the 9-digit address it shows. Only accept a connection you '
                     'asked for. Support never asks for your PIN or password.',
-                    style: const TextStyle(fontSize: 15, height: 1.45),
+                    style: TextStyle(fontSize: 15, height: 1.45),
                   ),
                 ),
               _Panel(

@@ -61,7 +61,7 @@ void main() {
     });
 
     test('is never sold while the pharmacy does not allow it, and only with a reason when it does', () {
-      final inDate = one("SELECT SUM(qty) FROM batch WHERE product_id = ? AND expiry >= ?", [para, today]);
+      final inDate = one('SELECT SUM(qty) FROM batch WHERE product_id = ? AND expiry >= ?', [para, today]);
       final cart = const Cart().add(find('Paracetamol 500 mg'), inDate + 2);
       const allow = Settings(allowExpiredSales: true, allowNegativeStock: false);
       expect(TillChecks(db).expiredNeeded(cart, today, const Settings()), isEmpty, reason: 'not allowed: nothing to ask');
@@ -106,7 +106,7 @@ void main() {
       final half = CartRegister(patient: 'Okello John', patientId: '', prescriber: 'Dr Nambi', rxNo: 'A12', issuedOn: today);
       expect(() => sell(cart.copyWith(register: half)),
           throwsA(isA<SaleRefused>().having((e) => e.message, 'message', contains('ID or phone'))));
-      final future = CartRegister(patient: 'Okello John', patientId: 'CM900', prescriber: 'Dr Nambi', rxNo: 'A12', issuedOn: '2026-12-20');
+      final future = const CartRegister(patient: 'Okello John', patientId: 'CM900', prescriber: 'Dr Nambi', rxNo: 'A12', issuedOn: '2026-12-20');
       expect(() => sell(cart.copyWith(register: future)), throwsA(isA<SaleRefused>()));
       final ok = CartRegister(
           patient: 'Okello John', patientId: 'CM900', prescriber: 'Dr Nambi', prescriberReg: 'UMDPC 4411', rxNo: 'A12', issuedOn: today);

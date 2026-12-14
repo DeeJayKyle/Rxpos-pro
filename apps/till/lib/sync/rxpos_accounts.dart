@@ -63,7 +63,7 @@ Future<RxposLogin> rxposLogin(CloudTransport transport,
         'email': login.trim().toLowerCase(),
         'password': password,
         if (pharmacy.trim().isNotEmpty) 'tenant': pharmacy.trim().toLowerCase(),
-        if (otp != null) 'otp': otp,
+        'otp': ?otp,
       })));
   final j = reply.json;
   if (j['twoFactor'] == true && j['error'] == null) return const RxposTwoStep();
@@ -145,7 +145,7 @@ bool rxposLinked(AppDatabase db) => RxposAccount.read(db).ready;
 /// The people who signed in on this computer, newest first (the sign-in screen shows them to tap).
 List<({String id, String name, String login, bool hasPin})> recentRxposPeople(AppDatabase db, {int limit = 8}) => [
       for (final r in db.select(
-          "SELECT id, name, email, username, pin_hash FROM app_user WHERE active = 1 AND signed_in_at IS NOT NULL AND pass_hash IS NOT NULL "
+          'SELECT id, name, email, username, pin_hash FROM app_user WHERE active = 1 AND signed_in_at IS NOT NULL AND pass_hash IS NOT NULL '
           'ORDER BY signed_in_at DESC LIMIT ?',
           [limit]))
         (

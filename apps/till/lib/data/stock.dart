@@ -576,7 +576,7 @@ class Medicines {
     if (p['is_kit'] == 1) throw StockRefused('A kit has no unit of its own');
     if (unit == oldUnit.toLowerCase()) throw StockRefused('It is already sold by the $unit');
     if (StockControl(db).openCount() != null) throw StockRefused('Finish the open stock count first');
-    if (db.select("SELECT 1 FROM purchase_order_line l JOIN purchase_order o ON o.id = l.order_id "
+    if (db.select('SELECT 1 FROM purchase_order_line l JOIN purchase_order o ON o.id = l.order_id '
         "WHERE l.product_id = ? AND o.status IN ('requested', 'draft', 'sent')", [productId]).isNotEmpty) {
       throw StockRefused('An open purchase order has it: receive or cancel that first');
     }

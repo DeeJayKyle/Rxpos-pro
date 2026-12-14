@@ -212,7 +212,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
     final vouchers = l.vouchers(only: _only, today: today);
     final canIssue = session.can('vouchers');
     return PageFrame(
-      title: 'Loyalty and vouchers',
+      title: 'Loyalty & Vouchers',
       trailing: canIssue ? FilledButton.icon(onPressed: _issue, icon: const Icon(Icons.add), label: const Text('Issue vouchers')) : null,
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(

@@ -46,7 +46,7 @@ class _DrugInfoPageState extends ConsumerState<DrugInfoPage> {
     final today = dayOf(ref.read(clockProvider)());
     final hits = typed.length < 2 ? const <ProductHit>[] : Catalog(ref.watch(databaseProvider)).search(typed, today, limit: 12);
     return PageFrame(
-      title: 'Drug information',
+      title: 'Drug Information',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           SearchBox(
@@ -160,8 +160,8 @@ class _DrugInfoViewState extends ConsumerState<DrugInfoView> {
     if (label == null) {
       if (_busy) {
         return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5)),
-          SizedBox(height: 12),
+          const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5)),
+          const SizedBox(height: 12),
           Text('Looking it up…', style: TextStyle(fontSize: 15, color: Palette.quiet)),
         ]));
       }

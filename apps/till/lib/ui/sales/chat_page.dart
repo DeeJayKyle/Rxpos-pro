@@ -150,12 +150,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       ));
     }
     return PageFrame(
-      title: 'Team chat',
+      title: 'Chat',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (!linked)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text('Messages stay on this PC until it is linked to RxPOS (Settings, Cloud and backups); then they reach the '
+            child: Text('Messages stay on this PC until it is linked to RxPOS (Settings, Cloud & Backups); then they reach the '
                 'RxPOS apps\' General chat and theirs come here.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
           ),
         Expanded(

@@ -14,7 +14,7 @@ import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/receipt_paper.dart';
 
-/// Settings > Receipt, tax and payments: what the receipt says, with a live preview, and which payments the till takes.
+/// Settings > Receipts & payments: what the receipt says, with a live preview, and which payments the till takes.
 class ReceiptSettingsPage extends ConsumerStatefulWidget {
   const ReceiptSettingsPage({super.key});
   @override
@@ -166,14 +166,14 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     final st = _style;
     final preview = layoutReceipt(_sample(), st);
     return PageFrame(
-      title: 'Receipt, tax and payments',
+      title: 'Receipts & payments',
       trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: ListView(children: [
             FormSection(
               title: _onReceipt,
-              note: 'The pharmacy and branch names come from Branches, users and roles.',
+              note: 'The pharmacy and branch names come from Users & Roles.',
               unsaved: _unsaved.contains(_onReceipt),
               onReset: _resetReceipt,
               children: [

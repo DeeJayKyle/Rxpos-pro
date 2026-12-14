@@ -38,7 +38,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     final rows = _sent ? transfers.sent() : transfers.incoming();
     final waiting = transfers.inTransitHere();
     return PageFrame(
-      title: 'Transfers between branches',
+      title: 'Stock Transfers',
       trailing: Row(children: [
         SegmentedButton<bool>(
           segments: [

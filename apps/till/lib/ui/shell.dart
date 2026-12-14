@@ -541,12 +541,12 @@ class _SearchPill extends ConsumerWidget {
             decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(10)),
             child: Row(children: [
               Icon(Icons.search, size: 24, color: Palette.quiet),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text('Search medicines, pages, sales…',
                     overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
               ),
-              _Kbd('Ctrl+K'),
+              const _Kbd('Ctrl+K'),
             ]),
           ),
         ),
@@ -642,7 +642,7 @@ class _UserMenu extends ConsumerWidget {
         PopupMenuItem(
           value: 'home',
           enabled: devicePref(ref.read(databaseProvider), 'home.${s.userId}') != ref.read(pageProvider),
-          child: Text('Start on this page after signing in'),
+          child: const Text('Start on this page after signing in'),
         ),
         const PopupMenuItem(value: 'help', child: Text('Get help')),
         // The RxPOS cloud site of this pharmacy, in the web browser: the same pharmacy the RxPOS apps open.
@@ -764,7 +764,7 @@ class SideMenu extends ConsumerWidget {
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(28, 8, 16, 18),
+                    padding: const EdgeInsets.fromLTRB(28, 8, 16, 18),
                     child: Text('RxPos Pro $appVersion · Windows', style: TextStyle(fontSize: 14, color: Palette.menuQuiet)),
                   ),
                 ]),
@@ -894,7 +894,7 @@ class HubTabs extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final held = ref.watch(heldCountProvider);
     final counts = {...ref.watch(menuCountsProvider), if (held > 0) 'sell.held': held};
-    _lastTab[sectionOf(page).id] = page;
+    if (pageOf(page).tab) _lastTab[sectionOf(page).id] = page; // the menu entry reopens the last tab, not a page opened from it
     return Container(
       height: 46,
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -1250,7 +1250,7 @@ class _LockingSoon extends StatelessWidget {
       );
 }
 
-/// This pharmacy's page on the RxPOS cloud site (rxposug.com/<pharmacy>), or the site itself before the link.
+/// This pharmacy's page on the RxPOS cloud site (`rxposug.com/<pharmacy>`), or the site itself before the link.
 Uri rxposSiteOf(AppDatabase db) {
   final a = RxposAccount.read(db);
   final base = (a.url.isNotEmpty ? a.url : rxposLiveAddress).replaceFirst(RegExp(r'/+$'), '');

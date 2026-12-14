@@ -343,11 +343,11 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
             FormRow(label: 'Branch', child: Text(session.branch, style: const TextStyle(fontSize: 16))),
           ],
         ),
-        FormSection(
+        const FormSection(
           title: 'App version',
           note: 'A new version comes as a new installer from the pharmacy\'s releases page. Sales, stock and settings stay.',
           children: [
-            FormRow(label: 'This computer runs', child: Text('RxPos Pro $appVersion · Windows', style: const TextStyle(fontSize: 16))),
+            FormRow(label: 'This computer runs', child: Text('RxPos Pro $appVersion · Windows', style: TextStyle(fontSize: 16))),
           ],
         ),
         FormSection(

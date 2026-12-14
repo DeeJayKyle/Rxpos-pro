@@ -41,7 +41,7 @@ String whenText(DateTime? t) {
 String sizeText(int bytes) =>
     bytes < 1024 * 1024 ? '${(bytes / 1024).ceil()} KB' : '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
-/// Settings > Cloud and backups: connect this till to the pharmacy's cloud, and keep copies of its data.
+/// Settings > Cloud & Backups: connect this till to the pharmacy's cloud, and keep copies of its data.
 class CloudPage extends ConsumerStatefulWidget {
   const CloudPage({super.key});
   @override
@@ -255,7 +255,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     final backupError = db.setting('backup.last_error') as String?;
     final canRestore = ref.watch(databasePathProvider) != null;
     return PageFrame(
-      title: 'Cloud and backups',
+      title: 'Cloud & Backups',
       trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
       child: ListView(children: [
         FormSection(

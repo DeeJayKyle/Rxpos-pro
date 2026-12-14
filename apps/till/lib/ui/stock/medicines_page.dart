@@ -78,7 +78,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
     final canEdit = session.can('stock_edit');
     final seeCost = session.can('cost_view');
     return PageFrame(
-      title: 'Medicines and prices',
+      title: 'Inventory',
       trailing: Row(children: [
         Text(seeCost ? 'Stock at cost UGX ${shillings(cost)} · at price UGX ${shillings(retail)}' : 'Stock at price UGX ${shillings(retail)}', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
         const SizedBox(width: 20),
@@ -473,7 +473,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             ]),
           ],
           Padding(
-            padding: EdgeInsets.only(top: 2, bottom: 8),
+            padding: const EdgeInsets.only(top: 2, bottom: 8),
             child: Text('Packs: sold by the strip or box. Leave a pack price empty to charge the price of one times the units.',
                 style: TextStyle(fontSize: 14, color: Palette.quiet)),
           ),

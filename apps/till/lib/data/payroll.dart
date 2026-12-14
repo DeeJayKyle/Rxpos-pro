@@ -473,7 +473,7 @@ class Payroll {
         statutoryId = db.select('SELECT id FROM expense WHERE number = ?', [no]).first['id']! as String;
       }
       for (final a in r.lines.expand((l) => l.advanceIds)) {
-        final elsewhere = db.select("SELECT r.month FROM payroll_advance pa JOIN payroll_run r ON r.id = pa.run_id "
+        final elsewhere = db.select('SELECT r.month FROM payroll_advance pa JOIN payroll_run r ON r.id = pa.run_id '
             "WHERE pa.advance_id = ? AND r.status = 'paid'", [a]);
         if (elsewhere.isNotEmpty) throw PayrollRefused('An advance was already taken back in ${elsewhere.first['month']}. Prepare $month again');
       }

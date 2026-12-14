@@ -23,7 +23,7 @@ void main() {
   });
 
   test('a cell of two lines sorts by its first', () {
-    final cell = Column(children: [const Text('Paracetamol'), const Text('generic')]);
+    final cell = const Column(children: [Text('Paracetamol'), Text('generic')]);
     expect(cellWords(cell), 'Paracetamol');
     expect(cellWords(const Padding(padding: EdgeInsets.zero, child: Align(child: Text('x')))), 'x');
   });

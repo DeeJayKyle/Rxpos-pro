@@ -39,7 +39,7 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
     int sum(int Function(SheetDay d) f) => days.fold(0, (a, d) => a + f(d));
     final newest = days.reversed.toList();
     return PageFrame(
-      title: 'Daily stock sheet',
+      title: 'Daily Stock Sheet',
       trailing: Row(children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('stock_sheet.period1', p)), options: const [Period.week, Period.month, Period.lastMonth, Period.quarter]),
         const SizedBox(width: 12),

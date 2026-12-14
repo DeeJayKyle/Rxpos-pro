@@ -86,7 +86,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
       ('Sold below cost', '$below', below == 0 ? 'every line at or above cost' : (below == 1 ? 'line' : 'lines')),
     ];
     return PageFrame(
-      title: 'Sales lines',
+      title: 'Sales Lines',
       trailing: Row(children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('sales_lines.period1', p))),
         const SizedBox(width: 12),

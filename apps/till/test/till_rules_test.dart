@@ -118,7 +118,7 @@ void main() {
 
   group('credit over the limit', () {
     setUp(() {
-      db.execute("INSERT INTO customer (id, name, phone, credit_limit, note, active, insurance_no, allergies, updated_at) "
+      db.execute('INSERT INTO customer (id, name, phone, credit_limit, note, active, insurance_no, allergies, updated_at) '
           "VALUES ('c9', 'Okello Peter', '', 1000, '', 1, '', '', 1)");
     });
     Cart onCredit() => const Cart().add(find('Paracetamol 500 mg'), 20).copyWith(customer: const Customer('c9', 'Okello Peter'));

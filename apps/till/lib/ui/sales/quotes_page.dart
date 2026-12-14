@@ -33,7 +33,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
   void _say(String text) => notify(context, text);
 
   void _sell(QuoteSummary q) {
-    if (!ref.read(cartProvider).isEmpty) {
+    if (ref.read(cartProvider).isNotEmpty) {
       _say('Finish or hold the sale on the till first (F2 holds it)');
       return;
     }
@@ -102,7 +102,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
             SizedBox(width: 140, child: Text('Proforma', style: head)),
             SizedBox(width: 130, child: Text('Made', style: head)),
@@ -110,7 +110,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
             SizedBox(width: 60, child: Text('Items', style: head)),
             SizedBox(width: 180, child: Text('Status', style: head)),
             SizedBox(width: 110, child: Text('UGX', textAlign: TextAlign.right, style: head)),
-            SizedBox(width: 280),
+            const SizedBox(width: 280),
           ]),
         ),
         const Divider(),

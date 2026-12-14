@@ -77,7 +77,7 @@ class SearchArea extends ConsumerWidget {
         style: const TextStyle(fontSize: 19),
         decoration: InputDecoration(
           prefixIcon: Padding(
-            padding: EdgeInsets.only(left: 14, right: 8),
+            padding: const EdgeInsets.only(left: 14, right: 8),
             child: Icon(Icons.search, size: 26, color: Palette.quiet),
           ),
           suffix: Text('Scan or type', style: TextStyle(fontSize: 15, color: Palette.quiet)),
@@ -116,7 +116,7 @@ class SearchArea extends ConsumerWidget {
       ),
       const Divider(),
       Padding(
-        padding: EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         child: Text('Up and Down choose · Enter adds 1 · then type 5 and Enter to make it 5 · + and − change it',
             style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
       ),
@@ -176,11 +176,11 @@ class _ResultsHeader extends StatelessWidget {
   const _ResultsHeader();
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
         child: Row(children: [
           Expanded(child: Text('Medicine', style: TextStyle(fontSize: 15, color: Palette.quiet))),
           SizedBox(width: _stockW, child: Text('Stock', textAlign: TextAlign.right, style: TextStyle(fontSize: 15, color: Palette.quiet))),
-          SizedBox(width: 20),
+          const SizedBox(width: 20),
           SizedBox(width: _expiryW, child: Text('Expiry', style: TextStyle(fontSize: 15, color: Palette.quiet))),
           SizedBox(width: _priceW, child: Text('UGX', textAlign: TextAlign.right, style: TextStyle(fontSize: 15, color: Palette.quiet))),
         ]),

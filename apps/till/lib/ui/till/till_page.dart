@@ -623,7 +623,7 @@ class TillPageState extends ConsumerState<TillPage> {
   void _enter() {
     final text = query.text.trim();
     if (text.isEmpty) {
-      if (!cart.isEmpty) openPay();
+      if (cart.isNotEmpty) openPay();
       return;
     }
     // A small number on its own sets the quantity of the line just added.
@@ -637,7 +637,7 @@ class TillPageState extends ConsumerState<TillPage> {
     if (asSlipCode(text) case final code?) {
       final h = ref.read(salesProvider).bySlip(code);
       if (h != null) {
-        if (!cart.isEmpty) {
+        if (cart.isNotEmpty) {
           notify(context, 'Finish or hold the sale on the till first, then type $code again', problem: true);
           return;
         }
@@ -1427,7 +1427,7 @@ Future<void> showPracticeReceipts(BuildContext context, WidgetRef ref) async {
             ? const Text('No practice sales yet. Start training from Options to practise without saving anything.')
             : ListView(shrinkWrap: true, children: [
                 Padding(
-                  padding: EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: Text('The last 20 stay on this till. None of them is a sale.', style: TextStyle(color: Palette.quiet)),
                 ),
                 for (final r in list)

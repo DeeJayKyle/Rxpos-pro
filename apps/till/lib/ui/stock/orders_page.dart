@@ -184,7 +184,7 @@ class _Detail extends ConsumerWidget {
           if (o.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(o.note, style: const TextStyle(fontSize: 15))),
           if (o.status == 'requested')
             Padding(
-              padding: EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.only(top: 10),
               child: Text('Someone who may approve has to approve this request before it is sent.', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
             ),
         ]),
@@ -413,7 +413,7 @@ Future<String?> editOrder(BuildContext context, WidgetRef ref, String? id) async
           const SizedBox(height: 8),
           if (lines.isEmpty)
             Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text('Find each medicine to order above.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
             ),
           for (final l in lines)

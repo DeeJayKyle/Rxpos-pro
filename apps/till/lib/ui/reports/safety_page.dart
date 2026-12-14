@@ -40,7 +40,7 @@ class _SafetyPageState extends ConsumerState<SafetyPage> {
     final cashNet = SafetyCheck.sum(c.cash);
     String money(List<SafetyItem> l) => l.isEmpty ? 'None' : 'UGX ${shillings(SafetyCheck.sum(l))}';
     return PageFrame(
-      title: 'Safety check',
+      title: 'Safety Check',
       trailing: Row(children: [
         IconButton(tooltip: 'Day before', onPressed: () => setState(() => _day = _day.subtract(const Duration(days: 1))), icon: const Icon(Icons.chevron_left)),
         SizedBox(

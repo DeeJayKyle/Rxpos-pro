@@ -15,7 +15,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
 
-/// Settings > Branches, users and roles: the pharmacy's name, staff and their PINs, and what each role may do.
+/// Settings > Users & Roles: the pharmacy's name, staff and their PINs, and what each role may do.
 class PeoplePage extends ConsumerStatefulWidget {
   const PeoplePage({super.key});
   @override
@@ -72,7 +72,7 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
     final rxpos = rxposLinked(db);
     final account = RxposAccount.read(db);
     return PageFrame(
-      title: 'Branches, users and roles',
+      title: 'Users & Roles',
       trailing: SizedBox(width: 160, child: TillButton(label: _dirty ? 'Save changes' : 'Saved', primary: _dirty, onPressed: _dirty ? _saveNames : null)),
       child: ListView(children: [
         FormSection(title: 'Pharmacy', children: [

@@ -126,7 +126,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with SingleTickerPr
         setState(() {
           _pin = '';
           _messageBad = true;
-          _message = 'No PIN set yet. The owner can set one in Settings > Branches, users and roles.';
+          _message = 'No PIN set yet. The owner can set one in Settings > Users & Roles.';
         });
     }
   }
@@ -347,8 +347,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with SingleTickerPr
                   duration: Motion.normal,
                   child: picked == null
                       ? Padding(
-                          key: ValueKey('none'),
-                          padding: EdgeInsets.only(top: 80),
+                          key: const ValueKey('none'),
+                          padding: const EdgeInsets.only(top: 80),
                           child: Text('Pick your name, then type your PIN.',
                               textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: Palette.quiet)),
                         )

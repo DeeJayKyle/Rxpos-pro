@@ -39,11 +39,11 @@ Future<Uint8List> labelPdf(List<LabelInfo> labels) async {
     doc.addPage(pw.Page(
       pageFormat: format,
       build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Text(l.pharmacy, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold), maxLines: 1),
+        pw.Text(l.pharmacy, style: const pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold), maxLines: 1),
         if (l.phone.isNotEmpty) pw.Text(l.phone, style: const pw.TextStyle(fontSize: 6.5)),
         pw.Divider(height: 4, thickness: 0.5),
-        pw.Text('${l.medicine} × ${units(l.qty, l.unit).trim()}', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold), maxLines: 2),
-        if (d.line.isNotEmpty) pw.Text(d.line, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold), maxLines: 2),
+        pw.Text('${l.medicine} × ${units(l.qty, l.unit).trim()}', style: const pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold), maxLines: 2),
+        if (d.line.isNotEmpty) pw.Text(d.line, style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold), maxLines: 2),
         for (final w in d.warningTexts) pw.Text(w, style: const pw.TextStyle(fontSize: 6.5), maxLines: 1),
         if (d.note.isNotEmpty) pw.Text(d.note, style: const pw.TextStyle(fontSize: 6.5), maxLines: 2),
         pw.Spacer(),

@@ -26,7 +26,7 @@ class _NamesPageState extends ConsumerState<NamesPage> {
     ref.watch(dataVersionProvider);
     final check = NameCheck(ref.watch(databaseProvider));
     return PageFrame(
-      title: 'Tidy names',
+      title: 'Tidy Names',
       trailing: SegmentedButton<bool>(
         segments: const [ButtonSegment(value: false, label: Text('Names')), ButtonSegment(value: true, label: Text('On the list twice'))],
         selected: {_merge},

@@ -48,7 +48,7 @@ Future<Uint8List> reportPdf({
             pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
               pw.Expanded(
                 child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                  pw.Text(pdfText(header.pharmacy), style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
+                  pw.Text(pdfText(header.pharmacy), style: const pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
                   if (header.branch.isNotEmpty) pw.Text(pdfText(header.branch), style: const pw.TextStyle(fontSize: 9, color: grey)),
                   if (header.address.isNotEmpty) pw.Text(pdfText(header.address), style: const pw.TextStyle(fontSize: 9, color: grey)),
                   if (header.phone.isNotEmpty) pw.Text('Tel ${header.phone}', style: const pw.TextStyle(fontSize: 9, color: grey)),
@@ -57,7 +57,7 @@ Future<Uint8List> reportPdf({
               pw.Text('Printed $stamp', style: const pw.TextStyle(fontSize: 9, color: grey)),
             ]),
             pw.SizedBox(height: 14),
-            pw.Text(pdfText(title), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+            pw.Text(pdfText(title), style: const pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
             if (subtitle.isNotEmpty) pw.Padding(padding: const pw.EdgeInsets.only(top: 3), child: pw.Text(pdfText(subtitle), style: const pw.TextStyle(fontSize: 10, color: grey))),
             pw.SizedBox(height: 14),
           ])
@@ -72,7 +72,7 @@ Future<Uint8List> reportPdf({
     ),
     build: (c) => [
       if (figures.isNotEmpty) ...[
-        pw.Text('Summary', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+        pw.Text('Summary', style: const pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 6),
         pw.Wrap(spacing: 8, runSpacing: 8, children: [
           for (final (label, value) in figures)
@@ -83,14 +83,14 @@ Future<Uint8List> reportPdf({
               child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
                 pw.Text(pdfText(label), style: const pw.TextStyle(fontSize: 8, color: grey)),
                 pw.SizedBox(height: 3),
-                pw.Text(pdfText(value), style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                pw.Text(pdfText(value), style: const pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
               ]),
             ),
         ]),
         pw.SizedBox(height: 16),
       ],
       for (final t in tables) ...[
-        if (t.heading.isNotEmpty) pw.Padding(padding: const pw.EdgeInsets.only(bottom: 6), child: pw.Text(pdfText(t.heading), style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold))),
+        if (t.heading.isNotEmpty) pw.Padding(padding: const pw.EdgeInsets.only(bottom: 6), child: pw.Text(pdfText(t.heading), style: const pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold))),
         if (t.rows.isEmpty)
           pw.Text('Nothing in this time', style: const pw.TextStyle(fontSize: 9.5, color: grey))
         else
@@ -100,7 +100,7 @@ Future<Uint8List> reportPdf({
               for (final r in t.rows) [for (final v in r) pdfText(v)],
               if (t.totals != null) [for (final v in t.totals!) pdfText(v)],
             ],
-            headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: grey),
+            headerStyle: const pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: grey),
             cellStyle: const pw.TextStyle(fontSize: 8.5),
             headerDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: line))),
             rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: line, width: 0.3))),

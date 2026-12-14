@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/app.dart';
@@ -79,7 +78,7 @@ void main() {
     Purchasing(db).receive(owner, Delivery(supplierId: qc, invoiceDate: today, lines: [
       ReceiveLine(productId: para, packs: 5, total: 250, expiry: '2027-02-28'),
     ]), now: now);
-    final batches = db.select("SELECT expiry, qty FROM batch WHERE product_id = ? AND qty > 0 ORDER BY expiry", [para]);
+    final batches = db.select('SELECT expiry, qty FROM batch WHERE product_id = ? AND qty > 0 ORDER BY expiry', [para]);
     final firstExpiry = batches.first['expiry'] as String;
     final firstQty = batches.first['qty']! as int;
     expect(firstExpiry, '2027-02-28', reason: 'the new batch expires soonest');

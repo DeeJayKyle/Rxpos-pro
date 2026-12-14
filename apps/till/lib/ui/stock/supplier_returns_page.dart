@@ -184,7 +184,7 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
             const SizedBox(height: 10),
             if (lines.isEmpty)
               Padding(
-                padding: EdgeInsets.symmetric(vertical: 14),
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 child: Text('Add the medicines going back. Each line takes stock out of one batch.', style: quietCell),
               ),
             for (var i = 0; i < lines.length; i++)
@@ -258,7 +258,7 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
     final credited = rows.fold(0, (a, r) => a + r.total);
     final mayReturn = session.can('receive') || session.can('count');
     return PageFrame(
-      title: 'Returns to supplier',
+      title: 'Returns to Supplier',
       trailing: Row(children: [
         OutlinedButton(onPressed: rows.isEmpty ? null : _export, child: const Text('Export CSV')),
         const SizedBox(width: 10),

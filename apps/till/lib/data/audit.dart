@@ -80,7 +80,7 @@ class AuditEntry {
 /// The log, newest first. [day] null: every day. [userId], [kind] and [riskyOnly] narrow it further.
 List<AuditEntry> auditEntries(AppDatabase db,
     {String? day, String? from, String? to, String query = '', String? userId, AuditKind? kind, bool riskyOnly = false, int limit = 500}) {
-  final where = StringBuffer("(? IS NULL OR a.day = ?) AND (? IS NULL OR a.day >= ?) AND (? IS NULL OR a.day <= ?) "
+  final where = StringBuffer('(? IS NULL OR a.day = ?) AND (? IS NULL OR a.day >= ?) AND (? IS NULL OR a.day <= ?) '
       "AND (? = '' OR a.summary LIKE ? OR u.name LIKE ? OR a.action LIKE ?) AND (? IS NULL OR a.user_id = ?)");
   final args = <Object?>[day, day, from, from, to, to, query, '%$query%', '%$query%', '%$query%', userId, userId];
   void within(Set<String> s, {bool not = false}) {

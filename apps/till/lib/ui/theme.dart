@@ -380,7 +380,7 @@ abstract final class Motion {
 
 /// The focused field in dark looks: the accent edge with a soft glow outside it.
 class GlowBorder extends OutlineInputBorder {
-  GlowBorder(this.glow, {super.borderSide = const BorderSide(width: 1.6), super.borderRadius = const BorderRadius.all(Radius.circular(8))})
+  const GlowBorder(this.glow, {super.borderSide = const BorderSide(width: 1.6), super.borderRadius = const BorderRadius.all(Radius.circular(8))})
       : super();
   final Color glow;
 

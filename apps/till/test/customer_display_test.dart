@@ -57,7 +57,7 @@ void main() {
     }
 
     await shot(
-        DisplayView.sale('Sample Pharmacy', cart, tender: Tender(cart.clientDue, [PaymentPart(PayMethod.cash, 10000)])),
+        DisplayView.sale('Sample Pharmacy', cart, tender: Tender(cart.clientDue, [const PaymentPart(PayMethod.cash, 10000)])),
         '46-customer-display');
     await shot(DisplayView(kind: 'done', pharmacy: 'Sample Pharmacy', total: cart.clientDue, paid: 10000, change: 10000 - cart.clientDue),
         '47-customer-display-thanks');

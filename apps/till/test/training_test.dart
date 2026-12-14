@@ -57,7 +57,7 @@ void main() {
     final cart = paracetamol(1);
     expect(
       () => Training(db).practise(
-          cart: cart, tender: Tender(cart.figures.total, [PaymentPart(PayMethod.cash, 1)]), session: owner, settings: const Settings(), now: now),
+          cart: cart, tender: Tender(cart.figures.total, [const PaymentPart(PayMethod.cash, 1)]), session: owner, settings: const Settings(), now: now),
       throwsA(isA<SaleRefused>()),
     );
     expect(count('practice_sale'), 0);

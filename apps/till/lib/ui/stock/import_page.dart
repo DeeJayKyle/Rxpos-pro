@@ -115,7 +115,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   Widget build(BuildContext context) {
     final plan = _plan;
     return PageFrame(
-      title: 'Import medicines',
+      title: 'Import Medicines',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         TextButton.icon(onPressed: _saveTemplate, icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Save the template')),
         const SizedBox(width: 8),

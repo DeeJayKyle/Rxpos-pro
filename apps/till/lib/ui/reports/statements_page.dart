@@ -15,7 +15,7 @@ import '../widgets/table.dart';
 /// Reports > Accounts: the income statement, what the pharmacy owns and owes on a day, where the cash came from and went,
 /// and what was bought from each supplier.
 class StatementsPage extends ConsumerStatefulWidget {
-  const StatementsPage({super.key, this.only, this.title = 'Accounts'});
+  const StatementsPage({super.key, this.only, this.title = 'Statements'});
 
   /// Show only this one (2 income statement, 0 balance sheet, 1 cash flow, 3 purchases), without the switch.
   final int? only;

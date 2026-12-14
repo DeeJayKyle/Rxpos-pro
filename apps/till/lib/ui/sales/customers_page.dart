@@ -203,7 +203,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     final picked = rows.where((c) => c.id == _picked).firstOrNull;
     final date = dayFormat();
     return PageFrame(
-      title: 'Customers and credit',
+      title: 'Customers',
       trailing: Row(children: [
         Text('Owed to the pharmacy UGX ${shillings(customers.totalOwed())}', style: const TextStyle(fontSize: 16.5)),
         const SizedBox(width: 20),

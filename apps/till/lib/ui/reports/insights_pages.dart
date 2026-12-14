@@ -39,7 +39,7 @@ class _BusyHoursPageState extends ConsumerState<BusyHoursPage> {
     final byDay = [for (final d in b.cells) d.fold(0, (a, c) => a + c.amount)];
     final bestDay = byDay.indexOf(byDay.reduce((a, c) => c > a ? c : a));
     return PageFrame(
-      title: 'Busy hours',
+      title: 'Busy Hours',
       trailing: Choice<int>(
         options: const [(4, '4 weeks'), (13, '3 months'), (52, '12 months')],
         value: _weeks,
@@ -178,7 +178,7 @@ class _StockHealthPageState extends ConsumerState<StockHealthPage> {
     if (widget.deadOnly) return PageFrame(title: 'Dead stock', child: _dead(deadStock(db, since: daysAgo(today, _deadDays))));
     if (widget.only != null) return PageFrame(title: widget.title ?? 'Stock health', child: body);
     return PageFrame(
-      title: 'Stock health',
+      title: 'Stock Health',
       trailing: Choice<_View>(
         options: const [(_View.dead, 'Not selling'), (_View.margin, 'Price check'), (_View.abc, 'ABC groups'), (_View.prices, 'Supplier prices')],
         value: _view,

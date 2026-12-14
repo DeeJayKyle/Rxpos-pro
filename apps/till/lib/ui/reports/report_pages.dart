@@ -653,7 +653,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
     final categories = reports.stockByCategory();
     final forms = reports.stockByFormulation();
     return PageFrame(
-      title: 'Stock value and movements',
+      title: 'Stock Value',
       trailing: Row(children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('reports.period2', p)),
             options: const [Period.today, Period.week, Period.month, Period.lastMonth, Period.quarter]),

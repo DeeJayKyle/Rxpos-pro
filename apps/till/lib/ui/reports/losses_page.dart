@@ -32,7 +32,7 @@ class _LossesPageState extends ConsumerState<LossesPage> {
     final watch = lossWatch(db, now: now, dailyLimit: ref.watch(settingsProvider).dailyLossLimit);
     final pct = r.shrinkagePct;
     return PageFrame(
-      title: 'Stock losses',
+      title: 'Stock Losses',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('losses.period', p))),
         const SizedBox(width: 8),

@@ -244,7 +244,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     }
 
     return PageFrame(
-      title: 'Cold chain and weather',
+      title: 'Weather & Storage',
       trailing: Row(children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('storage.period1', p)),
             options: const [Period.today, Period.week, Period.month, Period.lastMonth]),

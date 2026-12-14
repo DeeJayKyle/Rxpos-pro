@@ -307,7 +307,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
     final short = DateFormat('d MMM yy');
     final shown = switch (_view) { 'waiting' => waiting, 'open' => open, _ => all };
     return PageFrame(
-      title: 'Prescriptions',
+      title: 'Prescriptions & Refills',
       trailing: FilledButton.icon(
         onPressed: () => newPrescription(context, ref),
         icon: const Icon(Icons.add),
@@ -411,7 +411,7 @@ class _ControlledPageState extends ConsumerState<ControlledPage> {
     final date = DateFormat('d MMM yy HH:mm');
     final medicines = lines.map((l) => l.medicine).toSet().length;
     return PageFrame(
-      title: 'Controlled-drug register',
+      title: 'Controlled Drugs & Recalls',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('prescriptions.period1', p)),
             options: const [Period.week, Period.month, Period.lastMonth, Period.quarter]),

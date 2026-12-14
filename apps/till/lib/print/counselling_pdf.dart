@@ -17,7 +17,7 @@ Future<Uint8List> counsellingPdf(DrugLabel label, {required String pharmacy, req
   doc.addPage(pw.MultiPage(
     pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 40, marginRight: 40, marginTop: 36, marginBottom: 36),
     header: (_) => pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-      pw.Text(pharmacy, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+      pw.Text(pharmacy, style: const pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
       pw.Text([if (phone.isNotEmpty) phone, '${two(at.day)}/${two(at.month)}/${at.year}'].join(' · '), style: const pw.TextStyle(fontSize: 9)),
     ]),
     footer: (c) => pw.Column(children: [
@@ -27,10 +27,10 @@ Future<Uint8List> counsellingPdf(DrugLabel label, {required String pharmacy, req
     ]),
     build: (_) => [
       pw.SizedBox(height: 10),
-      pw.Text('About ${label.title}', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
+      pw.Text('About ${label.title}', style: const pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
       pw.SizedBox(height: 12),
       for (final (title, text) in sections) ...[
-        pw.Text(title, style: pw.TextStyle(fontSize: 11.5, fontWeight: pw.FontWeight.bold)),
+        pw.Text(title, style: const pw.TextStyle(fontSize: 11.5, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 3),
         pw.Paragraph(text: text.length > 2500 ? '${text.substring(0, 2500).trimRight()}…' : text, style: const pw.TextStyle(fontSize: 9.5, lineSpacing: 1.5)),
         pw.SizedBox(height: 6),

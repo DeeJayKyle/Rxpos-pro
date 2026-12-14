@@ -865,6 +865,22 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
   count 71. Full suite 502 passed.
 - The audit's list is now all done. Next: rebuild release 1.0.0 (see "Still to do", item 2).
 
+## Pages regrouped as RxPOS, and the app tidied (14 Dec 2026, batch 40)
+
+- `NavPage.tab` (nav.dart): false for a page RxPOS has no tab for. It stays in its entry (rights, Modules, Ctrl+K, links
+  work as before) but shows as a tab only while it is open; the menu entry does not remember it as its last tab.
+  Every entry now has exactly RxPOS's tabs: Reports | Sales History | Weekly Summary; Audit Log and Settings alone;
+  Reorder suggestions | Dead stock | Purchase orders (moved from Purchase History); Medicines without Tidy Names.
+- Where the untabbed pages open from: the Reports page has RxPos Pro's own views after RxPOS's (Sales: Returns &
+  refunds, Busy hours, Staff sales board; Stock: Stock health, Daily stock sheet; each follows its page's right and
+  Modules switch via `ReportView.page`); Sales History has "Drafts (N)"; Medicine List "Tidy names"; Audit Log
+  "Safety check"; Settings links Receipts & payments, Cloud & Backups, Modules (Menu) and Look.
+- Every page heading is now its menu name (e.g. "Customers" not "Customers and credit"); the words used for settings
+  pages in help, notices and the settings search follow.
+- `dart fix` and hand fixes: `flutter analyze` reports no issues at all (was 123 style notes). The notes page uses
+  `onReorderItem` (the old callback is deprecated).
+- Test: `test/regroup_test.dart`; compact_menu, medicine_tabs and reports_hub updated. Full suite 503 passed.
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

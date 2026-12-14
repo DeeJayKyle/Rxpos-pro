@@ -86,7 +86,7 @@ class _WeeklyPageState extends ConsumerState<WeeklyPage> {
     final n = w.now, b = w.before;
     final best = w.bestDay;
     return PageFrame(
-      title: 'Weekly summary',
+      title: 'Weekly Summary',
       trailing: Row(children: [
         IconButton(tooltip: 'Earlier', onPressed: () => setState(() => _back++), icon: const Icon(Icons.chevron_left)),
         SizedBox(
@@ -239,7 +239,7 @@ class _PairBars extends StatelessWidget {
       const SizedBox(height: 6),
       Row(mainAxisAlignment: MainAxisAlignment.end, children: [
         _Key(Palette.chart, 'This week'),
-        SizedBox(width: 14),
+        const SizedBox(width: 14),
         _Key(Palette.line, 'Week before'),
       ]),
     ]);

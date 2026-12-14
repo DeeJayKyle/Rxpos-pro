@@ -131,7 +131,7 @@ void main() {
   test('units already sold are never taken back', () {
     final (id, _) = deliver();
     final line = deliveries.detail(id)!.lines[1]; // ORS, batch OR-1 holds 40
-    db.execute("INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, user_id) "
+    db.execute('INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, user_id) '
         "VALUES ('m-sold', ?, ?, ?, ?, -35, 'sale', 'sale', 'x', ?)", [at(2).millisecondsSinceEpoch, today, line.batchId, ors, owner.userId]);
     expect(() => deliveries.correct(owner, id, [LineFix(key: line.key, packs: 30)], reason: 'Only 30 came', now: at(5)), throwsA(isA<StockRefused>()));
     expect(() => deliveries.correct(owner, id, [LineFix.remove(line.key)], reason: 'Not ours', now: at(5)), throwsA(isA<StockRefused>()));

@@ -90,11 +90,11 @@ Future<RxposAccount> rxposSignIn(CloudTransport transport,
 /// Throws [CloudOffline] with the reason in words.
 Future<void> rxposSendSms(AppDatabase db, CloudTransport transport, {required String phone, required String message}) async {
   final account = RxposAccount.read(db);
-  if (!account.ready) throw CloudOffline('Link this till to RxPOS first (Settings, Cloud and backups)');
+  if (!account.ready) throw CloudOffline('Link this till to RxPOS first (Settings, Cloud & Backups)');
   final reply = await transport.send('POST', account.endpoint('/api/sms'),
       headers: {'authorization': 'Bearer ${account.token}', 'content-type': 'application/json'},
       body: utf8.encode(jsonEncode({'to': [phone], 'message': message})));
-  if (reply.status == 401) throw CloudOffline('Sign in to RxPOS again (Settings, Cloud and backups)');
+  if (reply.status == 401) throw CloudOffline('Sign in to RxPOS again (Settings, Cloud & Backups)');
   if (!reply.ok) throw CloudOffline(reply.error);
 }
 
@@ -124,7 +124,7 @@ class RxposPayment {
 Future<RxposPayment> rxposAskPhone(AppDatabase db, CloudTransport transport,
     {required String phone, required int amount, required String reference, required String note, String? deviceId}) async {
   final account = RxposAccount.read(db);
-  if (!account.ready) throw CloudOffline('Link this till to RxPOS first (Settings, Cloud and backups)');
+  if (!account.ready) throw CloudOffline('Link this till to RxPOS first (Settings, Cloud & Backups)');
   final number = rxposPhone(phone);
   if (number.length != 12) throw CloudOffline('Enter the client’s mobile money number');
   final provider = rxposNetwork(number);
@@ -132,9 +132,9 @@ Future<RxposPayment> rxposAskPhone(AppDatabase db, CloudTransport transport,
       headers: {'authorization': 'Bearer ${account.token}', 'content-type': 'application/json'},
       body: utf8.encode(jsonEncode({
         'provider': provider, 'phone': number, 'amount': amount, 'reference': reference, 'note': note,
-        'basket': {'branchId': account.branch, 'source': 'RxPos Pro', 'reference': reference}, if (deviceId != null) 'deviceId': deviceId,
+        'basket': {'branchId': account.branch, 'source': 'RxPos Pro', 'reference': reference}, 'deviceId': ?deviceId,
       })));
-  if (reply.status == 401) throw CloudOffline('Sign in to RxPOS again (Settings, Cloud and backups)');
+  if (reply.status == 401) throw CloudOffline('Sign in to RxPOS again (Settings, Cloud & Backups)');
   if (!reply.ok) throw CloudOffline(reply.error);
   return RxposPayment(provider, '${reply.json['ref']}');
 }

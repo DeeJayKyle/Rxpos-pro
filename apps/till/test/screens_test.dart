@@ -241,7 +241,7 @@ void main() {
     await tester.tap(find.text('Keep the shift open'));
     await _settle(tester);
 
-    // 18. Cloud and backups, as the owner: connected, everything sent, two backups on this PC
+    // 18. Cloud & Backups, as the owner: connected, everything sent, two backups on this PC
     container.read(sessionProvider.notifier).switchTo(owner);
     const CloudSetup(url: 'https://rxpos-pro.example.workers.dev', pharmacy: 'kampala-road', token: 'tttttttttttttttttttttttttttttttt')
         .save(db);

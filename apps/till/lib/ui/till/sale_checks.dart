@@ -23,8 +23,8 @@ Future<String?> askSellExpired(BuildContext context, List<(String, String)> item
         content: SizedBox(
           width: 480,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('The stock in date has run out. To sell all of this sale, these come from expired batches:',
-                style: const TextStyle(fontSize: 15, height: 1.4)),
+            const Text('The stock in date has run out. To sell all of this sale, these come from expired batches:',
+                style: TextStyle(fontSize: 15, height: 1.4)),
             const SizedBox(height: 8),
             for (final (name, amount) in items)
               Padding(

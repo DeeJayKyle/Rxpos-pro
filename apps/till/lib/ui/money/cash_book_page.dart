@@ -40,7 +40,7 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
     final book = money.cashBook(_account, from: from, to: to);
     final lines = book.lines.reversed.toList();
     return PageFrame(
-      title: 'Cash book',
+      title: 'Cash Book',
       trailing: Row(children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('cash_book.period1', p))),
         const SizedBox(width: 12),

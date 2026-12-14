@@ -10,7 +10,7 @@ import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/common.dart';
 
-/// Settings > Look and colours: the looks this pharmacy's tills may use and the one a new computer starts on.
+/// Settings > Look: the looks this pharmacy's tills may use and the one a new computer starts on.
 /// Each person still picks light, dark or Windows' setting, and a look, on their own computer from the top bar.
 class LookPage extends ConsumerWidget {
   const LookPage({super.key});
@@ -42,7 +42,7 @@ class LookPage extends ConsumerWidget {
     }
 
     return PageFrame(
-      title: 'Look and colours',
+      title: 'Look',
       child: ListView(children: [
         FormSection(
           title: 'On this computer',

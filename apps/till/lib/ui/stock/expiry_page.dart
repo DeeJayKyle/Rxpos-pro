@@ -84,7 +84,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
     }
 
     return PageFrame(
-      title: 'Expiry and adjustments',
+      title: 'Expiring / Expired',
       trailing: Row(children: [
         OutlinedButton.icon(
             onPressed: () => findBatchToRecall(context, ref), icon: const Icon(Icons.campaign_outlined), label: const Text('Batch recall')),

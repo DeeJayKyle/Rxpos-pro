@@ -84,7 +84,7 @@ const a4Red = PdfColor.fromInt(0xffb3261e);
 
 const a4Small = pw.TextStyle(fontSize: 8.5, color: a4Grey);
 const a4Cell = pw.TextStyle(fontSize: 9.5);
-final a4Bold = pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold);
+final a4Bold = const pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold);
 
 String _two(int n) => n.toString().padLeft(2, '0');
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -119,7 +119,7 @@ pw.Widget a4Head(A4Style s, {required String title, String? mark, required List<
     ],
     pw.Expanded(
       child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Text(pdfText(s.pharmacy), style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: a4Ink)),
+        pw.Text(pdfText(s.pharmacy), style: const pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: a4Ink)),
         if (s.branch.isNotEmpty) pw.Text(pdfText(s.branch), style: a4Cell),
         if (s.address.isNotEmpty) pw.Text(pdfText(s.address), style: a4Small),
         if (s.phone.isNotEmpty) pw.Text('Tel ${s.phone}', style: a4Small),
@@ -128,13 +128,13 @@ pw.Widget a4Head(A4Style s, {required String title, String? mark, required List<
     ),
     pw.SizedBox(width: 16),
     pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-      pw.Text(title, style: pw.TextStyle(fontSize: 21, fontWeight: pw.FontWeight.bold, color: a4Ink, letterSpacing: 1.2)),
+      pw.Text(title, style: const pw.TextStyle(fontSize: 21, fontWeight: pw.FontWeight.bold, color: a4Ink, letterSpacing: 1.2)),
       if (mark != null)
         pw.Container(
           margin: const pw.EdgeInsets.only(top: 3),
           padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: pw.BoxDecoration(border: pw.Border.all(color: a4Red, width: 1), borderRadius: pw.BorderRadius.circular(3)),
-          child: pw.Text(mark, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: a4Red)),
+          child: pw.Text(mark, style: const pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: a4Red)),
         ),
       pw.SizedBox(height: 8),
       pw.Table(
@@ -158,9 +158,9 @@ pw.Widget a4Rule() => pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical
 
 /// A labelled block, such as "Bill to" or "Delivered to": a name in bold and the lines under it.
 pw.Widget a4Party(String label, String name, List<String> lines) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-      pw.Text(label.toUpperCase(), style: pw.TextStyle(fontSize: 8, color: a4Grey, letterSpacing: 0.8)),
+      pw.Text(label.toUpperCase(), style: const pw.TextStyle(fontSize: 8, color: a4Grey, letterSpacing: 0.8)),
       pw.SizedBox(height: 3),
-      pw.Text(pdfText(name), style: pw.TextStyle(fontSize: 11.5, fontWeight: pw.FontWeight.bold)),
+      pw.Text(pdfText(name), style: const pw.TextStyle(fontSize: 11.5, fontWeight: pw.FontWeight.bold)),
       for (final l in lines.where((l) => l.trim().isNotEmpty)) pw.Text(pdfText(l), style: a4Cell),
     ]);
 
@@ -183,7 +183,7 @@ pw.Widget a4Table({required List<String> headers, required List<List<String>> ro
           : pw.Alignment.centerLeft;
   return pw.TableHelper.fromTextArray(
     border: null,
-    headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+    headerStyle: const pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
     headerDecoration: const pw.BoxDecoration(color: a4Ink),
     headerPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
     cellStyle: a4Cell,
@@ -212,8 +212,8 @@ pw.Widget a4Totals(List<(String, String, bool)> rows, {double width = 230}) => p
             child: pw.Row(children: [
               pw.Expanded(
                   child: pw.Text(pdfText(label),
-                      style: strong ? pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white) : a4Cell)),
-              pw.Text(value, style: strong ? pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white) : a4Cell),
+                      style: strong ? const pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white) : a4Cell)),
+              pw.Text(value, style: strong ? const pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white) : a4Cell),
             ]),
           ),
       ]),
@@ -224,7 +224,7 @@ pw.Widget a4Note(String heading, List<pw.Widget> body) => pw.Container(
       padding: const pw.EdgeInsets.all(9),
       decoration: pw.BoxDecoration(color: a4Band, borderRadius: pw.BorderRadius.circular(3)),
       child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Text(heading.toUpperCase(), style: pw.TextStyle(fontSize: 8, color: a4Grey, letterSpacing: 0.8, fontWeight: pw.FontWeight.bold)),
+        pw.Text(heading.toUpperCase(), style: const pw.TextStyle(fontSize: 8, color: a4Grey, letterSpacing: 0.8, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 4),
         ...body,
       ]),

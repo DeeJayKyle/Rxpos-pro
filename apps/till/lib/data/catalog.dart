@@ -353,7 +353,7 @@ class Catalog {
     final words = fold(typed).split(' ').where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return const [];
     return [
-      for (final r in db.select("SELECT id, name, generic, form, category, aliases FROM product WHERE active = 1 ORDER BY name"))
+      for (final r in db.select('SELECT id, name, generic, form, category, aliases FROM product WHERE active = 1 ORDER BY name'))
         if (_holdsAll(fold('${r['name']} ${r['generic']} ${r['form']} ${r['category']} ${r['aliases'] ?? ''}'), words)) r['id']! as String,
     ];
   }

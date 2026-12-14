@@ -120,7 +120,7 @@ void main() {
 
   test('moving cash needs an open shift; a closed day takes nothing', () {
     expect(() => money.move(owner, kind: 'deposit', from: cashAccount, to: bankAccount, amount: 100, now: at(1)), throwsA(isA<MoneyRefused>()));
-    db.execute("INSERT INTO day_close (day, closed_at, user_id) SELECT ?, 0, id FROM app_user LIMIT 1", [today]);
+    db.execute('INSERT INTO day_close (day, closed_at, user_id) SELECT ?, 0, id FROM app_user LIMIT 1', [today]);
     expect(() => money.move(owner, kind: 'transfer', from: bankAccount, to: momoAccount, amount: 100, now: at(2)), throwsA(isA<MoneyRefused>()));
   });
 

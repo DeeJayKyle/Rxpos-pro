@@ -37,7 +37,13 @@ void main() {
     expect(all.toSet().length, all.length);
     expect(all.length, 71);
     // RxPOS's tabs on its shared entries
-    expect(tabsOf(owner, 'reports.sales').take(4).map((p) => p.title), ['Reports', 'Sales History', 'Drafts', 'Weekly Summary']);
+    // RxPOS's tabs exactly; RxPos Pro's own pages open from inside them and show as a tab only while open
+    expect(tabsOf(owner, 'reports.sales').map((p) => p.title), ['Reports', 'Sales History', 'Weekly Summary']);
+    expect(tabsOf(owner, 'reports.busy').map((p) => p.title), ['Reports', 'Sales History', 'Weekly Summary', 'Busy Hours']);
+    expect(tabsOf(owner, 'reports.audit'), isEmpty, reason: 'Audit Log stands alone, as in RxPOS');
+    expect(tabsOf(owner, 'settings.home'), isEmpty, reason: 'Settings stands alone, as in RxPOS');
+    expect(tabsOf(owner, 'stock.reorder').map((p) => p.title), ['Reorder suggestions', 'Dead stock', 'Purchase orders']);
+    expect(tabsOf(owner, 'stock.purchases'), isEmpty);
     expect(tabsOf(owner, 'money.accounts').map((p) => p.title), ['Banks', 'Deposits & Withdrawals']);
     expect(tabsOf(owner, 'team.chat').map((p) => p.title), ['Chat', 'Messages & SMS', 'Reminders']);
     expect(tabsOf(owner, 'team.notes').map((p) => p.title), ['Notes & SOPs', 'Calendar']);
@@ -85,9 +91,10 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     final tabs = find.byType(HubTabs);
     expect(tabs, findsOneWidget);
-    for (final t in ['Reports', 'Sales History', 'Drafts', 'Weekly Summary', 'Sales Lines', 'Returns & Refunds']) {
+    for (final t in ['Reports', 'Sales History', 'Weekly Summary']) {
       expect(find.descendant(of: tabs, matching: find.text(t)), findsOneWidget, reason: t);
     }
+    expect(find.descendant(of: tabs, matching: find.text('Sales Lines')), findsNothing);
     // the menu shows RxPOS's headings and the entry, not its pages
     for (final h in ['SELL', 'STOCK']) {
       expect(find.text(h), findsOneWidget, reason: h);

@@ -148,7 +148,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
     final owed = rows.fold(0, (a, s) => a + s.owed);
     final date = dayFormat();
     return PageFrame(
-      title: 'Suppliers and payments',
+      title: 'Suppliers',
       trailing: Row(children: [
         Text('Owed to suppliers UGX ${shillings(owed)}', style: const TextStyle(fontSize: 16.5)),
         const SizedBox(width: 20),

@@ -197,7 +197,7 @@ class Alerts {
     return {for (final k in parts.last.split(',')) if (k.isNotEmpty) k};
   }
 
-  void markRead(String today, Iterable<Alert> alerts) => setDevicePref(db, 'alerts.read', '$today|${[...read(today), for (final a in alerts) a.key].toSet().join(',')}');
+  void markRead(String today, Iterable<Alert> alerts) => setDevicePref(db, 'alerts.read', '$today|${{...read(today), for (final a in alerts) a.key}.join(',')}');
 
   /// Kinds already announced with a pop-up today, so each pops up at most once a day.
   Set<String> announced(String today) {

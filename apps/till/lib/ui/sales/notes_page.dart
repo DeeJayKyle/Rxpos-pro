@@ -172,7 +172,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
     }
 
     return PageFrame(
-      title: 'Notes and SOPs',
+      title: 'Notes & SOPs',
       trailing: PopupMenuButton<NoteTemplate?>(
         tooltip: 'New page',
         onSelected: (t) => _new(template: t),
@@ -197,14 +197,14 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                   for (final p in found) pageRow(p, 0, flat: true),
                 ] else ...[
                   if (starred.isNotEmpty) ...[
-                    Padding(padding: EdgeInsets.fromLTRB(4, 0, 0, 4), child: Text('Starred', style: quietCell)),
+                    Padding(padding: const EdgeInsets.fromLTRB(4, 0, 0, 4), child: Text('Starred', style: quietCell)),
                     for (final (p, _) in tree)
                       if (starred.contains(p.id)) pageRow(p, 0, flat: true),
                     const Divider(height: 16),
                   ],
                   if (tree.isEmpty)
                     Padding(
-                      padding: EdgeInsets.all(4),
+                      padding: const EdgeInsets.all(4),
                       child: Text('No pages yet. Start one from a template, such as the opening checklist.', style: quietCell),
                     ),
                   for (final (p, depth) in shown) pageRow(p, depth),
@@ -599,7 +599,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
           ]),
         ),
       Padding(
-        padding: EdgeInsets.fromLTRB(8, 0, 8, 6),
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
         child: Text('Type / for a block, or start a line with #, [], -, 1. or > to change it. Saved as you type.',
             style: TextStyle(fontSize: 12.5, color: Palette.faint)),
       ),
@@ -607,10 +607,10 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
         child: ReorderableListView.builder(
           buildDefaultDragHandles: false,
           itemCount: blocks.length,
-          onReorder: (from, to) {
+          onReorderItem: (from, to) {
             final list = [..._page.blocks];
             final b = list.removeAt(from);
-            list.insert(to > from ? to - 1 : to, b);
+            list.insert(to, b);
             _setBlocks(list);
           },
           itemBuilder: (context, i) {
@@ -696,7 +696,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
           },
           icon: AnimatedRotation(turns: b.open ? 0.25 : 0, duration: Motion.fast, child: const Icon(Icons.play_arrow, size: 16)),
         ),
-      'callout' => Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.lightbulb_outline, size: 20, color: Palette.amber)),
+      'callout' => Padding(padding: const EdgeInsets.only(right: 8), child: Icon(Icons.lightbulb_outline, size: 20, color: Palette.amber)),
       _ => null,
     };
     if (lead != null) field = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [lead, const SizedBox(width: 4), Expanded(child: field)]);

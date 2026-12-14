@@ -11,7 +11,7 @@ import '../widgets/forms.dart';
 import '../widgets/glass.dart';
 import 'cloud_page.dart' show whenText;
 
-/// Settings > Cloud and backups: the link to the RxPOS cloud, so this till and the RxPOS apps (Windows, Android, web)
+/// Settings > Cloud & Backups: the link to the RxPOS cloud, so this till and the RxPOS apps (Windows, Android, web)
 /// work on one pharmacy. Signs in with an RxPOS administrator's account; the password is used once and not kept.
 class RxposSection extends ConsumerStatefulWidget {
   const RxposSection({super.key});

@@ -19,13 +19,13 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 | Sell | Proformas | sell.quotes | same |
 | Sell | Prescriptions: Prescriptions & Refills, Scan Prescription | sales.prescriptions | Scan Prescription (AI reading of a photo): to do, needs an AI service account |
 | Sell | Drug Information: Drug Information, Drug Quiz | stock.druginfo, team.quiz | same |
-| Stock | Medicines: Inventory, Medicine List, Quick Edit, Stock Card, Formulations | stock.medicines (Inventory), stock.list, stock.quickedit, stock.card, stock.formulations; + Tidy Names | same, batch 35 (Medicine List with Needs review; Quick Edit grid with its rights, Generate missing barcodes, Discard, Save N changes, a yes over 50; Stock Card with batches, every movement, Count / adjust and CSV; Formulations with counts, add, rename, remove) |
+| Stock | Medicines: Inventory, Medicine List, Quick Edit, Stock Card, Formulations | stock.medicines (Inventory), stock.list, stock.quickedit, stock.card, stock.formulations; Tidy Names opens from Medicine List (not a tab, as in RxPOS) | same, batch 35 (Medicine List with Needs review; Quick Edit grid with its rights, Generate missing barcodes, Discard, Save N changes, a yes over 50; Stock Card with batches, every movement, Count / adjust and CSV; Formulations with counts, add, rename, remove) |
 | Stock | Add Stock (F4) | stock.receive | same (New delivery, Supplier prices) |
-| Stock | Purchase History (Drafts, Supplier prices) | stock.purchases; + Purchase Orders | same, with Deliveries / Drafts (batch 36: "Save as draft" on Add Stock; carry on or discard, audited) |
+| Stock | Purchase History (Drafts, Supplier prices) | stock.purchases | same, with Deliveries / Drafts (batch 36: "Save as draft" on Add Stock; carry on or discard, audited) |
 | Stock | Returns to Supplier | stock.returns | same |
 | Stock | Stock Count | stock.count | same |
 | Stock | Expiring / Expired | stock.expiry | same |
-| Stock | Reorder & Dead Stock (Reorder suggestions, Dead stock, Purchase orders) | stock.reorder (Reorder suggestions), stock.dead (Dead stock) | same, batch 35; Purchase orders sit under Purchase History |
+| Stock | Reorder & Dead Stock (Reorder suggestions, Dead stock, Purchase orders) | stock.reorder, stock.dead, stock.orders | same: the three tabs as in RxPOS (Purchase orders moved here from Purchase History) |
 | Stock | Controlled Drugs & Recalls (register, Batch recall lookup) | sales.controlled | same |
 | Stock | Kits | stock.kits | same (Delete kit, batch 37) |
 | Stock | Shelves | stock.shelves | same |
@@ -46,9 +46,9 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 | Money | Creditors | money.creditors | same |
 | Money | Cash Book | money.cashbook | same |
 | Money | Payroll & HR (Staff, Attendance & leave, Salary advances, Payroll) | money.payroll | same |
-| Reports | Reports: Reports, Sales History, Weekly Summary | reports.sales, sales.history, reports.weekly; + Drafts (held sales, as RxPOS's Sales History has), Sales Lines, Returns & Refunds, Stock Value, Stock Health, Daily Stock Sheet, Busy Hours, Statements | same: the Reports page has RxPOS's Sales / Money / Stock groups and their views (batch 36) |
-| Reports | Audit Log | reports.audit; + Safety Check, Stock Losses, Staff Sales Board | same |
-| Settings | Settings (Pharmacy, Payment methods, Menu, Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup) | settings.home, settings.receipt; + Cloud & Backups, Modules, Look | same (batch 38): Quick switches and RxPOS's groups, each opening the page that holds those settings |
+| Reports | Reports: Reports, Sales History, Weekly Summary | reports.sales, sales.history, reports.weekly | same tabs as RxPOS. RxPos Pro's own reports are views of the Reports page (Sales: Returns & refunds, Busy hours, Staff sales board; Stock: Stock health, Daily stock sheet); Drafts opens from Sales History. Sales Lines, Stock Value, Statements and Stock Losses are the RxPOS views of the same names |
+| Reports | Audit Log | reports.audit | same, alone as in RxPOS; Safety check opens from it |
+| Settings | Settings (Pharmacy, Payment methods, Menu, Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup) | settings.home (alone, as in RxPOS); Receipts & payments, Cloud & Backups, Modules and Look open from it | same (batch 38): Quick switches and RxPOS's groups, each opening the page that holds those settings |
 | Settings | Users & Roles | settings.people | same: accounts come from RxPOS (batch 34) |
 | Settings | This Device & Updates | settings.tills | same (batch 38): printers, the till, app version, keyboard, reset this device's layout; updates come as a new installer |
 | Settings | Get help | team.help | same |

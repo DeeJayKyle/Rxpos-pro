@@ -165,7 +165,7 @@ class _CommandBarState extends ConsumerState<_CommandBar> {
               const Divider(),
               if (cart.isEmpty)
                 Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text('The sale is empty', style: TextStyle(color: Palette.quiet)),
                 )
               else

@@ -95,10 +95,10 @@ void main() {
       final split = const Cart().add(find('ORS sachet'), 4);
       final s = Sales(db).complete(
           cart: split,
-          tender: Tender(split.figures.total, [PaymentPart(PayMethod.cash, 1000), PaymentPart(PayMethod.mobileMoney, split.figures.total - 1000, reference: 'MP0002')]),
+          tender: Tender(split.figures.total, [const PaymentPart(PayMethod.cash, 1000), PaymentPart(PayMethod.mobileMoney, split.figures.total - 1000, reference: 'MP0002')]),
           session: cashier, settings: const Settings(), now: now);
       expect(SaleEdits(db).whyNot(s.id), contains('more than one way'));
-      db.execute("INSERT INTO day_close (day, closed_at, user_id) VALUES (?, 1, ?)", [today, owner.userId]);
+      db.execute('INSERT INTO day_close (day, closed_at, user_id) VALUES (?, 1, ?)', [today, owner.userId]);
       expect(SaleEdits(db).whyNot(a.id), contains('day is closed'));
       expect(count('SELECT COUNT(*) FROM sale_return'), 0, reason: 'nothing was taken back');
     });

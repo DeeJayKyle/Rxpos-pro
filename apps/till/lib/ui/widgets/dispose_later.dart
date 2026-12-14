@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
 /// Disposes a text box's controller or focus once the box that used it has finished closing. A dialog still draws

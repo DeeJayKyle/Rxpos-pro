@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/sales.dart' show Session;
 import '../../state/app_state.dart';
+import '../nav.dart' show mayOpen;
+import '../sales/returns_page.dart';
 import '../money/expenses_page.dart';
 import '../widgets/forms.dart' show Choice;
 import '../widgets/page_frame.dart';
@@ -10,15 +13,21 @@ import 'insights_pages.dart';
 import 'losses_page.dart';
 import 'report_pages.dart';
 import 'sales_lines_page.dart';
+import 'staff_board_page.dart';
+import 'stock_sheet_page.dart';
 import 'statements_page.dart';
 
 /// One view of the Reports page: RxPOS's name for it, the right it needs, and the RxPos Pro report that shows it.
 class ReportView {
-  const ReportView(this.id, this.name, this.needs, this.build);
+  const ReportView(this.id, this.name, this.needs, this.build, {this.page});
   final String id;
   final String name;
   final String needs;
   final Widget Function() build;
+  /// The RxPos Pro page this view is, when it has its own (it follows that page's right and Modules switch).
+  final String? page;
+
+  bool shownTo(Session session) => page == null ? session.can(needs) : mayOpen(session, page!);
 }
 
 /// RxPOS's Reports page (src/pages/Reports.tsx, REPORT_GROUPS): Sales, Money and Stock, each with its views.
@@ -28,6 +37,10 @@ final reportGroups = <(String, List<ReportView>)>[
     ReportView('lines', 'Sales lines', 'reports', () => const SalesLinesPage(key: ValueKey('r-lines'))),
     ReportView('products', 'Sales by Product', 'reports', () => const SalesReportPage(key: ValueKey('r-products'))),
     ReportView('consumption', 'Consumption (ABC)', 'reports', () => const StockHealthPage(key: ValueKey('r-abc'), only: 'abc')),
+    // RxPos Pro's own, kept beside RxPOS's
+    ReportView('returns', 'Returns & refunds', 'refund', () => const ReturnsPage(key: ValueKey('r-returns')), page: 'sell.returns'),
+    ReportView('busy', 'Busy hours', 'reports', () => const BusyHoursPage(key: ValueKey('r-busy')), page: 'reports.busy'),
+    ReportView('staff', 'Staff sales board', 'owner', () => const StaffBoardPage(key: ValueKey('r-staff')), page: 'team.board'),
   ]),
   ('Money', [
     ReportView('purchases', 'Purchase Report', 'reports', () => const StatementsPage(key: ValueKey('r-purchases'), only: 3)),
@@ -40,6 +53,9 @@ final reportGroups = <(String, List<ReportView>)>[
   ('Stock', [
     ReportView('stock', 'Stock Valuation', 'reports', () => const StockReportPage(key: ValueKey('r-stock'))),
     ReportView('losses', 'Stock losses', 'audit', () => const LossesPage(key: ValueKey('r-losses'))),
+    // RxPos Pro's own, kept beside RxPOS's
+    ReportView('health', 'Stock health', 'reports', () => const StockHealthPage(key: ValueKey('r-health')), page: 'reports.health'),
+    ReportView('sheet', 'Daily stock sheet', 'reports', () => const StockSheetPage(key: ValueKey('r-sheet')), page: 'reports.sheet'),
   ]),
 ];
 
@@ -58,7 +74,7 @@ class _ReportsHubPageState extends ConsumerState<ReportsHubPage> {
     final session = ref.watch(sessionProvider);
     final groups = [
       for (final (name, views) in reportGroups)
-        if (views.where((v) => session.can(v.needs)).toList() case final shown when shown.isNotEmpty) (name, shown),
+        if (views.where((v) => v.shownTo(session)).toList() case final shown when shown.isNotEmpty) (name, shown),
     ];
     final all = [for (final (_, views) in groups) ...views];
     final view = all.firstWhere((v) => v.id == _view, orElse: () => all.first);

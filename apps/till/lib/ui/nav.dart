@@ -6,7 +6,14 @@ import '../data/sales.dart' show Session;
 /// menu; its pages are the tabs along the top of the entry.
 class NavPage {
   const NavPage(this.id, this.title,
-      {required this.needs, this.key, this.built = false, this.holds = '', this.phase = '', this.optional = false, this.about = ''});
+      {required this.needs,
+      this.key,
+      this.built = false,
+      this.holds = '',
+      this.phase = '',
+      this.optional = false,
+      this.about = '',
+      this.tab = true});
   final String id;
   final String needs; // the permission a person needs to see this page
   final String title;
@@ -16,6 +23,9 @@ class NavPage {
   final String phase;
   final bool optional; // the administrator may turn it off
   final String about; // one line on what it is for, shown on the modules page
+  /// False for a page RxPOS has no tab for: it is opened from inside its entry's pages (a Reports view, a button) or
+  /// with Ctrl+K, and shows as a tab only while it is open.
+  final bool tab;
 }
 
 /// The short name a page has as a tab.
@@ -23,11 +33,14 @@ const tabTitleOf = <String, String>{};
 
 String tabTitle(NavPage p) => tabTitleOf[p.id] ?? p.title;
 
-/// The tabs [session] sees on the menu entry [pageId] belongs to: the section's pages they may open, or none when
-/// only that page is left.
+/// The tabs [session] sees on the menu entry [pageId] belongs to: the section's tabbed pages they may open (and
+/// [pageId] itself while it is open), or none when only one is left.
 List<NavPage> tabsOf(Session session, String pageId) {
   for (final s in visibleSections(session)) {
-    if (s.pages.any((p) => p.id == pageId)) return s.pages.length > 1 ? s.pages : const [];
+    if (s.pages.any((p) => p.id == pageId)) {
+      final tabs = [for (final p in s.pages) if (p.tab || p.id == pageId) p];
+      return tabs.length > 1 ? tabs : const [];
+    }
   }
   return const [];
 }
@@ -80,15 +93,13 @@ const sections = <NavSection>[
     NavPage('stock.formulations', 'Formulations', needs: 'stock_view', built: true, optional: true,
         about: 'The forms a medicine can take (Tablets, Syrup...), with a description and how many medicines have each.'),
     NavPage('stock.names', 'Tidy Names', needs: 'stock_edit', built: true, optional: true,
-        about: 'Put names in the house style and merge medicines that are on the list twice.'),
+        about: 'Put names in the house style and merge medicines that are on the list twice.', tab: false),
   ]),
   NavSection('addstock', 'Add Stock', Icons.add_box_outlined, group: 'Stock', [
     NavPage('stock.receive', 'Add Stock', needs: 'receive', built: true),
   ]),
   NavSection('purchases', 'Purchase History', Icons.history, group: 'Stock', short: 'Purchases', [
     NavPage('stock.purchases', 'Purchase History', needs: 'receive', built: true),
-    NavPage('stock.orders', 'Purchase Orders', needs: 'receive', built: true, optional: true,
-        about: 'Orders to suppliers, made from the reorder list or by hand, then received against.'),
   ]),
   NavSection('supplierreturns', 'Returns to Supplier', Icons.undo, group: 'Stock', short: 'Returns', [
     NavPage('stock.returns', 'Returns to Supplier', needs: 'receive', built: true, optional: true,
@@ -104,6 +115,8 @@ const sections = <NavSection>[
     NavPage('stock.reorder', 'Reorder suggestions', needs: 'stock_view', built: true, optional: true, about: 'What to order, from the rate of sale.'),
     NavPage('stock.dead', 'Dead stock', needs: 'stock_view', built: true, optional: true,
         about: 'Medicines in stock that have not sold for 60, 90 or 180 days, the most money tied up first.'),
+    NavPage('stock.orders', 'Purchase orders', needs: 'receive', built: true, optional: true,
+        about: 'Orders to suppliers, made from the reorder list or by hand, then received against.'),
   ]),
   NavSection('controlled', 'Controlled Drugs & Recalls', Icons.health_and_safety_outlined, group: 'Stock', short: 'Controlled', [
     NavPage('sales.controlled', 'Controlled Drugs & Recalls', needs: 'prescriptions', built: true, optional: true,
@@ -196,35 +209,35 @@ const sections = <NavSection>[
   NavSection('reports', 'Reports', Icons.insert_chart_outlined, group: 'Reports', [
     NavPage('reports.sales', 'Reports', needs: 'reports', built: true),
     NavPage('sales.history', 'Sales History', needs: 'sell', built: true),
-    NavPage('sell.held', 'Drafts', needs: 'sell', built: true, optional: true, about: 'Park a sale (F2) and finish it later.'),
+    NavPage('sell.held', 'Drafts', needs: 'sell', built: true, optional: true, about: 'Park a sale (F2) and finish it later.', tab: false),
     NavPage('reports.weekly', 'Weekly Summary', needs: 'reports', built: true, optional: true,
         about: 'A week from Monday to Sunday beside the week before: best day, top sellers, what grew and what slowed.'),
     NavPage('reports.lines', 'Sales Lines', needs: 'reports', built: true, optional: true,
-        about: 'Every medicine on every receipt, with what it made. Filters by dispenser, payment, customer and medicine.'),
-    NavPage('sell.returns', 'Returns & Refunds', needs: 'refund', built: true),
-    NavPage('reports.stock', 'Stock Value', needs: 'reports', built: true),
+        about: 'Every medicine on every receipt, with what it made. Filters by dispenser, payment, customer and medicine.', tab: false),
+    NavPage('sell.returns', 'Returns & Refunds', needs: 'refund', built: true, tab: false),
+    NavPage('reports.stock', 'Stock Value', needs: 'reports', built: true, tab: false),
     NavPage('reports.health', 'Stock Health', needs: 'reports', built: true, optional: true,
-        about: 'Medicines not selling and the money tied up, thin margins since the last delivery, ABC groups and supplier prices.'),
+        about: 'Medicines not selling and the money tied up, thin margins since the last delivery, ABC groups and supplier prices.', tab: false),
     NavPage('reports.sheet', 'Daily Stock Sheet', needs: 'reports', built: true, optional: true,
-        about: 'One line a day: sales, stock at the start and end, stock added, cost of what sold, profit and expenses. Saves as CSV.'),
+        about: 'One line a day: sales, stock at the start and end, stock added, cost of what sold, profit and expenses. Saves as CSV.', tab: false),
     NavPage('reports.busy', 'Busy Hours', needs: 'reports', built: true, optional: true,
-        about: 'Each weekday by the hour, shaded by sales, so rotas and breaks fit the shop.'),
+        about: 'Each weekday by the hour, shaded by sales, so rotas and breaks fit the shop.', tab: false),
     NavPage('reports.statements', 'Statements', needs: 'reports', built: true, optional: true,
-        about: 'Income statement, balance sheet, cash flow and purchases by supplier.'),
+        about: 'Income statement, balance sheet, cash flow and purchases by supplier.', tab: false),
   ]),
   NavSection('audit', 'Audit Log', Icons.shield_outlined, group: 'Reports', short: 'Audit', [
     NavPage('reports.audit', 'Audit Log', needs: 'audit', built: true),
-    NavPage('reports.safety', 'Safety Check', needs: 'audit', built: true),
-    NavPage('checks.losses', 'Stock Losses', needs: 'audit', built: true),
+    NavPage('reports.safety', 'Safety Check', needs: 'audit', built: true, tab: false),
+    NavPage('checks.losses', 'Stock Losses', needs: 'audit', built: true, tab: false),
     NavPage('team.board', 'Staff Sales Board', needs: 'owner', built: true, optional: true,
-        about: 'Each person\'s sales for the month, best first, with discounts, returns and voids. Only the owner sees it.'),
+        about: 'Each person\'s sales for the month, best first, with discounts, returns and voids. Only the owner sees it.', tab: false),
   ]),
   NavSection('settings', 'Settings', Icons.settings_outlined, group: 'Settings', [
     NavPage('settings.home', 'Settings', needs: 'settings', built: true),
-    NavPage('settings.receipt', 'Receipts & payments', needs: 'settings', built: true),
-    NavPage('settings.cloud', 'Cloud & Backups', needs: 'settings', built: true),
-    NavPage('settings.modules', 'Modules', needs: 'settings', built: true),
-    NavPage('settings.look', 'Look', needs: 'settings', built: true),
+    NavPage('settings.receipt', 'Receipts & payments', needs: 'settings', built: true, tab: false),
+    NavPage('settings.cloud', 'Cloud & Backups', needs: 'settings', built: true, tab: false),
+    NavPage('settings.modules', 'Modules', needs: 'settings', built: true, tab: false),
+    NavPage('settings.look', 'Look', needs: 'settings', built: true, tab: false),
   ]),
   NavSection('users', 'Users & Roles', Icons.manage_accounts_outlined, group: 'Settings', short: 'Users', [
     NavPage('settings.people', 'Users & Roles', needs: 'settings', built: true),

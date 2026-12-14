@@ -196,7 +196,7 @@ class _MapView extends StatelessWidget {
     if (map.isEmpty) {
       return Center(
         child: Padding(
-          padding: EdgeInsets.all(20),
+          padding: const EdgeInsets.all(20),
           child: Text('No shelves yet. Put medicines on shelves (A1, A2, B1…) and the map draws itself.',
               textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
         ),

@@ -37,6 +37,7 @@ const settingsGroups = <(String, List<SettingsSectionLink>)>[
   ]),
   ('More', [
     SettingsSectionLink('Loyalty & vouchers', 'Points clients earn and spend, vouchers', 'sales.loyalty', Icons.card_giftcard_outlined),
+    SettingsSectionLink('Look and colours', 'Light or dark, colours and text size', 'settings.look', Icons.palette_outlined),
     SettingsSectionLink('This device', 'Printer, screen, sounds and the client screen', 'settings.tills', Icons.devices_outlined),
     SettingsSectionLink('Users & roles', 'Staff accounts and what each role may do', 'settings.people', Icons.manage_accounts_outlined),
   ]),

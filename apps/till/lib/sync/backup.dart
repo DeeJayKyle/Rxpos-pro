@@ -36,8 +36,8 @@ class Backups {
   static const keep = 14;
 
   static String stamp(DateTime t) =>
-      '${t.year}-${_2(t.month)}-${_2(t.day)}T${_2(t.hour)}-${_2(t.minute)}-${_2(t.second)}';
-  static String _2(int n) => n.toString().padLeft(2, '0');
+      '${t.year}-${_two(t.month)}-${_two(t.day)}T${_two(t.hour)}-${_two(t.minute)}-${_two(t.second)}';
+  static String _two(int n) => n.toString().padLeft(2, '0');
 
   List<BackupFile> local() {
     if (!folder.existsSync()) return const [];

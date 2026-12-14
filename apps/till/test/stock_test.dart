@@ -92,7 +92,7 @@ void main() {
       final para = find('Paracetamol 500 mg');
       Sales(db).complete(
           cart: const Cart().add(para, 7),
-          tender: Tender(7000, [PaymentPart(PayMethod.cash, 7000)]),
+          tender: Tender(7000, [const PaymentPart(PayMethod.cash, 7000)]),
           session: cashier,
           settings: settings,
           now: at(5));
@@ -246,7 +246,7 @@ void main() {
       final expired = rows.where((r) => r.productId == pred).single;
       final number = control.writeOffExpired(owner, now: at(1));
       expect(number, isNotNull);
-      expect(one("SELECT qty FROM batch WHERE id = ?", [expired.batchId]), 0);
+      expect(one('SELECT qty FROM batch WHERE id = ?', [expired.batchId]), 0);
       expect(one("SELECT COUNT(*) FROM stock_movement WHERE kind = 'expire' AND batch_id = ?", [expired.batchId]), 1);
       expect(control.writeOffExpired(owner, now: at(2)), isNull, reason: 'nothing left to write off');
       ledgerHolds();
@@ -263,7 +263,7 @@ void main() {
       // A sale of 5 from the same batch after it was counted.
       Sales(db).complete(
           cart: const Cart().add(para, 5),
-          tender: Tender(5000, [PaymentPart(PayMethod.cash, 5000)]),
+          tender: Tender(5000, [const PaymentPart(PayMethod.cash, 5000)]),
           session: cashier,
           settings: settings,
           now: at(3));

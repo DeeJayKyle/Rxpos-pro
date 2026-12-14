@@ -7,7 +7,7 @@ import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 
-/// Settings > Modules on or off: the administrator hides the parts of the app this pharmacy does not use, for
+/// Settings > Modules: the administrator hides the parts of the app this pharmacy does not use, for
 /// everyone on every till. Nothing is deleted: turning a module back on brings back its page and its history.
 class ModulesPage extends ConsumerWidget {
   const ModulesPage({super.key});
@@ -30,7 +30,7 @@ class ModulesPage extends ConsumerWidget {
     }
 
     return PageFrame(
-      title: 'Modules on or off',
+      title: 'Modules',
       child: ListView(children: [
         Text('Turn off what this pharmacy does not use, and its page leaves the menu for everyone on every till. '
             'Nothing is deleted, and turning it back on brings everything back.',

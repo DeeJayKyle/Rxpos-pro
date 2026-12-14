@@ -55,7 +55,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
     final head = TextStyle(fontSize: 15, color: Palette.quiet);
 
     return PageFrame(
-      title: 'Returns and refunds',
+      title: 'Returns & Refunds',
       trailing: Text('Today: ${notes.length} ${notes.length == 1 ? 'return' : 'returns'} · UGX ${shillings(backToday)} given back',
           style: const TextStyle(fontSize: 17)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -78,13 +78,13 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
             ),
             const SizedBox(height: 12),
             Padding(
-              padding: EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [
                 SizedBox(width: 125, child: Text('Sale', style: head)),
                 SizedBox(width: 120, child: Text('When', style: head)),
                 Expanded(child: Text('Customer', maxLines: 1, overflow: TextOverflow.ellipsis, style: head)),
                 SizedBox(width: 100, child: Text('UGX', textAlign: TextAlign.right, style: head)),
-                SizedBox(width: 140),
+                const SizedBox(width: 140),
               ]),
             ),
             const Divider(),

@@ -109,8 +109,9 @@ void main() {
     final owner = SampleData.firstSession(db, role: 'owner');
     final medicines = visibleSections(owner).firstWhere((s) => s.title == 'Medicines');
     expect([for (final p in medicines.pages) p.title], ['Inventory', 'Medicine List', 'Quick Edit', 'Stock Card', 'Formulations', 'Tidy Names']);
+    expect([for (final p in medicines.pages) if (p.tab) p.title], ['Inventory', 'Medicine List', 'Quick Edit', 'Stock Card', 'Formulations']);
     final reorder = visibleSections(owner).firstWhere((s) => s.title == 'Reorder & Dead Stock');
-    expect([for (final p in reorder.pages) p.title], ['Reorder suggestions', 'Dead stock']);
+    expect([for (final p in reorder.pages) p.title], ['Reorder suggestions', 'Dead stock', 'Purchase orders']);
   });
 
   testWidgets('the Medicines tabs open, Quick Edit saves what was typed, the stock card lists every movement', (tester) async {

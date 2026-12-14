@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -229,7 +228,7 @@ void main() {
       expect(proStock(pid), rxStock(pid), reason: pid);
     }
     // The new medicine sells at RxPos Pro straight away, and that sale is in RxPOS too.
-    final c4 = Cart().add(Catalog(db).search('Cetirizine', today).first, 2);
+    final c4 = const Cart().add(Catalog(db).search('Cetirizine', today).first, 2);
     final s4 = sell(c4, [PaymentPart(PayMethod.cash, c4.figures.total)], 110);
     expect((await link.run(now: () => at(120))).refused, 0);
     await rxSync();
@@ -334,7 +333,7 @@ void main() {
     expect(rxVoucher.worth, 2000);
     final c5 = const Cart().add(find(amox), 2).copyWith(customer: Customer(grace, 'Nakato Grace')).withVoucher(rxVoucher).withPoints(100, 10);
     expect(c5.figures.total, 4000); // 7000 - 2000 voucher - 1000 for 100 points
-    final s5 = sell(c5, [PaymentPart(PayMethod.cash, 4000)], 136);
+    final s5 = sell(c5, [const PaymentPart(PayMethod.cash, 4000)], 136);
     expect(loyalty.balance(grace), 175 - 100 + 4);
     expect((await link.run(now: () => at(137))).refused, 0, reason: '${db.setting('rxpos.refused')}');
     await rxSync();

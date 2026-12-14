@@ -136,7 +136,9 @@ class _RowListState<T> extends State<RowList<T>> {
     final at = recall<double>(_placeKey, 0);
     _vertical = ScrollController(initialScrollOffset: at);
     _frozen = ScrollController(initialScrollOffset: at);
-    _vertical.addListener(() => keep(_placeKey, _vertical.offset));
+    _vertical.addListener(() {
+      keep(_placeKey, _vertical.offset);
+    });
     _focus.addListener(() => setState(() {}));
     // The held first column and the rest scroll up and down together.
     _vertical.addListener(() => _link(_vertical, _frozen));
@@ -772,7 +774,7 @@ class PeriodPicker extends StatelessWidget {
 
 /// A small coloured label, for states such as Low or Expired.
 class Tag extends StatelessWidget {
-  const Tag(this.text, {super.key, Color? colour}) : _colour = colour;
+  const Tag(this.text, {super.key, this._colour});
   final String text;
   final Color? _colour;
   Color get colour => _colour ?? Palette.quiet;
