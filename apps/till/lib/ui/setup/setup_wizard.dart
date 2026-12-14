@@ -77,7 +77,11 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
       _tin.text = text('receipt.tin');
       _width = PrinterSetup.read(db).width;
     }
-    ref.read(printerServiceProvider).installed().then((p) {
+    _lookForPrinters(ask: false);
+  }
+
+  void _lookForPrinters({required bool ask}) {
+    ref.read(printerServiceProvider).installed(ask: ask).then((p) {
       if (!mounted) return;
       setState(() {
         _printers = p;
@@ -380,6 +384,18 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
                   onChanged: (v) => setState(() => _printer = v),
                 ),
               ),
+            if (onAndroid && _printers != null) ...[
+              const SizedBox(height: 6),
+              // Bluetooth printers show once Android allows it; Android asks the first time this is tapped.
+              TextButton.icon(
+                onPressed: () {
+                  setState(() => _printers = null);
+                  _lookForPrinters(ask: true);
+                },
+                icon: const Icon(Icons.bluetooth_searching),
+                label: const Text('Look for Bluetooth and USB printers'),
+              ),
+            ],
           ]),
         _ => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _Pick(

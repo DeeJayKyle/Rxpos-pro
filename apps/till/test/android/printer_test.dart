@@ -73,6 +73,15 @@ void main() {
         throwsA(isA<PrintFailed>().having((e) => e.message, 'message', 'Bluetooth is off. Turn it on, then look again.')));
   });
 
+  test('a page that opens looks quietly; only a tap may make Android ask for Bluetooth', () async {
+    answer((_) => <Object?>[]);
+    await ChannelPrinterService().installed(ask: false);
+    expect(calls.firstWhere((c) => c.arguments['kind'] == 'bluetooth').arguments['ask'], isFalse);
+    calls.clear();
+    await ChannelPrinterService().installed();
+    expect(calls.firstWhere((c) => c.arguments['kind'] == 'bluetooth').arguments['ask'], isTrue);
+  });
+
   test('a receipt goes to the printer by its id, with the bytes as they are', () async {
     answer((_) => null);
     final bytes = Uint8List.fromList([0x1b, 0x40, 0x41, 0x0a, 0x1b, 0x70, 0, 25, 250]);

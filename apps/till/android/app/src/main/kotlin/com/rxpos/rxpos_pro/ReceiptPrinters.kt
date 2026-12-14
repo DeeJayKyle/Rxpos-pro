@@ -39,7 +39,10 @@ class ReceiptPrinters(private val activity: MainActivity) {
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "list" -> when (call.argument<String>("kind")) {
-                "bluetooth" -> activity.withBluetooth { ok ->
+                "bluetooth" -> if (call.argument<Boolean>("ask") == false && !activity.mayUseBluetooth()) {
+                    // A quiet look (a page opening) does not ask Android for Bluetooth; the person's own tap does.
+                    result.success(emptyList<Any>())
+                } else activity.withBluetooth { ok ->
                     if (!ok) {
                         result.error("print", BLUETOOTH_REFUSED, null)
                     } else {

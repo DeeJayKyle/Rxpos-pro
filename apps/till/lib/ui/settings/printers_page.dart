@@ -39,7 +39,7 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
   @override
   void initState() {
     super.initState();
-    _find();
+    _find(ask: false);
   }
 
   @override
@@ -50,12 +50,12 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
     super.dispose();
   }
 
-  Future<void> _find() async {
+  Future<void> _find({bool ask = true}) async {
     setState(() => looking = true);
     List<InstalledPrinter> list;
     String? problem;
     try {
-      list = await ref.read(printerServiceProvider).installed();
+      list = await ref.read(printerServiceProvider).installed(ask: ask);
     } on PrintFailed catch (e) {
       list = const [];
       problem = e.message;

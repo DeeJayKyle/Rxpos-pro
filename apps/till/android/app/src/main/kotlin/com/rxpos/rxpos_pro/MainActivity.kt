@@ -42,6 +42,10 @@ class MainActivity : FlutterActivity() {
         super.onDestroy()
     }
 
+    /** True when the app may already talk to paired Bluetooth devices, without asking. */
+    fun mayUseBluetooth(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
     /** Runs [then] with true once the app may talk to paired Bluetooth devices (asked once on Android 12 and later). */
     fun withBluetooth(then: (Boolean) -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||

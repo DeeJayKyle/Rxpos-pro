@@ -119,13 +119,14 @@ jobs:
           script: |
             adb install -r "$(ls apk/*.apk | head -1)"
             mkdir -p shots && adb logcat -c
+            adb shell wm size 1080x2340 && adb shell wm density 420 && sleep 20
             adb shell am start -n com.rxpos.pro/com.rxpos.rxpos_pro.MainActivity
             sleep 30
             adb shell pidof com.rxpos.pro > /dev/null && echo ok > shots/phone.txt || echo "closed by itself" > shots/phone.txt
             adb exec-out screencap -p > shots/phone.png
             adb logcat -d -b crash > shots/phone-crash.txt; adb logcat -d -s flutter:V AndroidRuntime:E > shots/phone-log.txt; adb logcat -c
             adb shell am force-stop com.rxpos.pro
-            adb shell wm size 1280x800 && adb shell wm density 160
+            adb shell wm size 1280x800 && adb shell wm density 160 && sleep 20
             adb shell am start -n com.rxpos.pro/com.rxpos.rxpos_pro.MainActivity
             sleep 30
             adb shell pidof com.rxpos.pro > /dev/null && echo ok > shots/tablet.txt || echo "closed by itself" > shots/tablet.txt

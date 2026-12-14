@@ -663,6 +663,41 @@ from the next one without asking.
   - Cashiers keep `cost_view` by default (as before the split); turn it off in Users and roles if wanted.
   - Walk 607 buttons on 56 pages, 0 problems.
 
+## Android version (branch `claude/android`, started 14 Dec 2026)
+
+Herbert asked for an Android version that does everything the Windows till does. It is the same Flutter app in
+`apps/till`, built for Android too. Work is on the branch `claude/android` (based on `claude/wonderful-galileo-cexcgl`)
+so the Windows work is not overwritten. Nothing here talks to the live RxPOS cloud.
+
+- `apps/till/android/`: the Android project (app id `com.rxpos.pro`, made by `flutter create`). Test builds are signed
+  with the debug key; a real release key needs Herbert (a secret, never in this public repo).
+- `MainActivity.kt`, `ReceiptPrinters.kt`, `DeviceTools.kt`: the Kotlin side in place of the Windows C++ runner.
+  Channel `rxpos/printer` lists and prints to Bluetooth (paired, SPP) and USB (bulk) ESC/POS printers and network
+  printers (port 9100); the cash drawer opens through the printer as on Windows. Channel `rxpos/device` opens and shares
+  saved files, beeps, restarts the app and shows the client screen on a second display.
+- `lib/core/device.dart`: what kind of device the app runs on (`onAndroid`), where saved files go, opening and sharing
+  them, restarting, and `keyless()` which drops "(F12)" style key hints from words on touch devices.
+- `lib/ui/screen_size.dart`: phone (under 640 wide), small tablet (under 1000) and wide layouts.
+- `.github/workflows/android.yml`: builds the APK, runs `test/android` (every page on a phone and a tablet, the printer
+  bridge) and starts the app on an Android emulator.
+
+Shared code changed for Android (kept small; Windows behaviour is the same):
+- Printing: `PrinterMode` gains `bluetooth` and `usb`; `InstalledPrinter` gains `id` and `mode`; `PrinterSetup` gains
+  `label` (setting `printer.label`); the setup wizard and the printers page list printers by id.
+- Saved PDFs and lists (`pdf_output.dart`, insurers, labels, supplier returns, cloud lists) use `savedFilesDir()` and
+  `openSavedFile()` in place of the documents folder and `launchUrl`.
+- `sounds.dart`/`sounds_state.dart`: `AndroidBeeps`. `customer_display.dart` and `main.dart`
+  (`customerDisplayMain`): the client screen on Android. `setup_wizard.dart`: restart through `restartApp()`.
+- `touch_state.dart`: touch mode starts on for Android (an explicit setting still wins). `KeyCap` draws nothing on
+  Android.
+- Layout: `shell.dart` (phone top bar and menu drawer, folded menu on small tablets), `page_frame.dart` (phone header),
+  `table.dart` `FigureRow` (two to a line when very narrow), `till_page.dart` (phone till with a sale bar; full-width
+  payment under 1000 wide; the key bar slides sideways).
+- `test/records_test.dart`: an unnecessary cast removed (it failed the analyzer on the Windows branch too).
+
+Needs a real device to check: Bluetooth and USB printing, the cash drawer kick, the client screen on a second display,
+beeps, and the barcode scanner (a USB or Bluetooth scanner types like a keyboard).
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

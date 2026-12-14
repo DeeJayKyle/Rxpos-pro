@@ -141,8 +141,9 @@ class PrintFailed implements Exception {
 /// Android app in Kotlin (android/app/src/main/kotlin/.../ReceiptPrinters.kt).
 abstract class PrinterService {
   /// The printers this device can use: Windows' printers, or on Android the paired Bluetooth printers and the USB
-  /// printers plugged in. Throws [PrintFailed] when it cannot look (Bluetooth off or not allowed).
-  Future<List<InstalledPrinter>> installed();
+  /// printers plugged in. Throws [PrintFailed] when it cannot look (Bluetooth off or not allowed). With [ask] false
+  /// Android is not asked for Bluetooth: a page that opens looks quietly, a tap on Look for printers may ask.
+  Future<List<InstalledPrinter>> installed({bool ask = true});
   Future<void> send(PrinterSetup setup, Uint8List bytes);
 }
 
@@ -150,17 +151,17 @@ class ChannelPrinterService implements PrinterService {
   static const _channel = MethodChannel('rxpos/printer');
 
   @override
-  Future<List<InstalledPrinter>> installed() async {
+  Future<List<InstalledPrinter>> installed({bool ask = true}) async {
     if (!onAndroid) return _list(PrinterMode.windows);
     // A USB list needs no permission; Bluetooth may be off or not allowed, and then says so.
     final usb = await _list(PrinterMode.usb).catchError((Object _) => const <InstalledPrinter>[]);
-    final bluetooth = await _list(PrinterMode.bluetooth);
+    final bluetooth = await _list(PrinterMode.bluetooth, ask: ask);
     return [...bluetooth, ...usb];
   }
 
-  Future<List<InstalledPrinter>> _list(PrinterMode kind) async {
+  Future<List<InstalledPrinter>> _list(PrinterMode kind, {bool ask = true}) async {
     try {
-      final list = await _channel.invokeListMethod<Object?>('list', {'kind': kind.code}) ?? const [];
+      final list = await _channel.invokeListMethod<Object?>('list', {'kind': kind.code, 'ask': ask}) ?? const [];
       return [
         for (final p in list)
           if (p is Map)
@@ -206,7 +207,7 @@ class RecordingPrinterService implements PrinterService {
   final sent = <(PrinterSetup, Uint8List)>[];
 
   @override
-  Future<List<InstalledPrinter>> installed() async => printers;
+  Future<List<InstalledPrinter>> installed({bool ask = true}) async => printers;
 
   @override
   Future<void> send(PrinterSetup setup, Uint8List bytes) async {
