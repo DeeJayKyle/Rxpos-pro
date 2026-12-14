@@ -18,6 +18,7 @@ import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/glass.dart';
+import 'rxpos_section.dart';
 
 /// Writes every list into a new dated folder under Documents and opens the folder. Returns where it went.
 final dataFolderOutputProvider = Provider<Future<String> Function(String folder, Map<String, String> files)>((ref) => (folder, files) async {
@@ -304,6 +305,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
             ),
           ],
         ),
+        const RxposSection(),
         FormSection(
           title: 'Backups',
           note: 'A full copy of this till\'s data is made on this PC every day, and the newest ${Backups.keep} are kept. '

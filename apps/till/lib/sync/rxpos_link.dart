@@ -1,0 +1,618 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
+
+import '../core/clock.dart';
+import '../data/database.dart';
+import 'cloud.dart';
+
+/// The link to the RxPOS cloud, so RxPos Pro and the RxPOS apps (Windows, Android, web) work on one pharmacy.
+///
+/// It speaks the RxPOS apps' own sync (protocol 2: `POST /api/sync`, each change applied once by its op id, pulled by
+/// the cloud's cursor) and changes nothing in RxPOS. What goes up: medicines, batches, every stock movement, sales
+/// (with their lines, payments and insurer), returns as credit notes, voids as refunded sales, clients and suppliers.
+/// What comes down from the RxPOS apps: medicines, batches, stock movements, clients and suppliers, so stock and prices
+/// agree in both. RxPOS sales stay in RxPOS's reports; their stock movements are what this till takes.
+/// People are not shared: RxPos Pro staff sign in with their PINs; the link signs in as one RxPOS account.
+class RxposAccount {
+  const RxposAccount({this.url = '', this.pharmacy = '', this.email = '', this.token = '', this.name = '', this.branch = 'main'});
+  final String url;
+  final String pharmacy; // the pharmacy's RxPOS code (slug)
+  final String email;
+  final String token;
+  final String name; // the pharmacy's name in RxPOS
+  final String branch; // the RxPOS branch this till sells for
+
+  bool get ready => safeAddress(url) && token.isNotEmpty;
+
+  Uri endpoint(String path) {
+    final base = Uri.parse(url.endsWith('/') ? url.substring(0, url.length - 1) : url);
+    return base.replace(path: '${base.path}$path');
+  }
+
+  static RxposAccount read(AppDatabase db) {
+    String s(String k, [String d = '']) => (db.setting(k) as String?) ?? d;
+    return RxposAccount(url: s('rxpos.url'), pharmacy: s('rxpos.pharmacy'), email: s('rxpos.email'), token: s('rxpos.token'),
+        name: s('rxpos.name'), branch: s('rxpos.branch', 'main'));
+  }
+
+  void save(AppDatabase db) {
+    db.setSetting('rxpos.url', url);
+    db.setSetting('rxpos.pharmacy', pharmacy);
+    db.setSetting('rxpos.email', email);
+    db.setSetting('rxpos.token', token);
+    db.setSetting('rxpos.name', name);
+    db.setSetting('rxpos.branch', branch);
+  }
+
+  /// Forgets the link. What was sent stays in RxPOS; what came down stays here.
+  static void forget(AppDatabase db) {
+    for (final k in ['rxpos.url', 'rxpos.pharmacy', 'rxpos.email', 'rxpos.token', 'rxpos.name', 'rxpos.cursor', 'rxpos.sent_seq',
+      'rxpos.last_error', 'rxpos.last_sync']) {
+      db.setSetting(k, null);
+    }
+  }
+}
+
+/// Signs in to the RxPOS cloud with an RxPOS account (as in the RxPOS apps). The password is used once and never kept.
+Future<RxposAccount> rxposSignIn(CloudTransport transport,
+    {required String url, required String pharmacy, required String email, required String password, String branch = 'main'}) async {
+  if (!safeAddress(url)) throw CloudOffline('The RxPOS address must start with https://');
+  final account = RxposAccount(url: url.trim(), pharmacy: pharmacy.trim().toLowerCase(), email: email.trim(), branch: branch);
+  final reply = await transport.send('POST', account.endpoint('/api/login'),
+      headers: {'content-type': 'application/json'},
+      body: utf8.encode(jsonEncode({'email': account.email, 'password': password, if (account.pharmacy.isNotEmpty) 'tenant': account.pharmacy})));
+  final j = reply.json;
+  if (!reply.ok) throw CloudOffline((j['error'] as String?) ?? 'RxPOS refused the sign-in (${reply.status})');
+  if (j['twoFactor'] == true) throw CloudOffline('This account uses two-step sign-in. Use an account without it for the link.');
+  if (j['choose'] is List) throw CloudOffline('This email is at more than one pharmacy: type the pharmacy\'s RxPOS code too.');
+  final token = j['token'];
+  if (token is! String || token.isEmpty) throw CloudOffline('RxPOS did not give a sign-in pass');
+  final role = ((j['user'] as Map?)?['role'] as String?) ?? '';
+  if (role != 'admin' && role != 'manager' && role != 'owner') {
+    throw CloudOffline('Use an RxPOS administrator\'s account: a $role cannot send medicines and prices');
+  }
+  return RxposAccount(url: account.url, pharmacy: (j['slug'] as String?) ?? account.pharmacy, email: account.email, token: token,
+      name: (j['pharmacy'] as String?) ?? '', branch: branch);
+}
+
+class RxposResult {
+  const RxposResult({this.sent = 0, this.received = 0, this.applied = 0, this.refused = 0, this.error});
+  final int sent;
+  final int received;
+  final int applied;
+  final int refused;
+  final String? error;
+  bool get ok => error == null;
+}
+
+/// Sends this till's work to the RxPOS cloud and takes what the RxPOS apps changed.
+class RxposSync {
+  RxposSync(this.db, this.transport);
+  final AppDatabase db;
+  final CloudTransport transport;
+  static const maxChanges = 400; // the RxPOS apps send at most 400 in one request (the cloud takes 500)
+  bool _running = false;
+
+  int get _sentSeq => (db.setting('rxpos.sent_seq') as int?) ?? 0;
+  int get waiting => db.select('SELECT COUNT(*) AS n FROM change_record WHERE seq > ?', [_sentSeq]).first['n']! as int;
+  String? get lastError => db.setting('rxpos.last_error') as String?;
+  DateTime? get lastSync {
+    final v = db.setting('rxpos.last_sync');
+    return v is int ? DateTime.fromMillisecondsSinceEpoch(v) : null;
+  }
+
+  String get deviceId {
+    final had = db.setting('rxpos.device');
+    if (had is String && had.isNotEmpty) return had;
+    final r = Random.secure();
+    final id = 'rxpos-pro-${List.generate(12, (_) => r.nextInt(16).toRadixString(16)).join()}';
+    db.setSetting('rxpos.device', id);
+    return id;
+  }
+
+  Future<RxposResult> run({DateTime Function() now = DateTime.now}) async {
+    final account = RxposAccount.read(db);
+    if (!account.ready) return const RxposResult(error: 'This till is not linked to RxPOS yet');
+    if (_running) return const RxposResult(error: 'Already sending');
+    _running = true;
+    var sent = 0, received = 0, applied = 0, refused = 0;
+    try {
+      // The first time, everything this till already holds goes up (medicines, clients and suppliers first), then
+      // only what changes. Sending again after a break is harmless: each change keeps its op id.
+      if (db.setting('rxpos.started') != true) {
+        if (db.setting('rxpos.seed_upto') == null) {
+          db.setSetting('rxpos.seed_upto', db.select('SELECT COALESCE(MAX(seq), 0) AS s FROM change_record').first['s']! as int);
+        }
+        final items = _everything();
+        var i = 0;
+        while (i < items.length) {
+          final changes = <Map<String, Object?>>[];
+          while (i < items.length) {
+            final (entity, id) = items[i];
+            final more = rxposChangesFor(db, 'seed-$entity-$id', entity, id, account.branch);
+            if (changes.isNotEmpty && changes.length + more.length > maxChanges) break;
+            changes.addAll(more);
+            i++;
+          }
+          final reply = await _post(account, changes);
+          received += _apply(reply, account);
+          applied += (reply['applied'] as int?) ?? 0;
+          refused += _keepRefused(reply);
+          sent += changes.length;
+        }
+        db.setSetting('rxpos.sent_seq', db.setting('rxpos.seed_upto'));
+        db.setSetting('rxpos.started', true);
+      }
+      while (true) {
+        final rows = db.select('SELECT seq, id, entity, entity_id, payload FROM change_record WHERE seq > ? ORDER BY seq LIMIT 200', [_sentSeq]);
+        final changes = <Map<String, Object?>>[];
+        var lastSeq = _sentSeq;
+        for (final r in rows) {
+          final more = rxposChangesFor(db, r['id']! as String, r['entity']! as String, r['entity_id']! as String, account.branch);
+          // One document's changes are never split across requests.
+          if (changes.isNotEmpty && changes.length + more.length > maxChanges) break;
+          changes.addAll(more);
+          lastSeq = r['seq']! as int;
+        }
+        final reply = await _post(account, changes);
+        received += _apply(reply, account);
+        applied += (reply['applied'] as int?) ?? 0;
+        refused += _keepRefused(reply);
+        sent += changes.length;
+        db.setSetting('rxpos.sent_seq', lastSeq);
+        if (rows.isEmpty && reply['more'] != true) break;
+      }
+      db.setSetting('rxpos.last_sync', now().millisecondsSinceEpoch);
+      db.setSetting('rxpos.last_error', null);
+      return RxposResult(sent: sent, received: received, applied: applied, refused: refused);
+    } on CloudOffline catch (e) {
+      db.setSetting('rxpos.last_error', e.message);
+      return RxposResult(sent: sent, received: received, applied: applied, refused: refused, error: e.message);
+    } finally {
+      _running = false;
+    }
+  }
+
+  Future<Map<String, Object?>> _post(RxposAccount account, List<Map<String, Object?>> changes) async {
+    final since = (db.setting('rxpos.cursor') as int?) ?? 0;
+    final reply = await transport.send('POST', account.endpoint('/api/sync'),
+        headers: {'authorization': 'Bearer ${account.token}', 'content-type': 'application/json'},
+        body: utf8.encode(jsonEncode({'v': 2, 'deviceId': deviceId, 'since': since, 'changes': changes})));
+    if (reply.status == 401) throw CloudOffline('Sign in to RxPOS again (Settings, Cloud and backups)');
+    if (!reply.ok) throw CloudOffline(reply.error);
+    return reply.json;
+  }
+
+  /// Takes the changes the RxPOS apps made. Returns how many came.
+  int _apply(Map<String, Object?> reply, RxposAccount account) {
+    final changes = (reply['changes'] as List<Object?>? ?? const []).cast<Map<String, Object?>>();
+    var skipped = 0;
+    db.transaction(() {
+      // Medicines and batches before the movements that need them.
+      const order = {'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3};
+      final sorted = [...changes]..sort((a, b) => (order[a['t']] ?? 9).compareTo(order[b['t']] ?? 9));
+      for (final c in sorted) {
+        try {
+          db.transaction(() => applyRxposChange(db, c, branch: account.branch));
+        } on SqliteException {
+          skipped++;
+        }
+      }
+      final cursor = reply['cursor'];
+      if (cursor is int) db.setSetting('rxpos.cursor', cursor);
+    });
+    if (skipped > 0) db.setSetting('rxpos.skipped', ((db.setting('rxpos.skipped') as int?) ?? 0) + skipped);
+    return changes.length;
+  }
+
+  /// Refused changes are kept for someone to look at, as the RxPOS apps do; the rest went up. Returns how many.
+  int _keepRefused(Map<String, Object?> reply) {
+    final keys = (reply['refusedKeys'] as List<Object?>? ?? const []).cast<String>();
+    if (keys.isNotEmpty) {
+      final old = (db.setting('rxpos.refused') as List<Object?>? ?? const []).cast<String>();
+      final all = [...old, ...keys];
+      db.setSetting('rxpos.refused', all.sublist(all.length > 200 ? all.length - 200 : 0));
+    }
+    return keys.length;
+  }
+
+  /// What this till holds, as (entity, id), for the first send: medicines, clients, suppliers, then every stock
+  /// document, sale, return and void in the order they happened.
+  List<(String, String)> _everything() => [
+        for (final r in db.select('SELECT id FROM product ORDER BY rowid')) ('product', r['id']! as String),
+        for (final r in db.select('SELECT id FROM customer ORDER BY rowid')) ('customer', r['id']! as String),
+        for (final r in db.select('SELECT id FROM supplier ORDER BY rowid')) ('supplier', r['id']! as String),
+        for (final r in db.select("SELECT doc_type, doc_id FROM stock_movement WHERE doc_type NOT IN ('rxpos', 'sale_void') "
+            'GROUP BY doc_type, doc_id ORDER BY MIN(rowid)'))
+          (switch (r['doc_type']) { 'sale' => 'sale', 'return' => 'return', _ => 'stock_doc' }, r['doc_id']! as String),
+        for (final r in db.select('SELECT id FROM sale_void ORDER BY at')) ('sale_void', r['id']! as String),
+      ];
+}
+
+// ---------------------------------------------------------------- RxPos Pro → RxPOS
+
+String _iso(int ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).toIso8601String();
+
+const _methodName = {'cash': 'Cash', 'mobile_money': 'Mobile Money', 'card': 'Card', 'credit': 'Credit'};
+const _methodType = {'cash': 'cash', 'mobile_money': 'momo', 'card': 'other', 'credit': 'credit'};
+
+/// The RxPOS changes for one change record of this till. Each has an op id made from the record's id, so sending it
+/// again is skipped by the cloud.
+List<Map<String, Object?>> rxposChangesFor(AppDatabase db, String recordId, String entity, String entityId, String branch) {
+  final out = <Map<String, Object?>>[];
+  void add(String t, String id, Map<String, Object?> rec, int at) =>
+      out.add({'t': t, 'id': id, 'rec': rec, 'at': _iso(at), 'op': '$recordId:${out.length}'});
+  final batchesSent = <String>{};
+  void movements(String where, List<Object?> args) {
+    for (final m in db.select('SELECT m.*, u.name AS who FROM stock_movement m LEFT JOIN app_user u ON u.id = m.user_id WHERE $where ORDER BY m.rowid', args)) {
+      final b = m['batch_id']! as String;
+      if (batchesSent.add(b)) {
+        final batch = rxposBatch(db, b);
+        if (batch != null) add('batches', b, batch, (m['at']! as int));
+      }
+      add('movements', m['id']! as String, rxposMovement(db, m, branch), m['at']! as int);
+    }
+  }
+
+  switch (entity) {
+    case 'product':
+    case 'unit_change':
+      final p = rxposProduct(db, entityId);
+      if (p != null) add('products', entityId, p, p['_at']! as int);
+      p?.remove('_at');
+      if (entity == 'product') movements('m.doc_id = ? AND m.doc_type <> ?', [entityId, 'rxpos']);
+    case 'customer':
+      final c = db.select('SELECT * FROM customer WHERE id = ?', [entityId]);
+      if (c.isNotEmpty) {
+        final r = c.first;
+        add('customers', entityId, {
+          'id': entityId, 'name': r['name'], 'phone': r['phone'], 'email': r['email'] ?? '', 'address': r['address'] ?? '',
+          'creditLimit': r['credit_limit'] ?? 0, 'allergies': r['allergies'] ?? '', 'insurance': r['insurance_no'] ?? '',
+          'notes': r['note'] ?? '', if ((r['active'] as int? ?? 1) == 0) 'inactive': true,
+          'updatedAt': _iso(r['updated_at']! as int),
+        }, r['updated_at']! as int);
+      }
+    case 'supplier':
+      final s = db.select('SELECT * FROM supplier WHERE id = ?', [entityId]);
+      if (s.isNotEmpty) {
+        final r = s.first;
+        add('suppliers', entityId, {
+          'id': entityId, 'name': r['name'], 'phone': r['phone'], 'email': r['email'], 'address': r['address'],
+          'contact': r['contact'] ?? '', 'tin': r['tin'] ?? '', if ((r['active'] as int? ?? 1) == 0) 'inactive': true,
+          'updatedAt': _iso(r['updated_at']! as int),
+        }, r['updated_at']! as int);
+      }
+    case 'sale':
+      final s = rxposSale(db, entityId, branch);
+      if (s != null) {
+        movements('m.doc_type = ? AND m.doc_id = ?', ['sale', entityId]);
+        // The sale before its movements would be neater, but the cloud takes one request as one whole.
+        add('sales', entityId, s, DateTime.parse(s['date']! as String).millisecondsSinceEpoch);
+      }
+    case 'return':
+      final voided = db.select('SELECT 1 FROM sale_void WHERE return_id = ?', [entityId]).isNotEmpty;
+      // A void is RxPOS's refund of the whole sale: the sale marked refunded (with the void) and its stock put back.
+      if (!voided) {
+        final cn = rxposCreditNote(db, entityId, branch);
+        if (cn != null) add('sales', entityId, cn, DateTime.parse(cn['date']! as String).millisecondsSinceEpoch);
+      }
+      movements('m.doc_type = ? AND m.doc_id = ?', ['return', entityId]);
+    case 'sale_void':
+      final v = db.select('SELECT v.*, u.name AS who FROM sale_void v JOIN app_user u ON u.id = v.user_id WHERE v.id = ?', [entityId]);
+      if (v.isNotEmpty) {
+        final s = rxposSale(db, v.first['sale_id']! as String, branch);
+        if (s != null) add('sales', s['id']! as String, s, v.first['at']! as int);
+      }
+    case 'customer_payment':
+    case 'cash_movement':
+    case 'expense':
+    case 'shift':
+    case 'setting':
+    case 'user':
+      break; // kept in RxPos Pro (and its own cloud); RxPOS keeps its own
+    default:
+      // Every other document that moves stock (deliveries, counts, corrections, transfers, write-offs): its movements.
+      movements('m.doc_id = ? AND m.doc_type <> ?', [entityId, 'rxpos']);
+  }
+  return out;
+}
+
+Map<String, Object?>? rxposProduct(AppDatabase db, String id) {
+  final r = db.select('SELECT * FROM product WHERE id = ?', [id]);
+  if (r.isEmpty) return null;
+  final p = r.first;
+  final at = p['updated_at']! as int;
+  return {
+    'id': id, 'name': p['name'], 'generic': p['generic'], 'form': p['form'], 'unit': p['unit'],
+    'price': p['retail_price'], 'wholesale': p['wholesale_price'] ?? p['retail_price'], 'cost': p['cost'] ?? 0,
+    'barcode': p['barcode'] ?? '', 'reorder': p['reorder_level'], 'category': p['category'] ?? '', 'shelf': p['shelf'] ?? '',
+    if ((p['rx_only'] as int? ?? 0) == 1) 'rxOnly': true,
+    if ((p['controlled'] as int? ?? 0) == 1) 'controlled': true,
+    if ((p['active'] as int? ?? 1) == 0) 'inactive': true,
+    'taxRate': (p['vat_rate_bp'] as int? ?? 0) / 100,
+    'updatedAt': _iso(at), '_at': at,
+  };
+}
+
+Map<String, Object?>? rxposBatch(AppDatabase db, String id) {
+  final r = db.select('SELECT * FROM batch WHERE id = ?', [id]);
+  if (r.isEmpty) return null;
+  final b = r.first;
+  return {
+    'id': id, 'productId': b['product_id'], 'batch': b['batch_no'], 'expiry': b['expiry'] ?? '', 'cost': b['cost'],
+    'received': dayOf(DateTime.fromMillisecondsSinceEpoch(b['created_at']! as int)),
+  };
+}
+
+const _moveType = {'sale': 'Sale', 'sale_return': 'Refund', 'reverse': 'Refund', 'adjust': 'Adjustment', 'count': 'Stock count',
+  'transfer_out': 'Transfer out', 'transfer_in': 'Transfer in', 'expire': 'Expired write-off'};
+
+Map<String, Object?> rxposMovement(AppDatabase db, Map<String, Object?> m, String branch) {
+  final kind = m['kind']! as String;
+  final docType = m['doc_type']! as String;
+  final type = kind == 'receive'
+      ? (docType == 'opening_stock' ? 'Opening stock' : (docType == 'supplier_return' ? 'Supplier return' : 'Purchase'))
+      : (docType == 'supplier_return' ? 'Supplier return' : (_moveType[kind] ?? 'Adjustment'));
+  return {
+    'id': m['id'], 'productId': m['product_id'], 'qty': m['qty'], 'type': type, 'ref': _docNumber(db, docType, m['doc_id']! as String),
+    'note': m['note'] ?? '', 'user': m['who'] ?? '', 'batchId': m['batch_id'], 'branchId': branch,
+    'date': _iso(m['at']! as int),
+  };
+}
+
+String _docNumber(AppDatabase db, String docType, String id) {
+  // A void puts the stock back under the sale's own number, as an RxPOS refund does.
+  if (docType == 'return') {
+    final v = db.select('SELECT s.number FROM sale_void v JOIN sale s ON s.id = v.sale_id WHERE v.return_id = ?', [id]);
+    if (v.isNotEmpty) return v.first['number']! as String;
+  }
+  final table = switch (docType) { 'sale' => 'sale', 'return' => 'sale_return', 'purchase' => 'purchase', _ => null };
+  if (table == null) return id;
+  final r = db.select('SELECT number FROM $table WHERE id = ?', [id]);
+  return r.isEmpty ? id : r.first['number']! as String;
+}
+
+List<Map<String, Object?>> _alloc(AppDatabase db, String lineId, String kind) => [
+      for (final a in db.select(
+          'SELECT m.batch_id, b.batch_no, b.expiry, SUM(m.qty) AS q FROM stock_movement m JOIN batch b ON b.id = m.batch_id '
+          'WHERE m.line_id = ? AND m.kind = ? GROUP BY m.batch_id ORDER BY MIN(m.rowid)',
+          [lineId, kind]))
+        {'batchId': a['batch_id'], 'qty': (a['q']! as int).abs(), 'batch': a['batch_no'], 'expiry': a['expiry'] ?? ''},
+    ];
+
+Map<String, Object?>? rxposSale(AppDatabase db, String saleId, String branch) {
+  final r = db.select(
+      'SELECT s.*, u.name AS who, c.name AS client, v.at AS void_at, v.reason AS void_reason, vu.name AS void_by '
+      'FROM sale s JOIN app_user u ON u.id = s.user_id LEFT JOIN customer c ON c.id = s.customer_id '
+      'LEFT JOIN sale_void v ON v.sale_id = s.id LEFT JOIN app_user vu ON vu.id = v.user_id WHERE s.id = ?',
+      [saleId]);
+  if (r.isEmpty) return null;
+  final s = r.first;
+  final items = [
+    for (final l in db.select('SELECT * FROM sale_line WHERE sale_id = ? ORDER BY line_no', [saleId]))
+      {
+        'id': l['product_id'], 'name': l['name'], 'price': l['unit_price'], 'qty': l['qty'],
+        if ((l['discount']! as int) > 0) 'discount': l['discount'],
+        'cost': _lineCost(db, l['id']! as String, l['qty']! as int), 'alloc': _alloc(db, l['id']! as String, 'sale'),
+      },
+  ];
+  final pays = db.select('SELECT * FROM payment WHERE sale_id = ? ORDER BY rowid', [saleId]);
+  final ins = db.select('SELECT * FROM sale_insurance WHERE sale_id = ?', [saleId]);
+  final paid = pays.where((p) => p['method'] != 'credit').fold<int>(0, (a, p) => a + (p['amount']! as int));
+  final tendered = pays.where((p) => p['method'] != 'credit').fold<int>(0, (a, p) => a + (p['tendered']! as int));
+  final split = pays.length > 1;
+  final one = pays.isEmpty ? 'cash' : pays.first['method']! as String;
+  return {
+    'id': saleId, 'number': s['number'], 'date': _iso(s['at']! as int), 'type': s['price_list'], 'branchId': branch,
+    'items': items, 'subtotal': s['subtotal'], 'discount': s['discount'], 'tax': s['vat'], 'total': s['total'],
+    'payment': split ? 'Split' : _methodName[one], 'paid': paid, 'tendered': tendered,
+    if (split)
+      'payments': [
+        for (final p in pays)
+          {'method': _methodName[p['method']], 'type': _methodType[p['method']], 'amount': p['amount'],
+            if ((p['reference'] as String? ?? '').isNotEmpty) 'ref': p['reference']},
+      ],
+    if (!split && pays.isNotEmpty && (pays.first['reference'] as String? ?? '').isNotEmpty) 'paymentRef': pays.first['reference'],
+    'bankId': 'cash-drawer',
+    'customerId': s['customer_id'] ?? 'walk-in', 'customerName': s['client'] ?? 'Walk-in Customer', 'cashier': s['who'],
+    if (ins.isNotEmpty)
+      'insurance': {
+        'insurerId': ins.first['insurer_id'], 'insurer': ins.first['insurer_name'], 'schemeId': ins.first['scheme_id'],
+        'scheme': ins.first['scheme_name'], 'memberNo': ins.first['member_no'], 'share': ins.first['share'],
+      },
+    'status': s['void_at'] == null ? 'completed' : 'refunded',
+    if (s['void_at'] != null) ...{
+      'refundedBy': s['void_by'], 'refundedAt': _iso(s['void_at']! as int), 'refundReason': s['void_reason'],
+    },
+    'source': 'RxPos Pro',
+  };
+}
+
+int _lineCost(AppDatabase db, String lineId, int qty) {
+  final r = db.select('SELECT COALESCE(SUM(-m.qty * b.cost), 0) AS c FROM stock_movement m JOIN batch b ON b.id = m.batch_id '
+      "WHERE m.line_id = ? AND m.kind = 'sale'", [lineId]).first['c']! as int;
+  return qty == 0 ? 0 : (r / qty).round();
+}
+
+/// A return of part of a sale, as RxPOS keeps one: a sale record of its own with negative amounts and `returnOf`.
+Map<String, Object?>? rxposCreditNote(AppDatabase db, String returnId, String branch) {
+  final r = db.select(
+      'SELECT r.*, s.number AS sale_number, s.customer_id, s.price_list, c.name AS client, u.name AS who FROM sale_return r '
+      'JOIN sale s ON s.id = r.sale_id JOIN app_user u ON u.id = r.user_id LEFT JOIN customer c ON c.id = s.customer_id WHERE r.id = ?',
+      [returnId]);
+  if (r.isEmpty) return null;
+  final x = r.first;
+  final items = [
+    for (final l in db.select(
+        'SELECT rl.*, sl.product_id, sl.name, sl.unit_price FROM return_line rl JOIN sale_line sl ON sl.id = rl.sale_line_id '
+        'WHERE rl.return_id = ? ORDER BY sl.line_no',
+        [returnId]))
+      {
+        'id': l['product_id'], 'name': l['name'], 'price': l['unit_price'], 'qty': -(l['qty']! as int), 'total': -(l['amount']! as int),
+        'alloc': [
+          for (final a in db.select(
+              'SELECT m.batch_id, b.batch_no, b.expiry, SUM(m.qty) AS q FROM stock_movement m JOIN batch b ON b.id = m.batch_id '
+              "WHERE m.doc_id = ? AND m.line_id = ? AND m.kind = 'sale_return' GROUP BY m.batch_id",
+              [returnId, l['sale_line_id']]))
+            {'batchId': a['batch_id'], 'qty': -(a['q']! as int), 'batch': a['batch_no'], 'expiry': a['expiry'] ?? ''},
+        ],
+      },
+  ];
+  final back = db.select("SELECT method, amount FROM refund_payment WHERE return_id = ? AND method <> 'credit'", [returnId]);
+  final money = back.fold<int>(0, (a, p) => a + (p['amount']! as int));
+  final amount = x['amount']! as int;
+  return {
+    'id': returnId, 'number': x['number'], 'date': _iso(x['at']! as int), 'branchId': branch, 'cashier': x['who'],
+    'returnOf': x['sale_id'], 'returnOfNumber': x['sale_number'], 'type': x['price_list'],
+    'customerId': x['customer_id'] ?? 'walk-in', 'customerName': x['client'] ?? 'Walk-in Customer',
+    'items': items, 'subtotal': -amount, 'discount': 0, 'tax': -(x['vat']! as int), 'total': -amount,
+    'paid': -money, 'tendered': -money, 'payment': back.isEmpty ? 'Credit' : _methodName[back.first['method']], 'bankId': 'cash-drawer',
+    'status': 'completed', 'refundReason': x['reason'], 'source': 'RxPos Pro',
+  };
+}
+
+// ---------------------------------------------------------------- RxPOS → RxPos Pro
+
+const rxposUserId = 'rxpos-link';
+
+int _ms(Object? iso, [int fallback = 0]) => DateTime.tryParse('${iso ?? ''}')?.millisecondsSinceEpoch ?? fallback;
+int _int(Object? v) => v is num ? v.round() : (int.tryParse('${v ?? ''}') ?? 0);
+String _str(Object? v) => v == null ? '' : '$v';
+
+/// The person RxPOS's own work is put under here (it has no PIN and cannot sign in).
+void _ensureLinkUser(AppDatabase db) {
+  db.execute("INSERT OR IGNORE INTO app_user (id, name, role, max_discount_pct, active, updated_at) VALUES (?, 'RxPOS apps', 'cashier', 0, 0, 0)",
+      [rxposUserId]);
+}
+
+/// Applies one change from the RxPOS cloud. Returns true when it changed something here.
+bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = 'main'}) {
+  final t = c['t'];
+  final id = _str(c['id']);
+  final rec = c['rec'];
+  if (id.isEmpty) return false;
+  if (c['deleted'] == true || rec is! Map<String, Object?>) {
+    if (t == 'products') db.execute('UPDATE product SET active = 0 WHERE id = ?', [id]);
+    return t == 'products';
+  }
+  final at = _ms(rec['updatedAt'] ?? c['at'], DateTime.now().millisecondsSinceEpoch);
+  switch (t) {
+    case 'products':
+      return _product(db, id, rec, at);
+    case 'customers':
+      if (_newer(db, 'customer', id, at)) {
+        db.execute(
+            'INSERT INTO customer (id, name, phone, email, address, credit_limit, allergies, insurance_no, note, active, updated_at) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, phone = excluded.phone, '
+            'email = excluded.email, address = excluded.address, credit_limit = excluded.credit_limit, allergies = excluded.allergies, '
+            'insurance_no = excluded.insurance_no, note = excluded.note, active = excluded.active, updated_at = excluded.updated_at',
+            [id, _str(rec['name']).isEmpty ? 'Client' : _str(rec['name']), _str(rec['phone']), _str(rec['email']), _str(rec['address']),
+              _int(rec['creditLimit']).clamp(0, 1 << 40), _str(rec['allergies']), _str(rec['insurance']), _str(rec['notes']),
+              rec['inactive'] == true ? 0 : 1, at]);
+        return true;
+      }
+      return false;
+    case 'suppliers':
+      if (_newer(db, 'supplier', id, at)) {
+        final name = _str(rec['name']).isEmpty ? 'Supplier' : _str(rec['name']);
+        // Two suppliers of one name: RxPOS's is kept under its own id with a mark, as names here are unique.
+        final clash = db.select('SELECT id FROM supplier WHERE name = ? COLLATE NOCASE AND id <> ?', [name, id]).isNotEmpty;
+        db.execute(
+            'INSERT INTO supplier (id, name, phone, email, address, contact, tin, active, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) '
+            'ON CONFLICT (id) DO UPDATE SET name = excluded.name, phone = excluded.phone, email = excluded.email, '
+            'address = excluded.address, contact = excluded.contact, tin = excluded.tin, active = excluded.active, updated_at = excluded.updated_at',
+            [id, clash ? '$name (RxPOS)' : name, _str(rec['phone']), _str(rec['email']), _str(rec['address']), _str(rec['contact']),
+              _str(rec['tin']), rec['inactive'] == true ? 0 : 1, at]);
+        return true;
+      }
+      return false;
+    case 'batches':
+      final pid = _str(rec['productId']);
+      if (pid.isEmpty || !_hasProduct(db, pid, rec)) return false;
+      final expiry = _str(rec['expiry']);
+      db.execute(
+          'INSERT INTO batch (id, product_id, batch_no, expiry, cost, created_at) VALUES (?, ?, ?, ?, ?, ?) '
+          'ON CONFLICT (id) DO UPDATE SET batch_no = excluded.batch_no, expiry = excluded.expiry, cost = excluded.cost',
+          [id, pid, _str(rec['batch']), RegExp(r'^\d{4}-\d\d-\d\d$').hasMatch(expiry) ? expiry : null, _int(rec['cost']).clamp(0, 1 << 40),
+            _ms(rec['received'], at)]);
+      return true;
+    case 'movements':
+      // Only this till's branch: other branches keep their own stock.
+      if (_str(rec['branchId']).isNotEmpty && _str(rec['branchId']) != branch) return false;
+      if (db.select('SELECT 1 FROM stock_movement WHERE id = ?', [id]).isNotEmpty) return false;
+      final qty = _int(rec['qty']);
+      final pid = _str(rec['productId']);
+      if (qty == 0 || pid.isEmpty || !_hasProduct(db, pid, rec)) return false;
+      var batchId = _str(rec['batchId']);
+      if (batchId.isEmpty || db.select('SELECT 1 FROM batch WHERE id = ?', [batchId]).isEmpty) {
+        // RxPOS lets a movement have no batch: here it goes on the medicine's "no batch" line.
+        batchId = 'rxpos-nobatch-$pid';
+        db.execute("INSERT OR IGNORE INTO batch (id, product_id, batch_no, expiry, cost, created_at) VALUES (?, ?, 'No batch', NULL, 0, ?)",
+            [batchId, pid, at]);
+      }
+      _ensureLinkUser(db);
+      final when = _ms(rec['date'], at);
+      var day = dayOf(DateTime.fromMillisecondsSinceEpoch(when));
+      var note = '${_str(rec['type'])} ${_str(rec['ref'])} in RxPOS${_str(rec['user']).isEmpty ? '' : ' by ${_str(rec['user'])}'}'.trim();
+      if (db.select('SELECT 1 FROM day_close WHERE day = ?', [day]).isNotEmpty) {
+        // A day already closed here keeps its figures: the movement lands on today, saying when it happened.
+        note = '$note (made $day)';
+        day = dayOf(DateTime.now());
+        if (db.select('SELECT 1 FROM day_close WHERE day = ?', [day]).isNotEmpty) return false;
+      }
+      final type = _str(rec['type']);
+      final kind = switch (type) {
+        'Sale' || 'Sale edit' => 'sale',
+        'Refund' => 'sale_return',
+        'Purchase' || 'Opening stock' || 'Purchase edit' || 'Supplier return' => qty > 0 ? 'receive' : 'adjust',
+        'Stock count' => 'count',
+        'Transfer out' => 'transfer_out',
+        'Transfer in' => 'transfer_in',
+        'Expired write-off' => 'expire',
+        _ => 'adjust',
+      };
+      db.execute(
+          'INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, user_id, note) '
+          "VALUES (?, ?, ?, ?, ?, ?, ?, 'rxpos', ?, ?, ?)",
+          [id, when, day, batchId, pid, qty, kind, _str(rec['ref']).isEmpty ? id : _str(rec['ref']), rxposUserId, note]);
+      return true;
+  }
+  return false;
+}
+
+bool _newer(AppDatabase db, String table, String id, int at) {
+  final had = db.select('SELECT updated_at FROM $table WHERE id = ?', [id]);
+  return had.isEmpty || (had.first['updated_at'] as int? ?? 0) <= at;
+}
+
+/// A medicine RxPOS refers to but never sent (one of its built-in catalogue, say): made here from what is known.
+bool _hasProduct(AppDatabase db, String pid, Map<String, Object?> rec) {
+  if (db.select('SELECT 1 FROM product WHERE id = ?', [pid]).isNotEmpty) return true;
+  final name = _str(rec['productName']).isNotEmpty ? _str(rec['productName']) : 'RxPOS medicine $pid';
+  return _product(db, pid, {'name': name, 'price': 0}, 0);
+}
+
+bool _product(AppDatabase db, String id, Map<String, Object?> rec, int at) {
+  if (!_newer(db, 'product', id, at)) return false;
+  final name = _str(rec['name']).trim();
+  if (name.isEmpty) return false;
+  var barcode = _str(rec['barcode']).trim();
+  if (barcode.isNotEmpty && db.select('SELECT 1 FROM product WHERE barcode = ? AND id <> ?', [barcode, id]).isNotEmpty) barcode = '';
+  final price = _int(rec['price']).clamp(0, 1 << 40);
+  final wholesale = rec['wholesale'] == null ? null : _int(rec['wholesale']).clamp(0, 1 << 40);
+  final vat = ((rec['taxRate'] is num ? rec['taxRate']! as num : 0) * 100).round().clamp(0, 10000);
+  db.execute(
+      'INSERT INTO product (id, name, generic, form, unit, barcode, retail_price, wholesale_price, cost, reorder_level, category, shelf, '
+      'rx_only, controlled, vat_rate_bp, active, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT (id) DO UPDATE SET name = excluded.name, generic = excluded.generic, form = excluded.form, unit = excluded.unit, '
+      'barcode = excluded.barcode, retail_price = excluded.retail_price, wholesale_price = excluded.wholesale_price, cost = excluded.cost, '
+      'reorder_level = excluded.reorder_level, category = excluded.category, shelf = excluded.shelf, rx_only = excluded.rx_only, '
+      'controlled = excluded.controlled, vat_rate_bp = excluded.vat_rate_bp, active = excluded.active, updated_at = excluded.updated_at',
+      [id, name, _str(rec['generic']), _str(rec['form']), _str(rec['unit']).isEmpty ? 'pc' : _str(rec['unit']),
+        barcode.isEmpty ? null : barcode, price, wholesale, _int(rec['cost']).clamp(0, 1 << 40), _int(rec['reorder']),
+        _str(rec['category']), _str(rec['shelf']), rec['rxOnly'] == true ? 1 : 0, rec['controlled'] == true ? 1 : 0, vat,
+        rec['inactive'] == true ? 0 : 1, at]);
+  return true;
+}

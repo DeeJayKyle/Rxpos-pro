@@ -1,0 +1,238 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos_pro/core/clock.dart';
+import 'package:rxpos_pro/core/money.dart';
+import 'package:rxpos_pro/data/backoffice.dart';
+import 'package:rxpos_pro/data/catalog.dart';
+import 'package:rxpos_pro/data/database.dart';
+import 'package:rxpos_pro/data/returns.dart';
+import 'package:rxpos_pro/data/sales.dart';
+import 'package:rxpos_pro/data/setup.dart';
+import 'package:rxpos_pro/data/stock.dart';
+import 'package:rxpos_pro/state/cart.dart';
+import 'package:rxpos_pro/sync/cloud.dart';
+import 'package:rxpos_pro/sync/rxpos_link.dart';
+
+/// RxPos Pro and the RxPOS apps on one pharmacy, through the RxPOS cloud, against a local copy of it: RxPOS's own hub
+/// (server/hub.mjs runs the RxPOS cloud's code on this computer). RxPOS is only read and run, never changed. The RxPOS
+/// side is driven exactly as an RxPOS app does it: sign in, then POST /api/sync (protocol 2).
+/// Needs a checkout of RxPOS with its packages (RXPOS_CHECKOUT, or /home/user/deejaykyle/rxpos); skipped without one.
+void main() {
+  final checkout = Platform.environment['RXPOS_CHECKOUT'] ?? '/home/user/deejaykyle/rxpos';
+  final ready = File('$checkout/server/hub.mjs').existsSync() && Directory('$checkout/node_modules/@libsql').existsSync();
+  const ownerKey = 'local-owner-key-for-tests-0123456789';
+  Process? hub;
+  Directory? data;
+  late Uri base;
+
+  setUpAll(() async {
+    if (!ready) return;
+    data = Directory.systemTemp.createTempSync('rxpos-hub');
+    final port = 18000 + DateTime.now().millisecond;
+    hub = await Process.start('node', ['--no-warnings', 'server/hub.mjs', '--port', '$port', '--data', data!.path],
+        workingDirectory: checkout,
+        environment: {'RXPOS_SYNC_KEY': 'local-test-key-1234', 'RXPOS_OWNER_KEY': ownerKey, 'PBKDF2_ITER': '1000'});
+    await hub!.stdout.transform(utf8.decoder).firstWhere((l) => l.contains('running')).timeout(const Duration(seconds: 60));
+    base = Uri.parse('http://127.0.0.1:$port');
+  });
+  tearDownAll(() {
+    hub?.kill();
+    data?.deleteSync(recursive: true);
+  });
+
+  Future<Map<String, Object?>> post(String path, Object body, {String? token}) async {
+    final client = HttpClient();
+    try {
+      final req = await client.postUrl(base.replace(path: path));
+      req.headers.contentType = ContentType.json;
+      if (token != null) req.headers.set('authorization', 'Bearer $token');
+      req.write(jsonEncode(body));
+      final res = await req.close();
+      final text = await res.transform(utf8.decoder).join();
+      expect(res.statusCode, inInclusiveRange(200, 299), reason: '$path: $text');
+      return jsonDecode(text) as Map<String, Object?>;
+    } finally {
+      client.close();
+    }
+  }
+
+  test('RxPos Pro and the RxPOS apps share one pharmacy through the RxPOS cloud', () async {
+    // ---- The pharmacy in RxPOS, made as the RxPOS owner console makes one.
+    final made = await post('/api/owner/tenants',
+        {'name': 'Sample Pharmacy', 'admin': {'name': 'Pat Admin', 'email': 'pat@sample.rx', 'password': 'pat-pass-12345'}},
+        token: ownerKey);
+    final slug = (made['tenant']! as Map)['slug']! as String;
+    // An RxPOS app (Windows or Android) of the same pharmacy, signed in as the RxPOS apps do.
+    final rx = (await post('/api/login', {'email': 'pat@sample.rx', 'password': 'pat-pass-12345', 'tenant': slug}))['token']! as String;
+    var rxCursor = 0;
+    final rxSeen = <String, Map<String, Map<String, Object?>>>{}; // what the RxPOS app holds, table → id → record
+    Future<void> rxSync([List<Map<String, Object?>> changes = const []]) async {
+      // The app keeps what it sends (the cloud does not send a device its own records back).
+      for (final c in changes) {
+        (rxSeen[c['t']! as String] ??= {})[c['id']! as String] = (c['rec']! as Map).cast<String, Object?>();
+      }
+      var more = true;
+      while (more) {
+        final r = await post('/api/sync', {'v': 2, 'deviceId': 'rxpos-windows-1', 'since': rxCursor, 'changes': changes}, token: rx);
+        changes = const [];
+        for (final c in (r['changes']! as List).cast<Map<String, Object?>>()) {
+          if (c['deleted'] == true) continue;
+          (rxSeen[c['t']! as String] ??= {})[c['id']! as String] = (c['rec']! as Map).cast<String, Object?>();
+        }
+        rxCursor = r['cursor']! as int;
+        more = r['more'] == true;
+      }
+    }
+
+    int rxStock(String productId) => (rxSeen['movements'] ?? const {})
+        .values
+        .where((m) => m['productId'] == productId && (m['branchId'] ?? 'main') == 'main')
+        .fold(0, (a, m) => a + (m['qty']! as num).toInt());
+
+    // ---- RxPos Pro, already selling before it is linked.
+    final now = DateTime(2026, 12, 14, 9);
+    final today = dayOf(now);
+    DateTime at(int m) => now.add(Duration(minutes: m));
+    const settings = Settings();
+    final db = AppDatabase.memory();
+    startPharmacy(db, const SetupDetails(pharmacy: 'Sample Pharmacy', branch: 'Kampala Road', ownerName: 'Herbert', ownerPin: '2580'),
+        now: now);
+    final owner = Session.forUser(db, db.select("SELECT id FROM app_user WHERE role = 'owner'").first['id']! as String);
+    final meds = Medicines(db);
+    final amox = meds.save(owner,
+        const ProductInput(name: 'Amoxicillin 500 mg', generic: 'amoxicillin', form: 'Capsules', unit: 'strip', retailPrice: 3000,
+            cost: 2100, barcode: '6001234500011', opening: OpeningStock(qty: 100, batchNo: 'AMX-1', expiry: '2028-06-30')),
+        now: at(1));
+    final para = meds.save(owner,
+        const ProductInput(name: 'Paracetamol 500 mg', generic: 'paracetamol', form: 'Tablets', unit: 'strip', retailPrice: 500,
+            cost: 300, opening: OpeningStock(qty: 200, batchNo: 'PCM-1', expiry: '2029-01-31')),
+        now: at(2));
+    final grace = Customers(db).save(owner, name: 'Nakato Grace', phone: '0772000111', creditLimit: 50000, now: at(3));
+    final catalog = Catalog(db);
+    ProductHit find(String id) => catalog.search(id == amox ? 'Amoxicillin' : 'Paracetamol', today).firstWhere((p) => p.id == id);
+    SavedSale sell(Cart cart, List<PaymentPart> parts, int m) =>
+        Sales(db).complete(cart: cart, tender: Tender(cart.clientDue, parts), session: owner, settings: settings, now: at(m));
+    final c1 = const Cart().add(find(para), 4).add(find(amox), 2);
+    final s1 = sell(c1, [PaymentPart(PayMethod.cash, c1.figures.total + 500)], 10);
+
+    // ---- Linked: wrong password refused, then everything this till holds goes up.
+    final transport = HttpCloudTransport(timeout: const Duration(seconds: 30));
+    await expectLater(
+        rxposSignIn(transport, url: base.toString(), pharmacy: slug, email: 'pat@sample.rx', password: 'wrong-pass-123'),
+        throwsA(isA<CloudOffline>()));
+    final account = await rxposSignIn(transport, url: base.toString(), pharmacy: slug, email: 'pat@sample.rx', password: 'pat-pass-12345');
+    expect(account.name, 'Sample Pharmacy');
+    account.save(db);
+    final link = RxposSync(db, transport);
+    final r1 = await link.run(now: () => at(20));
+    expect(r1.ok, isTrue, reason: r1.error);
+    expect(r1.refused, 0, reason: '${db.setting('rxpos.refused')}');
+    expect(r1.sent, greaterThan(5));
+
+    await rxSync();
+    expect(rxSeen['products']![amox]!['name'], 'Amoxicillin 500 mg');
+    expect(rxSeen['products']![amox]!['price'], 3000);
+    expect(rxSeen['products']![amox]!['barcode'], '6001234500011');
+    expect(rxSeen['customers']![grace]!['creditLimit'], 50000);
+    expect(rxSeen['batches']!.values.any((b) => b['batch'] == 'AMX-1' && b['expiry'] == '2028-06-30'), isTrue);
+    final sale1 = rxSeen['sales']![s1.id]!;
+    expect(sale1['number'], s1.number);
+    expect(sale1['total'], c1.figures.total);
+    expect(sale1['payment'], 'Cash');
+    expect((sale1['items']! as List).length, 2);
+    // Stock in the RxPOS app is what RxPos Pro has: the opening stock less the sale.
+    expect(rxStock(amox), 98);
+    expect(rxStock(para), 196);
+
+    // ---- More work at RxPos Pro: a credit sale to Grace, a mobile money sale, a return and a void.
+    final c2 = const Cart().add(find(para), 2).copyWith(customer: Customer(grace, 'Nakato Grace'));
+    final s2 = sell(c2, [PaymentPart(PayMethod.credit, c2.figures.total)], 30);
+    final c3 = const Cart().add(find(amox), 1);
+    final s3 = sell(c3, [PaymentPart(PayMethod.mobileMoney, c3.figures.total, reference: 'MP2612140001')], 40);
+    final back = SaleForReturn.load(db, s1.id)!.lines.firstWhere((l) => l.name == 'Paracetamol 500 mg');
+    final ret = Returns(db).save(saleId: s1.id, qty: {back.saleLineId: 1}, reason: 'Customer returned it', session: owner, settings: settings,
+        now: at(50));
+    Returns(db).voidSale(saleId: s3.id, reason: 'Rang up by mistake', session: owner, settings: settings, now: at(60));
+    final r2 = await link.run(now: () => at(70));
+    expect(r2.ok, isTrue, reason: r2.error);
+    expect(r2.refused, 0, reason: '${db.setting('rxpos.refused')}');
+    await rxSync();
+    expect(rxSeen['sales']![s2.id]!['payment'], 'Credit');
+    expect(rxSeen['sales']![s2.id]!['paid'], 0);
+    expect(rxSeen['sales']![s2.id]!['customerId'], grace);
+    expect(rxSeen['sales']![s3.id]!['status'], 'refunded');
+    expect(rxSeen['sales']![s3.id]!['paymentRef'], 'MP2612140001');
+    final cn = rxSeen['sales']![ret.id]!;
+    expect(cn['returnOf'], s1.id);
+    expect(cn['total'], -ret.figures.amount);
+    // 100 - 2 - 1 (voided, back again) = 98; 200 - 4 - 2 + 1 returned = 195
+    expect(rxStock(amox), 98);
+    expect(rxStock(para), 195);
+
+    // ---- Work in the RxPOS app comes to RxPos Pro: a new medicine delivered, a sale, a price change, a client.
+    String iso(int m) => at(m).toUtc().toIso8601String();
+    const cet = 'rx-cetirizine', cetBatch = 'rx-cet-b1';
+    final amoxRec = rxSeen['products']![amox]!;
+    final amoxBatch = rxSeen['batches']!.values.firstWhere((b) => b['productId'] == amox)['id'];
+    await rxSync([
+      {'t': 'products', 'id': cet, 'op': 'op-1', 'at': iso(80),
+        'rec': {'id': cet, 'name': 'Cetirizine 10 mg', 'generic': 'cetirizine', 'form': 'Tablets', 'price': 2000, 'wholesale': 1800, 'cost': 1200,
+          'barcode': '6009876500022', 'unit': 'strip', 'reorder': 5, 'updatedAt': iso(80)}},
+      {'t': 'batches', 'id': cetBatch, 'op': 'op-2', 'at': iso(80),
+        'rec': {'id': cetBatch, 'productId': cet, 'batch': 'CET-9', 'expiry': '2028-03-31', 'cost': 1200, 'received': today}},
+      {'t': 'movements', 'id': 'rx-m1', 'op': 'op-3', 'at': iso(80),
+        'rec': {'id': 'rx-m1', 'productId': cet, 'qty': 20, 'type': 'Purchase', 'ref': 'GRN-77', 'user': 'Pat Admin', 'batchId': cetBatch,
+          'branchId': 'main', 'date': iso(80)}},
+      {'t': 'sales', 'id': 'rx-s1', 'op': 'op-4s', 'at': iso(85),
+        'rec': {'id': 'rx-s1', 'number': 'R000101', 'date': iso(85), 'type': 'retail', 'branchId': 'main', 'subtotal': 9000, 'discount': 0,
+          'tax': 0, 'total': 9000, 'payment': 'Cash', 'paid': 9000, 'tendered': 9000, 'customerId': 'walk-in', 'customerName': 'Walk-in Customer',
+          'cashier': 'Pat Admin', 'status': 'completed',
+          'items': [{'id': amox, 'name': 'Amoxicillin 500 mg', 'price': 3000, 'cost': 2100, 'qty': 3,
+            'alloc': [{'batchId': amoxBatch, 'qty': 3, 'batch': 'AMX-1', 'expiry': '2028-06-30'}]}]}},
+      {'t': 'movements', 'id': 'rx-m2', 'op': 'op-4', 'at': iso(85),
+        'rec': {'id': 'rx-m2', 'productId': amox, 'qty': -3, 'type': 'Sale', 'ref': 'R000101', 'user': 'Pat Admin', 'batchId': amoxBatch,
+          'branchId': 'main', 'date': iso(85)}},
+      {'t': 'movements', 'id': 'rx-m3', 'op': 'op-5', 'at': iso(85),
+        'rec': {'id': 'rx-m3', 'productId': amox, 'qty': 50, 'type': 'Purchase', 'ref': 'GRN-80', 'user': 'Pat Admin', 'batchId': amoxBatch,
+          'branchId': 'other-branch', 'date': iso(85)}},
+      {'t': 'products', 'id': amox, 'op': 'op-6', 'at': iso(90), 'rec': {...amoxRec, 'price': 3500, 'updatedAt': iso(90)}},
+      {'t': 'customers', 'id': 'rx-c1', 'op': 'op-7', 'at': iso(90),
+        'rec': {'id': 'rx-c1', 'name': 'Okello James', 'phone': '0701000222', 'creditLimit': 20000, 'updatedAt': iso(90)}},
+    ]);
+    final r3 = await link.run(now: () => at(100));
+    expect(r3.ok, isTrue, reason: r3.error);
+    expect(r3.received, greaterThanOrEqualTo(7));
+    int proStock(String pid) => db.select('SELECT COALESCE(SUM(qty), 0) AS q FROM stock_movement WHERE product_id = ?', [pid]).first['q']! as int;
+    expect(db.select("SELECT retail_price FROM product WHERE id = '$cet'").first['retail_price'], 2000);
+    expect(db.select("SELECT barcode FROM product WHERE id = '$cet'").first['barcode'], '6009876500022');
+    expect(db.select("SELECT retail_price FROM product WHERE id = '$amox'").first['retail_price'], 3500);
+    expect(db.select("SELECT name FROM customer WHERE id = 'rx-c1'").first['name'], 'Okello James');
+    expect(proStock(cet), 20);
+    // The other branch's delivery stays there.
+    expect(proStock(amox), 95);
+    // Both apps hold the same stock, medicine by medicine.
+    await rxSync();
+    for (final pid in [amox, para, cet]) {
+      expect(proStock(pid), rxStock(pid), reason: pid);
+    }
+    // The new medicine sells at RxPos Pro straight away, and that sale is in RxPOS too.
+    final c4 = Cart().add(Catalog(db).search('Cetirizine', today).first, 2);
+    final s4 = sell(c4, [PaymentPart(PayMethod.cash, c4.figures.total)], 110);
+    expect((await link.run(now: () => at(120))).refused, 0);
+    await rxSync();
+    expect(rxSeen['sales']![s4.id]!['total'], 4000);
+    expect(rxStock(cet), 18);
+    expect(proStock(cet), 18);
+    // The RxPOS cloud checks every sale and stock movement it is given: nothing from RxPos Pro is out of place.
+    expect(rxSeen['anomalies'] ?? const {}, isEmpty, reason: jsonEncode(rxSeen['anomalies']));
+    // Nothing comes back twice, and nothing goes up twice.
+    final r5 = await link.run(now: () => at(130));
+    expect(r5.sent, 0);
+    expect(r5.received, 0);
+    expect(link.waiting, 0);
+    db.close();
+  }, skip: ready ? false : 'No RxPOS checkout with its packages here', timeout: const Timeout(Duration(minutes: 3)));
+}

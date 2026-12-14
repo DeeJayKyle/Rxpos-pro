@@ -147,7 +147,8 @@ class AppDatabase {
 
 /// Settings that belong to one till and never go to, or come from, another till.
 bool isTillOnlySetting(String key) =>
-    key.startsWith('cloud.') || key.startsWith('printer.') || key.startsWith('till.') || key.startsWith('backup.');
+    key.startsWith('cloud.') || key.startsWith('printer.') || key.startsWith('till.') || key.startsWith('backup.') ||
+    key.startsWith('rxpos.');
 
 /// The administrator's settings, each with its default.
 class Settings {

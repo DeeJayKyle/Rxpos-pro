@@ -43,10 +43,22 @@ jobs:
       - name: A local copy of the cloud, for the two-till test (nothing is deployed)
         working-directory: cloud
         run: npm ci --no-audit --no-fund
+      # RxPOS, read only: its hub runs the RxPOS cloud's code here, for the test that RxPos Pro and the RxPOS apps share
+      # one pharmacy (test/rxpos_link_test.dart). Nothing is sent anywhere and nothing in RxPOS is changed.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: DeeJayKyle/rxpos
+          path: rxpos-ref
+          persist-credentials: false
+      - name: RxPOS packages, for its local hub
+        working-directory: rxpos-ref
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Analyze
         run: flutter analyze --no-fatal-infos
       - name: Tests (shared cases, stock ledger, speed, keyboard flow, screen pictures)
         run: flutter test --reporter expanded
+        env:
+          RXPOS_CHECKOUT: ${{ github.workspace }}/rxpos-ref
       - name: Screen pictures in the log, for reviews that cannot download artifacts (manual runs only)
         if: github.event_name == 'workflow_dispatch'
         run: tar -czf - -C test screens --exclude=failures | base64 -w 0 | fold -w 4000 | sed 's/^/SCREENS64 /'

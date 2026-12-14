@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../sync/backup.dart';
 import '../sync/cloud.dart';
+import '../sync/rxpos_link.dart';
 import 'app_state.dart';
 
 /// How the till reaches the cloud. Tests put a fake one in.
@@ -22,6 +23,9 @@ final databasePathProvider = Provider<String?>((ref) => null);
 final autoSyncProvider = Provider<bool>((ref) => false);
 
 final cloudSyncProvider = Provider<CloudSync>((ref) => CloudSync(ref.watch(databaseProvider), ref.watch(cloudTransportProvider)));
+
+/// The link to the RxPOS cloud (RxPos Pro and the RxPOS apps on one pharmacy).
+final rxposSyncProvider = Provider<RxposSync>((ref) => RxposSync(ref.watch(databaseProvider), ref.watch(cloudTransportProvider)));
 
 final backupsProvider = Provider<Backups?>((ref) {
   final folder = ref.watch(backupFolderProvider);
@@ -43,12 +47,17 @@ final syncStatusProvider = Provider<SyncStatus>((ref) {
   final running = ref.watch(syncProvider);
   final db = ref.watch(databaseProvider);
   final sync = ref.watch(cloudSyncProvider);
+  final ours = CloudSetup.read(db).ready;
+  // With the RxPOS link as well (or only), the top bar counts what waits for either cloud.
+  final rx = ref.watch(rxposSyncProvider);
+  final linked = RxposAccount.read(db).ready;
+  final times = [if (ours) sync.lastSync, if (linked) rx.lastSync].whereType<DateTime>().toList()..sort();
   return SyncStatus(
-    connected: CloudSetup.read(db).ready,
+    connected: ours || linked,
     running: running,
-    waiting: sync.waiting,
-    lastSync: sync.lastSync,
-    error: sync.lastError,
+    waiting: (ours ? sync.waiting : 0) + (linked ? rx.waiting : 0),
+    lastSync: times.isEmpty ? null : times.first,
+    error: (ours ? sync.lastError : null) ?? (linked ? rx.lastError : null),
   );
 });
 
@@ -63,17 +72,22 @@ class SyncNotifier extends Notifier<bool> {
     if (state) return null;
     state = true;
     SyncResult? result;
+    var rxposChanged = false;
     try {
       final db = ref.read(databaseProvider);
       if (CloudSetup.read(db).ready) {
         result = await ref.read(cloudSyncProvider).run(now: ref.read(clockProvider));
         if (result.applied > 0) ref.read(sessionProvider.notifier).refresh();
       }
+      if (RxposAccount.read(db).ready) {
+        final r = await ref.read(rxposSyncProvider).run(now: ref.read(clockProvider));
+        if (r.received > 0) rxposChanged = true;
+      }
       await dailyBackup();
     } finally {
       state = false;
       // Only records from other tills change what pages show; the top bar follows the round by itself.
-      if (result != null && result.applied > 0) ref.read(dataVersionProvider.notifier).bump();
+      if (result != null && result.applied > 0 || rxposChanged) ref.read(dataVersionProvider.notifier).bump();
     }
     return result;
   }
