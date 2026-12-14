@@ -118,17 +118,19 @@ jobs:
           disable-animations: true
           script: |
             adb install -r "$(ls apk/*.apk | head -1)"
-            mkdir -p shots
+            mkdir -p shots && adb logcat -c
             adb shell am start -n com.rxpos.pro/com.rxpos.rxpos_pro.MainActivity
             sleep 30
-            adb shell pidof com.rxpos.pro || (echo "::error::RxPos Pro closed by itself on the phone screen"; adb logcat -d | tail -200; exit 1)
+            adb shell pidof com.rxpos.pro > /dev/null && echo ok > shots/phone.txt || echo "closed by itself" > shots/phone.txt
             adb exec-out screencap -p > shots/phone.png
-            adb shell wm size 1280x800 && adb shell wm density 160 && adb shell settings put system user_rotation 1
+            adb logcat -d -b crash > shots/phone-crash.txt; adb logcat -d -s flutter:V AndroidRuntime:E > shots/phone-log.txt; adb logcat -c
             adb shell am force-stop com.rxpos.pro
+            adb shell wm size 1280x800 && adb shell wm density 160
             adb shell am start -n com.rxpos.pro/com.rxpos.rxpos_pro.MainActivity
             sleep 30
-            adb shell pidof com.rxpos.pro || (echo "::error::RxPos Pro closed by itself on the tablet screen"; adb logcat -d | tail -200; exit 1)
+            adb shell pidof com.rxpos.pro > /dev/null && echo ok > shots/tablet.txt || echo "closed by itself" > shots/tablet.txt
             adb exec-out screencap -p > shots/tablet.png
-            adb logcat -d -s flutter:V | tail -60
-            ls -l shots
+            adb logcat -d -b crash > shots/tablet-crash.txt; adb logcat -d -s flutter:V AndroidRuntime:E ActivityManager:W > shots/tablet-log.txt
+            for f in shots/*.txt; do echo "=== $f"; tail -80 "$f"; done
             tar -czf - shots | base64 -w 0 | fold -w 4000 | sed 's/^/EMU64 /'
+            grep -q closed shots/phone.txt shots/tablet.txt && echo "::error::RxPos Pro closed by itself on the emulator" && exit 1 || true

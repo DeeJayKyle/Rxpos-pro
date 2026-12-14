@@ -200,7 +200,7 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
               'Nothing is saved until you press Save changes.',
           children: [
             FormRow(
-              label: 'How this $thisDevice prints',
+              label: onAndroid ? 'How this device prints' : 'How this PC prints',
               controlWidth: 560,
               child: Choice<PrinterMode>(
                 options: [for (final m in {...PrinterMode.choices, s.mode}) (m, m.label)],

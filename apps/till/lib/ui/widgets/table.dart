@@ -633,7 +633,7 @@ class FigureRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         // On a narrow screen the figures go two to a line.
-        final perLine = box.maxWidth < 200.0 * figures.length ? (box.maxWidth < 360 ? 1 : 2) : figures.length;
+        final perLine = box.maxWidth < 130.0 * figures.length ? (box.maxWidth < 360 ? 1 : 2) : figures.length;
         final lines = [for (var i = 0; i < figures.length; i += perLine) figures.sublist(i, (i + perLine).clamp(0, figures.length))];
         Widget line(List<Figure> row) => IntrinsicHeight( // every card as tall as the tallest, notes or not
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
