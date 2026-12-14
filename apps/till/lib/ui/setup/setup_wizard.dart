@@ -248,8 +248,11 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
                 onTap: _try,
               );
 
-  Widget _steps5() => IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget _steps5() {
+    // On a phone the step list is hidden, so nothing needs the row's height measured first (that measuring cannot
+    // cope with widgets that lay out by the room they get).
+    final compact = context.isCompact;
+    final row = Row(crossAxisAlignment: compact ? CrossAxisAlignment.start : CrossAxisAlignment.stretch, children: [
           // On a phone the list of steps gives way to a "Step 2 of 5" line over the step.
           if (!context.isCompact) Container(
             width: 250,
@@ -327,8 +330,9 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
               ]),
             ),
           ),
-        ]),
-      );
+        ]);
+    return compact ? row : IntrinsicHeight(child: row);
+  }
 
   static const _titles = ['Your pharmacy', 'Your PIN', 'Choose a look', 'The receipt printer', 'Your medicines'];
   List<String> get _leads => [

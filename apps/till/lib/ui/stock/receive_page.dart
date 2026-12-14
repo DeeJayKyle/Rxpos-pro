@@ -274,7 +274,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
           ? const DeliveriesList()
           : _tab == 2
           ? const SupplierPricesView()
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          : FillColumn(children: [
               ToolRow(children: [
                 SizedBox(
                   width: 280,

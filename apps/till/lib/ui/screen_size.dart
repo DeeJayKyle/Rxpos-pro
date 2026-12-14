@@ -120,19 +120,23 @@ class SideBySide extends StatelessWidget {
 }
 
 /// A page body: boxes at the top and a list in an [Expanded] filling the rest. On a phone the boxes would leave
-/// the list no room, so the whole scrolls instead and each [Expanded] part gets [phoneHeight].
+/// the list no room, so the whole scrolls instead and each [Expanded] part gets [phoneHeight]. So does a short screen.
 class FillColumn extends StatelessWidget {
   const FillColumn({super.key, required this.children, this.phoneHeight = 480});
   final List<Widget> children;
   final double phoneHeight;
 
   @override
-  Widget build(BuildContext context) {
-    if (!context.isCompact) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
-    return ListView(padding: EdgeInsets.zero, children: [
-      for (final c in children) c is Expanded ? SizedBox(height: phoneHeight, child: c.child) : c,
-    ]);
-  }
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        // A phone, or a screen too short for the boxes and a useful list (a tablet held sideways, say).
+        final short = context.isCompact || (box.hasBoundedHeight && box.maxHeight < 700);
+        if (!short) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+        return SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final c in children) c is Expanded ? SizedBox(height: phoneHeight, child: c.child) : c,
+          ]),
+        );
+      });
 }
 
 /// A row of segment buttons. On a phone it keeps each label on one line and scrolls sideways when it does not fit,
