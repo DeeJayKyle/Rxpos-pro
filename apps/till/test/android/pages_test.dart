@@ -50,11 +50,10 @@ void main() {
   }
 }
 
-/// One line for an error: what went wrong and, for an overflow, the widgets it happened in.
+/// One line for an error: what went wrong and where in the app's own code (file and line) it happened.
 String describe(FlutterErrorDetails e) {
   final what = e.exceptionAsString().split('\n').first;
   final text = e.toString();
-  final creator = RegExp(r'creator: ([^\n]*(?:\n {4}[^\n]*)?)').firstMatch(text)?.group(1)?.replaceAll(RegExp(r'\s+'), ' ');
-  final widget = RegExp(r'The relevant error-causing widget was:\s*\n\s*([^\n]*)').firstMatch(text)?.group(1)?.trim();
-  return [what, if (widget != null) 'in $widget', if (creator != null) 'under $creator'].join(' ');
+  final where = RegExp(r'lib/([\w/]+\.dart:\d+)').allMatches(text).map((m) => m.group(1)).toSet().take(2).join(', ');
+  return [what, if (where.isNotEmpty) 'at $where'].join(' ');
 }
