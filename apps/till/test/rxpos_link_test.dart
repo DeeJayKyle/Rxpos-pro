@@ -229,6 +229,39 @@ void main() {
     expect(proStock(cet), 18);
     // The RxPOS cloud checks every sale and stock movement it is given: nothing from RxPos Pro is out of place.
     expect(rxSeen['anomalies'] ?? const {}, isEmpty, reason: jsonEncode(rxSeen['anomalies']));
+    // ---- Money: a client paying what they owe and an expense, both ways.
+    final owedBefore = Customers(db).owed(grace);
+    final paidHere = Customers(db).pay(owner, customerId: grace, amount: 400, method: 'mobile_money', reference: 'MP400', now: at(115));
+    final spent = Expenses(db).add(owner, category: 'Transport', amount: 7000, method: 'bank', payee: 'Boda', now: at(116));
+    await rxSync([
+      {'t': 'payments', 'id': 'rx-pay-1', 'op': 'op-p1', 'at': iso(117),
+        'rec': {'id': 'rx-pay-1', 'kind': 'customer', 'partyId': grace, 'amount': 300, 'date': today, 'method': 'Cash', 'bankId': 'cash-drawer',
+          'by': 'Pat Admin'}},
+      {'t': 'expenses', 'id': 'rx-exp-1', 'op': 'op-e1', 'at': iso(117),
+        'rec': {'id': 'rx-exp-1', 'date': today, 'categoryId': 'expcat-electricity', 'description': 'Yaka tokens', 'amount': 20000,
+          'method': 'Mobile Money', 'payee': 'Umeme', 'recordedBy': 'Pat Admin'}},
+    ]);
+    expect((await link.run(now: () => at(118))).refused, 0, reason: '${db.setting('rxpos.refused')}');
+    await rxSync();
+    final payHere = rxSeen['payments']!.values.firstWhere((x) => '${x['note']}'.contains(paidHere));
+    expect(payHere['amount'], 400);
+    expect(payHere['partyId'], grace);
+    expect(payHere['method'], 'Mobile Money');
+    final spentThere = rxSeen['expenses']!.values.firstWhere((x) => x['ref'] == spent || x['id'] == spent);
+    expect(spentThere['amount'], 7000);
+    expect(spentThere['method'], 'Bank Transfer');
+    expect(spentThere['payee'], 'Boda');
+    // What Grace owes is the same in both: her credit sale, less 400 paid here and 300 paid in RxPOS.
+    expect(Customers(db).owed(grace), owedBefore - 700);
+    final rxOwed = rxSeen['sales']!.values.where((x) => x['customerId'] == grace).fold<int>(
+            0, (a, x) => a + ((x['total']! as num) - (x['paid']! as num)).toInt()) -
+        rxSeen['payments']!.values.where((x) => x['partyId'] == grace).fold<int>(0, (a, x) => a + (x['amount']! as num).toInt());
+    expect(rxOwed, Customers(db).owed(grace));
+    final rxExpense = db.select("SELECT * FROM expense WHERE id = 'rx-exp-1'").first;
+    expect(rxExpense['amount'], 20000);
+    expect(rxExpense['category'], 'Electricity');
+    expect(rxExpense['method'], 'mobile_money');
+
     // ---- The team chat: one conversation in both apps.
     final chat = TeamChat(db);
     final hello = chat.send(owner, 'Amoxicillin delivery is in, shelf B1', now: at(121));

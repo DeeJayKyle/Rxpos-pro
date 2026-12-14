@@ -20,14 +20,17 @@ needed to change, so the RxPOS apps keep working as they are.
 | Returns as RxPOS credit notes (`returnOf`), voids as refunded sales | |
 | Clients (credit limit, allergies, insurance number) and suppliers | Clients and suppliers |
 | Team chat (the General conversation) | Team chat |
+| Clients paying what they owe | Clients paying what they owe (for credit given at RxPos Pro; a payment against an RxPOS-only debt stays in RxPOS) |
+| Expenses (with their category) | Expenses |
 
 Checked by `apps/till/test/rxpos_link_test.dart` against RxPOS's own hub: a till already selling links and sends
 everything; cash, credit, mobile money, a return and a void arrive as RxPOS keeps them; a delivery, a sale, a price
 change and a client made in an RxPOS app arrive in RxPos Pro; **stock is the same in both, medicine by medicine**;
-the RxPOS cloud's own sale checks (anomalies) find nothing out of place; nothing is sent or received twice.
+what a client owes is the same in both after paying in either app; expenses go both ways; the RxPOS cloud's own sale
+checks (anomalies) find nothing out of place; nothing is sent or received twice.
 
 Not shared (each app keeps its own): staff and their sign-ins (RxPOS uses email and password, RxPos Pro uses PINs),
-shifts and cash counts, expenses and banks, loyalty points and vouchers, held sales, settings.
+shifts and cash counts, banks and loans, loyalty points and vouchers, held sales, settings.
 
 ## What RxPOS has, and where RxPos Pro is
 
@@ -52,7 +55,7 @@ shifts and cash counts, expenses and banks, loyalty points and vouchers, held sa
 | Refill and debt reminders by WhatsApp | Yes |
 | Reminders by SMS | **Yes, new**: through the RxPOS cloud's SMS account when linked |
 | Loyalty points and vouchers | Yes (kept in RxPos Pro; not shared with RxPOS yet) |
-| Expenses, banks, loans, debtors, cash book, payroll | Yes (not shared with RxPOS yet) |
+| Expenses, banks, loans, debtors, cash book, payroll | Yes; expenses and client payments are shared with RxPOS |
 | Reports, balance sheet, cash flow, CSV everywhere | Yes |
 | Audit log, roles and permissions | Yes |
 | Idle-screen shop window | Not yet |
@@ -66,5 +69,5 @@ shifts and cash counts, expenses and banks, loyalty points and vouchers, held sa
 
 1. Before going live: Herbert's go-ahead to link a real pharmacy to the live RxPOS cloud (until then, only the local
    hub has been used), and an RxPOS administrator account for each linked till.
-2. Share expenses, loyalty points and vouchers, so money and loyalty agree in both apps.
+2. Share loyalty points and vouchers, so loyalty agrees in both apps.
 3. Sale slips across tills (RxPOS `drafts`), Mobile Money requests through the RxPOS cloud, the idle-screen shop window.

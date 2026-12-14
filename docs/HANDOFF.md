@@ -688,6 +688,9 @@ from the next one without asking.
     `returnOf`), clients, suppliers, `rxposMessage`. Mapping in: `applyRxposChange` for products (barcode clash
     dropped), batches, movements (this branch only; doc_type `rxpos`; user `rxpos-link`; a movement with no batch goes
     on "No batch"; a closed day's movement lands today with a note), customers, suppliers, team messages.
+  - Client payments (`payments`, kind customer, `partyId`) and expenses (`expenses` with `expenseCategories`
+    `expcat-<name>`) both ways; ones that came from RxPOS are numbered `RXPOS-…` here and are not sent back. A payment
+    against a debt RxPos Pro does not know of is set aside (the not-more-than-owed trigger).
   - `rxposSendSms` (POST /api/sms): Reminders page has an SMS button when linked.
   - Migration 027 `team_message`; `data/team_chat.dart`; Team > Team chat (`ui/sales/chat_page.dart`, page `team.chat`).
   - Settings > Cloud and backups: `ui/settings/rxpos_section.dart` (link, status, refused count, stop sharing). The

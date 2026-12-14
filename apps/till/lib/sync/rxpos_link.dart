@@ -221,7 +221,7 @@ class RxposSync {
     var skipped = 0;
     db.transaction(() {
       // Medicines and batches before the movements that need them.
-      const order = {'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3, 'messages': 4};
+      const order = {'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3, 'payments': 4, 'expenses': 4, 'messages': 5};
       final sorted = [...changes]..sort((a, b) => (order[a['t']] ?? 9).compareTo(order[b['t']] ?? 9));
       for (final c in sorted) {
         try {
@@ -258,6 +258,8 @@ class RxposSync {
             'GROUP BY doc_type, doc_id ORDER BY MIN(rowid)'))
           (switch (r['doc_type']) { 'sale' => 'sale', 'return' => 'return', _ => 'stock_doc' }, r['doc_id']! as String),
         for (final r in db.select('SELECT id FROM sale_void ORDER BY at')) ('sale_void', r['id']! as String),
+        for (final r in db.select("SELECT id FROM customer_payment WHERE number NOT LIKE 'RXPOS-%' ORDER BY at")) ('customer_payment', r['id']! as String),
+        for (final r in db.select("SELECT id FROM expense WHERE number NOT LIKE 'RXPOS-%' ORDER BY at")) ('expense', r['id']! as String),
       ];
 }
 
@@ -265,6 +267,7 @@ class RxposSync {
 
 String _iso(int ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).toIso8601String();
 
+const _moneyName = {'cash': 'Cash', 'mobile_money': 'Mobile Money', 'card': 'Card', 'bank': 'Bank Transfer'};
 const _methodName = {'cash': 'Cash', 'mobile_money': 'Mobile Money', 'card': 'Card', 'credit': 'Credit'};
 const _methodType = {'cash': 'cash', 'mobile_money': 'momo', 'card': 'other', 'credit': 'credit'};
 
@@ -336,8 +339,29 @@ List<Map<String, Object?>> rxposChangesFor(AppDatabase db, String recordId, Stri
         if (s != null) add('sales', s['id']! as String, s, v.first['at']! as int);
       }
     case 'customer_payment':
-    case 'cash_movement':
+      final r = db.select('SELECT p.*, u.name AS who FROM customer_payment p JOIN app_user u ON u.id = p.user_id WHERE p.id = ?', [entityId]);
+      if (r.isNotEmpty) {
+        final p = r.first;
+        add('payments', entityId, {
+          'id': entityId, 'kind': 'customer', 'partyId': p['customer_id'], 'amount': p['amount'], 'date': p['day'],
+          'method': _moneyName[p['method']] ?? 'Cash', 'bankId': p['method'] == 'cash' ? 'cash-drawer' : null,
+          'note': [p['number'], p['reference'], p['note']].where((x) => '$x'.isNotEmpty).join(' · '), 'by': p['who'], 'source': 'RxPos Pro',
+        }, p['at']! as int);
+      }
     case 'expense':
+      final r = db.select('SELECT e.*, u.name AS who FROM expense e JOIN app_user u ON u.id = e.user_id WHERE e.id = ?', [entityId]);
+      if (r.isNotEmpty) {
+        final e = r.first;
+        final category = e['category']! as String;
+        final catId = 'expcat-${category.toLowerCase().replaceAll(RegExp(r'\W+'), '-')}';
+        add('expenseCategories', catId, {'id': catId, 'name': category}, e['at']! as int);
+        add('expenses', entityId, {
+          'id': entityId, 'date': e['day'], 'categoryId': catId, 'description': (e['note'] as String).isEmpty ? category : e['note'],
+          'amount': e['amount'], 'method': _moneyName[e['method']] ?? 'Cash', 'bankId': e['method'] == 'cash' ? 'cash-drawer' : null,
+          'payee': e['payee'], 'recordedBy': e['who'], 'ref': e['number'], 'source': 'RxPos Pro',
+        }, e['at']! as int);
+      }
+    case 'cash_movement':
     case 'shift':
     case 'setting':
     case 'user':
@@ -547,6 +571,34 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
   switch (t) {
     case 'products':
       return _product(db, id, rec, at);
+    case 'payments':
+      // A client paying what they owe, at an RxPOS app.
+      if (rec['kind'] != 'customer' || db.select('SELECT 1 FROM customer_payment WHERE id = ?', [id]).isNotEmpty) return false;
+      final client = _str(rec['partyId']);
+      final amount = _int(rec['amount']);
+      if (amount <= 0 || db.select('SELECT 1 FROM customer WHERE id = ?', [client]).isEmpty) return false;
+      _ensureLinkUser(db);
+      final when = _ms(rec['date'], at);
+      db.execute(
+          'INSERT INTO customer_payment (id, number, customer_id, amount, method, reference, at, day, user_id, note) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, 'RXPOS-${id.length > 12 ? id.substring(0, 12) : id}', client, amount, _moneyMethod(rec['method']), '', when,
+            dayOf(DateTime.fromMillisecondsSinceEpoch(when)), rxposUserId,
+            'Paid in RxPOS${_str(rec['by']).isEmpty ? '' : ' to ${_str(rec['by'])}'}${_str(rec['note']).isEmpty ? '' : ': ${_str(rec['note'])}'}']);
+      return true;
+    case 'expenses':
+      if (db.select('SELECT 1 FROM expense WHERE id = ?', [id]).isNotEmpty) return false;
+      final amount = _int(rec['amount']);
+      if (amount <= 0) return false;
+      _ensureLinkUser(db);
+      final when = _ms(rec['date'], at);
+      final method = _moneyMethod(rec['method']);
+      db.execute(
+          'INSERT INTO expense (id, number, category, payee, amount, method, reference, at, day, user_id, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, 'RXPOS-${id.length > 12 ? id.substring(0, 12) : id}', _expenseCategory(rec['categoryId']), _str(rec['payee']), amount,
+            method == 'card' ? 'bank' : method, '', when, dayOf(DateTime.fromMillisecondsSinceEpoch(when)), rxposUserId,
+            'In RxPOS${_str(rec['recordedBy']).isEmpty ? '' : ' by ${_str(rec['recordedBy'])}'}: ${_str(rec['description'])}']);
+      return true;
     case 'messages':
       if (rec['conv'] != 'team') return false; // direct messages stay in the RxPOS apps
       final had = db.select('SELECT updated_at, sent_at FROM team_message WHERE id = ?', [id]);
@@ -640,6 +692,19 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
       return true;
   }
   return false;
+}
+
+String _moneyMethod(Object? name) => switch (_str(name).toLowerCase()) {
+      'cash' => 'cash',
+      'mobile money' || 'momo' || 'mtn momo' || 'airtel money' => 'mobile_money',
+      'card' => 'card',
+      _ => 'bank',
+    };
+
+/// RxPOS keeps expense categories as ids like expcat-electricity; here a category is its name.
+String _expenseCategory(Object? id) {
+  final s = _str(id).replaceFirst('expcat-', '').replaceAll('-', ' ').trim();
+  return s.isEmpty ? 'Other' : '${s[0].toUpperCase()}${s.substring(1)}';
 }
 
 bool _newer(AppDatabase db, String table, String id, int at) {
