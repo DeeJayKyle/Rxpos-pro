@@ -262,7 +262,8 @@ List<StaffMonth> staffBoard(AppDatabase db, String month) {
           AND NOT EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id)) AS t,
         (SELECT COALESCE(SUM(s.discount), 0) FROM sale s WHERE s.user_id = u.id AND s.day BETWEEN ?1 AND ?2
           AND NOT EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id)) AS d,
-        (SELECT COALESCE(SUM(r.amount), 0) FROM sale_return r WHERE r.user_id = u.id AND r.day BETWEEN ?1 AND ?2) AS ret,
+        (SELECT COALESCE(SUM(r.amount), 0) FROM sale_return r WHERE r.user_id = u.id AND r.day BETWEEN ?1 AND ?2
+          AND NOT EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = r.sale_id)) AS ret, -- a void shows under Voids only
         (SELECT COUNT(*) FROM sale_void v JOIN sale s ON s.id = v.sale_id WHERE s.user_id = u.id AND s.day BETWEEN ?1 AND ?2) AS vo
       FROM app_user u ORDER BY t DESC, u.name''', [from, to]))
       if ((r['n']! as int) + (r['ret']! as int) + (r['vo']! as int) > 0)

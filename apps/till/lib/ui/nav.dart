@@ -86,7 +86,7 @@ const sections = <NavSection>[
     NavPage('sales.insurers', 'Insurers', needs: 'customers', built: true, optional: true,
         about: 'Bill part of a sale to an insurer scheme at the till (F6), then track what each insurer owes and pays.'),
     NavPage('sales.loyalty', 'Loyalty and vouchers', needs: 'vouchers', built: true, optional: true,
-        about: 'Clients earn points on what they pay and spend them at the till; vouchers with a code take money off a sale.'),
+        about: 'Clients earn points on what they buy and use them at the till; vouchers with a code take money off a sale.'),
     NavPage('team.reminders', 'Reminders', needs: 'customers', built: true, optional: true,
         about: 'Refills falling due and customers who owe, each a WhatsApp message away.'),
     NavPage('sales.prescriptions', 'Prescriptions', needs: 'prescriptions', built: true, optional: true,

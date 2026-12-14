@@ -647,6 +647,22 @@ from the next one without asking.
   - Tests: `test/records_test.dart` (4), `test/roles_bulk_test.dart` (6). Full suite 470 (5 failed at first, all fixed
     and rerun); walk 606 buttons on 56 pages, 0 problems.
 
+- Batch 31, the walk (GAPS_PLAN.md Part 3).
+  - `test/day_walk_test.dart`: one whole day (shift float 100,000; cash with change; mobile money; part cash part card;
+    credit to Grace; Jubilee 10% co-pay; a void; a return; Grace pays 2,000; petty cash 3,000; bank expense 45,000;
+    delivery of 2x10 amoxicillin for 42,000; damaged paracetamol -1). Checks every receipt, totals by method, day, item
+    and person, sales lines, weekly, the shift (difference 0), the day close, the income statement, client and supplier
+    balances, the stock ledger and change records.
+  - Screens of all 56 pages as owner and 3 as cashier, read figure by figure; all agreed with the receipts.
+  - Fixes: `Sales.find` and `sales_lines.dart` carry the insurer (shown first in the payment); `Prescriptions.missing`
+    leaves out voided (`sale_void`) and corrected (`sale_edit.old_sale_id`) sales; staff month returns leave out
+    voids; Help page Keys panel has "Every key (?)" and lists F9; theme `switchTheme` gives an off switch a visible
+    thumb and outline; Pharmacy id row on the Cloud page no longer squeezed; loyalty wording ("credit too; not what an
+    insurer pays"), stock sheet note (expired stock), Sales lines "All prices"; plurals via `counted()` on receive,
+    shelves, import, bulk change and the delivery audit line; wider columns on expiry, expenses and sales lines.
+  - Cashiers keep `cost_view` by default (as before the split); turn it off in Users and roles if wanted.
+  - Walk 607 buttons on 56 pages, 0 problems.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

@@ -46,6 +46,12 @@ SMS accounts are secrets); no tokens or pharmacy data in this public repo.
   sections, F9 to charge, "?" for a sheet of every key. Manager and Dispenser roles, copy a role into a new one, and
   three rights split out: change selling prices, see costs and margins, correct stock by hand. A closed shift's cash
   count can be put right with a reason. Change many medicines at once: prices by a percent, category, reorder level, VAT.
+- Batch 31, the walk: one whole day done for real (float, cash with change, mobile money, part cash part card, credit,
+  insured with a co-pay, a void, a return, a debt paid, petty cash, a bank expense, a delivery, damaged stock), every
+  figure on every page checked against the receipts, and all 56 pages looked at as the owner and as a cashier. The
+  figures all agreed. Fixes: the insurer shows in sales history and the sales lines; voided and corrected sales no
+  longer count as missing a prescription; voids are no longer also counted as returns on the staff month; the Help
+  page opens the sheet of every key; switches that are off are easier to see; wording and plurals; narrow columns.
 
 ## Part 1: a compact app (batch 22, made shorter in 22b)
 
@@ -145,6 +151,12 @@ rate per medicine. EFRIS needs the tax categories, so it waits too. Do not start
 Page by page, tab by tab, button by button, with screenshots: every action done for real against the
 sample pharmacy, every figure checked against the receipts, fixes made as found. The automatic walk test
 keeps pressing every button on every page and tab.
+
+Done (see "Done so far" and HANDOFF.md). The day is kept as `test/day_walk_test.dart`, so the figures stay checked.
+Left as they are, on purpose: the sale count includes voided sales (they show as voided); Busy hours "Taken" does not
+take off part returns; the sample bank shows -45,000 because it has no opening balance; Weekly opens on last week.
+Still needs a real device: receipt and label printers, the cash drawer pin, the client screen, touch, Narrator,
+and a real mobile money statement.
 
 ## Part 4: the cloud (last, only when Herbert says so)
 

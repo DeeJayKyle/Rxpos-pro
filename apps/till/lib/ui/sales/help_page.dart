@@ -15,6 +15,7 @@ import '../widgets/table.dart';
 import '../widgets/glass.dart';
 import 'reminders_page.dart' show linkOpenerProvider;
 import '../widgets/common.dart';
+import '../widgets/key_sheet.dart' show showKeySheet;
 import '../widgets/tour.dart';
 
 /// Get help: common questions with a search, how to reach support, remote help, the keys, and problems this device
@@ -204,7 +205,11 @@ class _HelpPageState extends ConsumerState<HelpPage> {
                     style: const TextStyle(fontSize: 15, height: 1.45),
                   ),
                 ),
-              const _Panel(title: 'Keys', child: _Keys()),
+              _Panel(
+                title: 'Keys',
+                action: TextButton(onPressed: () => showKeySheet(context, ref.read(sessionProvider)), child: const Text('Every key (?)')),
+                child: const _Keys(),
+              ),
               _Problems(onSend: _sendReport),
             ]),
           ),
@@ -252,7 +257,7 @@ class _Keys extends StatelessWidget {
     ('F6', 'Insurance'),
     ('F8', 'Returns'),
     ('F10', 'Save as a quotation'),
-    ('F12', 'Pay'),
+    ('F9, F12', 'Pay'),
     ('Esc', 'Clear the sale'),
   ];
   @override

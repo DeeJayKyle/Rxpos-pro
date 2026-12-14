@@ -282,6 +282,12 @@ ThemeData buildTheme([Look? look]) {
   return base.copyWith(
     textTheme: base.textTheme.apply(bodyColor: l.ink, displayColor: l.ink),
     dividerTheme: DividerThemeData(color: l.line, space: 1, thickness: 1),
+    // An "off" switch keeps a clear outline and thumb: the pale line colour alone was hard to see.
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) || s.contains(WidgetState.disabled) ? null : l.quiet),
+      trackOutlineColor:
+          WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) || s.contains(WidgetState.disabled) ? null : l.quiet),
+    ),
     tooltipTheme: const TooltipThemeData(waitDuration: Duration(milliseconds: 400)),
     // Notices float at the bottom on the same light glass as pop-ups.
     snackBarTheme: SnackBarThemeData(

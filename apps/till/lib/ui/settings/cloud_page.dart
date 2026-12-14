@@ -191,7 +191,6 @@ class _CloudPageState extends ConsumerState<CloudPage> {
             FormRow(
               label: 'Pharmacy id',
               help: 'As the owner set it up, like kampala-road',
-              controlWidth: 300,
               child: FormText(controller: pharmacy, hint: 'kampala-road', onChanged: (_) => setState(() => dirty = true)),
             ),
             FormRow(
