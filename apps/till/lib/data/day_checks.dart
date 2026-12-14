@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../core/clock.dart';
 import '../core/money.dart';
 import 'audit.dart';
+import 'shifts.dart' show countedSql;
 import 'database.dart';
 import 'import.dart' show parseCsv;
 import 'sales.dart' show newId;
@@ -22,7 +23,7 @@ class ShiftCount {
 
 List<ShiftCount> shiftCounts(AppDatabase db, String day) => [
       for (final r in db.select('''
-        SELECT u.name, s.till_code, s.expected_cash, s.counted_cash FROM shift s JOIN app_user u ON u.id = s.user_id
+        SELECT u.name, s.till_code, s.expected_cash, $countedSql AS counted_cash FROM shift s JOIN app_user u ON u.id = s.user_id
         WHERE s.day = ? AND s.closed_at IS NOT NULL ORDER BY s.opened_at''', [day]))
         ShiftCount(r['name']! as String, r['till_code']! as String, (r['expected_cash'] as int?) ?? 0, (r['counted_cash'] as int?) ?? 0),
     ];

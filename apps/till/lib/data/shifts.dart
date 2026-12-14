@@ -251,8 +251,51 @@ class Shifts {
     });
   }
 
-  static const _select = 'SELECT s.*, u.name AS user_name, c.name AS closed_name FROM shift s JOIN app_user u ON u.id = s.user_id '
-      'LEFT JOIN app_user c ON c.id = s.closed_by';
+  /// Puts a closed shift's cash count right, with a reason. The shift is never changed: the recount stands in its
+  /// place wherever the count is read. Not on a closed day: reopen the day first, so its figures are made again.
+  void recount(Session session, {required String shiftId, required int counted, required String reason, DateTime? now}) {
+    if (!session.can('day_close')) throw ShiftRefused('Your role may not change a shift count');
+    if (counted < 0) throw ShiftRefused('The count cannot be less than zero');
+    final why = reason.trim();
+    if (why.length < 3) throw ShiftRefused('Say why the count is changed');
+    if (why.length > 200) throw ShiftRefused('Keep the reason under 200 characters');
+    final t = now ?? DateTime.now();
+    db.transaction(() {
+      final s = byId(shiftId);
+      if (s == null) throw ShiftRefused('That shift is not on this till');
+      if (s.open) throw ShiftRefused('The shift is still open: close it with the count');
+      if (db.select('SELECT 1 FROM day_close WHERE day = ?', [s.day]).isNotEmpty) {
+        throw ShiftRefused('The day is closed. Reopen it first, then change the count.');
+      }
+      if (s.counted == counted) throw ShiftRefused('That is the count already');
+      final id = newId();
+      final at = t.millisecondsSinceEpoch;
+      db.execute('INSERT INTO shift_recount (id, shift_id, counted, reason, at, user_id) VALUES (?, ?, ?, ?, ?, ?)',
+          [id, shiftId, counted, why, at, session.userId]);
+      _record(t, s.tillCode, 'shift_recount', id,
+          {'id': id, 'shiftId': shiftId, 'counted': counted, 'was': s.counted, 'reason': why, 'at': at, 'userId': session.userId});
+      final diff = s.expected == null ? null : counted - s.expected!;
+      audit(db,
+          userId: session.userId,
+          action: 'shift_recount',
+          summary: 'Shift count changed from UGX ${shillings(s.counted ?? 0)} to UGX ${shillings(counted)}'
+              '${diff == null ? '' : ', ${balanceWords(diff)}'}. Why: $why',
+          entity: 'shift',
+          entityId: shiftId,
+          now: t);
+    });
+  }
+
+  /// The recounts of a shift, newest first: (counted, why, when, who).
+  List<(int, String, DateTime, String)> recounts(String shiftId) => [
+        for (final r in db.select('''
+          SELECT r.counted, r.reason, r.at, u.name FROM shift_recount r JOIN app_user u ON u.id = r.user_id
+          WHERE r.shift_id = ? ORDER BY r.at DESC, r.rowid DESC''', [shiftId]))
+          (r['counted']! as int, r['reason']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['name']! as String),
+      ];
+
+  static const _select = 'SELECT s.*, $countedSql AS counted_now, u.name AS user_name, c.name AS closed_name FROM shift s '
+      'JOIN app_user u ON u.id = s.user_id LEFT JOIN app_user c ON c.id = s.closed_by';
 
   ShiftInfo _info(Map<String, Object?> r) => ShiftInfo(
         id: r['id']! as String,
@@ -265,7 +308,7 @@ class Shifts {
         closedAt: r['closed_at'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['closed_at']! as int),
         closedBy: r['closed_name'] as String?,
         expected: r['expected_cash'] as int?,
-        counted: r['counted_cash'] as int?,
+        counted: r['counted_now'] as int?,
         note: r['note'] as String? ?? '',
       );
 
@@ -278,6 +321,10 @@ class Shifts {
     ]);
   }
 }
+
+/// A shift's cash count as it stands: the latest recount, or the count made when it closed. Reads a shift as `s`.
+const countedSql = '(COALESCE((SELECT r.counted FROM shift_recount r WHERE r.shift_id = s.id ORDER BY r.at DESC, r.rowid DESC LIMIT 1), '
+    's.counted_cash))';
 
 /// "balanced", "over by UGX 500" or "short by UGX 2,000".
 String balanceWords(int diff) => diff == 0

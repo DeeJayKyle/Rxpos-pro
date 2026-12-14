@@ -205,6 +205,16 @@ Future<Cart?> showDiscountDialog(BuildContext context, Cart cart, int maxPct) {
 Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart) {
   final db = ref.read(databaseProvider);
   final schemes = Insurers(db).forTill();
+  // The client's usual insurer comes first, and is picked when the sale has none yet.
+  final usual = cart.customer == null
+      ? null
+      : db.select('SELECT insurer_id FROM customer WHERE id = ?', [cart.customer!.id]).firstOrNull?['insurer_id'] as String?;
+  if (usual != null) {
+    final theirs = schemes.where((x) => x.insurerId == usual).toList();
+    schemes
+      ..removeWhere((x) => x.insurerId == usual)
+      ..insertAll(0, theirs);
+  }
   String savedNo() {
     final id = cart.customer?.id;
     if (id == null) return '';
@@ -215,6 +225,7 @@ Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart
   final member = TextEditingController(text: cart.insurance?.memberNo.isNotEmpty == true ? cart.insurance!.memberNo : savedNo());
   var picked = cart.insurance == null ? null : schemes.indexWhere((s) => s.schemeId == cart.insurance!.schemeId);
   if (picked != null && picked < 0) picked = null;
+  if (picked == null && usual != null && schemes.isNotEmpty && schemes.first.insurerId == usual) picked = 0;
   String? error;
   return showGlass<Cart>(
     context: context,

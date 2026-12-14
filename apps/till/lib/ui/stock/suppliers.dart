@@ -21,6 +21,8 @@ Future<String?> editSupplier(BuildContext context, WidgetRef ref, SupplierRow? s
   final phone = TextEditingController(text: s?.phone ?? '');
   final email = TextEditingController(text: s?.email ?? '');
   final address = TextEditingController(text: s?.address ?? '');
+  final contact = TextEditingController(text: s?.contact ?? '');
+  final tin = TextEditingController(text: s?.tin ?? '');
   var active = s?.active ?? true;
   String? id;
   await showGlass<bool>(
@@ -32,7 +34,7 @@ Future<String?> editSupplier(BuildContext context, WidgetRef ref, SupplierRow? s
           try {
             id = Purchasing(ref.read(databaseProvider)).saveSupplier(ref.read(sessionProvider),
                 id: s?.id, name: name.text, phone: phone.text, email: email.text, address: address.text, active: active,
-                now: ref.read(clockProvider)());
+                contact: contact.text, tin: tin.text, now: ref.read(clockProvider)());
             ref.read(dataVersionProvider.notifier).bump();
             return null;
           } on StockRefused catch (e) {
@@ -46,6 +48,11 @@ Future<String?> editSupplier(BuildContext context, WidgetRef ref, SupplierRow? s
             const SizedBox(width: 12),
             Expanded(child: Field('Email', email)),
           ]),
+          Row(children: [
+            Expanded(child: Field('Person to ask for', contact)),
+            const SizedBox(width: 12),
+            Expanded(child: Field('TIN', tin, digits: true, hint: '10 digits')),
+          ]),
           Field('Address', address),
           if (s != null)
             SwitchListTile(
@@ -58,7 +65,7 @@ Future<String?> editSupplier(BuildContext context, WidgetRef ref, SupplierRow? s
       ),
     ),
   );
-  for (final t in [name, phone, email, address]) {
+  for (final t in [name, phone, email, address, contact, tin]) {
     disposeLater(t.dispose);
   }
   return id;
@@ -186,9 +193,14 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
                         Expanded(child: Text(picked.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
                         IconButton(tooltip: 'Close', onPressed: () => setState(() => _picked = null), icon: const Icon(Icons.close)),
                       ]),
-                      Text([picked.phone, picked.email, picked.address].where((x) => x.isNotEmpty).join(' · '), style: quietCell),
+                      Text(
+                          [if (picked.contact.isNotEmpty) 'Ask for ${picked.contact}', picked.phone, picked.email, picked.address,
+                            if (picked.tin.isNotEmpty) 'TIN ${picked.tin}'].where((x) => x.isNotEmpty).join(' · '),
+                          style: quietCell),
                       const SizedBox(height: 12),
                       Row(children: [
+                        Expanded(child: Figure('Bought from them', shillings(picked.bought))),
+                        const SizedBox(width: 12),
                         Expanded(child: picked.owed < 0 ? Figure('They owe you in credit', shillings(-picked.owed), tone: Palette.good) : Figure('Owed', shillings(picked.owed), tone: picked.owed > 0 ? Palette.ink : Palette.good)),
                       ]),
                       const SizedBox(height: 12),

@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
 import '../../data/backoffice.dart';
+import '../../data/insurers.dart';
+import '../money/money_widgets.dart' show DayField;
 import '../../data/stock.dart' show StockRefused;
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -45,6 +47,12 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     final note = TextEditingController(text: c?.note ?? '');
     final insNo = TextEditingController(text: c?.insuranceNo ?? '');
     final allergies = TextEditingController(text: c?.allergies ?? '');
+    final email = TextEditingController(text: c?.email ?? '');
+    final address = TextEditingController(text: c?.address ?? '');
+    String? born = c?.birthDate;
+    var kind = c?.kind ?? 'person';
+    String? insurerId = c?.insurerId;
+    final insurers = Insurers(ref.read(databaseProvider)).list(withArchived: false);
     var active = c?.active ?? true;
     String? id;
     await showGlass<bool>(
@@ -57,7 +65,9 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             if (l == null) return 'The credit limit is not a number';
             try {
               id = Customers(ref.read(databaseProvider)).save(ref.read(sessionProvider),
-                  id: c?.id, name: name.text, phone: phone.text, creditLimit: l, note: note.text, active: active, insuranceNo: insNo.text, allergies: allergies.text, now: ref.read(clockProvider)());
+                  id: c?.id, name: name.text, phone: phone.text, creditLimit: l, note: note.text, active: active, insuranceNo: insNo.text,
+                  allergies: allergies.text, email: email.text, address: address.text, birthDate: born, kind: kind, insurerId: insurerId,
+                  now: ref.read(clockProvider)());
               ref.read(dataVersionProvider.notifier).bump();
               return null;
             } on StockRefused catch (e) {
@@ -65,10 +75,61 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             }
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Field('Name', name, required: true, autofocus: c == null),
-            Field('Phone', phone, hint: '07xx xxx xxx'),
+            Row(children: [
+              Expanded(flex: 3, child: Field('Name', name, required: true, autofocus: c == null)),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 2,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: kind,
+                    decoration: const InputDecoration(labelText: 'Kind', isDense: true, border: OutlineInputBorder()),
+                    items: [for (final e in customerKinds.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+                    onChanged: (v) => set(() => kind = v ?? kind),
+                  ),
+                ),
+              ),
+            ]),
+            Row(children: [
+              Expanded(child: Field('Phone', phone, hint: '07xx xxx xxx')),
+              const SizedBox(width: 12),
+              Expanded(child: Field('Email', email)),
+            ]),
+            Row(children: [
+              Expanded(flex: 3, child: Field('Address', address)),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 2,
+                child: DayField(
+                  label: kind == 'person' ? 'Date of birth' : 'Date opened',
+                  value: born,
+                  optional: true,
+                  first: DateTime(1900),
+                  last: ref.read(clockProvider)(),
+                  onChanged: (v) => set(() => born = v),
+                ),
+              ),
+            ]),
             Field('Credit limit, UGX', limit, digits: true, hint: 'Leave empty for no limit'),
-            Field('Insurance member number', insNo, hint: 'Filled in at the till when they are insured'),
+            Row(children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: DropdownButtonFormField<String?>(
+                    initialValue: insurers.any((i) => i.id == insurerId) ? insurerId : null,
+                    decoration: const InputDecoration(labelText: 'Usual insurer', isDense: true, border: OutlineInputBorder()),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('None')),
+                      for (final i in insurers) DropdownMenuItem<String?>(value: i.id, child: Text(i.name)),
+                    ],
+                    onChanged: (v) => set(() => insurerId = v),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Field('Insurance member number', insNo)),
+            ]),
             Field('Allergies', allergies, hint: 'For example: penicillin, sulfa. Write "none known" when asked and there are none'),
             Field('Note', note),
             if (c != null)
@@ -77,7 +138,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         ),
       ),
     );
-    for (final t in [name, phone, limit, note, insNo, allergies]) {
+    for (final t in [name, phone, limit, note, insNo, allergies, email, address]) {
       disposeLater(t.dispose);
     }
     if (id != null) setState(() => _picked = id);
@@ -219,9 +280,20 @@ class _Detail extends ConsumerWidget {
         Expanded(child: Text(c.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
         IconButton(tooltip: 'Close', onPressed: onClose, icon: const Icon(Icons.close)),
       ]),
-      if (c.phone.isNotEmpty || c.note.isNotEmpty) Text([c.phone, c.note].where((x) => x.isNotEmpty).join(' · '), style: quietCell),
+      Text(
+          [
+            if (c.kind != 'person') c.kindLabel,
+            c.phone,
+            c.email,
+            c.address,
+            if (c.birthDate != null && c.kind == 'person') 'born ${DateFormat('d MMM yyyy').format(DateTime.parse(c.birthDate!))}',
+            if (c.insurer != null) 'insured with ${c.insurer}',
+            c.note,
+          ].where((x) => x.isNotEmpty).join(' · '),
+          style: quietCell),
       const SizedBox(height: 12),
       FigureRow([
+        Figure('Bought', shillings(c.bought), note: c.lastSale == null ? 'nothing yet' : 'last ${date.format(c.lastSale!)}'),
         Figure('Owes', shillings(c.owed), tone: c.owed > 0 ? Palette.ink : Palette.good),
         Figure('Credit limit', c.creditLimit == 0 ? 'None set' : shillings(c.creditLimit),
             note: c.creditLimit == 0 ? null : 'UGX ${shillings((c.creditLimit - c.owed).clamp(0, c.creditLimit))} left'),

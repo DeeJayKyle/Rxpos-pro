@@ -103,7 +103,17 @@ class Expenses {
 
 class CustomerRow {
   const CustomerRow(this.id, this.name, this.phone, this.creditLimit, this.note, this.active, this.owed, this.lastSale,
-      {this.insuranceNo = '', this.allergies = ''});
+      {this.insuranceNo = '', this.allergies = '', this.email = '', this.address = '', this.birthDate, this.kind = 'person',
+      this.insurerId, this.insurer, this.bought = 0});
+  final String email;
+  final String address;
+  final String? birthDate; // YYYY-MM-DD
+  final String kind; // person, business or facility
+  final String? insurerId; // the insurer offered first at the till
+  final String? insurer;
+  final int bought; // what they have bought, after returns
+
+  String get kindLabel => customerKinds[kind] ?? 'Person';
   final String allergies; // as recorded, for the safety check at the till
   final String insuranceNo; // the member number their insurer gave them
   final String id;
@@ -161,6 +171,8 @@ List<int> ageing(List<StatementLine> oldestFirst, DateTime asOf) {
 
 const ageingLabels = ['Up to 30 days', '31 to 60 days', '61 to 90 days', 'Over 90 days'];
 
+const customerKinds = {'person': 'Person', 'business': 'Business', 'facility': 'Clinic or hospital'};
+
 class Customers {
   Customers(this.db);
   final AppDatabase db;
@@ -170,12 +182,17 @@ class Customers {
     final q = query.trim();
     return [
       for (final r in db.select('''
-        SELECT c.*, $owedSql AS owed, (SELECT MAX(at) FROM sale WHERE customer_id = c.id) AS last FROM customer c
+        SELECT c.*, $owedSql AS owed, (SELECT MAX(at) FROM sale WHERE customer_id = c.id) AS last, i.name AS insurer,
+          (SELECT COALESCE(SUM(s.total), 0) FROM sale s WHERE s.customer_id = c.id AND NOT EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id))
+            - (SELECT COALESCE(SUM(x.amount), 0) FROM sale_return x JOIN sale s ON s.id = x.sale_id WHERE s.customer_id = c.id) AS bought
+        FROM customer c LEFT JOIN insurer i ON i.id = c.insurer_id
         WHERE (? = '' OR c.name LIKE ? OR c.phone LIKE ?) AND (? OR c.active = 1)
         ${owing ? 'AND $owedSql > 0 ORDER BY owed DESC' : 'ORDER BY c.name COLLATE NOCASE'}''', [q, '%$q%', '%$q%', withInactive ? 1 : 0]))
         CustomerRow(r['id']! as String, r['name']! as String, r['phone']! as String, r['credit_limit']! as int, r['note']! as String,
             r['active'] == 1, r['owed']! as int, r['last'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['last']! as int),
-            insuranceNo: r['insurance_no']! as String, allergies: r['allergies']! as String),
+            insuranceNo: r['insurance_no']! as String, allergies: r['allergies']! as String, email: r['email']! as String,
+            address: r['address']! as String, birthDate: r['birth_date'] as String?, kind: r['kind']! as String,
+            insurerId: r['insurer_id'] as String?, insurer: r['insurer'] as String?, bought: r['bought']! as int),
     ];
   }
 
@@ -184,14 +201,22 @@ class Customers {
   int totalOwed() => db.select('SELECT COALESCE(SUM($owedSql), 0) AS t FROM customer c').first['t']! as int;
 
   String save(Session session, {String? id, required String name, String phone = '', int creditLimit = 0, String note = '',
-      bool active = true, String insuranceNo = '', String allergies = '', DateTime? now}) {
+      bool active = true, String insuranceNo = '', String allergies = '', String email = '', String address = '', String? birthDate,
+      String kind = 'person', String? insurerId, DateTime? now}) {
     if (!session.can('customers')) throw BackOfficeRefused('Your role may not change customers');
     final n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (n.length < 2) throw BackOfficeRefused('Give the customer a name');
     final ph = phone.replaceAll(RegExp(r'[\s-]'), '');
     if (ph.isNotEmpty && !RegExp(r'^\+?[0-9]{9,15}$').hasMatch(ph)) throw BackOfficeRefused('That phone number does not look right');
     if (creditLimit < 0) throw BackOfficeRefused('The credit limit cannot be less than zero');
+    final mail = email.trim();
+    if (mail.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(mail)) throw BackOfficeRefused('That email address does not look right');
+    if (!customerKinds.containsKey(kind)) throw BackOfficeRefused('Say what kind of client this is');
     final t = now ?? DateTime.now();
+    final born = birthDate == null || birthDate.trim().isEmpty ? null : birthDate.trim();
+    if (born != null && (DateTime.tryParse(born) == null || born.compareTo(dayOf(t)) > 0)) {
+      throw BackOfficeRefused('The date of birth does not look right');
+    }
     return db.transaction(() {
       if (ph.isNotEmpty) {
         final clash = db.select('SELECT name FROM customer WHERE phone = ? AND id <> ? AND active = 1', [ph, id ?? '']);
@@ -200,11 +225,14 @@ class Customers {
       final cid = id ?? newId();
       final before = id == null ? null : db.select('SELECT credit_limit FROM customer WHERE id = ?', [id]);
       db.execute(
-          'INSERT INTO customer (id, name, phone, credit_limit, note, active, insurance_no, allergies, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) '
+          'INSERT INTO customer (id, name, phone, credit_limit, note, active, insurance_no, allergies, email, address, birth_date, kind, '
+          'insurer_id, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
           'ON CONFLICT (id) DO UPDATE SET name = excluded.name, phone = excluded.phone, credit_limit = excluded.credit_limit, '
           'note = excluded.note, active = excluded.active, insurance_no = excluded.insurance_no, allergies = excluded.allergies, '
-          'updated_at = excluded.updated_at',
-          [cid, n, ph, creditLimit, note.trim(), active ? 1 : 0, insuranceNo.trim(), allergies.trim(), t.millisecondsSinceEpoch]);
+          'email = excluded.email, address = excluded.address, birth_date = excluded.birth_date, kind = excluded.kind, '
+          'insurer_id = excluded.insurer_id, updated_at = excluded.updated_at',
+          [cid, n, ph, creditLimit, note.trim(), active ? 1 : 0, insuranceNo.trim(), allergies.trim(), mail, address.trim(), born, kind,
+            insurerId, t.millisecondsSinceEpoch]);
       if (id == null) {
         audit(db, userId: session.userId, action: 'customer_add', summary: 'Customer added: $n', entity: 'customer', entityId: cid, now: t);
       } else if (before != null && before.isNotEmpty && before.first['credit_limit'] != creditLimit) {

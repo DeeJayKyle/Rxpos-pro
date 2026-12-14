@@ -1,4 +1,5 @@
 import '../core/money.dart';
+import 'shifts.dart' show countedSql;
 import 'database.dart';
 
 /// One thing on the owner's daily safety check: a void, a big discount, a refund, or a drawer that did not count right.
@@ -70,9 +71,9 @@ SafetyCheck safetyCheck(AppDatabase db, String day, {int overPct = 10}) {
   ];
   final cash = [
     for (final r in db.select('''
-      SELECT s.till_code, s.closed_at, s.expected_cash, s.counted_cash, s.note, u.name FROM shift s JOIN app_user u ON u.id = s.user_id
+      SELECT s.till_code, s.closed_at, s.expected_cash, $countedSql AS counted_cash, s.note, u.name FROM shift s JOIN app_user u ON u.id = s.user_id
       WHERE s.day = ? AND s.closed_at IS NOT NULL AND s.counted_cash IS NOT NULL AND s.expected_cash IS NOT NULL
-        AND s.counted_cash <> s.expected_cash ORDER BY s.closed_at''', [day]))
+        AND $countedSql <> s.expected_cash ORDER BY s.closed_at''', [day]))
       SafetyItem(kind: 'cash', at: _t(r['closed_at']), who: r['name']! as String, document: 'Till ${r['till_code']}',
           amount: (r['counted_cash']! as int) - (r['expected_cash']! as int),
           detail: ['counted ${shillings(r['counted_cash']! as int)}, expected ${shillings(r['expected_cash']! as int)}',

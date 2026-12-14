@@ -542,7 +542,11 @@ class StockCardLine {
 
 class SupplierRow {
   const SupplierRow({required this.id, required this.name, required this.phone, required this.email, required this.address,
-    required this.active, required this.owed, required this.lastDelivery});
+    required this.active, required this.owed, required this.lastDelivery, this.contact = '', this.tin = '', this.bought = 0});
+  final String contact; // the person to ask for
+  final String tin;
+  final int bought; // every delivery from them, after corrections
+
   final String id;
   final String name;
   final String phone;
@@ -625,7 +629,9 @@ class Purchasing {
 
   List<SupplierRow> suppliers({String query = '', bool withInactive = false}) => [
         for (final r in db.select('''
-          SELECT s.*, $owedSql AS owed, (SELECT MAX(at) FROM purchase WHERE supplier_id = s.id) AS last
+          SELECT s.*, $owedSql AS owed, (SELECT MAX(at) FROM purchase WHERE supplier_id = s.id) AS last,
+            (SELECT COALESCE(SUM(total), 0) FROM purchase WHERE supplier_id = s.id)
+              + (SELECT COALESCE(SUM(total_change), 0) FROM purchase_correction WHERE supplier_id = s.id) AS bought
           FROM supplier s WHERE (? = '' OR s.name LIKE ?) AND (? OR s.active = 1) ORDER BY s.name COLLATE NOCASE''',
             [query.trim(), '%${query.trim()}%', withInactive ? 1 : 0]))
           SupplierRow(
@@ -637,6 +643,9 @@ class Purchasing {
             active: r['active'] == 1,
             owed: r['owed']! as int,
             lastDelivery: r['last'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['last']! as int),
+            contact: r['contact']! as String,
+            tin: r['tin']! as String,
+            bought: r['bought']! as int,
           ),
       ];
 
@@ -645,22 +654,26 @@ class Purchasing {
 
   /// Adds or changes a supplier. A name already used is refused, whatever its capitals.
   String saveSupplier(Session session,
-      {String? id, required String name, String phone = '', String email = '', String address = '', bool active = true, DateTime? now}) {
+      {String? id, required String name, String phone = '', String email = '', String address = '', bool active = true, String contact = '',
+      String tin = '', DateTime? now}) {
     if (!session.can('receive') && !session.can('money')) throw StockRefused('Your role may not change suppliers');
     final n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (n.length < 2) throw StockRefused('Give the supplier a name');
     final e = email.trim();
     if (e.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) throw StockRefused('That email address does not look right');
+    final tax = tin.replaceAll(RegExp(r'\s'), '');
+    if (tax.isNotEmpty && !RegExp(r'^[0-9]{10}$').hasMatch(tax)) throw StockRefused('A TIN is 10 digits');
     final t = now ?? DateTime.now();
     return db.transaction(() {
       final clash = db.select('SELECT id FROM supplier WHERE name = ? COLLATE NOCASE AND id <> ?', [n, id ?? '']);
       if (clash.isNotEmpty) throw StockRefused('$n is already a supplier');
       final sid = id ?? newId();
       db.execute(
-          'INSERT INTO supplier (id, name, phone, email, address, active, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) '
+          'INSERT INTO supplier (id, name, phone, email, address, active, contact, tin, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) '
           'ON CONFLICT (id) DO UPDATE SET name = excluded.name, phone = excluded.phone, email = excluded.email, '
-          'address = excluded.address, active = excluded.active, updated_at = excluded.updated_at',
-          [sid, n, phone.trim(), e, address.trim(), active ? 1 : 0, t.millisecondsSinceEpoch]);
+          'address = excluded.address, active = excluded.active, contact = excluded.contact, tin = excluded.tin, '
+          'updated_at = excluded.updated_at',
+          [sid, n, phone.trim(), e, address.trim(), active ? 1 : 0, contact.trim(), tax, t.millisecondsSinceEpoch]);
       if (id == null) audit(db, userId: session.userId, action: 'supplier_add', summary: 'Supplier added: $n', entity: 'supplier', entityId: sid, now: t);
       recordChange(db, t, session.tillCode, 'supplier', sid, rowOf(db, 'supplier', sid));
       return sid;

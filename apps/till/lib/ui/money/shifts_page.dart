@@ -12,6 +12,7 @@ import '../../state/sync_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/table.dart' show Field, SaveDialog;
 import 'day_close_steps.dart';
 import 'shift_dialogs.dart';
 import '../widgets/dispose_later.dart';
@@ -185,6 +186,48 @@ class _OpenShift extends ConsumerWidget {
   }
 }
 
+/// Puts a closed shift's count right, with a reason; earlier counts stay on record.
+Future<void> _recount(BuildContext context, WidgetRef ref, ShiftInfo s) async {
+  final shifts = Shifts(ref.read(databaseProvider));
+  final amount = TextEditingController();
+  final why = TextEditingController();
+  final before = shifts.recounts(s.id);
+  final date = DateFormat('d MMM HH:mm');
+  await showGlass<bool>(
+    context: context,
+    builder: (_) => SaveDialog(
+      title: "Change ${s.userName}'s count",
+      saveLabel: 'Save the new count',
+      onSave: () {
+        final n = int.tryParse(amount.text.replaceAll(RegExp(r'[,\s]'), ''));
+        if (n == null) return 'Write the cash counted';
+        try {
+          shifts.recount(ref.read(sessionProvider), shiftId: s.id, counted: n, reason: why.text, now: ref.read(clockProvider)());
+          ref.read(dataVersionProvider.notifier).bump();
+          return null;
+        } on ShiftRefused catch (e) {
+          return e.message;
+        }
+      },
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Expected UGX ${shillings(s.expected ?? 0)} · counted UGX ${shillings(s.counted ?? 0)}. The new count takes the place of '
+            'this one in the reports; both stay in the audit log.',
+            style: TextStyle(fontSize: 15, color: Palette.quiet)),
+        const SizedBox(height: 12),
+        Field('Cash counted, UGX', amount, digits: true, autofocus: true, required: true),
+        Field('Why', why, required: true, hint: 'A 10,000 note was found in the safe'),
+        if (before.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          for (final (n, w, at, who) in before)
+            Text('${date.format(at)} · $who changed it to UGX ${shillings(n)}: $w', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+        ],
+      ]),
+    ),
+  );
+  disposeLater(amount.dispose);
+  disposeLater(why.dispose);
+}
+
 class _ShiftList extends ConsumerWidget {
   const _ShiftList();
   @override
@@ -209,7 +252,7 @@ class _ShiftList extends ConsumerWidget {
           SizedBox(width: 150, child: Text('Over or short', textAlign: TextAlign.right, style: head)),
         ] else
           Expanded(child: Text('Counted', textAlign: TextAlign.right, style: head)),
-        const SizedBox(width: 60),
+        SizedBox(width: session.can('day_close') ? 100 : 60),
       ]),
       const Divider(),
       Expanded(
@@ -233,6 +276,15 @@ class _ShiftList extends ConsumerWidget {
                 ),
               ] else
                 Expanded(child: Text(shillings(s.counted ?? 0), textAlign: TextAlign.right, style: const TextStyle(fontSize: 15))),
+              if (session.can('day_close'))
+                SizedBox(
+                  width: 40,
+                  child: IconButton(
+                    tooltip: 'Change the count',
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    onPressed: () => _recount(context, ref, s),
+                  ),
+                ),
               SizedBox(
                 width: 60,
                 child: IconButton(
