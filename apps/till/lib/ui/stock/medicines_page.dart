@@ -542,7 +542,7 @@ Future<void> showChangeUnit(BuildContext context, WidgetRef ref, ProductRow p) a
         Row(children: [
           Expanded(child: Field('New unit', unit, required: true, autofocus: true, hint: 'tablet')),
           const SizedBox(width: 12),
-          SizedBox(width: 190, child: Field('How many in one ${p.unit}', per, required: true, digits: true)),
+          SizedBox(width: 250, child: Field('How many in one ${p.unit}', per, required: true, digits: true)),
           const SizedBox(width: 12),
           Expanded(child: Field('The old unit as a pack', packName)),
         ]),

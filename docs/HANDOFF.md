@@ -521,6 +521,29 @@ from the next one without asking.
     mobile_money, card and credit, so it needs a table rebuild migration; left for a later batch.
   - Tests: `test/till_rules_test.dart` (12), `test/till_client_page_test.dart` (2).
 
+- Batch 26, medicines and stock (GAPS_PLAN.md).
+  - Settings (`Settings` in `data/database.dart`, shown in Settings > Receipt, tax and payments > "Prices and ordering"):
+    `price.retail_markup` 40, `price.wholesale_markup` 20, `price.round_to` 100, `price.target_margin` 25,
+    `order.lead_days` 3, `order.cover_days` 14, `order.window_days` 30/60/90, `order.whole_packs` on.
+  - `core/pricing.dart`: `priceFromCost` (rounds up), `marginOf`, `priceForMargin`.
+  - Medicine form: "Cost of one" and "Prices from cost (+40%)"; for a new medicine, opening stock (quantity, batch,
+    expiry). `ProductInput.cost` (audit `cost_change` on an edit) and `ProductInput.opening` (`OpeningStock`): a batch
+    and a movement of kind receive, doc_type `opening_stock`, audit `opening_stock`, change record `opening_stock`.
+  - Change the unit (medicine detail, "Change the unit"): `Medicines.changeUnit(session, id, newUnit, perOld, packName)`.
+    Movements are append-only, so each batch gets a movement of kind adjust, doc_type `unit_change`, adding
+    qty × (per − 1); batch costs, price, wholesale and cost are divided; reorder level and pack sizes multiplied; the
+    old unit becomes a pack at its old prices and the till starts on it. Refused during an open count, with an open
+    purchase order, or when a kit uses it. Past sale lines keep their old unit (reports of units sold mix units across
+    the change). Change record `unit_change`. The stock card says "Unit changed" and "Opening stock".
+  - Receiving: "New medicine" beside the medicine search; "Invoice total" (the lines must add up to it, else
+    `receive` refuses); Save needs "I checked every line"; warnings for a line total that looks like one pack's cost and
+    for a margin under the target, with the price that keeps it.
+  - Reorder: `reorder(days:, wholePacks:)`; `ReorderRow.packSize` from the last delivery's pack (or the biggest pack).
+    The page has "Rate of sale from the last 30/60/90 days" and starts from the settings; the Order column shows
+    "2 × 28".
+  - `packages/schema/change-record.schema.json` gained the entities `unit_change` and `opening_stock`.
+  - Tests: `test/medicines_stock_test.dart` (11).
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

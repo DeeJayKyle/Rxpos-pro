@@ -302,9 +302,9 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                   label: const Text('New supplier'),
                 ),
                 const SizedBox(width: 16),
-                Flexible(child: SizedBox(width: 200, child: Field('Invoice number', _invoice))),
+                Flexible(child: SizedBox(width: 170, child: Field('Invoice number', _invoice))),
                 const SizedBox(width: 12),
-                Flexible(child: SizedBox(width: 170, child: Field('Invoice total, UGX', _invoiceTotal, digits: true, hint: 'As printed'))),
+                Flexible(child: SizedBox(width: 200, child: Field('Invoice total, UGX', _invoiceTotal, digits: true, hint: 'As printed'))),
                 const SizedBox(width: 12),
                 SizedBox(
                   width: 170,

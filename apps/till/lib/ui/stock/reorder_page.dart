@@ -118,7 +118,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
         ],
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
+        Wrap(crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 2, children: [
           const Text('Deliveries take', style: TextStyle(fontSize: 15.5)),
           const SizedBox(width: 8),
           DropdownButton<int>(
@@ -143,19 +143,21 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
             onChanged: (v) => setState(() => _window = v ?? _window),
           ),
           const SizedBox(width: 24),
-          const Text('Buy from', style: TextStyle(fontSize: 15.5)),
-          const SizedBox(width: 8),
-          DropdownButton<String>(
-            value: _buyFrom,
-            items: const [
-              DropdownMenuItem(value: 'last', child: Text('the last supplier')),
-              DropdownMenuItem(value: 'cheapest', child: Text('the cheapest supplier')),
-            ],
-            onChanged: (v) => setState(() {
-              _buyFrom = v ?? _buyFrom;
-              _picked.clear();
-            }),
-          ),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Buy from', style: TextStyle(fontSize: 15.5)),
+            const SizedBox(width: 8),
+            DropdownButton<String>(
+              value: _buyFrom,
+              items: const [
+                DropdownMenuItem(value: 'last', child: Text('the last supplier')),
+                DropdownMenuItem(value: 'cheapest', child: Text('the cheapest supplier')),
+              ],
+              onChanged: (v) => setState(() {
+                _buyFrom = v ?? _buyFrom;
+                _picked.clear();
+              }),
+            ),
+          ]),
           const SizedBox(width: 24),
           DropdownButton<String?>(
             value: _supplier,

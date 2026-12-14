@@ -21,6 +21,10 @@ SMS accounts are secrets); no tokens or pharmacy data in this public repo.
   over the limit (money staff go on, others say why; both audited), unknown barcode message, spelling-tolerant search,
   held sales with age, who held them and Throw away. Left for later: owner-edited payment methods and Bank transfer
   (needs the payment table rebuilt, its method list is fixed in the schema).
+- Batch 26: cost and opening stock on the medicine form, prices filled from cost (markups, rounding), change the unit
+  (box to tablet), a new medicine while receiving, invoice total check and "I checked every line", pack-cost slip and
+  thin-margin warnings with a suggested price, reorder by a 30/60/90-day window in whole packs, a "Prices and ordering"
+  settings section. Left: a separate strength field (the name carries the strength) and an order day reminder.
 
 ## Part 1: a compact app (batch 22, made shorter in 22b)
 
