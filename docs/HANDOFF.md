@@ -763,6 +763,22 @@ opens on a sign-in to the RxPOS cloud, as the RxPOS apps do; only the owner sets
   sign-in, another pharmacy's account refused).
 - Not checked on a real computer yet: signing in to the live rxposug.com with a real pharmacy account.
 
+## The RxPOS menu, entry by entry (14 Dec 2026, batch 34b)
+
+Asked for: walk through the RxPOS cloud site and make RxPos Pro match it page by page, and reach the RxPOS cloud site
+from the apps. The plan and the status of every RxPOS entry are in docs/RXPOS_PAGES.md. Done in this batch:
+- `nav.dart`: the menu is RxPOS's (`src/App.tsx` NAV and HUBS): headings Sell, Stock, People, Money, Reports, Settings
+  (`NavSection.group`, drawn in `SideMenu`), its entries in its order with its names, shared entries as tabs. 62 pages
+  (57 before): new ids `sell.wholesale` (the till on wholesale prices; `isTill()` covers both), `stock.purchases`
+  (`ReceivePage(history: true)`), `money.banktx` and `money.loans` (`AccountsPage(view: 1 / 2)`), `money.creditors`
+  (`DebtsPage(owedToUs: false)`). Held sales are the Drafts tab beside Sales History, as in RxPOS. Pages RxPos Pro has
+  beyond RxPOS are extra tabs after RxPOS's own. `tabTitleOf` is empty: titles are RxPOS's.
+- The account menu has "Open the RxPOS cloud site" (`openRxposCloudSite`, rxposug.com/<pharmacy>).
+- `test/compact_menu_test.dart` checks RxPOS's list entry by entry, tabs, the remembered tab and the wholesale till.
+- Next (docs/RXPOS_PAGES.md): batch 35 the Medicines tabs (Medicine List, Quick Edit, Stock Card, Formulations), Dead
+  stock, purchase drafts; 36 Reports tabs, Expense Categories, Shifts and Dashboard switches; 37 All Branches and
+  Messages & SMS through RxPOS; 38 Settings tab by tab and This Device & Updates.
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

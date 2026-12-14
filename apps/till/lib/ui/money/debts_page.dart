@@ -15,14 +15,15 @@ import '../widgets/common.dart';
 
 /// Money > Debtors and creditors: who owes the pharmacy and whom the pharmacy owes, on one page.
 class DebtsPage extends ConsumerStatefulWidget {
-  const DebtsPage({super.key});
+  const DebtsPage({super.key, this.owedToUs = true});
+  final bool owedToUs; // Debtors, or Creditors: each its own entry, as in the RxPOS apps
   @override
   ConsumerState<DebtsPage> createState() => _DebtsPageState();
 }
 
 class _DebtsPageState extends ConsumerState<DebtsPage> {
   final _search = TextEditingController();
-  bool _owedToUs = recall('debts.owedToUs', true);
+  late final bool _owedToUs = widget.owedToUs;
 
   static const _kinds = {'customer': 'Customer', 'insurer': 'Insurer', 'supplier': 'Supplier'};
 
@@ -53,16 +54,9 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
     final q = _search.text.trim().toLowerCase();
     final rows = [for (final d in _owedToUs ? owedToUs : weOwe) if (q.isEmpty || d.name.toLowerCase().contains(q) || d.phone.contains(q)) d];
     return PageFrame(
-      title: 'Debtors and creditors',
+      title: _owedToUs ? 'Debtors' : 'Creditors',
       trailing: Row(children: [
         SearchBox(controller: _search, hint: 'Name or phone', width: 200, onChanged: (_) => setState(() {})),
-        const SizedBox(width: 12),
-        SegmentedButton<bool>(
-          segments: const [ButtonSegment(value: true, label: Text('Owe the pharmacy')), ButtonSegment(value: false, label: Text('The pharmacy owes'))],
-          selected: {_owedToUs},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => setState(() => _owedToUs = keep('debts.owedToUs', s.first)),
-        ),
         const SizedBox(width: 12),
         PdfButton(
           onPressed: () => exportReportPdf(context, ref,

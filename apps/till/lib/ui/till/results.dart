@@ -6,6 +6,7 @@ import '../../core/money.dart';
 import '../../data/catalog.dart';
 import '../../state/app_state.dart';
 import '../../state/cart.dart';
+import '../nav.dart' show mayOpen;
 import '../theme.dart';
 import '../widgets/dimmable.dart';
 import '../widgets/page_help_panel.dart';
@@ -60,6 +61,9 @@ class SearchArea extends ConsumerWidget {
           value: list,
           onChanged: (v) {
             state.setCart(cart.withPriceList(v));
+            // POS – Retail and POS – Wholesale are two entries in the menu, as in the RxPOS apps: it follows.
+            final to = v == PriceList.wholesale ? 'sell.wholesale' : 'sell.till';
+            if (mayOpen(ref.read(sessionProvider), to)) ref.read(pageProvider.notifier).open(to);
             state.focusSearch();
           },
         ),

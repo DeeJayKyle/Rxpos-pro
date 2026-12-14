@@ -14,6 +14,7 @@ import '../data/day_checks.dart';
 import '../data/shifts.dart';
 import '../data/weekly.dart';
 import '../state/app_state.dart';
+import '../data/catalog.dart' show PriceList;
 import '../state/look.dart';
 import '../state/sync_state.dart';
 import 'money/accounts_page.dart';
@@ -76,6 +77,9 @@ import 'theme.dart';
 import 'widgets/problem_note.dart';
 import 'till/till_page.dart';
 import 'rxpos_sign_in.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../sync/rxpos_link.dart' show RxposAccount, rxposLiveAddress;
+import '../data/database.dart' show AppDatabase;
 import '../sync/rxpos_accounts.dart' show rxposLinked;
 import 'widgets/alert_toast.dart';
 import 'widgets/key_sheet.dart';
@@ -110,7 +114,7 @@ class _ShellState extends ConsumerState<Shell> {
     _glance = Timer(const Duration(seconds: 9), _weeklyGlance);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ref.read(lockedProvider)) return;
-      if (ref.read(pageProvider) == 'sell.till') _firstTour();
+      if (isTill(ref.read(pageProvider))) _firstTour();
     });
     if (ref.read(autoSyncProvider)) {
       // Send to the cloud and make the day's backup every half minute; the first round soon after opening.
@@ -136,7 +140,7 @@ class _ShellState extends ConsumerState<Shell> {
     if (!mounted) return;
     final session = ref.read(sessionProvider);
     if (!mayOpen(session, 'reports.weekly')) return;
-    if (ref.read(pageProvider) == 'sell.till' || ModalRoute.of(context)?.isCurrent == false) {
+    if (isTill(ref.read(pageProvider)) || ModalRoute.of(context)?.isCurrent == false) {
       _glance = Timer(const Duration(seconds: 30), _weeklyGlance);
       return;
     }
@@ -316,13 +320,19 @@ class _ShellState extends ConsumerState<Shell> {
     ref.listen(tourRequestProvider, (_, _) => _tour());
     // The first time the till opens on this computer, its tour starts by itself (never in tests).
     ref.listen(pageProvider, (_, p) {
-      if (p == 'sell.till') _firstTour();
+      if (isTill(p)) _firstTour();
+      // POS – Wholesale is the till on wholesale prices; POS – Retail on retail ones.
+      if (isTill(p)) {
+        final cart = ref.read(cartProvider);
+        final list = p == 'sell.wholesale' ? PriceList.wholesale : PriceList.retail;
+        if (cart.priceList != list) ref.read(cartProvider.notifier).set(cart.withPriceList(list));
+      }
     });
     ref.listen(lockedProvider, (was, now) {
       if (was == true && !now) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _greet();
-          if (ref.read(pageProvider) == 'sell.till') _firstTour();
+          if (isTill(ref.read(pageProvider))) _firstTour();
         });
       }
     });
@@ -330,7 +340,7 @@ class _ShellState extends ConsumerState<Shell> {
     ref.listen(pageProvider, (_, _) => appMessenger.currentState?.clearSnackBars());
     final shape = ref.watch(menuShapeProvider);
     // The till folds the menu to give the sale room; so does a menu folded on purpose. The ☰ button opens either.
-    final folded = (page == 'sell.till' || shape.folded) && !ref.watch(menuOpenProvider);
+    final folded = (isTill(page) || shape.folded) && !ref.watch(menuOpenProvider);
     final tabs = tabsOf(ref.watch(sessionProvider), page);
     return Listener(
       onPointerDown: (_) => _resetIdle(),
@@ -346,7 +356,7 @@ class _ShellState extends ConsumerState<Shell> {
                   ? const RxposSignInScreen(key: ValueKey('locked'))
                   : const SignInScreen(key: ValueKey('locked')))
               : Column(key: const ValueKey('open'), children: [
-                  Dimmable(dim: page == 'sell.till' && ref.watch(nightTillProvider), child: const TopBar()),
+                  Dimmable(dim: isTill(page) && ref.watch(nightTillProvider), child: const TopBar()),
                   const Divider(),
                   Expanded(
                     child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -402,7 +412,11 @@ class _ShellState extends ConsumerState<Shell> {
   }
 
   Widget _pageFor(String id) => switch (id) {
-        'sell.till' => const TillPage(),
+        'sell.till' || 'sell.wholesale' => const TillPage(),
+        'stock.purchases' => const ReceivePage(key: ValueKey('purchases'), history: true),
+        'money.banktx' => const AccountsPage(key: ValueKey('banktx'), view: 1),
+        'money.loans' => const AccountsPage(key: ValueKey('loans'), view: 2),
+        'money.creditors' => const DebtsPage(key: ValueKey('creditors'), owedToUs: false),
         'sell.held' => const HeldSalesPage(),
         'sales.history' => const SalesHistoryPage(),
         'sell.returns' => const ReturnsPage(),
@@ -422,7 +436,7 @@ class _ShellState extends ConsumerState<Shell> {
         'sales.controlled' => const ControlledPage(),
         'stock.medicines' => const MedicinesPage(),
         'stock.kits' => const KitsPage(),
-        'stock.receive' => const ReceivePage(),
+        'stock.receive' => const ReceivePage(key: ValueKey('addstock')),
         'stock.returns' => const SupplierReturnsPage(),
         'stock.count' => const CountPage(),
         'stock.reorder' => const ReorderPage(),
@@ -448,8 +462,8 @@ class _ShellState extends ConsumerState<Shell> {
         'stock.expiry' => const ExpiryPage(),
         'money.expenses' => const ExpensesPage(),
         'money.suppliers' => const SuppliersPage(),
-        'money.debts' => const DebtsPage(),
-        'money.accounts' => const AccountsPage(),
+        'money.debts' => const DebtsPage(key: ValueKey('debtors')),
+        'money.accounts' => const AccountsPage(key: ValueKey('banks')),
         'money.cashbook' => const CashBookPage(),
         'money.payroll' => const PayrollPage(),
         'reports.statements' => const StatementsPage(),
@@ -600,6 +614,7 @@ class _UserMenu extends ConsumerWidget {
         if (v == 'lock') ref.read(lockedProvider.notifier).lock();
         if (v == 'pin') showChangePin(context, ref);
         if (v == 'help') ref.read(pageProvider.notifier).open('team.help');
+        if (v == 'cloud') openRxposCloudSite(context, ref.read(databaseProvider));
         if (v == 'home') {
           final page = ref.read(pageProvider);
           setDevicePref(ref.read(databaseProvider), 'home.${s.userId}', page);
@@ -616,6 +631,8 @@ class _UserMenu extends ConsumerWidget {
           child: Text('Start on this page after signing in'),
         ),
         const PopupMenuItem(value: 'help', child: Text('Get help')),
+        // The RxPOS cloud site of this pharmacy, in the web browser: the same pharmacy the RxPOS apps open.
+        PopupMenuItem(value: 'cloud', child: Text('Open the RxPOS cloud site (${rxposSiteOf(ref.read(databaseProvider)).host})')),
       ],
       child: Row(children: [
         Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -704,7 +721,7 @@ class SideMenu extends ConsumerWidget {
                         stops: [0, 0.94, 1],
                       ).createShader(r),
                       child: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 28), children: [
-                      if (page == 'sell.till')
+                      if (isTill(page))
                         Align(
                           alignment: Alignment.centerLeft,
                           child: TextButton.icon(
@@ -714,14 +731,21 @@ class SideMenu extends ConsumerWidget {
                             label: const Text('Fold the menu'),
                           ),
                         ),
-                      // One row per entry; an entry's pages are the tabs along the top of the page.
-                      for (final s in visible)
+                      // One row per entry under the RxPOS apps' headings; an entry's pages are the tabs along the top.
+                      for (var i = 0; i < visible.length; i++) ...[
+                        if (visible[i].group != null && (i == 0 || visible[i - 1].group != visible[i].group))
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+                            child: Text(visible[i].group!.toUpperCase(),
+                                style: TextStyle(fontSize: 12.5, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: Palette.menuQuiet)),
+                          ),
                         _MenuRow(
-                          section: s,
-                          selected: s.id == current.id,
-                          badge: _sum(s.pages, counts),
-                          onTap: () => _openSection(ref, s),
+                          section: visible[i],
+                          selected: visible[i].id == current.id,
+                          badge: _sum(visible[i].pages, counts),
+                          onTap: () => _openSection(ref, visible[i]),
                         ),
+                      ],
                     ]),
                     ),
                   ),
@@ -1052,7 +1076,7 @@ class _AlertBellState extends ConsumerState<AlertBell> {
     if (now.hour >= 21 || now.hour < 7) return;
     final alerts = Alerts(ref.read(databaseProvider));
     final today = dayOf(now);
-    final onTill = ref.read(pageProvider) == 'sell.till';
+    final onTill = isTill(ref.read(pageProvider));
     final seen = alerts.announced(today);
     for (final a in _alerts()) {
       if (a.level == AlertLevel.info || (onTill && a.level != AlertLevel.urgent)) continue;
@@ -1210,4 +1234,19 @@ class _LockingSoon extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// This pharmacy's page on the RxPOS cloud site (rxposug.com/<pharmacy>), or the site itself before the link.
+Uri rxposSiteOf(AppDatabase db) {
+  final a = RxposAccount.read(db);
+  final base = (a.url.isNotEmpty ? a.url : rxposLiveAddress).replaceFirst(RegExp(r'/+$'), '');
+  return Uri.parse(a.pharmacy.isEmpty ? base : '$base/${a.pharmacy}');
+}
+
+/// Opens the RxPOS cloud site in the web browser, where the RxPOS owner console and the web app are.
+Future<void> openRxposCloudSite(BuildContext context, AppDatabase db) async {
+  final url = rxposSiteOf(db);
+  if (!await launchUrl(url, mode: LaunchMode.externalApplication) && context.mounted) {
+    notify(context, 'Open $url in a web browser', problem: true);
+  }
 }

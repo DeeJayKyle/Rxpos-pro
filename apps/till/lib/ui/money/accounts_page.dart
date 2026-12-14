@@ -17,13 +17,14 @@ import '../widgets/common.dart';
 /// Money > Banks and accounts: where the money sits and what each account holds now, the deposits, withdrawals and
 /// transfers between them, and loans with what is left to repay.
 class AccountsPage extends ConsumerStatefulWidget {
-  const AccountsPage({super.key});
+  const AccountsPage({super.key, this.view = 0});
+  final int view; // 0 Banks, 1 Deposits & Withdrawals, 2 Loans: each its own entry, as in the RxPOS apps
   @override
   ConsumerState<AccountsPage> createState() => _AccountsPageState();
 }
 
 class _AccountsPageState extends ConsumerState<AccountsPage> {
-  int _tab = 0;
+  late final int _tab = widget.view;
   Period _period = recall('accounts.period1', Period.month);
 
   Money get _money => Money(ref.read(databaseProvider));
@@ -243,21 +244,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     ref.watch(dataVersionProvider);
     final money = Money(ref.watch(databaseProvider));
     final mayEdit = ref.watch(sessionProvider).can('money');
-    final tabs = SegmentedButton<int>(
-      segments: const [
-        ButtonSegment(value: 0, label: Text('Accounts')),
-        ButtonSegment(value: 1, label: Text('Moves')),
-        ButtonSegment(value: 2, label: Text('Loans')),
-      ],
-      selected: {_tab},
-      showSelectedIcon: false,
-      onSelectionChanged: (s) => setState(() => _tab = s.first),
-    );
     return PageFrame(
-      title: 'Banks and accounts',
+      title: switch (_tab) { 0 => 'Banks', 1 => 'Deposits & Withdrawals', _ => 'Loans' },
       trailing: Row(children: [
-        tabs,
-        const SizedBox(width: 12),
         if (mayEdit)
           FilledButton.icon(
             onPressed: switch (_tab) { 0 => () => _editAccount(), 1 => _move, _ => _loan },

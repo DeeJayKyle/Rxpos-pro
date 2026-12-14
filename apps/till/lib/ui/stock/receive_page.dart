@@ -86,13 +86,14 @@ class _Line {
 
 /// Stock > Receive a delivery: one supplier invoice, line by line with batch and expiry. Stock goes up when it is saved.
 class ReceivePage extends ConsumerStatefulWidget {
-  const ReceivePage({super.key});
+  const ReceivePage({super.key, this.history = false});
+  final bool history; // Purchase History: the deliveries received, its own entry as in the RxPOS apps
   @override
   ConsumerState<ReceivePage> createState() => _ReceivePageState();
 }
 
 class _ReceivePageState extends ConsumerState<ReceivePage> {
-  int _tab = 0; // new delivery, past deliveries, supplier prices
+  late int _tab = widget.history ? 1 : 0; // new delivery, past deliveries, supplier prices
   // A new delivery starts on the supplier used last time on this computer.
   late String? _supplier = devicePref(ref.read(databaseProvider), 'last.supplier');
   final _invoice = TextEditingController();
@@ -258,11 +259,10 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     if (_supplier != null && !suppliers.any((s) => s.id == _supplier)) _supplier = null;
     final total = _lines.fold(0, (a, l) => a + l.money);
     return PageFrame(
-      title: 'Receive a delivery',
-      trailing: SegmentedButton<int>(
+      title: widget.history ? 'Purchase History' : 'Add Stock',
+      trailing: widget.history ? null : SegmentedButton<int>(
         segments: const [
           ButtonSegment(value: 0, label: Text('New delivery')),
-          ButtonSegment(value: 1, label: Text('Past deliveries')),
           ButtonSegment(value: 2, label: Text('Supplier prices')),
         ],
         selected: {_tab},

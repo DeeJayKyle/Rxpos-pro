@@ -1,0 +1,80 @@
+# RxPOS pages and where they are in RxPos Pro
+
+The RxPOS cloud site (rxposug.com) and the RxPOS Windows and Android apps are one program (DeeJayKyle/rxpos, read only).
+This is its menu, entry by entry (`src/App.tsx`: `NAV`, and `HUBS` for entries whose pages show as tabs), with the
+place each one has in RxPos Pro. RxPos Pro's menu (`apps/till/lib/ui/nav.dart`) follows it: the same six headings
+(Sell, Stock, People, Money, Reports, Settings), the same entries in the same order, with the same names and tabs.
+`test/compact_menu_test.dart` checks the list. Pages RxPos Pro has beyond RxPOS sit as extra tabs after RxPOS's own on
+the entry they belong with, so nothing was taken away.
+
+Status: **same** = the entry and its page are there; **inside** = RxPOS's page is there, inside an RxPos Pro page, not
+yet as its own tab; **to do** = not there yet (the batch it is planned for).
+
+| Heading | RxPOS entry (tabs) | RxPos Pro page id | Status |
+|---|---|---|---|
+| | Dashboard | reports.dashboard | same (RxPOS's Amount / Quantity / Profit switch: to do, batch 36) |
+| Sell | POS – Retail (F2 in RxPOS) | sell.till (F1) | same; the key stays F1 because F2 holds a sale on the till |
+| Sell | POS – Wholesale (F3) | sell.wholesale | same: the till on wholesale prices; the Retail / Wholesale switch on the till moves between the two entries |
+| Sell | Shifts & Cash-up (My shifts, All staff) | money.shifts | same (the two tabs: batch 36) |
+| Sell | Proformas | sell.quotes | same |
+| Sell | Prescriptions: Prescriptions & Refills, Scan Prescription | sales.prescriptions | Scan Prescription (AI reading of a photo): to do, needs an AI service account |
+| Sell | Drug Information: Drug Information, Drug Quiz | stock.druginfo, team.quiz | same |
+| Stock | Medicines: Inventory, Medicine List, Quick Edit, Stock Card, Formulations | stock.medicines (Inventory); + Tidy Names | Medicine List, Quick Edit, Stock Card, Formulations as tabs: to do, batch 35 (the stock card is inside a medicine today) |
+| Stock | Add Stock (F4) | stock.receive | same (New delivery, Supplier prices) |
+| Stock | Purchase History (Drafts, Supplier prices) | stock.purchases; + Purchase Orders | same; unfinished deliveries as Drafts: batch 35 |
+| Stock | Returns to Supplier | stock.returns | same |
+| Stock | Stock Count | stock.count | same |
+| Stock | Expiring / Expired | stock.expiry | same |
+| Stock | Reorder & Dead Stock (Reorder suggestions, Dead stock, Purchase orders) | stock.reorder | Dead stock tab: to do, batch 35 (in Reports > Stock Health today) |
+| Stock | Controlled Drugs & Recalls (register, Batch recall lookup) | sales.controlled | same |
+| Stock | Kits | stock.kits | same |
+| Stock | Shelves | stock.shelves | same |
+| Stock | Barcode Labels | stock.labels | same |
+| Stock | Import Medicines | stock.import | same |
+| Stock | Weather & Storage | stock.storage | same |
+| Stock | Branches: All Branches, Stock Transfers | stock.transfers | All Branches (each branch's stock from the RxPOS cloud): to do, batch 37 |
+| People | Customers | sales.customers | same |
+| People | Suppliers | money.suppliers | same |
+| People | Insurers | sales.insurers | same |
+| People | Loyalty & Vouchers | sales.loyalty | same |
+| People | Messages: Chat, Messages & SMS, Reminders | team.chat, team.reminders | Messages & SMS (one message to many clients by SMS through RxPOS): to do, batch 37 |
+| People | Notes & Calendar: Notes & SOPs, Calendar | team.notes, team.calendar | same |
+| Money | Expenses: Expenses, Expense Categories | money.expenses | Expense Categories tab: to do, batch 36 |
+| Money | Banks: Banks, Deposits & Withdrawals | money.accounts, money.banktx | same |
+| Money | Loans | money.loans | same |
+| Money | Debtors | money.debts | same |
+| Money | Creditors | money.creditors | same |
+| Money | Cash Book | money.cashbook | same |
+| Money | Payroll & HR (Staff, Attendance & leave, Salary advances, Payroll) | money.payroll | same |
+| Reports | Reports: Reports, Sales History, Weekly Summary | reports.sales, sales.history, reports.weekly; + Drafts (held sales, as RxPOS's Sales History has), Sales Lines, Returns & Refunds, Stock Value, Stock Health, Daily Stock Sheet, Busy Hours, Statements | same (RxPOS's Reports page tabs Sales, Money, Stock, Medicine, Category: batch 36) |
+| Reports | Audit Log | reports.audit; + Safety Check, Stock Losses, Staff Sales Board | same |
+| Settings | Settings (Pharmacy, Payment methods, Menu, Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup) | settings.receipt; + Cloud & Backups, Modules, Look | inside: to match tab by tab, batch 38 |
+| Settings | Users & Roles | settings.people | same: accounts come from RxPOS (batch 34) |
+| Settings | This Device & Updates | settings.tills | inside: printers and this computer; updates need the in-app updater (batch 38) |
+| Settings | Get help | team.help | same |
+
+## The RxPOS cloud site from both apps
+
+- RxPos Pro: the account menu (your name, top right) has **Open the RxPOS cloud site**, which opens this pharmacy's page
+  (rxposug.com/<pharmacy>) in the web browser; there is the RxPOS web app and, for the RxPOS owner, the owner console.
+  Signing in to RxPos Pro is with the same RxPOS account.
+- The RxPOS apps (Windows, Android) are the RxPOS cloud site itself, in an app window: nothing to add there (and
+  DeeJayKyle/rxpos is never changed from here).
+
+## Deeper than the menu
+
+Each RxPOS page's own tabs, as found in its source, for the batches that match them button by button:
+
+- Sales History: Completed, Refunded, Edited, Held sales; Paid, Owing.
+- Shifts: My shifts, All staff.
+- Chat: Team, Clients, General (whole team).
+- Controlled: Controlled drugs register, Batch recall lookup.
+- Reorder: Reorder suggestions, Dead stock, Purchase orders; Cheapest supplier, Last supplier.
+- Purchases: Drafts, Supplier prices.
+- Payroll: Staff, Attendance & leave, Salary advances, Payroll.
+- Reports: Sales, Money, Stock, Medicine, Category.
+- Loyalty: Active, Used, Expired, Cancelled, All.
+- Branches: Incoming, Sent.
+- Settings: Pharmacy, Payment methods, Menu, Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile
+  Money, Data & backup.
+- Report emails: Every sale, Sales by medicine, Expenses, Expiring and low stock; every evening, Sundays.
