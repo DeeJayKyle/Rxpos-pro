@@ -800,6 +800,16 @@ RxPOS's Stock > Medicines entry has five tabs; RxPos Pro now has the same (docs/
 - 67 pages (62 before). Tests: `test/medicine_tabs_test.dart` (pictures 108 to 111), `test/compact_menu_test.dart`.
 - Moved to batch 36: purchase drafts (unfinished deliveries), since a delivery is saved in one go today.
 
+## Expense Categories and Shifts tabs (14 Dec 2026, batch 36, part 1)
+
+- Expenses > Expense Categories (`money.categories`, `ExpenseCategoriesPage` in lib/ui/money/expenses_page.dart)
+  replaces the categories dialog: name, total spent, add, rename, stop using / use again; Salaries and Other always kept.
+- Shifts & Cash-up (renamed from "Shifts and day close") has RxPOS's My shifts / All staff switch; All staff is offered
+  to those with the money right, and past shifts follow it.
+- 68 pages. Tests: `test/money_tabs_test.dart`, `test/compact_menu_test.dart`.
+- Still in batch 36: the Reports page's Sales / Money / Stock / Medicine / Category tabs, the Dashboard's Amount /
+  Quantity / Profit switch, purchase drafts.
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

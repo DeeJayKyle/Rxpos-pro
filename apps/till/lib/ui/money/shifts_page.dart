@@ -12,7 +12,8 @@ import '../../state/sync_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
-import '../widgets/table.dart' show Field, SaveDialog;
+import '../widgets/forms.dart' show Choice;
+import '../widgets/table.dart' show Field, SaveDialog, keep, recall;
 import 'day_close_steps.dart';
 import 'shift_dialogs.dart';
 import '../widgets/dispose_later.dart';
@@ -21,26 +22,38 @@ import '../widgets/glass.dart';
 const _methodNames = {'cash': 'Cash', 'mobile_money': 'Mobile money', 'card': 'Card', 'credit': 'On credit', 'insurance': 'Billed to insurers'};
 
 /// Money > Shifts and day close: the shift on this till, cash in and out, closing with a count, past shifts and closing days.
-class ShiftsPage extends ConsumerWidget {
+class ShiftsPage extends ConsumerStatefulWidget {
   const ShiftsPage({super.key});
+  @override
+  ConsumerState<ShiftsPage> createState() => _ShiftsPageState();
+}
+
+class _ShiftsPageState extends ConsumerState<ShiftsPage> {
+  // RxPOS's two tabs: My shifts, and All staff for those who see the money
+  bool _everyone = recall('shifts.everyone', false);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
     final db = ref.watch(databaseProvider);
     final session = ref.watch(sessionProvider);
     final shifts = Shifts(db);
     final open = shifts.openOn(session.tillCode);
+    final everyone = _everyone && session.can('money');
+    keep('shifts.everyone', _everyone);
     return PageFrame(
-      title: 'Shifts and day close',
+      title: 'Shifts & Cash-up',
+      trailing: session.can('money')
+          ? Choice<bool>(options: const [(false, 'My shifts'), (true, 'All staff')], value: everyone, onChanged: (v) => setState(() => _everyone = v))
+          : null,
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             open == null ? const _NoShift() : _OpenShift(shift: open),
             const SizedBox(height: 18),
-            const Text('Past shifts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            Text(everyone ? 'Past shifts of all staff' : 'My past shifts', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
-            const Expanded(child: _ShiftList()),
+            Expanded(child: _ShiftList(everyone: everyone)),
           ]),
         ),
         const SizedBox(width: 24),
@@ -229,13 +242,14 @@ Future<void> _recount(BuildContext context, WidgetRef ref, ShiftInfo s) async {
 }
 
 class _ShiftList extends ConsumerWidget {
-  const _ShiftList();
+  const _ShiftList({required this.everyone});
+  final bool everyone;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final seeMoney = session.can('money') || !ref.watch(settingsProvider).blindCashUp;
     final all = Shifts(ref.watch(databaseProvider)).recent().where((s) => !s.open).toList();
-    final mine = session.can('money') ? all : all.where((s) => s.userId == session.userId).toList();
+    final mine = everyone ? all : all.where((s) => s.userId == session.userId).toList();
     final date = DateFormat('d MMM HH:mm');
     final time = DateFormat('HH:mm');
     final head = TextStyle(fontSize: 14, color: Palette.quiet);

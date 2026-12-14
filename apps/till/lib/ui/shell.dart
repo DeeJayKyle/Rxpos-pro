@@ -467,6 +467,7 @@ class _ShellState extends ConsumerState<Shell> {
         'stock.transfers' => const TransfersPage(),
         'stock.expiry' => const ExpiryPage(),
         'money.expenses' => const ExpensesPage(),
+        'money.categories' => const ExpenseCategoriesPage(),
         'money.suppliers' => const SuppliersPage(),
         'money.debts' => const DebtsPage(key: ValueKey('debtors')),
         'money.accounts' => const AccountsPage(key: ValueKey('banks')),

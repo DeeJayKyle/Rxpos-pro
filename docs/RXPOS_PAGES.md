@@ -15,7 +15,7 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 | | Dashboard | reports.dashboard | same (RxPOS's Amount / Quantity / Profit switch: to do, batch 36) |
 | Sell | POS – Retail (F2 in RxPOS) | sell.till (F1) | same; the key stays F1 because F2 holds a sale on the till |
 | Sell | POS – Wholesale (F3) | sell.wholesale | same: the till on wholesale prices; the Retail / Wholesale switch on the till moves between the two entries |
-| Sell | Shifts & Cash-up (My shifts, All staff) | money.shifts | same (the two tabs: batch 36) |
+| Sell | Shifts & Cash-up (My shifts, All staff) | money.shifts | same: My shifts / All staff (batch 36; All staff for those who see the money) |
 | Sell | Proformas | sell.quotes | same |
 | Sell | Prescriptions: Prescriptions & Refills, Scan Prescription | sales.prescriptions | Scan Prescription (AI reading of a photo): to do, needs an AI service account |
 | Sell | Drug Information: Drug Information, Drug Quiz | stock.druginfo, team.quiz | same |
@@ -39,7 +39,7 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 | People | Loyalty & Vouchers | sales.loyalty | same |
 | People | Messages: Chat, Messages & SMS, Reminders | team.chat, team.reminders | Messages & SMS (one message to many clients by SMS through RxPOS): to do, batch 37 |
 | People | Notes & Calendar: Notes & SOPs, Calendar | team.notes, team.calendar | same |
-| Money | Expenses: Expenses, Expense Categories | money.expenses | Expense Categories tab: to do, batch 36 |
+| Money | Expenses: Expenses, Expense Categories | money.expenses, money.categories | same, batch 36 (Expense Categories was a dialog; now RxPOS's tab with total spent) |
 | Money | Banks: Banks, Deposits & Withdrawals | money.accounts, money.banktx | same |
 | Money | Loans | money.loans | same |
 | Money | Debtors | money.debts | same |

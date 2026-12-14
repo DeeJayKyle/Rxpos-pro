@@ -148,12 +148,6 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               ]),
         ),
         const SizedBox(width: 8),
-        IconButton(
-          tooltip: 'Expense categories',
-          onPressed: () => showGlass<void>(context: context, builder: (_) => const _CategoriesDialog()),
-          icon: const Icon(Icons.category_outlined),
-        ),
-        const SizedBox(width: 4),
         FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: const Text('New expense')),
       ]),
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -216,106 +210,73 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   }
 }
 
-/// The expense categories: add, rename or stop using one. Salaries and Other always stay.
-class _CategoriesDialog extends ConsumerStatefulWidget {
-  const _CategoriesDialog();
-  @override
-  ConsumerState<_CategoriesDialog> createState() => _CategoriesDialogState();
-}
+/// Money > Expenses > Expense Categories, as in RxPOS: each category with what was spent under it in all. Add, rename,
+/// or stop using one; Salaries and Other always stay.
+class ExpenseCategoriesPage extends ConsumerWidget {
+  const ExpenseCategoriesPage({super.key});
 
-class _CategoriesDialogState extends ConsumerState<_CategoriesDialog> {
-  final _name = TextEditingController();
-  String? _editing;
-  String? _problem;
+  static const _fixed = {'cat-salaries', 'cat-other'};
 
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  void _save({String? id, String? name, bool active = true}) {
+  String? _save(WidgetRef ref, {String? id, required String name, bool active = true}) {
     try {
-      Money(ref.read(databaseProvider)).saveCategory(ref.read(sessionProvider), id: id, name: name ?? _name.text, active: active, now: ref.read(clockProvider)());
+      Money(ref.read(databaseProvider)).saveCategory(ref.read(sessionProvider), id: id, name: name, active: active, now: ref.read(clockProvider)());
       ref.read(dataVersionProvider.notifier).bump();
-      setState(() {
-        _problem = null;
-        _editing = null;
-        _name.clear();
-      });
+      return null;
     } on StockRefused catch (e) {
-      setState(() => _problem = e.message);
+      return e.message;
     }
   }
 
+  Future<void> _edit(BuildContext context, WidgetRef ref, CategoryRow? c) async {
+    final name = TextEditingController(text: c?.name ?? '');
+    await showGlass<bool>(
+      context: context,
+      builder: (_) => SaveDialog(
+        title: c == null ? 'Add a category' : 'Rename ${c.name}',
+        width: 440,
+        onSave: () => _save(ref, id: c?.id, name: name.text, active: c?.active ?? true),
+        body: Field('Name', name, autofocus: true, required: true),
+      ),
+    );
+    disposeLater(name.dispose);
+  }
+
+  Future<void> _toggle(BuildContext context, WidgetRef ref, CategoryRow c) async {
+    if (c.active &&
+        !await confirmDanger(context,
+            title: 'Stop using ${c.name}?',
+            body: 'It leaves the list of kinds to pick from. Expenses already recorded under it stay as they are.',
+            action: 'Stop using')) {
+      return;
+    }
+    final problem = _save(ref, id: c.id, name: c.name, active: !c.active);
+    if (problem != null && context.mounted) notify(context, problem, problem: true);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(dataVersionProvider);
     final rows = Money(ref.watch(databaseProvider)).categories(withRetired: true);
-    final fixed = {'cat-salaries', 'cat-other'};
-    return AlertDialog(
-      title: const Text('Expense categories'),
-      content: SizedBox(
-        width: 480,
-        height: 460,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _name,
-                autofocus: true,
-                onSubmitted: (_) => _save(id: _editing),
-                decoration: InputDecoration(
-                  labelText: _editing == null ? 'New category' : 'New name',
-                  isDense: true,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            FilledButton(onPressed: () => _save(id: _editing), child: Text(_editing == null ? 'Add' : 'Rename')),
-          ]),
-          if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, style: TextStyle(color: Palette.bad))),
-          const SizedBox(height: 12),
-          Expanded(
-            child: ListView(children: [
-              for (final c in rows)
-                ListTile(
-                  dense: true,
-                  title: Text(c.name, style: TextStyle(color: c.active ? Palette.ink : Palette.faint)),
-                  subtitle: Text(c.spent == 0 ? 'Not used yet' : 'UGX ${shillings(c.spent)} spent in all'),
-                  trailing: fixed.contains(c.id)
-                      ? null
-                      : Row(mainAxisSize: MainAxisSize.min, children: [
-                          IconButton(
-                            tooltip: 'Rename',
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            onPressed: () => setState(() {
-                              _editing = c.id;
-                              _name.text = c.name;
-                            }),
-                          ),
-                          TextButton(
-                            style: c.active ? dangerText() : null,
-                            onPressed: () async {
-                              if (c.active &&
-                                  !await confirmDanger(context,
-                                      title: 'Stop using ${c.name}?',
-                                      body: 'It leaves the list of kinds to pick from. Expenses already recorded under it stay as they are.',
-                                      action: 'Stop using')) {
-                                return;
-                              }
-                              _save(id: c.id, name: c.name, active: !c.active);
-                            },
-                            child: Text(c.active ? 'Stop using' : 'Use again'),
-                          ),
-                        ]),
-                ),
-            ]),
-          ),
-        ]),
+    return PageFrame(
+      title: 'Expense Categories',
+      trailing: FilledButton.icon(onPressed: () => _edit(context, ref, null), icon: const Icon(Icons.add), label: const Text('Add a category')),
+      child: RowList<CategoryRow>(
+        cols: const [Col('Name', flex: 3), Col('Total spent', width: 160, right: true), Col('', width: 140, right: true)],
+        rows: rows,
+        empty: 'No categories yet',
+        onTap: (c) => _fixed.contains(c.id) ? null : _edit(context, ref, c),
+        menu: (c) => _fixed.contains(c.id)
+            ? []
+            : [
+                RowAction('Rename', (c) => _edit(context, ref, c), icon: Icons.edit_outlined),
+                RowAction(c.active ? 'Stop using' : 'Use again', (c) => _toggle(context, ref, c), icon: c.active ? Icons.block : Icons.undo),
+              ],
+        cells: (c) => [
+          cellText(c.name, style: c.active ? strongCell : quietCell),
+          cellText(c.spent == 0 ? '—' : shillings(c.spent), right: true),
+          c.active ? (_fixed.contains(c.id) ? cellText('Always kept', right: true, style: quietCell) : const SizedBox()) : Tag('Not used', colour: Palette.quiet),
+        ],
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
     );
   }
 }

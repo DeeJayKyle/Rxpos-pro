@@ -163,6 +163,7 @@ const sections = <NavSection>[
   ]),
   NavSection('expenses', 'Expenses', Icons.account_balance_wallet_outlined, group: 'Money', [
     NavPage('money.expenses', 'Expenses', needs: 'money', built: true, optional: true, about: 'Money paid out of the drawer or the bank.'),
+    NavPage('money.categories', 'Expense Categories', needs: 'money', built: true),
   ]),
   NavSection('banks', 'Banks', Icons.account_balance_outlined, group: 'Money', [
     NavPage('money.accounts', 'Banks', needs: 'money', built: true, optional: true,

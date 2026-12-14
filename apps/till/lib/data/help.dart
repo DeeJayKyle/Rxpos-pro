@@ -34,7 +34,7 @@ const faqs = <Faq>[
   Faq('expiry', 'How do I see what is expiring?',
       'Open Expiry and adjustments in the Stock menu. The bell at the top also warns you about expired batches and batches that expire within 30 days. Sell them first, return them to the supplier, or write them off with a reason.'),
   Faq('shift', 'How do I close my shift?',
-      'Open Shifts and day close, press Close shift and count the cash in the drawer. RxPos Pro shows what was expected against what you counted, for each way of paying.'),
+      'Open Shifts & Cash-up, press Close shift and count the cash in the drawer. RxPos Pro shows what was expected against what you counted, for each way of paying.'),
   Faq('search', 'How do I find a page or a medicine quickly?',
       'Press Ctrl+K anywhere and type. You can open a page, a medicine, a customer or a sale from the same box.'),
   Faq('look', 'How do I change the colours or use dark mode?',
