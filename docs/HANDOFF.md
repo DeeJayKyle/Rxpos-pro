@@ -732,12 +732,13 @@ from the next one without asking.
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).
-2. Done: version set to 1.0.0 (pubspec, installer, CI). Release `v1.0.0` is published by the Till workflow's
-   "Publish the release" job when the tag `v1.0.0` is pushed; notes are in docs/releases/v1.0.0.md. For a later
-   release: raise the version in those places, add docs/releases/vX.Y.Z.md, push the tag (ask Herbert first).
-   A cloud session cannot push tags; then publish a release for the new tag on github.com (Releases > Draft a new
-   release, target main) and the job attaches the installer, zip and notes to it.
-   An in-app updater is still to do.
+2. Done: RxPos Pro 1.0.0 is released (github.com/DeeJayKyle/Rxpos-pro/releases/tag/v1.0.0), made on github.com by
+   the owner on tag v1.0.0 (commit 01dff69); the Till workflow's "Publish the release" job attached
+   RxPos-Pro-Setup-1.0.0.exe, RxPos-Pro-1.0.0-portable.zip and the notes from docs/releases/v1.0.0.md. It is marked as
+   a pre-release. For a later release: raise the version in pubspec.yaml, windows/installer/rxpos.iss, the CI
+   "Version" step and the defaults in shell.dart and crash_log.dart; add docs/releases/vX.Y.Z.md; then (with Herbert's
+   go-ahead) push the tag, or, from a cloud session that cannot push tags, have him publish a release for the new tag
+   on github.com (target main). An in-app updater is still to do.
 3. The shared cloud connection: built (batches 32 and 33) and tested on local copies. Linking a real pharmacy to the
    live RxPOS cloud waits for Herbert's go-ahead. Expenses, client payments, loyalty, vouchers and sales slips are shared; Mobile Money requests and the
    shop window are built. What is left is in docs/RXPOS_COMPARISON.md ("Still to do").
