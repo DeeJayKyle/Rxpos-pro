@@ -14,24 +14,28 @@ class SettingEntry {
 }
 
 const settingsIndex = <SettingEntry>[
+  // Settings home: RxPOS's Quick switches
+  SettingEntry('Print receipts automatically', 'settings.home', 'Settings · Quick switches', 'auto print after each sale'),
+  SettingEntry('Blind cash-up', 'settings.home', 'Settings · Quick switches', 'count cash before total shift close'),
+  SettingEntry('Open a shift before selling', 'settings.home', 'Settings · Quick switches', 'float shift required'),
   // Branches, users and roles
   SettingEntry('Pharmacy name', 'settings.people', 'Branches, users and roles · Pharmacy', 'business shop title'),
   SettingEntry('Lock the till when nobody uses it', 'settings.people', 'Branches, users and roles · Pharmacy', 'idle auto lock timeout minutes'),
   SettingEntry('Staff', 'settings.people', 'Branches, users and roles', 'people users cashier pharmacist add person pin'),
   SettingEntry('What each role may do', 'settings.people', 'Branches, users and roles', 'permissions rights access'),
   // Tills and printers
-  SettingEntry('How this PC prints', 'settings.tills', 'Tills and printers · Receipt printer', 'printer usb network windows'),
-  SettingEntry('Printer', 'settings.tills', 'Tills and printers · Receipt printer', 'receipt printer driver'),
-  SettingEntry('Paper width', 'settings.tills', 'Tills and printers · Receipt printer', '58 80 mm roll'),
-  SettingEntry('Cut the paper after each receipt', 'settings.tills', 'Tills and printers · Receipt printer', 'cutter'),
-  SettingEntry('Copies of each receipt', 'settings.tills', 'Tills and printers · Receipt printer', 'duplicate'),
-  SettingEntry('Print a receipt for every sale', 'settings.tills', 'Tills and printers · At the till'),
-  SettingEntry('Sounds when scanning', 'settings.tills', 'Tills and printers · At the till', 'beep scanner noise sound tone'),
-  SettingEntry('Touch screen', 'settings.tills', 'Tills and printers · At the till', 'touch finger tablet bigger buttons number pad keypad'),
-  SettingEntry('Open the cash drawer when cash is taken', 'settings.tills', 'Tills and printers · At the till', 'drawer kick'),
-  SettingEntry('Quick cash amounts', 'settings.tills', 'Tills and printers · At the till', 'pay buttons notes'),
-  SettingEntry('Client screen', 'settings.tills', 'Tills and printers', 'customer display second screen monitor test'),
-  SettingEntry('Till code', 'settings.tills', 'Tills and printers · This till', 'number prefix'),
+  SettingEntry('How this PC prints', 'settings.tills', 'This Device & Updates · Receipt printer', 'printer usb network windows'),
+  SettingEntry('Printer', 'settings.tills', 'This Device & Updates · Receipt printer', 'receipt printer driver'),
+  SettingEntry('Paper width', 'settings.tills', 'This Device & Updates · Receipt printer', '58 80 mm roll'),
+  SettingEntry('Cut the paper after each receipt', 'settings.tills', 'This Device & Updates · Receipt printer', 'cutter'),
+  SettingEntry('Copies of each receipt', 'settings.tills', 'This Device & Updates · Receipt printer', 'duplicate'),
+  SettingEntry('Print a receipt for every sale', 'settings.tills', 'This Device & Updates · At the till'),
+  SettingEntry('Sounds when scanning', 'settings.tills', 'This Device & Updates · At the till', 'beep scanner noise sound tone'),
+  SettingEntry('Touch screen', 'settings.tills', 'This Device & Updates · At the till', 'touch finger tablet bigger buttons number pad keypad'),
+  SettingEntry('Open the cash drawer when cash is taken', 'settings.tills', 'This Device & Updates · At the till', 'drawer kick'),
+  SettingEntry('Quick cash amounts', 'settings.tills', 'This Device & Updates · At the till', 'pay buttons notes'),
+  SettingEntry('Client screen', 'settings.tills', 'This Device & Updates', 'customer display second screen monitor test'),
+  SettingEntry('Till code', 'settings.tills', 'This Device & Updates · This till', 'number prefix'),
   // Receipt, tax and payments
   SettingEntry('Address', 'settings.receipt', 'Receipt, tax and payments · On every receipt', 'location plot'),
   SettingEntry('Phone', 'settings.receipt', 'Receipt, tax and payments · On every receipt', 'telephone contact'),

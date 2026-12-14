@@ -1156,6 +1156,9 @@ final _pageMemory = <String, Object?>{};
 /// The value a page left under [key], or [fallback] the first time.
 T recall<T>(String key, T fallback) => _pageMemory[key] is T ? _pageMemory[key] as T : fallback;
 
+/// Forgets what every page was showing, so each opens as it first did ("Reset this device's layout").
+void forgetPages() => _pageMemory.clear();
+
 /// Keeps [value] under [key] and hands it back: `setState(() => _period = keep('expenses.period', p))`.
 T keep<T>(String key, T value) {
   _pageMemory[key] = value;

@@ -844,6 +844,27 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
 - Tests: `test/batch37_test.dart` (picture 113). Full suite 497 passed.
 - Next: batch 38 (Settings sections and Quick switches; This Device & Updates), batch 39 (All Branches; Messages & SMS).
 
+## Audit gaps, part 2 (14 Dec 2026, batches 38 and 39)
+
+- Settings (`settings.home`, lib/ui/settings/settings_home.dart) is laid out as RxPOS's: Quick switches that save at
+  once and are audited (Print receipts automatically, Blind cash-up, Open a shift before selling), then the groups
+  Pharmacy, Selling & stock, Alerts & messages, Online & data and More, each opening the RxPos Pro page that holds
+  those settings. The old Settings tab is now "Receipts & payments". RxPOS's "Automatic reorder levels" and "Hourly
+  reminder" switches have no RxPos Pro feature behind them and are left out.
+- This Device & Updates (printers_page.dart, page title now the same): App version, See every key, and "Reset this
+  device's layout" (`forgetPages()` in widgets/table.dart: each page opens on its first tab, period and filters).
+- Messages & SMS (`team.messages`, lib/ui/sales/messages_page.dart; lib/data/client_messages.dart): RxPOS's three
+  starter templates, own templates (setting `messages.templates`, audited), placeholders {name} {pharmacy} {amount}
+  {date}, characters and SMS count, preview, who gets it (all with a phone, chronic-medicine patients, clients who
+  owe, choose clients), Send by WhatsApp one by one, Send by SMS (only once linked to RxPOS: `rxposSendSms`), Share
+  to a WhatsApp group. Sends are audited (`client_messages`).
+- All Branches (`stock.branches`, lib/ui/stock/branches_page.dart): this branch's sales today and this month, stock
+  value, expired and low; the pharmacy's other branches (other_branch, filled by the cloud) are listed. A till keeps
+  only its own branch's records, so other branches' figures and "Use on this device" stay with RxPOS.
+- Tests: `test/settings_home_test.dart` (picture 114), `test/batch39_test.dart` (pictures 115, 116). compact_menu
+  count 71. Full suite 502 passed.
+- The audit's list is now all done. Next: rebuild release 1.0.0 (see "Still to do", item 2).
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

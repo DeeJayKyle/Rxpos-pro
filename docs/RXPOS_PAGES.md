@@ -32,12 +32,12 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 | Stock | Barcode Labels | stock.labels | same |
 | Stock | Import Medicines | stock.import | same |
 | Stock | Weather & Storage | stock.storage | same |
-| Stock | Branches: All Branches, Stock Transfers | stock.transfers | All Branches (each branch's stock from the RxPOS cloud): to do, batch 37 |
+| Stock | Branches: All Branches, Stock Transfers | stock.branches, stock.transfers | same (batch 39): this branch's sales today and this month, stock value, expired and low; other branches listed from the cloud |
 | People | Customers | sales.customers | same |
 | People | Suppliers | money.suppliers | same |
 | People | Insurers | sales.insurers | same |
 | People | Loyalty & Vouchers | sales.loyalty | same |
-| People | Messages: Chat, Messages & SMS, Reminders | team.chat, team.reminders | Messages & SMS (one message to many clients by SMS through RxPOS): to do, batch 37 |
+| People | Messages: Chat, Messages & SMS, Reminders | team.chat, team.messages, team.reminders | same (batch 39): templates, who gets it, WhatsApp one by one, SMS through RxPOS once linked |
 | People | Notes & Calendar: Notes & SOPs, Calendar | team.notes, team.calendar | same |
 | Money | Expenses: Expenses, Expense Categories | money.expenses, money.categories | same, batch 36 (Expense Categories was a dialog; now RxPOS's tab with total spent) |
 | Money | Banks: Banks, Deposits & Withdrawals | money.accounts, money.banktx | same |
@@ -48,9 +48,9 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 | Money | Payroll & HR (Staff, Attendance & leave, Salary advances, Payroll) | money.payroll | same |
 | Reports | Reports: Reports, Sales History, Weekly Summary | reports.sales, sales.history, reports.weekly; + Drafts (held sales, as RxPOS's Sales History has), Sales Lines, Returns & Refunds, Stock Value, Stock Health, Daily Stock Sheet, Busy Hours, Statements | same: the Reports page has RxPOS's Sales / Money / Stock groups and their views (batch 36) |
 | Reports | Audit Log | reports.audit; + Safety Check, Stock Losses, Staff Sales Board | same |
-| Settings | Settings (Pharmacy, Payment methods, Menu, Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup) | settings.receipt; + Cloud & Backups, Modules, Look | inside: to match tab by tab, batch 38 |
+| Settings | Settings (Pharmacy, Payment methods, Menu, Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup) | settings.home, settings.receipt; + Cloud & Backups, Modules, Look | same (batch 38): Quick switches and RxPOS's groups, each opening the page that holds those settings |
 | Settings | Users & Roles | settings.people | same: accounts come from RxPOS (batch 34) |
-| Settings | This Device & Updates | settings.tills | inside: printers and this computer; updates need the in-app updater (batch 38) |
+| Settings | This Device & Updates | settings.tills | same (batch 38): printers, the till, app version, keyboard, reset this device's layout; updates come as a new installer |
 | Settings | Get help | team.help | same |
 
 ## The RxPOS cloud site from both apps

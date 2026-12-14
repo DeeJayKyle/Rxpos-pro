@@ -56,6 +56,9 @@ import 'settings/modules_page.dart';
 import 'settings/people_page.dart';
 import 'settings/printers_page.dart';
 import 'settings/receipt_page.dart';
+import 'settings/settings_home.dart';
+import 'sales/messages_page.dart';
+import 'stock/branches_page.dart';
 import 'search_palette.dart';
 import 'stock/count_page.dart';
 import 'stock/drug_info_page.dart';
@@ -429,6 +432,7 @@ class _ShellState extends ConsumerState<Shell> {
         'checks.losses' => const LossesPage(),
         'settings.tills' => const PrintersPage(),
         'settings.cloud' => const CloudPage(),
+        'settings.home' => const SettingsHomePage(),
         'settings.receipt' => const ReceiptSettingsPage(),
         'settings.modules' => const ModulesPage(),
         'sales.customers' => const CustomersPage(),
@@ -451,6 +455,7 @@ class _ShellState extends ConsumerState<Shell> {
         'stock.labels' => const LabelsPage(),
         'stock.druginfo' => const DrugInfoPage(),
         'stock.storage' => const StoragePage(),
+        'team.messages' => const MessagesPage(),
         'team.reminders' => const RemindersPage(),
         'team.calendar' => const CalendarPage(),
         'team.notes' => const NotesPage(),
@@ -465,6 +470,7 @@ class _ShellState extends ConsumerState<Shell> {
         'stock.import' => const ImportPage(),
         'stock.names' => const NamesPage(),
         'stock.shelves' => const ShelvesPage(),
+        'stock.branches' => const AllBranchesPage(),
         'stock.transfers' => const TransfersPage(),
         'stock.expiry' => const ExpiryPage(),
         'money.expenses' => const ExpensesPage(),

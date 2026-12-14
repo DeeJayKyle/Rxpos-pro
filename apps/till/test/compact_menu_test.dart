@@ -35,11 +35,11 @@ void main() {
     ]);
     final all = [for (final e in entries) ...e.pages.map((p) => p.id)];
     expect(all.toSet().length, all.length);
-    expect(all.length, 68);
+    expect(all.length, 71);
     // RxPOS's tabs on its shared entries
     expect(tabsOf(owner, 'reports.sales').take(4).map((p) => p.title), ['Reports', 'Sales History', 'Drafts', 'Weekly Summary']);
     expect(tabsOf(owner, 'money.accounts').map((p) => p.title), ['Banks', 'Deposits & Withdrawals']);
-    expect(tabsOf(owner, 'team.chat').map((p) => p.title), ['Chat', 'Reminders']);
+    expect(tabsOf(owner, 'team.chat').map((p) => p.title), ['Chat', 'Messages & SMS', 'Reminders']);
     expect(tabsOf(owner, 'team.notes').map((p) => p.title), ['Notes & SOPs', 'Calendar']);
     expect(tabsOf(owner, 'stock.druginfo').map((p) => p.title), ['Drug Information', 'Drug Quiz']);
     expect(sectionOf('team.board').id, 'audit');

@@ -13,8 +13,11 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/key_sheet.dart' show showKeySheet;
+import '../widgets/table.dart' show forgetPages;
+import '../shell.dart' show appVersion;
 
-/// Settings > Tills and printers: the receipt printer, the cash drawer and what the till does by default.
+/// This Device & Updates: the receipt printer, the cash drawer and what the till does by default.
 class PrintersPage extends ConsumerStatefulWidget {
   const PrintersPage({super.key});
   @override
@@ -177,7 +180,7 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
     final s = setup;
     final names = {for (final p in installed) p.name};
     return PageFrame(
-      title: 'Tills and printers',
+      title: 'This Device & Updates',
       trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
       child: ListView(children: [
         FormSection(
@@ -338,6 +341,37 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
           children: [
             FormRow(label: 'Till code', help: 'Starts every document number made here', child: Text(session.tillCode, style: const TextStyle(fontSize: 16))),
             FormRow(label: 'Branch', child: Text(session.branch, style: const TextStyle(fontSize: 16))),
+          ],
+        ),
+        FormSection(
+          title: 'App version',
+          note: 'A new version comes as a new installer from the pharmacy\'s releases page. Sales, stock and settings stay.',
+          children: [
+            FormRow(label: 'This computer runs', child: Text('RxPos Pro $appVersion · Windows', style: const TextStyle(fontSize: 16))),
+          ],
+        ),
+        FormSection(
+          title: 'Keyboard and layout',
+          children: [
+            FormRow(
+              label: 'Keyboard',
+              help: 'Every key the till and the pages answer to',
+              child: OutlinedButton.icon(
+                  onPressed: () => showKeySheet(context, session), icon: const Icon(Icons.keyboard_outlined, size: 18), label: const Text('See every key')),
+            ),
+            FormRow(
+              label: 'Layout',
+              help: 'Each page opens again on its first tab, period and filters',
+              child: OutlinedButton.icon(
+                key: const Key('reset-layout'),
+                onPressed: () {
+                  forgetPages();
+                  notify(context, 'This computer\'s layout is back to how it first was');
+                },
+                icon: const Icon(Icons.restart_alt, size: 18),
+                label: const Text('Reset this device\'s layout'),
+              ),
+            ),
           ],
         ),
       ]),

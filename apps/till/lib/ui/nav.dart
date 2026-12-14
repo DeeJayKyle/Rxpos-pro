@@ -130,6 +130,8 @@ const sections = <NavSection>[
         about: 'Fridge, room and store temperatures against safe ranges, with the weather outside.'),
   ]),
   NavSection('branches', 'Branches', Icons.business_outlined, group: 'Stock', [
+    NavPage('stock.branches', 'All Branches', needs: 'reports', built: true, optional: true,
+        about: 'Each branch at a glance: sales today and this month, stock value and what is low. Other branches come through the RxPOS cloud.'),
     NavPage('stock.transfers', 'Stock Transfers', needs: 'receive', built: true, optional: true,
         about: 'Send stock to the pharmacy\'s other branches and receive what they send. Needs the shared cloud.'),
   ]),
@@ -152,6 +154,8 @@ const sections = <NavSection>[
   NavSection('messages', 'Messages', Icons.forum_outlined, group: 'People', [
     NavPage('team.chat', 'Chat', needs: 'sell', built: true, optional: true,
         about: 'One conversation for the whole team, shared with the RxPOS apps\' General chat when linked to RxPOS.'),
+    NavPage('team.messages', 'Messages & SMS', needs: 'customers', built: true, optional: true,
+        about: 'One message to many clients: by WhatsApp, one press each, or by SMS through RxPOS once linked. Your own templates.'),
     NavPage('team.reminders', 'Reminders', needs: 'customers', built: true, optional: true,
         about: 'Refills falling due and customers who owe, each a WhatsApp message away.'),
   ]),
@@ -216,7 +220,8 @@ const sections = <NavSection>[
         about: 'Each person\'s sales for the month, best first, with discounts, returns and voids. Only the owner sees it.'),
   ]),
   NavSection('settings', 'Settings', Icons.settings_outlined, group: 'Settings', [
-    NavPage('settings.receipt', 'Settings', needs: 'settings', built: true),
+    NavPage('settings.home', 'Settings', needs: 'settings', built: true),
+    NavPage('settings.receipt', 'Receipts & payments', needs: 'settings', built: true),
     NavPage('settings.cloud', 'Cloud & Backups', needs: 'settings', built: true),
     NavPage('settings.modules', 'Modules', needs: 'settings', built: true),
     NavPage('settings.look', 'Look', needs: 'settings', built: true),

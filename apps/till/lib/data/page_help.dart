@@ -124,6 +124,10 @@ const pageHelp = <String, PageHelp>{
     'Choose how this computer prints, then press Print a test page.',
     'The cash drawer opens through the receipt printer: test it with Open the drawer.',
   ], faqs: ['receipt', 'drawer']),
+  'settings.home': PageHelp([
+    'The Quick switches save at once, for every till: printing receipts, blind cash-up and opening a shift first.',
+    'Each group below opens the page that holds those settings, laid out as in the RxPOS apps.',
+  ]),
   'settings.receipt': PageHelp([
     'What every receipt shows, with a preview to scale on the right.',
     'Which ways of paying the till takes, and the opening hours for the client screen.',

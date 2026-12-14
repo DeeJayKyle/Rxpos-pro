@@ -5,7 +5,7 @@ import '../data/device_prefs.dart';
 import 'app_state.dart';
 
 /// Touch screen mode, for a till worked by finger: bigger buttons and rows everywhere, and a number pad on Pay.
-/// Set per computer (Settings > Tills and printers > At the till), so the back office PC is not changed.
+/// Set per computer (This Device & Updates > At the till), so the back office PC is not changed.
 class TouchMode extends Notifier<bool> {
   @override
   bool build() => devicePref(ref.watch(databaseProvider), 'touch') == 'on';

@@ -10,7 +10,7 @@ import 'app_state.dart';
 final tillSoundsProvider = Provider<TillSounds>(
     (ref) => Platform.isWindows && !Platform.environment.containsKey('FLUTTER_TEST') ? const WindowsBeeps() : const SilentSounds());
 
-/// Scan sounds, on unless turned off on this computer (Settings > Tills and printers).
+/// Scan sounds, on unless turned off on this computer (This Device & Updates).
 class ScanSounds extends Notifier<bool> {
   @override
   bool build() => devicePref(ref.watch(databaseProvider), 'till.sounds') != 'off';

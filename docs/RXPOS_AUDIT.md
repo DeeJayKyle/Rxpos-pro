@@ -18,10 +18,10 @@ left is below, with what was done.
 | Sales History | Tick sales, then Print receipts / Export | done, batch 37 |
 | Inventory (Count / adjust) | Physical count, Add, Remove tabs | done, batch 37 |
 | Reports (Stock Valuation) | By formulation | done, batch 37 |
-| Settings | Sections: Pharmacy, Payment methods, Menu, Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup; Quick switches | batch 38 |
-| This Device & Updates | This device's printers, screen and sign-in, reset this device's layout | batch 38 |
-| All Branches | Each branch's stock and sales | batch 39 |
-| Messages & SMS | One message to many clients | batch 39 |
+| Settings | Sections: Pharmacy, Payment methods, Menu, Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup; Quick switches | done, batch 38 |
+| This Device & Updates | This device's printers, screen and sign-in, reset this device's layout | done, batch 38 |
+| All Branches | Each branch's stock and sales | done, batch 39 |
+| Messages & SMS | One message to many clients | done, batch 39 |
 
 ## The same in other words (no change)
 

@@ -8,6 +8,7 @@ import 'package:rxpos_pro/ui/settings/settings_index.dart';
 
 void main() {
   const files = {
+    'settings.home': 'settings_home.dart',
     'settings.people': 'people_page.dart',
     'settings.tills': 'printers_page.dart',
     'settings.receipt': 'receipt_page.dart',
