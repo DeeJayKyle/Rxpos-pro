@@ -73,7 +73,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
   void _save() {
     final s = _typed;
     final empty = s.url.isEmpty && s.pharmacy.isEmpty;
-    if (!empty && !s.url.startsWith('https://')) {
+    if (!empty && !safeAddress(s.url)) {
       notify(context, 'The cloud address must start with https://');
       return;
     }
@@ -185,7 +185,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
           children: [
             FormRow(
               label: 'Cloud address',
-              help: 'Starts with https://',
+              help: 'Starts with https:// (or http://127.0.0.1 for a copy on this PC)',
               child: FormText(controller: url, hint: 'https://rxpos-pro.example.workers.dev', onChanged: (_) => setState(() => dirty = true)),
             ),
             FormRow(

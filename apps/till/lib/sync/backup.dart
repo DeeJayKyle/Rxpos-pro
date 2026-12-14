@@ -11,6 +11,15 @@ class BackupFile {
   String get name => file.uri.pathSegments.last;
 }
 
+/// A backup kept in the cloud, from this till or another till of the pharmacy.
+class CloudBackup {
+  const CloudBackup(this.till, this.name, this.size, this.uploaded);
+  final String till;
+  final String name; // like 2026-12-14T10-30-00Z.sqlite.gz
+  final int size;
+  final DateTime uploaded;
+}
+
 class RestoreRefused implements Exception {
   RestoreRefused(this.message);
   final String message;
@@ -79,6 +88,34 @@ class Backups {
     if (!reply.ok) throw CloudOffline(reply.error);
     db.setSetting('backup.last_cloud', DateTime.now().millisecondsSinceEpoch);
     return reply.json['key']! as String;
+  }
+
+  /// The backups the cloud keeps for this pharmacy, newest first: this till's and the other tills'.
+  Future<List<CloudBackup>> inCloud(CloudTransport transport) async {
+    final setup = CloudSetup.read(db);
+    if (!setup.ready) throw CloudOffline('This till is not connected to the cloud yet');
+    final reply = await transport.send('GET', setup.endpoint('/backups'), headers: {'authorization': 'Bearer ${setup.token}'});
+    if (!reply.ok) throw CloudOffline(reply.error);
+    final out = <CloudBackup>[];
+    for (final o in (reply.json['backups'] as List<Object?>? ?? const [])) {
+      if (o is! Map<String, Object?>) continue;
+      final parts = (o['key'] as String? ?? '').split('/');
+      final at = DateTime.tryParse(o['uploaded'] as String? ?? '');
+      if (parts.length != 2 || at == null) continue;
+      out.add(CloudBackup(parts[0], parts[1], (o['size'] as int?) ?? 0, at.toLocal()));
+    }
+    return out;
+  }
+
+  /// Fetches [b] from the cloud into a "from the cloud" folder beside this PC's own backups, ready to [stageRestore].
+  Future<File> download(CloudBackup b, CloudTransport transport) async {
+    final setup = CloudSetup.read(db);
+    if (!setup.ready) throw CloudOffline('This till is not connected to the cloud yet');
+    final reply = await transport.send('GET', setup.endpoint('/backups/${b.till}/${b.name}'),
+        headers: {'authorization': 'Bearer ${setup.token}'});
+    if (!reply.ok) throw CloudOffline(reply.error);
+    final dir = Directory('${folder.path}${Platform.pathSeparator}from the cloud')..createSync(recursive: true);
+    return File('${dir.path}${Platform.pathSeparator}${b.till}-${b.name}')..writeAsBytesSync(reply.body, flush: true);
   }
 
   /// Checks a backup and puts it beside the database, to replace it the next time the app starts.

@@ -7,6 +7,14 @@ import 'package:sqlite3/sqlite3.dart' show SqliteException;
 import '../data/catalog.dart';
 import '../data/database.dart';
 
+/// The cloud must be reached over https, except a local copy of it on this same computer (for trying it out).
+bool safeAddress(String url) {
+  final u = url.trim();
+  if (u.startsWith('https://')) return true;
+  final local = Uri.tryParse(u);
+  return local != null && local.scheme == 'http' && (local.host == '127.0.0.1' || local.host == 'localhost');
+}
+
 /// Where this till sends its records. The token is shown once when the owner connects the till, and is kept only here.
 class CloudSetup {
   const CloudSetup({this.url = '', this.pharmacy = '', this.token = ''});
@@ -14,7 +22,7 @@ class CloudSetup {
   final String pharmacy;
   final String token;
 
-  bool get ready => url.startsWith('https://') && RegExp(r'^[a-z0-9][a-z0-9-]{2,39}$').hasMatch(pharmacy) && token.length >= 20;
+  bool get ready => safeAddress(url) && RegExp(r'^[a-z0-9][a-z0-9-]{2,39}$').hasMatch(pharmacy) && token.length >= 20;
 
   Uri endpoint(String path, [Map<String, String>? query]) {
     final base = Uri.parse(url.endsWith('/') ? url.substring(0, url.length - 1) : url);
@@ -91,6 +99,16 @@ class HttpCloudTransport implements CloudTransport {
       client.close(force: true);
     }
   }
+}
+
+/// Asks the cloud which till [setup]'s token belongs to, such as "K2". Throws [CloudOffline] with the reason in words.
+Future<String> tillOfToken(CloudSetup setup, CloudTransport transport) async {
+  if (!setup.ready) throw CloudOffline('Fill in the cloud address, pharmacy id and till token');
+  final reply = await transport.send('GET', setup.endpoint('/status'), headers: {'authorization': 'Bearer ${setup.token}'});
+  if (!reply.ok) throw CloudOffline(CloudSync._why(reply));
+  final till = reply.json['till'];
+  if (till is! String || till.isEmpty) throw CloudOffline('The cloud did not say which till this token is for');
+  return till;
 }
 
 class SyncResult {

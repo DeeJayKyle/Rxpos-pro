@@ -226,6 +226,29 @@ void main() {
     expect(applyShared(db, {'entity': 'product', 'data': 'nonsense'}), isFalse);
   });
 
+  test('every kind of record the till writes is one the schema and the cloud know, so sending never gets stuck', () {
+    final schema = jsonDecode(File('../../packages/schema/change-record.schema.json').readAsStringSync()) as Map<String, Object?>;
+    final known = ((schema['properties']! as Map)['entity']! as Map)['enum']! as List;
+    final cloud = File('../../cloud/src/records.ts').readAsStringSync();
+    final written = <String>{};
+    final patterns = [
+      RegExp(r"recordChange\(\s*[^,]+,\s*[^,]+,\s*[^,]+,\s*'([a-z_]+)'"),
+      RegExp(r"_record\(\s*[^,]+,\s*[^,]+,\s*'([a-z_]+)'"),
+      RegExp(r"INSERT INTO change_record[^\]]*?\[\s*\w+,\s*\w+,\s*'([a-z_]+)'"),
+    ];
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      final text = f.readAsStringSync();
+      for (final p in patterns) {
+        written.addAll(p.allMatches(text).map((m) => m.group(1)!));
+      }
+    }
+    expect(written.length, greaterThan(40));
+    for (final e in written) {
+      expect(known, contains(e), reason: '$e is missing from change-record.schema.json');
+      expect(cloud, contains("'$e'"), reason: '$e is missing from cloud/src/records.ts');
+    }
+  });
+
   group('backups', () {
     late Directory dir;
     setUp(() => dir = Directory.systemTemp.createTempSync('rxpos-backups'));

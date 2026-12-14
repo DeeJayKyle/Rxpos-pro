@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { problemWith } from '../src/records.ts';
+import { readFileSync } from 'node:fs';
+import { ENTITIES, problemWith } from '../src/records.ts';
 import { canonical, PharmacyStore, Refused } from '../src/store.ts';
 import { memorySql, record } from './support.ts';
 
@@ -14,6 +15,11 @@ test('a valid record passes and every broken field is named', () => {
   assert.equal(problemWith({ ...r, data: [] }), 'data is not an object');
   assert.equal(problemWith({ ...r, extra: 1 }), 'unknown field extra');
   assert.equal(problemWith({ ...r, at: 1.5 }), 'at is not a time');
+});
+
+test('the cloud knows every kind of record the schema lists, so no till record is refused as unknown', () => {
+  const schema = JSON.parse(readFileSync(new URL('../../packages/schema/change-record.schema.json', import.meta.url), 'utf8'));
+  assert.deepEqual([...ENTITIES].sort(), [...schema.properties.entity.enum].sort());
 });
 
 test('tokens: only the newest token of a till works, and a disconnected till is refused', async () => {

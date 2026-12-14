@@ -6,6 +6,7 @@ export const ENTITIES = [
   'stock_count', 'expense', 'customer_payment', 'insurer_payment', 'prescription', 'product', 'customer', 'supplier', 'insurer', 'user', 'setting', 'voucher',
   'expense_category', 'money_account', 'bank_move', 'loan', 'loan_payment', 'staff_member', 'attendance', 'salary_advance', 'payroll_run',
   'customer_reminder', 'storage_reading', 'calendar_event', 'note_page', 'quiz_result',
+  'unit_change', 'opening_stock', 'sale_edit', 'rx_pending', 'rx_status', 'shift_recount',
 ] as const;
 export type Entity = (typeof ENTITIES)[number];
 

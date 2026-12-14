@@ -8,6 +8,7 @@ import 'device_prefs.dart';
 import 'people.dart';
 import 'sales.dart' show newId;
 import 'seed.dart';
+import '../sync/cloud.dart';
 
 /// Where this computer is with setting up: nothing yet, trying the sample data, or running the real pharmacy.
 enum SetupStage { fresh, trying, live }
@@ -83,6 +84,44 @@ void startPharmacy(AppDatabase db, SetupDetails d, {DateTime? now}) {
     if (d.lookMode != null) setDevicePref(db, 'look.mode', d.lookMode!);
     audit(db, userId: owner, action: 'setup', summary: 'RxPos Pro set up for ${d.pharmacy.trim()}, ${d.branch.trim()}', now: t);
   });
+}
+
+class JoinRefused implements Exception {
+  JoinRefused(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Another PC joining a pharmacy that already uses RxPos Pro, through the cloud. The owner connects the till in the
+/// cloud first (which gives its code, such as K2, and a token); this PC asks the cloud which till the token is for,
+/// takes everything the other tills share (medicines, clients, suppliers, insurers, people with their PINs, settings)
+/// and only then becomes that till. Stock is not shared: each till receives and counts its own.
+/// Returns the till code. Throws [JoinRefused] when it cannot, leaving this PC still to be set up.
+Future<String> joinPharmacy(AppDatabase db, CloudSetup cloud, CloudTransport transport,
+    {required String pharmacy, required String branch, DateTime Function() now = DateTime.now}) async {
+  if (!db.isEmpty) throw StateError('This database already has a pharmacy');
+  if (pharmacy.trim().length < 2) throw JoinRefused('Type the pharmacy\'s name');
+  if (branch.trim().length < 2) throw JoinRefused('Type the branch, such as the street or town');
+  if (!cloud.ready) throw JoinRefused('Fill in the cloud address, pharmacy id and the till token the owner was given');
+  final String till;
+  try {
+    till = await tillOfToken(cloud, transport);
+  } on CloudOffline catch (e) {
+    throw JoinRefused(e.message);
+  }
+  cloud.save(db);
+  final r = await CloudSync(db, transport).run(now: now);
+  if (!r.ok) throw JoinRefused(r.error!);
+  final owners = db.select("SELECT 1 FROM app_user WHERE role = 'owner' AND active = 1 AND pin_hash IS NOT NULL");
+  if (owners.isEmpty) {
+    throw JoinRefused('Nothing has come from the pharmacy yet. Let the first till send to the cloud, then try again.');
+  }
+  db.transaction(() {
+    db.execute('INSERT INTO branch (id, name, pharmacy, till_code) VALUES (?, ?, ?, ?)', [newId(), branch.trim(), pharmacy.trim(), till]);
+    db.setSetting('setup.state', 'live');
+  });
+  return till;
 }
 
 /// The sample pharmacy, to try RxPos Pro before going live.

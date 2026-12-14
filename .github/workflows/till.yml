@@ -37,6 +37,12 @@ jobs:
           cache: true
       - name: Flutter packages
         run: flutter pub get
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: A local copy of the cloud, for the two-till test (nothing is deployed)
+        working-directory: cloud
+        run: npm ci --no-audit --no-fund
       - name: Analyze
         run: flutter analyze --no-fatal-infos
       - name: Tests (shared cases, stock ledger, speed, keyboard flow, screen pictures)
