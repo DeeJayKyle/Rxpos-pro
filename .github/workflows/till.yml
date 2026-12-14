@@ -159,4 +159,10 @@ jobs:
           ls -la out
           notes="docs/releases/$TAG.md"
           test -f "$notes" || { echo "::error::No release notes at $notes"; exit 1; }
-          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "RxPos Pro ${TAG#v}" --notes-file "$notes" --verify-tag
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Made on github.com already (Releases > Draft a new release): attach the files and the notes to it
+            gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "RxPos Pro ${TAG#v}" --notes-file "$notes"
+          else
+            gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "RxPos Pro ${TAG#v}" --notes-file "$notes" --verify-tag
+          fi

@@ -735,6 +735,8 @@ from the next one without asking.
 2. Done: version set to 1.0.0 (pubspec, installer, CI). Release `v1.0.0` is published by the Till workflow's
    "Publish the release" job when the tag `v1.0.0` is pushed; notes are in docs/releases/v1.0.0.md. For a later
    release: raise the version in those places, add docs/releases/vX.Y.Z.md, push the tag (ask Herbert first).
+   A cloud session cannot push tags; then publish a release for the new tag on github.com (Releases > Draft a new
+   release, target main) and the job attaches the installer, zip and notes to it.
    An in-app updater is still to do.
 3. The shared cloud connection: built (batches 32 and 33) and tested on local copies. Linking a real pharmacy to the
    live RxPOS cloud waits for Herbert's go-ahead. Expenses, client payments, loyalty, vouchers and sales slips are shared; Mobile Money requests and the
