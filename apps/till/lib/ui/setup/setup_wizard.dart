@@ -249,12 +249,12 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
               );
 
   Widget _steps5() {
-    // On a phone the step list is hidden, so nothing needs the row's height measured first (that measuring cannot
-    // cope with widgets that lay out by the room they get).
-    final compact = context.isCompact;
-    final row = Row(crossAxisAlignment: context.isNarrow ? CrossAxisAlignment.start : CrossAxisAlignment.stretch, children: [
-          // On a phone the list of steps gives way to a "Step 2 of 5" line over the step.
-          if (!context.isCompact) Container(
+    // Narrower than a laptop (a phone, a tablet upright) the step list is hidden, so nothing needs the row's height
+    // measured first (that measuring cannot cope with widgets that lay out by the room they get).
+    final compact = context.isNarrow;
+    final row = Row(crossAxisAlignment: compact ? CrossAxisAlignment.start : CrossAxisAlignment.stretch, children: [
+          // On a phone or upright tablet the list of steps gives way to a "Step 2 of 5" line over the step.
+          if (!compact) Container(
             width: 250,
             color: Palette.menu,
             padding: const EdgeInsets.fromLTRB(26, 34, 20, 26),
@@ -294,7 +294,7 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
             child: Padding(
               padding: context.isCompact ? const EdgeInsets.fromLTRB(18, 20, 18, 16) : const EdgeInsets.fromLTRB(40, 34, 40, 26),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (context.isCompact) ...[
+                if (compact) ...[
                   Text('${widget.goLive ? 'Go live' : 'Set up'} · step ${_step + 1} of ${_steps.length}: ${_steps[_step]}',
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Palette.accent)),
                   const SizedBox(height: 8),
@@ -331,8 +331,7 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
             ),
           ),
         ]);
-    // Narrower than a laptop the segment buttons measure their own room, which an even height can't ask of them.
-    return context.isNarrow ? row : IntrinsicHeight(child: row);
+    return compact ? row : IntrinsicHeight(child: row);
   }
 
   static const _titles = ['Your pharmacy', 'Your PIN', 'Choose a look', 'The receipt printer', 'Your medicines'];
@@ -563,3 +562,4 @@ Future<void> openGoLive(BuildContext context) =>
 
 /// Whether this copy can go live from inside the app (the installed app can; tests and previews cannot).
 bool canGoLive(WidgetRef ref, AppDatabase db) => ref.watch(databasePathProvider) != null && setupStage(db) == SetupStage.trying;
+

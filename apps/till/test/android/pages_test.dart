@@ -11,7 +11,8 @@ import 'package:rxpos_pro/ui/nav.dart';
 import 'harness.dart';
 
 /// Set to true once every page fits; until then the test lists what does not.
-const strict = {'phone': false, 'tablet': false, 'small phone': false, 'upright tablet': false, 'small tablet': false};
+// Every page fits every size: a new problem fails the check.
+const strict = {'phone': true, 'tablet': true, 'small phone': true, 'upright tablet': true, 'small tablet': true};
 
 /// Pictures are kept for these sizes only (the others are checked, not pictured).
 const pictured = {'phone', 'tablet'};

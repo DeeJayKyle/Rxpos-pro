@@ -87,6 +87,8 @@ void main() {
       }
       // ignore: avoid_print
       print('$name first screens: ${problems.length} with a problem\n${problems.join('\n')}');
+      // The welcome and every set-up step fit every size: a new problem fails the check.
+      expect(problems, isEmpty, reason: problems.join('\n'));
     });
   }
 

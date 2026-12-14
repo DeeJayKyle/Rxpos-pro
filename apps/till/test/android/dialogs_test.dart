@@ -11,7 +11,8 @@ import 'harness.dart';
 import 'pages_test.dart' show describe;
 
 /// Set to true once every pop-up fits; until then the test lists what does not.
-const strict = false;
+// Every main pop-up fits a phone: a new problem fails the check.
+const strict = true;
 
 /// The page, then the words on the button that opens the pop-up.
 const dialogs = [
