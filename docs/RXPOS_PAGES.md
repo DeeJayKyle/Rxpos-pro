@@ -12,7 +12,7 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 
 | Heading | RxPOS entry (tabs) | RxPos Pro page id | Status |
 |---|---|---|---|
-| | Dashboard | reports.dashboard | same (RxPOS's Amount / Quantity / Profit switch: to do, batch 36) |
+| | Dashboard | reports.dashboard | same, with RxPOS's Amount / Quantity / Profit switch on the best sellers (batch 36) |
 | Sell | POS – Retail (F2 in RxPOS) | sell.till (F1) | same; the key stays F1 because F2 holds a sale on the till |
 | Sell | POS – Wholesale (F3) | sell.wholesale | same: the till on wholesale prices; the Retail / Wholesale switch on the till moves between the two entries |
 | Sell | Shifts & Cash-up (My shifts, All staff) | money.shifts | same: My shifts / All staff (batch 36; All staff for those who see the money) |
@@ -21,7 +21,7 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 | Sell | Drug Information: Drug Information, Drug Quiz | stock.druginfo, team.quiz | same |
 | Stock | Medicines: Inventory, Medicine List, Quick Edit, Stock Card, Formulations | stock.medicines (Inventory), stock.list, stock.quickedit, stock.card, stock.formulations; + Tidy Names | same, batch 35 (Medicine List with Needs review; Quick Edit grid with its rights, Generate missing barcodes, Discard, Save N changes, a yes over 50; Stock Card with batches, every movement, Count / adjust and CSV; Formulations with counts, add, rename, remove) |
 | Stock | Add Stock (F4) | stock.receive | same (New delivery, Supplier prices) |
-| Stock | Purchase History (Drafts, Supplier prices) | stock.purchases; + Purchase Orders | same; unfinished deliveries as Drafts: batch 36 (a delivery is saved in one go in RxPos Pro today) |
+| Stock | Purchase History (Drafts, Supplier prices) | stock.purchases; + Purchase Orders | same, with Deliveries / Drafts (batch 36: "Save as draft" on Add Stock; carry on or discard, audited) |
 | Stock | Returns to Supplier | stock.returns | same |
 | Stock | Stock Count | stock.count | same |
 | Stock | Expiring / Expired | stock.expiry | same |
@@ -46,7 +46,7 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 | Money | Creditors | money.creditors | same |
 | Money | Cash Book | money.cashbook | same |
 | Money | Payroll & HR (Staff, Attendance & leave, Salary advances, Payroll) | money.payroll | same |
-| Reports | Reports: Reports, Sales History, Weekly Summary | reports.sales, sales.history, reports.weekly; + Drafts (held sales, as RxPOS's Sales History has), Sales Lines, Returns & Refunds, Stock Value, Stock Health, Daily Stock Sheet, Busy Hours, Statements | same (RxPOS's Reports page tabs Sales, Money, Stock, Medicine, Category: batch 36) |
+| Reports | Reports: Reports, Sales History, Weekly Summary | reports.sales, sales.history, reports.weekly; + Drafts (held sales, as RxPOS's Sales History has), Sales Lines, Returns & Refunds, Stock Value, Stock Health, Daily Stock Sheet, Busy Hours, Statements | same: the Reports page has RxPOS's Sales / Money / Stock groups and their views (batch 36) |
 | Reports | Audit Log | reports.audit; + Safety Check, Stock Losses, Staff Sales Board | same |
 | Settings | Settings (Pharmacy, Payment methods, Menu, Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup) | settings.receipt; + Cloud & Backups, Modules, Look | inside: to match tab by tab, batch 38 |
 | Settings | Users & Roles | settings.people | same: accounts come from RxPOS (batch 34) |

@@ -15,13 +15,17 @@ import '../widgets/table.dart';
 /// Reports > Accounts: the income statement, what the pharmacy owns and owes on a day, where the cash came from and went,
 /// and what was bought from each supplier.
 class StatementsPage extends ConsumerStatefulWidget {
-  const StatementsPage({super.key});
+  const StatementsPage({super.key, this.only, this.title = 'Accounts'});
+
+  /// Show only this one (2 income statement, 0 balance sheet, 1 cash flow, 3 purchases), without the switch.
+  final int? only;
+  final String title;
   @override
   ConsumerState<StatementsPage> createState() => _StatementsPageState();
 }
 
 class _StatementsPageState extends ConsumerState<StatementsPage> {
-  int _tab = 2; // 2 income statement, 0 balance sheet, 1 cash flow, 3 purchases
+  late int _tab = widget.only ?? 2; // 2 income statement, 0 balance sheet, 1 cash flow, 3 purchases
   String? _day;
   Period _period = recall('statements.period1', Period.month);
 
@@ -33,12 +37,12 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
     final now = ref.watch(clockProvider)();
     final day = _day ?? dayOf(now);
     return PageFrame(
-      title: 'Accounts',
+      title: widget.title,
       trailing: PdfButton(onPressed: () => _pdf(money, reports, day, now)),
       // The switch and its day or period sit above the page: the long title leaves the header room only for the PDF.
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          SegmentedButton<int>(
+          if (widget.only == null) SegmentedButton<int>(
             segments: const [
               ButtonSegment(value: 2, label: Text('Income statement')),
               ButtonSegment(value: 0, label: Text('Balance sheet')),

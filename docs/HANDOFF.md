@@ -810,6 +810,22 @@ RxPOS's Stock > Medicines entry has five tabs; RxPos Pro now has the same (docs/
 - Still in batch 36: the Reports page's Sales / Money / Stock / Medicine / Category tabs, the Dashboard's Amount /
   Quantity / Profit switch, purchase drafts.
 
+## Reports page, Dashboard switch and delivery drafts (14 Dec 2026, batch 36, part 2)
+
+- Reports > Reports (`reports.sales`) is `ReportsHubPage` (lib/ui/reports/reports_hub.dart), RxPOS's
+  REPORT_GROUPS: Sales (Sales Report, Sales lines, Sales by Product, Consumption (ABC)), Money (Purchase Report,
+  Expenses Report, Profit & margins, Income Statement, Balance sheet, Cash flow), Stock (Stock Valuation, Stock
+  losses). Each view is an RxPos Pro report shown inside it: `EmbeddedPage` (page_frame.dart) drops the inner page's
+  margins and help and gives it RxPOS's name. `SalesReportPage(view:)`, `StatementsPage(only:)`,
+  `StockHealthPage(only:)` open on one view. Views are offered by right (Expenses: money; Stock losses: audit).
+- Dashboard: the best sellers by Amount, Quantity or Profit (`dashboardTopByProvider`; Profit needs reports).
+- Delivery drafts (lib/data/delivery_drafts.dart, setting `stock.delivery_drafts`): "Save as draft" on Add Stock;
+  Purchase History shows Deliveries / Drafts (N); a draft carries back into Add Stock (`draftToContinueProvider`) and
+  goes when its delivery is saved; discarding asks and is audited. Owners see their own, money or settings see all.
+  Stock never moves for a draft. Drafts stay on the computer they were made on (not sent to the cloud).
+- Tests: `test/reports_hub_test.dart` (picture 112), `test/delivery_drafts_test.dart`.
+- Next: batch 37 (All Branches; Messages & SMS through RxPOS), batch 38 (Settings tab by tab; This Device & Updates).
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

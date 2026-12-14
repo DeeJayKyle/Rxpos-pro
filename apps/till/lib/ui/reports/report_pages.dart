@@ -177,6 +177,15 @@ class _Card extends StatelessWidget {
       );
 }
 
+/// What the dashboard's best sellers are ranked by: amount, qty or profit. Kept while the app is open.
+class DashboardTopBy extends Notifier<String> {
+  @override
+  String build() => 'amount';
+  void set(String v) => state = v;
+}
+
+final dashboardTopByProvider = NotifierProvider<DashboardTopBy, String>(DashboardTopBy.new);
+
 /// Reports > Dashboard: today in four tiles, the year month by month, the last 30 days, the best sellers, and what
 /// needs attention.
 class DashboardPage extends ConsumerWidget {
@@ -197,7 +206,10 @@ class DashboardPage extends ConsumerWidget {
     final series = [for (var i = 29; i >= 0; i--) dayOf(now.subtract(Duration(days: i)))];
     final monthKey = DateFormat('yyyy-MM');
     final months = reports.byMonth(from: monthKey.format(DateTime(now.year, now.month - 11)), to: monthKey.format(now));
-    final top = reports.byItem(from: from30, to: today, limit: 10);
+    // RxPOS's switch on the best sellers: by amount, quantity or profit (profit for those who see the reports)
+    final topBy = session.can('reports') ? ref.watch(dashboardTopByProvider) : (ref.watch(dashboardTopByProvider) == 'profit' ? 'amount' : ref.watch(dashboardTopByProvider));
+    int measure(ItemLine i) => switch (topBy) { 'qty' => i.qty, 'profit' => i.profit, _ => i.net };
+    final top = (reports.byItem(from: from30, to: today)..sort((a, b) => measure(b).compareTo(measure(a)))).take(10).toList();
     final meds = Medicines(db);
     final low = meds.list(filter: 'low').length;
     final out = meds.list(filter: 'out').length;
@@ -348,11 +360,26 @@ class DashboardPage extends ConsumerWidget {
           _Card(
             title: 'Top 10 medicines, last 30 days',
             height: 356,
-            action: TextButton(onPressed: link('reports.sales'), child: const Text('Sales and profit')),
+            action: SegmentedButton<String>(
+              key: const Key('top-by'),
+              style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              segments: [
+                const ButtonSegment(value: 'amount', label: Text('Amount')),
+                const ButtonSegment(value: 'qty', label: Text('Quantity')),
+                if (session.can('reports')) const ButtonSegment(value: 'profit', label: Text('Profit')),
+              ],
+              selected: {topBy},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => ref.read(dashboardTopByProvider.notifier).set(v.first),
+            ),
             child: top.isEmpty
                 ? Center(child: Text('No sales in the last 30 days', style: quietCell))
                 : SingleChildScrollView(
-                    child: SideBars(rows: [for (final i in top) (i.name, i.net)], colour: core[1], lead: core[2]),
+                    child: SideBars(
+                        rows: [for (final i in top) (i.name, measure(i))],
+                        value: topBy == 'qty' ? (v) => shillings(v) : null,
+                        colour: core[1],
+                        lead: core[2]),
                   ),
           ),
         ),
@@ -437,14 +464,18 @@ class DashboardPage extends ConsumerWidget {
 
 /// Reports > Sales and profit: totals, by day, by medicine, by person and by payment, for a stretch of days.
 class SalesReportPage extends ConsumerStatefulWidget {
-  const SalesReportPage({super.key});
+  const SalesReportPage({super.key, this.view = 'medicine', this.title = 'Sales and profit'});
+
+  /// The table it starts on: medicine, day, person, payment or hour.
+  final String view;
+  final String title;
   @override
   ConsumerState<SalesReportPage> createState() => _SalesReportPageState();
 }
 
 class _SalesReportPageState extends ConsumerState<SalesReportPage> {
   Period _period = recall('reports.period1', Period.week);
-  String _view = 'medicine';
+  late String _view = widget.view;
 
   @override
   Widget build(BuildContext context) {
@@ -457,7 +488,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
     final byDay = reports.byDay(from: from, to: to);
     final methods = reports.byMethod(from: from, to: to);
     return PageFrame(
-      title: 'Sales and profit',
+      title: widget.title,
       trailing: Row(children: [
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('reports.period1', p))),
         const SizedBox(width: 12),

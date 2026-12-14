@@ -133,7 +133,11 @@ class _Square extends StatelessWidget {
 
 /// Reports > Stock health: what sits unsold, what earns too little, what earns the most, and what suppliers charge.
 class StockHealthPage extends ConsumerStatefulWidget {
-  const StockHealthPage({super.key, this.deadOnly = false});
+  const StockHealthPage({super.key, this.deadOnly = false, this.only, this.title});
+
+  /// Show only this view, without the switch: 'margin' (Price check) or 'abc' (ABC groups).
+  final String? only;
+  final String? title;
 
   /// Stock > Reorder & Dead Stock > Dead stock: only the medicines not selling.
   final bool deadOnly;
@@ -144,7 +148,7 @@ class StockHealthPage extends ConsumerStatefulWidget {
 enum _View { dead, margin, abc, prices }
 
 class _StockHealthPageState extends ConsumerState<StockHealthPage> {
-  _View _view = _View.dead;
+  late _View _view = switch (widget.only) { 'margin' => _View.margin, 'abc' => _View.abc, _ => _View.dead };
   int _deadDays = 90;
   Period _period = Period.quarter;
   int _priceMonths = 12;
@@ -172,6 +176,7 @@ class _StockHealthPageState extends ConsumerState<StockHealthPage> {
       _View.prices => _prices(priceTrends(db, since: dayOf(DateTime(now.year, now.month - _priceMonths, now.day)))),
     };
     if (widget.deadOnly) return PageFrame(title: 'Dead stock', child: _dead(deadStock(db, since: daysAgo(today, _deadDays))));
+    if (widget.only != null) return PageFrame(title: widget.title ?? 'Stock health', child: body);
     return PageFrame(
       title: 'Stock health',
       trailing: Choice<_View>(

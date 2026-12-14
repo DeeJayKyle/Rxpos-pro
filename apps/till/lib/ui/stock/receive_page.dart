@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/orders.dart';
+import '../../data/delivery_drafts.dart';
 import '../../data/stock.dart';
 import '../../data/device_prefs.dart';
 import '../../state/app_state.dart';
@@ -84,6 +85,15 @@ class _Line {
       );
 }
 
+/// A delivery draft to carry on with, set by Purchase History > Drafts.
+class DraftToContinue extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void set(String? id) => state = id;
+}
+
+final draftToContinueProvider = NotifierProvider<DraftToContinue, String?>(DraftToContinue.new);
+
 /// Stock > Receive a delivery: one supplier invoice, line by line with batch and expiry. Stock goes up when it is saved.
 class ReceivePage extends ConsumerStatefulWidget {
   const ReceivePage({super.key, this.history = false});
@@ -108,6 +118,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
   int _addKey = 0;
   String? _orderId;
   String _orderNumber = '';
+  String? _draftId; // the draft being carried on with, taken away once the delivery is saved
 
   @override
   void initState() {
@@ -117,6 +128,73 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     if (order != null) {
       _fillFromOrder(order);
       Future.microtask(() => ref.read(orderToReceiveProvider.notifier).set(null));
+    }
+    final draft = widget.history ? null : ref.read(draftToContinueProvider);
+    if (draft != null) {
+      _fillFromDraft(draft);
+      Future.microtask(() => ref.read(draftToContinueProvider.notifier).set(null));
+    }
+  }
+
+  Map<String, Object?> _draftData() => {
+        'supplierId': _supplier,
+        'invoiceNo': _invoice.text,
+        'invoiceDate': _date.text,
+        'paid': _paid.text,
+        'paidWith': _paidWith,
+        'note': _note.text,
+        'invoiceTotal': _invoiceTotal.text,
+        'orderId': _orderId,
+        'orderNumber': _orderNumber,
+        'lines': [
+          for (final l in _lines)
+            {
+              'productId': l.p.id, 'name': l.p.name, 'packs': l.packs.text, 'size': l.size.text, 'total': l.total.text,
+              'batch': l.batch.text, 'expiry': l.expiry.text, 'price': l.price.text, 'ordered': l.ordered,
+            },
+        ],
+      };
+
+  /// Carries on with a saved draft: everything typed comes back, line by line.
+  void _fillFromDraft(String id) {
+    final db = ref.read(databaseProvider);
+    final d = DeliveryDrafts(db).byId(id);
+    if (d == null) return;
+    final meds = Medicines(db);
+    _clear();
+    final data = d.data;
+    _supplier = data['supplierId'] as String?;
+    _invoice.text = data['invoiceNo'] as String? ?? '';
+    _date.text = data['invoiceDate'] as String? ?? _date.text;
+    _paid.text = data['paid'] as String? ?? '0';
+    _paidWith = data['paidWith'] as String? ?? 'cash';
+    _note.text = data['note'] as String? ?? '';
+    _invoiceTotal.text = data['invoiceTotal'] as String? ?? '';
+    _orderId = data['orderId'] as String?;
+    _orderNumber = data['orderNumber'] as String? ?? '';
+    for (final l in d.lines) {
+      final p = meds.byId(l['productId'] as String? ?? '');
+      if (p == null) continue;
+      final line = _Line(p, ordered: l['ordered'] as int?);
+      line.packs.text = l['packs'] as String? ?? '';
+      line.size.text = l['size'] as String? ?? line.size.text;
+      line.total.text = l['total'] as String? ?? '';
+      line.batch.text = l['batch'] as String? ?? '';
+      line.expiry.text = l['expiry'] as String? ?? '';
+      line.price.text = l['price'] as String? ?? '';
+      _lines.add(line);
+    }
+    _draftId = d.id;
+  }
+
+  void _saveDraft() {
+    try {
+      DeliveryDrafts(ref.read(databaseProvider)).save(ref.read(sessionProvider), _draftData(), id: _draftId, now: ref.read(clockProvider)());
+      ref.read(dataVersionProvider.notifier).bump();
+      setState(_clear);
+      notify(context, 'Saved as a draft. Carry on from Purchase History > Drafts.');
+    } on ArgumentError catch (e) {
+      notify(context, '${e.message}', problem: true);
     }
   }
 
@@ -197,6 +275,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     _problem = null;
     _orderId = null;
     _orderNumber = '';
+    _draftId = null;
   }
 
   Future<void> _save() async {
@@ -239,6 +318,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     }
     try {
       final (_, number) = buying.receive(ref.read(sessionProvider), d, now: now);
+      if (_draftId != null) DeliveryDrafts(ref.read(databaseProvider)).remove(ref.read(sessionProvider), _draftId!);
       ref.read(dataVersionProvider.notifier).bump();
       setState(_clear);
       if (mounted) {
@@ -260,7 +340,17 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final total = _lines.fold(0, (a, l) => a + l.money);
     return PageFrame(
       title: widget.history ? 'Purchase History' : 'Add Stock',
-      trailing: widget.history ? null : SegmentedButton<int>(
+      trailing: widget.history
+          ? SegmentedButton<int>(
+              segments: [
+                const ButtonSegment(value: 1, label: Text('Deliveries')),
+                ButtonSegment(value: 3, label: Text(switch (DeliveryDrafts(db).list(ref.watch(sessionProvider)).length) { 0 => 'Drafts', final n => 'Drafts ($n)' })),
+              ],
+              selected: {_tab},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) => setState(() => _tab = s.first),
+            )
+          : SegmentedButton<int>(
         segments: const [
           ButtonSegment(value: 0, label: Text('New delivery')),
           ButtonSegment(value: 2, label: Text('Supplier prices')),
@@ -269,7 +359,9 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
         showSelectedIcon: false,
         onSelectionChanged: (s) => setState(() => _tab = s.first),
       ),
-      child: _tab == 1
+      child: _tab == 3
+          ? const DeliveryDraftsList()
+          : _tab == 1
           ? const DeliveriesList()
           : _tab == 2
           ? const SupplierPricesView()
@@ -404,6 +496,8 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                   const Text('I checked every line', style: TextStyle(fontSize: 15)),
                 ]),
                 const SizedBox(width: 12),
+                OutlinedButton(key: const Key('save-draft'), onPressed: _lines.isEmpty ? null : _saveDraft, child: const Text('Save as draft')),
+                const SizedBox(width: 8),
                 FilledButton(onPressed: _lines.isEmpty || !_checked ? null : _save, child: const Text('Save delivery')),
               ]),
               if (_problem != null) Text(_problem!, style: TextStyle(fontSize: 15, color: Palette.bad)),
@@ -662,5 +756,65 @@ class _DeliveriesListState extends ConsumerState<DeliveriesList> {
               ),
       ),
     ]);
+  }
+}
+
+/// Purchase History > Drafts: unfinished deliveries, newest first. Carry on with one, or discard it (asked first, and
+/// written to the audit log). Supervisors see everyone's.
+class DeliveryDraftsList extends ConsumerWidget {
+  const DeliveryDraftsList({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(dataVersionProvider);
+    final db = ref.watch(databaseProvider);
+    final session = ref.watch(sessionProvider);
+    final drafts = DeliveryDrafts(db);
+    final rows = drafts.list(session);
+    final names = {for (final s in Purchasing(db).suppliers()) s.id: s.name};
+    final when = DateFormat('d MMM yyyy HH:mm');
+    void carryOn(DeliveryDraft d) {
+      ref.read(draftToContinueProvider.notifier).set(d.id);
+      ref.read(pageProvider.notifier).open('stock.receive');
+    }
+
+    Future<void> discard(DeliveryDraft d) async {
+      if (!await confirmDanger(context,
+          title: 'Discard this delivery draft?',
+          body: '${counted(d.lines.length, 'line')} · UGX ${shillings(d.total)}${d.userId == session.userId ? '' : ' · started by ${d.userName}'}. '
+              'Nothing was added to stock, so nothing changes there.',
+          action: 'Discard')) {
+        return;
+      }
+      drafts.remove(session, d.id, discarded: true, now: ref.read(clockProvider)());
+      ref.read(dataVersionProvider.notifier).bump();
+    }
+
+    return RowList<DeliveryDraft>(
+      cols: const [
+        Col('Started', width: 170),
+        Col('By', width: 140),
+        Col('Supplier', flex: 2),
+        Col('Invoice', width: 120),
+        Col('Lines', width: 80, right: true),
+        Col('Total', width: 120, right: true),
+      ],
+      rows: rows,
+      empty: 'No unfinished deliveries. On Add Stock, "Save as draft" keeps one to finish later.',
+      emptyIcon: Icons.inventory_2_outlined,
+      onTap: carryOn,
+      menu: (d) => [
+        RowAction('Carry on', carryOn, icon: Icons.play_arrow_outlined),
+        RowAction('Discard', discard, icon: Icons.delete_outline),
+      ],
+      cells: (d) => [
+        cellText(when.format(d.startedAt), style: quietCell),
+        cellText(d.userName),
+        cellText(names[d.supplierId] ?? 'No supplier yet', style: strongCell),
+        cellText(d.invoiceNo.isEmpty ? '—' : d.invoiceNo),
+        cellText('${d.lines.length}', right: true),
+        cellText(shillings(d.total), right: true),
+      ],
+    );
   }
 }

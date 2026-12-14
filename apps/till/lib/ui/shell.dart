@@ -27,6 +27,7 @@ import 'money/shifts_page.dart';
 import 'nav.dart';
 import 'pages.dart';
 import 'reports/insights_pages.dart';
+import 'reports/reports_hub.dart';
 import 'reports/safety_page.dart';
 import 'reports/audit_page.dart';
 import 'reports/report_pages.dart';
@@ -477,7 +478,7 @@ class _ShellState extends ConsumerState<Shell> {
         'reports.lines' => const SalesLinesPage(),
         'reports.weekly' => const WeeklyPage(),
         'reports.dashboard' => const DashboardPage(),
-        'reports.sales' => const SalesReportPage(),
+        'reports.sales' => const ReportsHubPage(),
         'reports.stock' => const StockReportPage(),
         'reports.sheet' => const StockSheetPage(),
         _ => PlannedPage(page: pageOf(id)),

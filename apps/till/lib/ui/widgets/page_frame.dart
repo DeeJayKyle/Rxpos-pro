@@ -5,6 +5,17 @@ import '../../state/app_state.dart';
 import '../nav.dart';
 import 'page_help_panel.dart';
 
+/// Marks a page shown inside another page (a view of the Reports page): its frame drops its own margins and help.
+class EmbeddedPage extends InheritedWidget {
+  const EmbeddedPage({super.key, required this.title, required super.child});
+
+  /// The name the outer page gives this view: shown in place of the page's own title.
+  final String title;
+  static EmbeddedPage? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<EmbeddedPage>();
+  @override
+  bool updateShouldNotify(EmbeddedPage oldWidget) => oldWidget.title != title;
+}
+
 /// The frame of every page: its title (with a ? for the page's help), then on the right the page's search,
 /// filters or period and its actions (the main action last and solid), and the page itself.
 class PageFrame extends ConsumerWidget {
@@ -17,16 +28,18 @@ class PageFrame extends ConsumerWidget {
     final page = ref.watch(pageProvider);
     // under a row of tabs the page starts a little higher
     final tabbed = tabsOf(ref.watch(sessionProvider), page).isNotEmpty;
+    final outer = EmbeddedPage.of(context);
+    final embedded = outer != null;
     return Padding(
-      padding: EdgeInsets.fromLTRB(32, tabbed ? 16 : 24, 32, 24),
+      padding: embedded ? EdgeInsets.zero : EdgeInsets.fromLTRB(32, tabbed ? 16 : 24, 32, 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // One header height on every page, so the page itself always starts at the same place.
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           // A crowded header shrinks its tools a touch rather than cutting the title or overflowing.
           child: Row(children: [
-            Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
-            if (hasPageHelp(page)) ...[
+            Text(outer?.title ?? title, style: TextStyle(fontSize: embedded ? 18 : 22, fontWeight: FontWeight.w600)),
+            if (!embedded && hasPageHelp(page)) ...[
               const SizedBox(width: 4),
               IconButton(
                 tooltip: 'Help with this page',
@@ -47,7 +60,7 @@ class PageFrame extends ConsumerWidget {
               ),
           ]),
         ),
-        const SizedBox(height: 18),
+        SizedBox(height: embedded ? 12 : 18),
         Expanded(child: child),
       ]),
     );
