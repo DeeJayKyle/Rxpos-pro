@@ -875,6 +875,10 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
    "Version" step and the defaults in shell.dart and crash_log.dart; add docs/releases/vX.Y.Z.md; then (with Herbert's
    go-ahead) push the tag, or, from a cloud session that cannot push tags, have him publish a release for the new tag
    on github.com (target main). An in-app updater is still to do.
+   Rebuild of 1.0.0 (asked for on 14 Dec 2026 after the RxPOS audit, batches 37 to 39): the notes in
+   docs/releases/v1.0.0.md were brought up to date and main holds the new code. The release is rebuilt by deleting
+   the v1.0.0 release and its tag on github.com and publishing a new v1.0.0 release targeting main; the Till workflow
+   then attaches the new installer and zip.
 3. The shared cloud connection: built (batches 32 and 33) and tested on local copies. Linking a real pharmacy to the
    live RxPOS cloud waits for Herbert's go-ahead. Expenses, client payments, loyalty, vouchers and sales slips are shared; Mobile Money requests and the
    shop window are built. What is left is in docs/RXPOS_COMPARISON.md ("Still to do").
