@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/sales.dart' show Session;
 
-/// One page of the app. Each page is in exactly one section, so nothing appears twice. A section is one entry in the
+/// One page of the app. Each page is in exactly one section, so nothing appears twice. Related pages share one entry
+/// to keep the menu short (21 entries). A section is one entry in the
 /// menu; its pages are the tabs along the top of the entry.
 class NavPage {
   const NavPage(this.id, this.title,
@@ -71,14 +72,17 @@ const sections = <NavSection>[
   NavSection('shifts', 'Shifts & Cash-up', Icons.schedule_outlined, group: 'Sell', short: 'Shifts', [
     NavPage('money.shifts', 'Shifts & Cash-up', needs: 'shifts', built: true),
   ]),
-  NavSection('proformas', 'Proformas', Icons.description_outlined, group: 'Sell', [
+  NavSection('sales', 'Sales', Icons.receipt_long_outlined, group: 'Sell', [
+    NavPage('sales.history', 'Sales History', needs: 'sell', built: true),
     NavPage('sell.quotes', 'Proformas', needs: 'quotes', built: true, optional: true, about: 'Price proformas that can be sold later.'),
+    NavPage('sell.held', 'Drafts', needs: 'sell', built: true, optional: true, about: 'Park a sale (F2) and finish it later.'),
+    NavPage('sell.returns', 'Returns & Refunds', needs: 'refund', built: true),
   ]),
   NavSection('prescriptions', 'Prescriptions', Icons.assignment_outlined, group: 'Sell', short: 'Rx', [
     NavPage('sales.prescriptions', 'Prescriptions & Refills', needs: 'prescriptions', built: true, optional: true,
         about: 'The prescription behind each sale of a prescription-only medicine.'),
-  ]),
-  NavSection('druginfo', 'Drug Information', Icons.menu_book_outlined, group: 'Sell', short: 'Drug info', [
+    NavPage('sales.controlled', 'Controlled Drugs & Recalls', needs: 'prescriptions', built: true, optional: true,
+        about: 'The register of controlled medicines, ready for an inspector.'),
     NavPage('stock.druginfo', 'Drug Information', needs: 'sell', built: true, optional: true,
         about: 'Read a medicine\'s label (uses, dosage, warnings, interactions) and print a sheet for the client. Needs the internet the first time.'),
     NavPage('team.quiz', 'Drug Quiz', needs: 'sell', built: true, optional: true,
@@ -95,21 +99,27 @@ const sections = <NavSection>[
     NavPage('stock.names', 'Tidy Names', needs: 'stock_edit', built: true, optional: true,
         about: 'Put names in the house style and merge medicines that are on the list twice.', tab: false),
   ]),
-  NavSection('addstock', 'Add Stock', Icons.add_box_outlined, group: 'Stock', [
+  NavSection('kits', 'Kits & Labels', Icons.sell_outlined, group: 'Stock', short: 'Kits', [
+    NavPage('stock.kits', 'Kits', needs: 'stock_view', built: true, optional: true,
+        about: 'Several medicines and services sold as one item, from their own stock.'),
+    NavPage('stock.shelves', 'Shelves', needs: 'stock_view', built: true, optional: true,
+        about: 'A map of the shelves drawn from the codes on the medicines, and putting medicines on a shelf in bulk.'),
+    NavPage('stock.labels', 'Barcode Labels', needs: 'stock_view', built: true, optional: true,
+        about: 'Price and barcode labels for shelves and packs, on a label printer or A4 sheets.'),
+    NavPage('stock.import', 'Import Medicines', needs: 'stock_edit', built: true, optional: true,
+        about: 'Bring a list of medicines, prices and opening stock in from a spreadsheet saved as CSV.'),
+  ]),
+  NavSection('purchases', 'Purchases', Icons.add_box_outlined, group: 'Stock', [
     NavPage('stock.receive', 'Add Stock', needs: 'receive', built: true),
-  ]),
-  NavSection('purchases', 'Purchase History', Icons.history, group: 'Stock', short: 'Purchases', [
     NavPage('stock.purchases', 'Purchase History', needs: 'receive', built: true),
-  ]),
-  NavSection('supplierreturns', 'Returns to Supplier', Icons.undo, group: 'Stock', short: 'Returns', [
     NavPage('stock.returns', 'Returns to Supplier', needs: 'receive', built: true, optional: true,
         about: 'Expired, damaged or wrong stock sent back, with a credit note or money back.'),
   ]),
-  NavSection('count', 'Stock Count', Icons.fact_check_outlined, group: 'Stock', short: 'Count', [
+  NavSection('checks', 'Stock Checks', Icons.fact_check_outlined, group: 'Stock', short: 'Checks', [
     NavPage('stock.count', 'Stock Count', needs: 'count', built: true, optional: true, about: 'Count shelves while selling goes on.'),
-  ]),
-  NavSection('expiry', 'Expiring / Expired', Icons.event_busy_outlined, group: 'Stock', short: 'Expiry', [
     NavPage('stock.expiry', 'Expiring / Expired', needs: 'stock_view', built: true),
+    NavPage('stock.storage', 'Weather & Storage', needs: 'stock_view', built: true, optional: true,
+        about: 'Fridge, room and store temperatures against safe ranges, with the weather outside.'),
   ]),
   NavSection('reorder', 'Reorder & Dead Stock', Icons.shopping_bag_outlined, group: 'Stock', short: 'Reorder', [
     NavPage('stock.reorder', 'Reorder suggestions', needs: 'stock_view', built: true, optional: true, about: 'What to order, from the rate of sale.'),
@@ -117,30 +127,6 @@ const sections = <NavSection>[
         about: 'Medicines in stock that have not sold for 60, 90 or 180 days, the most money tied up first.'),
     NavPage('stock.orders', 'Purchase orders', needs: 'receive', built: true, optional: true,
         about: 'Orders to suppliers, made from the reorder list or by hand, then received against.'),
-  ]),
-  NavSection('controlled', 'Controlled Drugs & Recalls', Icons.health_and_safety_outlined, group: 'Stock', short: 'Controlled', [
-    NavPage('sales.controlled', 'Controlled Drugs & Recalls', needs: 'prescriptions', built: true, optional: true,
-        about: 'The register of controlled medicines, ready for an inspector.'),
-  ]),
-  NavSection('kits', 'Kits', Icons.medical_services_outlined, group: 'Stock', [
-    NavPage('stock.kits', 'Kits', needs: 'stock_view', built: true, optional: true,
-        about: 'Several medicines and services sold as one item, from their own stock.'),
-  ]),
-  NavSection('shelves', 'Shelves', Icons.archive_outlined, group: 'Stock', [
-    NavPage('stock.shelves', 'Shelves', needs: 'stock_view', built: true, optional: true,
-        about: 'A map of the shelves drawn from the codes on the medicines, and putting medicines on a shelf in bulk.'),
-  ]),
-  NavSection('labels', 'Barcode Labels', Icons.sell_outlined, group: 'Stock', short: 'Labels', [
-    NavPage('stock.labels', 'Barcode Labels', needs: 'stock_view', built: true, optional: true,
-        about: 'Price and barcode labels for shelves and packs, on a label printer or A4 sheets.'),
-  ]),
-  NavSection('import', 'Import Medicines', Icons.upload_file_outlined, group: 'Stock', short: 'Import', [
-    NavPage('stock.import', 'Import Medicines', needs: 'stock_edit', built: true, optional: true,
-        about: 'Bring a list of medicines, prices and opening stock in from a spreadsheet saved as CSV.'),
-  ]),
-  NavSection('storage', 'Weather & Storage', Icons.thermostat_outlined, group: 'Stock', short: 'Storage', [
-    NavPage('stock.storage', 'Weather & Storage', needs: 'stock_view', built: true, optional: true,
-        about: 'Fridge, room and store temperatures against safe ranges, with the weather outside.'),
   ]),
   NavSection('branches', 'Branches', Icons.business_outlined, group: 'Stock', [
     NavPage('stock.branches', 'All Branches', needs: 'reports', built: true, optional: true,
@@ -151,70 +137,54 @@ const sections = <NavSection>[
   NavSection('customers', 'Customers', Icons.people_alt_outlined, group: 'People', [
     NavPage('sales.customers', 'Customers', needs: 'customers', built: true, optional: true,
         about: 'Named customers, selling on credit, payments and statements.'),
+    NavPage('sales.insurers', 'Insurers', needs: 'customers', built: true, optional: true,
+        about: 'Bill part of a sale to an insurer scheme at the till (F6), then track what each insurer owes and pays.'),
+    NavPage('sales.loyalty', 'Loyalty & Vouchers', needs: 'vouchers', built: true, optional: true,
+        about: 'Clients earn points on what they buy and use them at the till; vouchers with a code take money off a sale.'),
   ]),
   NavSection('suppliers', 'Suppliers', Icons.local_shipping_outlined, group: 'People', [
     NavPage('money.suppliers', 'Suppliers', needs: 'money', built: true, optional: true,
         about: 'What is owed to suppliers and the payments made.'),
   ]),
-  NavSection('insurers', 'Insurers', Icons.verified_user_outlined, group: 'People', [
-    NavPage('sales.insurers', 'Insurers', needs: 'customers', built: true, optional: true,
-        about: 'Bill part of a sale to an insurer scheme at the till (F6), then track what each insurer owes and pays.'),
-  ]),
-  NavSection('loyalty', 'Loyalty & Vouchers', Icons.card_giftcard_outlined, group: 'People', short: 'Loyalty', [
-    NavPage('sales.loyalty', 'Loyalty & Vouchers', needs: 'vouchers', built: true, optional: true,
-        about: 'Clients earn points on what they buy and use them at the till; vouchers with a code take money off a sale.'),
-  ]),
-  NavSection('messages', 'Messages', Icons.forum_outlined, group: 'People', [
+  NavSection('messages', 'Messages & Notes', Icons.forum_outlined, group: 'People', short: 'Messages', [
     NavPage('team.chat', 'Chat', needs: 'sell', built: true, optional: true,
         about: 'One conversation for the whole team, shared with the RxPOS apps\' General chat when linked to RxPOS.'),
     NavPage('team.messages', 'Messages & SMS', needs: 'customers', built: true, optional: true,
         about: 'One message to many clients: by WhatsApp, one press each, or by SMS through RxPOS once linked. Your own templates.'),
     NavPage('team.reminders', 'Reminders', needs: 'customers', built: true, optional: true,
         about: 'Refills falling due and customers who owe, each a WhatsApp message away.'),
-  ]),
-  NavSection('notes', 'Notes & Calendar', Icons.edit_note_outlined, group: 'People', short: 'Notes', [
     NavPage('team.notes', 'Notes & SOPs', needs: 'sell', built: true, optional: true,
         about: 'Procedures, checklists and handovers, with pages under pages, shared by every till.'),
     NavPage('team.calendar', 'Calendar', needs: 'sell', built: true, optional: true,
         about: 'Team events with repeats, refills falling due and batches expiring, on one month.'),
   ]),
-  NavSection('expenses', 'Expenses', Icons.account_balance_wallet_outlined, group: 'Money', [
+  NavSection('expenses', 'Expenses & Payroll', Icons.account_balance_wallet_outlined, group: 'Money', short: 'Expenses', [
     NavPage('money.expenses', 'Expenses', needs: 'money', built: true, optional: true, about: 'Money paid out of the drawer or the bank.'),
     NavPage('money.categories', 'Expense Categories', needs: 'money', built: true),
+    NavPage('money.payroll', 'Payroll & HR', needs: 'payroll', built: true, optional: true,
+        about: 'Staff, attendance, salary advances and monthly pay with PAYE and NSSF.'),
   ]),
-  NavSection('banks', 'Banks', Icons.account_balance_outlined, group: 'Money', [
+  NavSection('banks', 'Banks & Cash', Icons.account_balance_outlined, group: 'Money', short: 'Banks', [
     NavPage('money.accounts', 'Banks', needs: 'money', built: true, optional: true,
         about: 'Bank and mobile money accounts, deposits, withdrawals, transfers and loans.'),
     NavPage('money.banktx', 'Deposits & Withdrawals', needs: 'money', built: true, optional: true,
         about: 'Money put into and taken out of the bank and mobile money accounts, and moved between them.'),
-  ]),
-  NavSection('loans', 'Loans', Icons.handshake_outlined, group: 'Money', [
-    NavPage('money.loans', 'Loans', needs: 'money', built: true, optional: true, about: 'Loans the pharmacy took, what is paid back and what is left.'),
-  ]),
-  NavSection('debtors', 'Debtors', Icons.call_received, group: 'Money', [
-    NavPage('money.debts', 'Debtors', needs: 'money', built: true, optional: true,
-        about: 'Who owes the pharmacy and whom it owes, on one page.'),
-  ]),
-  NavSection('creditors', 'Creditors', Icons.call_made, group: 'Money', [
-    NavPage('money.creditors', 'Creditors', needs: 'money', built: true, optional: true, about: 'Whom the pharmacy owes: suppliers and others.'),
-  ]),
-  NavSection('cashbook', 'Cash Book', Icons.menu_book, group: 'Money', [
     NavPage('money.cashbook', 'Cash Book', needs: 'money', built: true, optional: true,
         about: 'Every payment in and out of one account, with the balance after each.'),
+    NavPage('money.loans', 'Loans', needs: 'money', built: true, optional: true, about: 'Loans the pharmacy took, what is paid back and what is left.'),
   ]),
-  NavSection('payroll', 'Payroll & HR', Icons.badge_outlined, group: 'Money', short: 'Payroll', [
-    NavPage('money.payroll', 'Payroll & HR', needs: 'payroll', built: true, optional: true,
-        about: 'Staff, attendance, salary advances and monthly pay with PAYE and NSSF.'),
+  NavSection('debts', 'Debtors & Creditors', Icons.swap_vert, group: 'Money', short: 'Debts', [
+    NavPage('money.debts', 'Debtors', needs: 'money', built: true, optional: true,
+        about: 'Who owes the pharmacy and whom it owes, on one page.'),
+    NavPage('money.creditors', 'Creditors', needs: 'money', built: true, optional: true, about: 'Whom the pharmacy owes: suppliers and others.'),
   ]),
   NavSection('reports', 'Reports', Icons.insert_chart_outlined, group: 'Reports', [
     NavPage('reports.sales', 'Reports', needs: 'reports', built: true),
-    NavPage('sales.history', 'Sales History', needs: 'sell', built: true),
-    NavPage('sell.held', 'Drafts', needs: 'sell', built: true, optional: true, about: 'Park a sale (F2) and finish it later.', tab: false),
     NavPage('reports.weekly', 'Weekly Summary', needs: 'reports', built: true, optional: true,
         about: 'A week from Monday to Sunday beside the week before: best day, top sellers, what grew and what slowed.'),
+    NavPage('reports.audit', 'Audit Log', needs: 'audit', built: true),
     NavPage('reports.lines', 'Sales Lines', needs: 'reports', built: true, optional: true,
         about: 'Every medicine on every receipt, with what it made. Filters by dispenser, payment, customer and medicine.', tab: false),
-    NavPage('sell.returns', 'Returns & Refunds', needs: 'refund', built: true, tab: false),
     NavPage('reports.stock', 'Stock Value', needs: 'reports', built: true, tab: false),
     NavPage('reports.health', 'Stock Health', needs: 'reports', built: true, optional: true,
         about: 'Medicines not selling and the money tied up, thin margins since the last delivery, ABC groups and supplier prices.', tab: false),
@@ -224,9 +194,6 @@ const sections = <NavSection>[
         about: 'Each weekday by the hour, shaded by sales, so rotas and breaks fit the shop.', tab: false),
     NavPage('reports.statements', 'Statements', needs: 'reports', built: true, optional: true,
         about: 'Income statement, balance sheet, cash flow and purchases by supplier.', tab: false),
-  ]),
-  NavSection('audit', 'Audit Log', Icons.shield_outlined, group: 'Reports', short: 'Audit', [
-    NavPage('reports.audit', 'Audit Log', needs: 'audit', built: true),
     NavPage('reports.safety', 'Safety Check', needs: 'audit', built: true, tab: false),
     NavPage('checks.losses', 'Stock Losses', needs: 'audit', built: true, tab: false),
     NavPage('team.board', 'Staff Sales Board', needs: 'owner', built: true, optional: true,
@@ -234,16 +201,12 @@ const sections = <NavSection>[
   ]),
   NavSection('settings', 'Settings', Icons.settings_outlined, group: 'Settings', [
     NavPage('settings.home', 'Settings', needs: 'settings', built: true),
+    NavPage('settings.people', 'Users & Roles', needs: 'settings', built: true),
+    NavPage('settings.tills', 'This Device & Updates', needs: 'settings', built: true),
     NavPage('settings.receipt', 'Receipts & payments', needs: 'settings', built: true, tab: false),
     NavPage('settings.cloud', 'Cloud & Backups', needs: 'settings', built: true, tab: false),
     NavPage('settings.modules', 'Modules', needs: 'settings', built: true, tab: false),
     NavPage('settings.look', 'Look', needs: 'settings', built: true, tab: false),
-  ]),
-  NavSection('users', 'Users & Roles', Icons.manage_accounts_outlined, group: 'Settings', short: 'Users', [
-    NavPage('settings.people', 'Users & Roles', needs: 'settings', built: true),
-  ]),
-  NavSection('device', 'This Device & Updates', Icons.devices_outlined, group: 'Settings', short: 'Device', [
-    NavPage('settings.tills', 'This Device & Updates', needs: 'settings', built: true),
   ]),
   NavSection('help', 'Get help', Icons.support_outlined, group: 'Settings', short: 'Help', [
     NavPage('team.help', 'Get help', needs: '', built: true),

@@ -12,7 +12,7 @@ import '../widgets/table.dart';
 import '../widgets/common.dart';
 import '../stock/supplier_returns_page.dart' show returnsOutputProvider;
 
-/// Reports > Audit log: who did what and when, one day at a time, newest first, narrowed by person, kind of action, or
+/// Reports > Reports > Audit Log: who did what and when, one day at a time, newest first, narrowed by person, kind of action, or
 /// to the risky ones (marked with a flag). Nothing here can be changed or removed.
 class AuditPage extends ConsumerStatefulWidget {
   const AuditPage({super.key});

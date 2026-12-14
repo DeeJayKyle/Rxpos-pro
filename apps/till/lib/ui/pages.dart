@@ -261,15 +261,6 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
     return PageFrame(
       title: 'Sales History',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (mayOpen(ref.watch(sessionProvider), 'sell.held')) ...[
-          OutlinedButton.icon(
-            key: const Key('open-drafts'),
-            onPressed: () => ref.read(pageProvider.notifier).open('sell.held'),
-            icon: const Icon(Icons.pause_circle_outline, size: 18),
-            label: Text('Drafts${ref.watch(heldCountProvider) > 0 ? ' (${ref.watch(heldCountProvider)})' : ''}'),
-          ),
-          const SizedBox(width: 8),
-        ],
         if (everyone) ...[
           PdfButton(
             onPressed: () => exportReportPdf(context, ref,

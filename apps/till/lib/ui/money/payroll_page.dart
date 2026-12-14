@@ -16,7 +16,7 @@ import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
 
-/// Money > Staff pay: the people on the payroll, who came in each day, salary advances, and each month's pay with
+/// Money > Expenses & Payroll > Payroll & HR: the people on the payroll, who came in each day, salary advances, and each month's pay with
 /// PAYE and NSSF worked out. A paid month is locked.
 class PayrollPage extends ConsumerStatefulWidget {
   const PayrollPage({super.key});

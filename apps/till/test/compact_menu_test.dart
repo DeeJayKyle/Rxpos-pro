@@ -15,42 +15,45 @@ import 'support/fonts.dart';
 void main() {
   final now = DateTime(2026, 12, 14, 9);
 
-  test('the menu is the RxPOS apps\' menu: the same headings, entries, names and order; every page in exactly one', () {
+  test('the menu: RxPOS\'s headings, 21 entries with related pages as tabs; every page in exactly one', () {
     final db = AppDatabase.memory();
     addTearDown(db.close);
     SampleData.install(db, now: now);
     final owner = SampleData.firstSession(db, role: 'owner');
     final entries = visibleSections(owner);
-    // RxPOS src/App.tsx: NAV, with HUBS folded into one entry each
+    // RxPOS's headings, with related pages sharing one entry so the menu is short
     expect([for (final e in entries) '${e.group ?? ''}|${e.title}'], [
       '|Dashboard',
-      'Sell|POS – Retail', 'Sell|POS – Wholesale', 'Sell|Shifts & Cash-up', 'Sell|Proformas', 'Sell|Prescriptions', 'Sell|Drug Information',
-      'Stock|Medicines', 'Stock|Add Stock', 'Stock|Purchase History', 'Stock|Returns to Supplier', 'Stock|Stock Count',
-      'Stock|Expiring / Expired', 'Stock|Reorder & Dead Stock', 'Stock|Controlled Drugs & Recalls', 'Stock|Kits', 'Stock|Shelves',
-      'Stock|Barcode Labels', 'Stock|Import Medicines', 'Stock|Weather & Storage', 'Stock|Branches',
-      'People|Customers', 'People|Suppliers', 'People|Insurers', 'People|Loyalty & Vouchers', 'People|Messages', 'People|Notes & Calendar',
-      'Money|Expenses', 'Money|Banks', 'Money|Loans', 'Money|Debtors', 'Money|Creditors', 'Money|Cash Book', 'Money|Payroll & HR',
-      'Reports|Reports', 'Reports|Audit Log',
-      'Settings|Settings', 'Settings|Users & Roles', 'Settings|This Device & Updates', 'Settings|Get help',
+      'Sell|POS – Retail', 'Sell|POS – Wholesale', 'Sell|Shifts & Cash-up', 'Sell|Sales', 'Sell|Prescriptions',
+      'Stock|Medicines', 'Stock|Kits & Labels', 'Stock|Purchases', 'Stock|Stock Checks', 'Stock|Reorder & Dead Stock', 'Stock|Branches',
+      'People|Customers', 'People|Suppliers', 'People|Messages & Notes',
+      'Money|Expenses & Payroll', 'Money|Banks & Cash', 'Money|Debtors & Creditors',
+      'Reports|Reports',
+      'Settings|Settings', 'Settings|Get help',
     ]);
     final all = [for (final e in entries) ...e.pages.map((p) => p.id)];
     expect(all.toSet().length, all.length);
     expect(all.length, 71);
-    // RxPOS's tabs on its shared entries
-    // RxPOS's tabs exactly; RxPos Pro's own pages open from inside them and show as a tab only while open
-    expect(tabsOf(owner, 'reports.sales').map((p) => p.title), ['Reports', 'Sales History', 'Weekly Summary']);
-    expect(tabsOf(owner, 'reports.busy').map((p) => p.title), ['Reports', 'Sales History', 'Weekly Summary', 'Busy Hours']);
-    expect(tabsOf(owner, 'reports.audit'), isEmpty, reason: 'Audit Log stands alone, as in RxPOS');
-    expect(tabsOf(owner, 'settings.home'), isEmpty, reason: 'Settings stands alone, as in RxPOS');
-    expect(tabsOf(owner, 'stock.reorder').map((p) => p.title), ['Reorder suggestions', 'Dead stock', 'Purchase orders']);
-    expect(tabsOf(owner, 'stock.purchases'), isEmpty);
-    expect(tabsOf(owner, 'money.accounts').map((p) => p.title), ['Banks', 'Deposits & Withdrawals']);
-    expect(tabsOf(owner, 'team.chat').map((p) => p.title), ['Chat', 'Messages & SMS', 'Reminders']);
-    expect(tabsOf(owner, 'team.notes').map((p) => p.title), ['Notes & SOPs', 'Calendar']);
-    expect(tabsOf(owner, 'stock.druginfo').map((p) => p.title), ['Drug Information', 'Drug Quiz']);
-    expect(sectionOf('team.board').id, 'audit');
+    List<String> titles(String page) => tabsOf(owner, page).map((p) => p.title).toList();
+    expect(titles('sales.history'), ['Sales History', 'Proformas', 'Drafts', 'Returns & Refunds']);
+    expect(titles('sales.prescriptions'), ['Prescriptions & Refills', 'Controlled Drugs & Recalls', 'Drug Information', 'Drug Quiz']);
+    expect(titles('stock.kits'), ['Kits', 'Shelves', 'Barcode Labels', 'Import Medicines']);
+    expect(titles('stock.receive'), ['Add Stock', 'Purchase History', 'Returns to Supplier']);
+    expect(titles('stock.count'), ['Stock Count', 'Expiring / Expired', 'Weather & Storage']);
+    expect(titles('stock.reorder'), ['Reorder suggestions', 'Dead stock', 'Purchase orders']);
+    expect(titles('sales.customers'), ['Customers', 'Insurers', 'Loyalty & Vouchers']);
+    expect(titles('team.chat'), ['Chat', 'Messages & SMS', 'Reminders', 'Notes & SOPs', 'Calendar']);
+    expect(titles('money.expenses'), ['Expenses', 'Expense Categories', 'Payroll & HR']);
+    expect(titles('money.accounts'), ['Banks', 'Deposits & Withdrawals', 'Cash Book', 'Loans']);
+    expect(titles('money.debts'), ['Debtors', 'Creditors']);
+    expect(titles('reports.sales'), ['Reports', 'Weekly Summary', 'Audit Log']);
+    expect(titles('settings.home'), ['Settings', 'Users & Roles', 'This Device & Updates']);
+    // RxPos Pro's extra pages open from inside their entry and show as a tab only while open
+    expect(titles('reports.busy'), ['Reports', 'Weekly Summary', 'Audit Log', 'Busy Hours']);
+    expect(sectionOf('team.board').id, 'reports');
     expect(tabsOf(owner, 'sell.wholesale'), isEmpty);
     expect(tabsOf(owner, 'reports.dashboard'), isEmpty);
+    expect(tabsOf(owner, 'money.suppliers'), isEmpty);
     expect(isTill('sell.wholesale'), isTrue);
   });
 
@@ -91,7 +94,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     final tabs = find.byType(HubTabs);
     expect(tabs, findsOneWidget);
-    for (final t in ['Reports', 'Sales History', 'Weekly Summary']) {
+    for (final t in ['Reports', 'Weekly Summary', 'Audit Log']) {
       expect(find.descendant(of: tabs, matching: find.text(t)), findsOneWidget, reason: t);
     }
     expect(find.descendant(of: tabs, matching: find.text('Sales Lines')), findsNothing);
@@ -100,10 +103,14 @@ void main() {
       expect(find.text(h), findsOneWidget, reason: h);
     }
     expect(find.text('Weekly Summary'), findsOneWidget, reason: 'only as a tab');
-    await tester.tap(find.descendant(of: tabs, matching: find.text('Sales History')));
+    await tester.tap(find.descendant(of: tabs, matching: find.text('Weekly Summary')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(c.read(pageProvider), 'reports.weekly');
+    final salesEntry = find.descendant(of: find.byType(SideMenu), matching: find.text('Sales'));
+    await tester.tap(salesEntry);
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(c.read(pageProvider), 'sales.history');
-    await tester.tap(find.text('Proformas').first);
+    await tester.tap(find.descendant(of: find.byType(HubTabs), matching: find.text('Proformas')));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(c.read(pageProvider), 'sell.quotes');
     c.read(pageProvider.notifier).open('reports.dashboard');
@@ -112,7 +119,7 @@ void main() {
     await tester.scrollUntilVisible(reportsEntry, 200, scrollable: find.descendant(of: find.byType(SideMenu), matching: find.byType(Scrollable)).first);
     await tester.tap(reportsEntry);
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
-    expect(c.read(pageProvider), 'sales.history', reason: 'the entry remembers its last tab');
+    expect(c.read(pageProvider), 'reports.weekly', reason: 'the entry remembers its last tab');
     // POS – Wholesale is the till on wholesale prices; POS – Retail puts retail back
     c.read(pageProvider.notifier).open('sell.wholesale');
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));

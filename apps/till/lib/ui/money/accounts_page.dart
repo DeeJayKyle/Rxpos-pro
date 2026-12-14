@@ -14,7 +14,7 @@ import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
 
-/// Money > Banks and accounts: where the money sits and what each account holds now, the deposits, withdrawals and
+/// Money > Banks & Cash > Banks: where the money sits and what each account holds now, the deposits, withdrawals and
 /// transfers between them, and loans with what is left to repay.
 class AccountsPage extends ConsumerStatefulWidget {
   const AccountsPage({super.key, this.view = 0});

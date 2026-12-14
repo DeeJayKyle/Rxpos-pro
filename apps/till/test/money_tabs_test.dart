@@ -21,8 +21,8 @@ void main() {
     addTearDown(db.close);
     SampleData.install(db, now: now);
     final owner = SampleData.firstSession(db, role: 'owner');
-    final expenses = visibleSections(owner).firstWhere((s) => s.title == 'Expenses');
-    expect([for (final p in expenses.pages) p.title], ['Expenses', 'Expense Categories']);
+    final expenses = visibleSections(owner).firstWhere((s) => s.title == 'Expenses & Payroll');
+    expect([for (final p in expenses.pages) p.title], ['Expenses', 'Expense Categories', 'Payroll & HR']);
   });
 
   testWidgets('Expense Categories adds a category; Shifts & Cash-up switches between my shifts and all staff', (tester) async {

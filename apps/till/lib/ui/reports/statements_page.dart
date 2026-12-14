@@ -12,7 +12,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 
-/// Reports > Accounts: the income statement, what the pharmacy owns and owes on a day, where the cash came from and went,
+/// Reports > Statements: the income statement, what the pharmacy owns and owes on a day, where the cash came from and went,
 /// and what was bought from each supplier.
 class StatementsPage extends ConsumerStatefulWidget {
   const StatementsPage({super.key, this.only, this.title = 'Statements'});

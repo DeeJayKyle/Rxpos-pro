@@ -14,7 +14,7 @@ import 'support/fonts.dart';
 void main() {
   final now = DateTime(2026, 12, 14, 9);
 
-  testWidgets('Tidy names, Safety check and Drafts open from Medicine List, Audit Log and Sales History', (tester) async {
+  testWidgets('Tidy names and Safety check open from Medicine List and Audit Log', (tester) async {
     await loadFonts();
     tester.view.physicalSize = const Size(1366, 768);
     tester.view.devicePixelRatio = 1.0;
@@ -37,7 +37,6 @@ void main() {
     for (final (from, button, to, tab) in [
       ('stock.list', 'tidy-names', 'stock.names', 'Tidy Names'),
       ('reports.audit', 'safety-check', 'reports.safety', 'Safety Check'),
-      ('sales.history', 'open-drafts', 'sell.held', 'Drafts'),
     ]) {
       c.read(pageProvider.notifier).open(from);
       await settle();

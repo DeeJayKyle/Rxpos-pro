@@ -7,6 +7,7 @@ import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/print/printer.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/ui/shell.dart';
+import 'package:rxpos_pro/ui/widgets/page_frame.dart';
 import 'package:rxpos_pro/ui/widgets/table.dart' show keep, recall;
 
 import 'support/fonts.dart';
@@ -41,9 +42,12 @@ void main() {
     autoUpdateGoldenFiles = true;
     await expectLater(find.byType(Shell), matchesGoldenFile('screens/114-settings-home.png'));
     autoUpdateGoldenFiles = false;
-    final list = find.byType(Scrollable).last;
+    final list = find.descendant(of: find.byType(PageFrame), matching: find.byType(Scrollable)).first;
     for (final g in ['PHARMACY', 'SELLING & STOCK', 'ALERTS & MESSAGES', 'ONLINE & DATA', 'MORE']) {
-      await tester.scrollUntilVisible(find.text(g), 200, scrollable: list);
+      for (var i = 0; i < 10 && find.text(g).evaluate().isEmpty; i++) {
+        await tester.drag(list, const Offset(0, -300), warnIfMissed: false);
+        await settle();
+      }
       expect(find.text(g), findsOneWidget, reason: g);
     }
     await tester.scrollUntilVisible(find.text('Blind cash-up'), -300, scrollable: list);

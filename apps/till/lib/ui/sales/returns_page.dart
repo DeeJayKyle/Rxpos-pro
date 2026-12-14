@@ -11,7 +11,7 @@ import '../widgets/table.dart' show EmptyState;
 import 'return_sheet.dart';
 import 'sale_detail.dart';
 
-/// Sell > Returns and refunds: find the sale by its number or the customer, then take items back.
+/// Sell > Sales > Returns & Refunds: find the sale by its number or the customer, then take items back.
 class ReturnsPage extends ConsumerStatefulWidget {
   const ReturnsPage({super.key});
   @override

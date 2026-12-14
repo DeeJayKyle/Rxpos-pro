@@ -68,7 +68,7 @@ class SupplierReturnDetailLine {
   final String reason;
 }
 
-/// Stock > Returns to supplier: stock sent back, settled by a credit note (owed less) or money back.
+/// Stock > Purchases > Returns to Supplier: stock sent back, settled by a credit note (owed less) or money back.
 class SupplierReturns {
   SupplierReturns(this.db);
   final AppDatabase db;

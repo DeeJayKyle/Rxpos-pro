@@ -881,6 +881,17 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
   `onReorderItem` (the old callback is deprecated).
 - Test: `test/regroup_test.dart`; compact_menu, medicine_tabs and reports_hub updated. Full suite 503 passed.
 
+## A shorter menu (14 Dec 2026, batch 41)
+
+- At the owner's request ("sort them into groups so as to reduce the size of the menu list; put others inside others
+  as tabs") the 39 menu entries became 21: related entries now share one entry, their pages as tabs. The table is in
+  docs/RXPOS_PAGES.md. Only `sections` in nav.dart changed; page ids, rights, Modules, Ctrl+K, Alt+number (the n-th
+  entry) and links are as before.
+- Drafts and Returns & Refunds are tabs again (under Sales), so the Drafts button on Sales History went. Untabbed
+  pages (Sales Lines, Stock Value, Statements, Stock Health, Daily Stock Sheet, Busy Hours, Safety Check, Stock Losses,
+  Staff Sales Board, Tidy Names, the four settings pages) stay as in batch 40.
+- Tests: compact_menu (entries and tabs), money_tabs, regroup and settings_home updated. Full suite 503 passed.
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

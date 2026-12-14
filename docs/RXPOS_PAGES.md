@@ -2,10 +2,33 @@
 
 The RxPOS cloud site (rxposug.com) and the RxPOS Windows and Android apps are one program (DeeJayKyle/rxpos, read only).
 This is its menu, entry by entry (`src/App.tsx`: `NAV`, and `HUBS` for entries whose pages show as tabs), with the
-place each one has in RxPos Pro. RxPos Pro's menu (`apps/till/lib/ui/nav.dart`) follows it: the same six headings
-(Sell, Stock, People, Money, Reports, Settings), the same entries in the same order, with the same names and tabs.
-`test/compact_menu_test.dart` checks the list. Pages RxPos Pro has beyond RxPOS sit as extra tabs after RxPOS's own on
-the entry they belong with, so nothing was taken away.
+place each one has in RxPos Pro. RxPos Pro's menu (`apps/till/lib/ui/nav.dart`) has the same six headings
+(Sell, Stock, People, Money, Reports, Settings) and every RxPOS page under its RxPOS name, but, at the owner's request
+(14 Dec 2026, batch 41), related entries share one menu entry with their pages as tabs, so the menu is 21 entries
+long, not 39:
+
+| Heading | Entry | Its tabs |
+|---|---|---|
+| Sell | POS – Retail, POS – Wholesale, Shifts & Cash-up | (alone) |
+| Sell | Sales | Sales History, Proformas, Drafts, Returns & Refunds |
+| Sell | Prescriptions | Prescriptions & Refills, Controlled Drugs & Recalls, Drug Information, Drug Quiz |
+| Stock | Medicines | Inventory, Medicine List, Quick Edit, Stock Card, Formulations |
+| Stock | Kits & Labels | Kits, Shelves, Barcode Labels, Import Medicines |
+| Stock | Purchases | Add Stock, Purchase History, Returns to Supplier |
+| Stock | Stock Checks | Stock Count, Expiring / Expired, Weather & Storage |
+| Stock | Reorder & Dead Stock | Reorder suggestions, Dead stock, Purchase orders |
+| Stock | Branches | All Branches, Stock Transfers |
+| People | Customers | Customers, Insurers, Loyalty & Vouchers |
+| People | Suppliers | (alone) |
+| People | Messages & Notes | Chat, Messages & SMS, Reminders, Notes & SOPs, Calendar |
+| Money | Expenses & Payroll | Expenses, Expense Categories, Payroll & HR |
+| Money | Banks & Cash | Banks, Deposits & Withdrawals, Cash Book, Loans |
+| Money | Debtors & Creditors | Debtors, Creditors |
+| Reports | Reports | Reports, Weekly Summary, Audit Log |
+| Settings | Settings | Settings, Users & Roles, This Device & Updates |
+| Settings | Get help | (alone) |
+
+`test/compact_menu_test.dart` checks the list. The table below still maps each RxPOS menu entry to its page here.
 
 Status: **same** = the entry and its page are there; **inside** = RxPOS's page is there, inside an RxPos Pro page, not
 yet as its own tab; **to do** = not there yet (the batch it is planned for).

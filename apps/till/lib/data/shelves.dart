@@ -59,7 +59,7 @@ class ShelfItem {
   final String unit;
 }
 
-/// Stock > Shelves: which medicine sits where, drawn as a map, and putting medicines on a shelf in bulk.
+/// Stock > Kits & Labels > Shelves: which medicine sits where, drawn as a map, and putting medicines on a shelf in bulk.
 class Shelves {
   Shelves(this.db);
   final AppDatabase db;

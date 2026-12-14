@@ -14,7 +14,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
 
-/// Sell > Quotations: every quotation, with print, sell and cancel.
+/// Sell > Sales > Proformas: every quotation, with print, sell and cancel.
 class QuotesPage extends ConsumerStatefulWidget {
   const QuotesPage({super.key});
   @override

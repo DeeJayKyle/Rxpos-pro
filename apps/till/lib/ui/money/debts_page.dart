@@ -15,7 +15,7 @@ import '../widgets/table.dart';
 import 'money_widgets.dart';
 import '../widgets/common.dart';
 
-/// Money > Debtors and creditors: who owes the pharmacy and whom the pharmacy owes, on one page.
+/// Money > Debtors & Creditors: who owes the pharmacy and whom the pharmacy owes, on one page.
 class DebtsPage extends ConsumerStatefulWidget {
   const DebtsPage({super.key, this.owedToUs = true});
   final bool owedToUs; // Debtors, or Creditors: each its own entry, as in the RxPOS apps

@@ -13,7 +13,7 @@ import '../widgets/table.dart';
 import 'money_widgets.dart';
 import '../widgets/common.dart';
 
-/// Money > Cash book: every shilling in and out of one account, with the balance after each line.
+/// Money > Banks & Cash > Cash Book: every shilling in and out of one account, with the balance after each line.
 class CashBookPage extends ConsumerStatefulWidget {
   const CashBookPage({super.key});
   @override
