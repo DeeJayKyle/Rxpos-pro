@@ -24,7 +24,11 @@ SMS accounts are secrets); no tokens or pharmacy data in this public repo.
 - Batch 26: cost and opening stock on the medicine form, prices filled from cost (markups, rounding), change the unit
   (box to tablet), a new medicine while receiving, invoice total check and "I checked every line", pack-cost slip and
   thin-margin warnings with a suggested price, reorder by a 30/60/90-day window in whole packs, a "Prices and ordering"
-  settings section. Left: a separate strength field (the name carries the strength) and an order day reminder.
+  settings section. Left: a separate strength field (the name carries the strength).
+- Batch 27: Stock losses page (Owner checks): taken off, found, shrinkage against 2%, by reason and person, CSV. Loss
+  watch in the bell (a day's loss over the limit; 10+ adjustments in an hour). Reports > Accounts: income statement and
+  purchases by supplier beside the balance sheet and cash flow. Price check (Stock health) with the price that keeps
+  the margin. Bell reminders: no delivery in 7 days, the order day.
 
 ## Part 1: a compact app (batch 22, made shorter in 22b)
 
@@ -42,8 +46,8 @@ land in the right place: opening `stock.labels` opens Medicines on its Shelf lab
 | Buying | Reorder list · Purchase orders · Receive · Returns to supplier · Transfers |
 | Stock checks | Stock count · Expiry and adjustments · Cold chain |
 | Money | Shifts and day close · Expenses · Suppliers · Debts · Banks · Cash book · Staff pay |
-| Reports | Sales and profit · Sales lines · Weekly · Busy hours · Stock value · Stock health · Daily sheet · Balance sheet |
-| Owner checks | Safety check · Audit log · Staff sales board |
+| Reports | Sales and profit · Sales lines · Weekly · Busy hours · Stock value · Stock health · Daily sheet · Accounts |
+| Owner checks | Safety check · Audit log · Stock losses · Staff sales board |
 | Team | Calendar · Notes and SOPs · Drug quiz · Get help |
 | Settings | Users and roles · Tills and printers · Receipt, tax and payments · Cloud and backups · Modules · Look |
 

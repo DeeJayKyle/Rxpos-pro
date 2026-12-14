@@ -230,7 +230,8 @@ class _StockHealthPageState extends ConsumerState<StockHealthPage> {
         Figure('Fell since the delivery before', '${rows.where((r) => r.beforeBp != null && r.beforeBp! > r.marginBp).length}'),
       ]),
       const SizedBox(height: 16),
-      _bar('Today\'s price against what the last delivery cost a unit, on the price without VAT. Open a medicine to change its price.',
+      _bar('Today\'s price against what the last delivery cost a unit (or the cost typed on the medicine), on the price without VAT. '
+              'Open a medicine to change its price.',
           Choice<int>(
             options: const [(10, '10%'), (15, '15%'), (20, '20%'), (25, '25%'), (30, '30%')],
             value: floor,

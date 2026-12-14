@@ -76,7 +76,7 @@ class _LossesPageState extends ConsumerState<LossesPage> {
               flex: 3,
               child: RowList<LossLine>(
                 cols: const [
-                  Col('Day', width: 100),
+                  Col('Day', width: 120),
                   Col('Medicine', flex: 2),
                   Col('Reason'),
                   Col('By', width: 110),
@@ -124,8 +124,8 @@ class _LossesPageState extends ConsumerState<LossesPage> {
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(children: [
                 Expanded(child: Text(name, style: const TextStyle(fontSize: 14.5), overflow: TextOverflow.ellipsis)),
-                Text(found > 0 ? '−${shillings(off)} · +${shillings(found)}' : '−${shillings(off)}',
-                    style: TextStyle(fontSize: 14.5, color: off > found ? Palette.bad : Palette.ink)),
+                Text([if (off > 0 || found == 0) '−${shillings(off)}', if (found > 0) '+${shillings(found)}'].join(' · '),
+                    style: TextStyle(fontSize: 14.5, color: off > found ? Palette.bad : Palette.good)),
               ]),
             ),
         ]),

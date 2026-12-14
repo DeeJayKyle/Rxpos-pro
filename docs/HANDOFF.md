@@ -544,6 +544,23 @@ from the next one without asking.
   - `packages/schema/change-record.schema.json` gained the entities `unit_change` and `opening_stock`.
   - Tests: `test/medicines_stock_test.dart` (11).
 
+- Batch 27, reports and the loss watch (GAPS_PLAN.md). The menu stays at 12 entries; one page was added (56 now).
+  - `data/losses.dart`: `stockLosses(db, from, to)` gives a `LossReport` (lines, taken off, found, net, `shrinkagePct`
+    against the cost of sales, `byReason`, `byPerson`, `csv()`). Losses are movements of kind adjust, count and expire,
+    leaving out supplier returns, unit changes and opening stock. `lossWatch(db, now, dailyLimit)` flags a day's net
+    loss over the limit and one person's 10+ adjustment or count documents within 60 minutes.
+  - New page `checks.losses` "Stock losses" (`ui/reports/losses_page.dart`) under Owner checks, with the CSV button.
+  - Alerts (`data/alerts.dart`): `loss` (urgent, audit permission, opens Stock losses), `no_delivery` (no purchase in 7+
+    days, receive permission), `order_day` (setting `order.day` 1–7, the reorder count). All in the Stock group.
+  - Settings: `stock.daily_loss_limit` (UGX 100,000; 0 off) in Stock and safety rules; `order.day` in Prices and ordering.
+  - Reports > Accounts (was "Balance sheet and cash flow", `statements_page.dart`): Income statement (opens first),
+    Balance sheet, Cash flow, Purchases. `Reports.incomeStatement` (extension `Statements` in `data/reports.dart`): sales
+    without VAT after returns, cost of sales, gross, expenses by category, expired written off, other stock lost, net,
+    VAT collected shown apart. `purchasesBySupplier`: deliveries, bought, paid on delivery, on credit. Both save as PDF.
+  - Stock health "Margin watch" is now "Price check": its floor starts at the target margin setting, it includes medicines
+    with only a typed cost, and shows "Price for N%" (`MarginLine.priceFor`, with VAT, rounded up to the price rounding).
+  - Tests: `test/losses_reports_test.dart` (8); `compact_menu_test` expects 56 pages.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).
