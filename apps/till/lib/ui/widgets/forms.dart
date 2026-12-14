@@ -153,6 +153,8 @@ class FormRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: LayoutBuilder(builder: (context, box) {
+            // Narrator names the control by the words beside it.
+            final child = Semantics(label: label, hint: help, child: this.child);
             final words = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, style: const TextStyle(fontSize: 16)),
               if (help != null) Text(help!, style: TextStyle(fontSize: 14, color: Palette.quiet)),

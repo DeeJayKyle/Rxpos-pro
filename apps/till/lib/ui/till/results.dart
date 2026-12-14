@@ -100,6 +100,7 @@ class SearchArea extends ConsumerWidget {
                 itemExtent: 78,
                 itemBuilder: (_, i) => _ResultRow(
                   hit: results[i],
+                  insteadOf: state.insteadOf[i],
                   price: results[i].price(list),
                   highlighted: i == state.highlight,
                   soon: expiresSoon(results[i].nextExpiry, now, warnDays),
@@ -184,8 +185,11 @@ class _ResultsHeader extends StatelessWidget {
 
 class _ResultRow extends StatelessWidget {
   const _ResultRow(
-      {required this.hit, required this.price, required this.highlighted, required this.soon, required this.today, required this.onTap, this.onStock});
+      {required this.hit, required this.price, required this.highlighted, required this.soon, required this.today, required this.onTap, this.onStock, this.insteadOf});
   final ProductHit hit;
+
+  /// The medicine that is out, when this row is offered in its place.
+  final String? insteadOf;
   final String today;
   final VoidCallback? onStock; // its batches, in a side panel
   final int price;
@@ -205,8 +209,12 @@ class _ResultRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: EdgeInsets.only(left: insteadOf == null ? 20 : 34, right: 20),
             child: Row(children: [
+              if (insteadOf != null) ...[
+                Icon(Icons.subdirectory_arrow_right, size: 20, color: Palette.good),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
@@ -226,7 +234,9 @@ class _ResultRow extends StatelessWidget {
                     ),
                   ]),
                   const SizedBox(height: 3),
-                  Text(hit.detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: Palette.quiet)),
+                  insteadOf == null
+                      ? Text(hit.detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: Palette.quiet))
+                      : Text('In stock instead of $insteadOf', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: Palette.good)),
                 ]),
               ),
               SizedBox(

@@ -109,8 +109,8 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
               Row(children: [
                 SegmentedButton<bool>(
                   segments: const [
-                    ButtonSegment(value: false, icon: Icon(Icons.view_list_outlined), tooltip: 'List'),
-                    ButtonSegment(value: true, icon: Icon(Icons.calendar_month_outlined), tooltip: 'Calendar'),
+                    ButtonSegment(value: false, icon: Icon(Icons.view_list_outlined, semanticLabel: 'List'), tooltip: 'List'),
+                    ButtonSegment(value: true, icon: Icon(Icons.calendar_month_outlined, semanticLabel: 'Calendar'), tooltip: 'Calendar'),
                   ],
                   selected: {calendar},
                   showSelectedIcon: false,

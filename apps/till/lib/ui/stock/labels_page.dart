@@ -183,6 +183,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
               contentPadding: EdgeInsets.zero,
               value: _options.price,
               title: const Text('Show the price', style: TextStyle(fontSize: 15)),
+              checkboxSemanticLabel: 'Show the price',
               onChanged: (v) => setState(() => _options = LabelOptions(size: _options.size, price: v ?? true, expiry: _options.expiry, pharmacy: _options.pharmacy)),
             ),
             CheckboxListTile(
@@ -190,6 +191,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
               contentPadding: EdgeInsets.zero,
               value: _options.expiry,
               title: const Text('Show the next expiry', style: TextStyle(fontSize: 15)),
+              checkboxSemanticLabel: 'Show the next expiry',
               onChanged: (v) => setState(() => _options = LabelOptions(size: _options.size, price: _options.price, expiry: v ?? false, pharmacy: _options.pharmacy)),
             ),
             CheckboxListTile(
@@ -197,6 +199,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
               contentPadding: EdgeInsets.zero,
               value: _options.pharmacy,
               title: const Text('Show the pharmacy name', style: TextStyle(fontSize: 15)),
+              checkboxSemanticLabel: 'Show the pharmacy name',
               onChanged: (v) => setState(() => _options = LabelOptions(size: _options.size, price: _options.price, expiry: _options.expiry, pharmacy: v ?? true)),
             ),
             const SizedBox(height: 12),

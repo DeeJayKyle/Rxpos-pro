@@ -370,6 +370,7 @@ class _RowListState<T> extends State<RowList<T>> {
     Widget row = Material(
       color: colour,
       child: InkWell(
+        excludeFromSemantics: true, // the row's Semantics below carries its click, named
         onTap: widget.onTap == null
             ? null
             : () {
@@ -399,7 +400,22 @@ class _RowListState<T> extends State<RowList<T>> {
     if (widget.menu != null) {
       row = GestureDetector(onSecondaryTapDown: (d) => _openMenu(r, d.globalPosition), child: row);
     }
-    return row;
+    // Narrator reads a row as one sentence: each heading with what is under it. A list whose columns all have
+    // headings holds only words, so the row stands for its cells; one with an unheaded column (its buttons) keeps them.
+    final spoken = [
+      for (var j = from; j < to && j < cs.length; j++)
+        if (cellWords(cs[j])?.trim() case final w? when w.isNotEmpty) widget.cols[j].label.trim().isEmpty ? w : '${widget.cols[j].label.trim()}: $w',
+    ].join(', ');
+    final wordsOnly = widget.cols.every((c) => c.label.trim().isNotEmpty);
+    return Semantics(
+      container: true,
+      button: widget.onTap != null,
+      selected: on,
+      label: spoken,
+      onTap: widget.onTap == null ? null : () => widget.onTap!(r),
+      excludeSemantics: wordsOnly,
+      child: row,
+    );
   }
 
   Widget _totals(int from, int to, double? fixedFirst) => Container(
@@ -547,7 +563,9 @@ class Figure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quiet = hero ? Color.alphaBlend(Palette.onHero.withValues(alpha: 0.78), Palette.hero) : Palette.quiet;
-    return Container(
+    // Read as one phrase: "Today's sales, UGX 120,000".
+    return MergeSemantics(
+      child: Container(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
         decoration: Palette.softBox(fill: hero ? Palette.hero : null, border: hero ? Palette.hero : null),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -569,7 +587,8 @@ class Figure extends StatelessWidget {
             _Change(change!.$1, change!.$2, upIsGood: upIsGood, quiet: quiet),
           ],
         ]),
-      );
+      ),
+    );
   }
 }
 

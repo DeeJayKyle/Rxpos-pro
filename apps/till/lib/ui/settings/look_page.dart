@@ -161,7 +161,7 @@ class _LookCard extends StatelessWidget {
         // The buttons go under the tick box when the card is too narrow for them beside it.
         Wrap(crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Checkbox(value: allowed, onChanged: (v) => onAllowed(v ?? false)),
+            Checkbox(value: allowed, onChanged: (v) => onAllowed(v ?? false), semanticLabel: '${family.name} allowed'),
             const Text('Allowed'),
           ]),
           Row(mainAxisSize: MainAxisSize.min, children: [

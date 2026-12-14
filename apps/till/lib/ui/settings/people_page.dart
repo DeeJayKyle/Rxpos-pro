@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/pin.dart';
 import '../../data/audit.dart';
+import '../../core/money.dart' show upFirst;
 import '../../data/people.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -302,11 +303,11 @@ class _RoleMatrix extends ConsumerWidget {
             height: 44,
             child: Row(children: [
               Expanded(child: Text(p.label, style: const TextStyle(fontSize: 15.5))),
-              const SizedBox(width: 110, child: Checkbox(value: true, onChanged: null)),
+              SizedBox(width: 110, child: Checkbox(value: true, onChanged: null, semanticLabel: 'Owner: ${p.label}')),
               for (final r in editable)
                 SizedBox(
                   width: 110,
-                  child: Checkbox(value: current[r]!.contains(p.code), onChanged: (v) => toggle(r, p.code, v ?? false)),
+                  child: Checkbox(value: current[r]!.contains(p.code), onChanged: (v) => toggle(r, p.code, v ?? false), semanticLabel: '${upFirst(r)}: ${p.label}'),
                 ),
             ]),
           ),

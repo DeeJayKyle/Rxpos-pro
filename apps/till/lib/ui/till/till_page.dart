@@ -55,6 +55,9 @@ class TillPageState extends ConsumerState<TillPage> {
   final query = TextEditingController();
   late final FocusNode searchFocus = FocusNode(onKeyEvent: _onSearchKey);
   List<ProductHit> results = const [];
+
+  /// Results that stand in for a medicine that is out: their place in [results], and the medicine's name.
+  Map<int, String> insteadOf = const {};
   int highlight = 0;
   TillMode mode = TillMode.selling;
   SavedSale? lastSale;
@@ -273,8 +276,31 @@ class TillPageState extends ConsumerState<TillPage> {
     final term = m != null ? m.group(2)! : text;
     final quantityOnly = RegExp(r'^\d{1,4}$').hasMatch(text.trim());
     final found = quantityOnly ? const <ProductHit>[] : ref.read(catalogProvider).search(term, _today);
+    // Under a medicine that is out, up to three in stock with the same active ingredient (for the first two that are
+    // out), so the next step is one Down and Enter away.
+    final shown = <ProductHit>[];
+    final instead = <int, String>{};
+    final ids = {for (final h in found) h.id};
+    var opened = 0;
+    final missed = MissedSales(ref.read(databaseProvider));
+    for (final h in found) {
+      shown.add(h);
+      if (h.stock > 0 || h.kit != null || opened >= 2) continue;
+      // The same form first (capsules for capsules), then the rest with that active ingredient.
+      final others = missed.alternatives(h.id, _today).where((o) => !ids.contains(o.id)).toList()
+        ..sort((a, b) => (a.form == h.form ? 0 : 1).compareTo(b.form == h.form ? 0 : 1));
+      if (others.length > 3) others.removeRange(3, others.length);
+      if (others.isEmpty) continue;
+      opened++;
+      for (final o in others) {
+        ids.add(o.id);
+        instead[shown.length] = h.name;
+        shown.add(o);
+      }
+    }
     setState(() {
-      results = found;
+      results = shown;
+      insteadOf = instead;
       highlight = 0;
     });
   }

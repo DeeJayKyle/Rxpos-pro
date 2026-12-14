@@ -160,4 +160,22 @@ void main() {
     expect(Sales(db).held().single.label, startsWith('Lady in red · 1 item'));
     await tester.pump(const Duration(seconds: 6));
   });
+
+  testWidgets('an out-of-stock result shows in-stock medicines with the same generic right under it', (tester) async {
+    final (_, c) = await open(tester);
+    await tester.enterText(find.byType(TextField).first, 'amoxil');
+    await tester.pump();
+    expect(find.text('Amoxil 500 mg'), findsOneWidget);
+    expect(find.text('In stock instead of Amoxil 500 mg'), findsWidgets);
+    expect(find.text('Amoxicillin 500 mg'), findsWidgets);
+    // Down onto the first stand-in, Enter adds it.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    final line = c.read(cartProvider).lines.single;
+    expect(line.name, isNot('Amoxil 500 mg'));
+    expect(line.name, startsWith('Amox'));
+    await tester.pump(const Duration(seconds: 6));
+  });
 }

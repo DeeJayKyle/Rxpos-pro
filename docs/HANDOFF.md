@@ -369,6 +369,17 @@ from the next one without asking.
     could undo each other; they read the cart as it is now.
   - Tests: `test/till_lines_test.dart` (6). Full suite 376 pass; walk 498, 0 problems.
 
+- Batch 16 (102–103), accessibility.
+  - Narrator names: list rows are read as one sentence, each heading with its cell ("Medicine: Albendazole 400 mg,
+    Shelf: A2, …"), and carry the row's click; rows with an unheaded button column keep those buttons reachable.
+    Every form row names its control by its words (switches, text boxes, dropdowns); tick boxes on People, Shelves,
+    Look and Labels say what they tick; icon-only segments on Expiry are named; figures read as one phrase.
+  - `test/narrator_test.dart` opens every page with semantics on and fails on any clickable thing or text box without
+    a spoken name (0 now). It checks pages as they open, not dialogs. Needs a listen with Narrator on Windows.
+  - Out-of-stock search results: up to three in-stock medicines with the same generic name show right under the
+    first two that are out (the same form first), marked "In stock instead of …"; Down and Enter adds one.
+  - Tests: narrator test, one more in `till_lines_test.dart`. Full suite 378 pass; walk 498, 0 problems.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

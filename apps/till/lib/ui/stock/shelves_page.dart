@@ -64,7 +64,7 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
     return PageFrame(
       title: 'Shelves',
       trailing: Row(children: [
-        Checkbox(value: _whole, onChanged: (v) => setState(() => _whole = v ?? false)),
+        Checkbox(value: _whole, onChanged: (v) => setState(() => _whole = v ?? false), semanticLabel: 'Include medicines with no stock'),
         const Text('Include medicines with no stock', style: TextStyle(fontSize: 15)),
         const SizedBox(width: 16),
         BusyButton(onPressed: _export, icon: Icons.download_outlined, label: 'Save as CSV', busyLabel: 'Saving…'),
@@ -129,7 +129,7 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
                       },
                 cells: (r) => [
                   if (canEdit)
-                    Checkbox(value: _ticked.contains(r.id), onChanged: (v) => setState(() => v == true ? _ticked.add(r.id) : _ticked.remove(r.id))),
+                    Checkbox(value: _ticked.contains(r.id), onChanged: (v) => setState(() => v == true ? _ticked.add(r.id) : _ticked.remove(r.id)), semanticLabel: 'Tick ${r.name}'),
                   cellText(r.name, style: strongCell),
                   r.shelf.isEmpty ? cellText('–', style: quietCell) : Align(alignment: Alignment.centerLeft, child: Tag(r.shelf)),
                   cellText(r.category, style: quietCell),
