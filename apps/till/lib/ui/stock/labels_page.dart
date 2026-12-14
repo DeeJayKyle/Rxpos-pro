@@ -3,8 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
@@ -18,15 +16,16 @@ import '../widgets/medicine_finder.dart';
 import 'label_face.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../../core/device.dart';
 
 /// Saves the labels PDF and opens it in the PC's PDF viewer, which prints it. Returns where it was saved.
 final labelsOutputProvider = Provider<Future<String> Function(Uint8List pdf, DateTime at)>((ref) => (pdf, at) async {
-      final dir = Directory('${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}RxPos Pro labels');
+      final dir = Directory('${(await savedFilesDir()).path}${Platform.pathSeparator}RxPos Pro labels');
       await dir.create(recursive: true);
       final stamp = '${dayOf(at)}-${at.hour.toString().padLeft(2, '0')}${at.minute.toString().padLeft(2, '0')}${at.second.toString().padLeft(2, '0')}';
       final file = File('${dir.path}${Platform.pathSeparator}labels-$stamp.pdf');
       await file.writeAsBytes(pdf, flush: true);
-      await launchUrl(Uri.file(file.path));
+      await openSavedFile(file.path);
       return file.path;
     });
 

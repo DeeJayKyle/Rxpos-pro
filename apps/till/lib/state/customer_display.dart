@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../core/device.dart';
 import '../core/money.dart';
 import 'cart.dart';
 
@@ -90,12 +91,14 @@ class CustomerDisplayLink {
   final _clients = <Socket>[];
   String _last = '';
   Process? _window;
+  bool _presenting = false; // Android: shown on the till's second display
 
-  bool get open => _window != null;
+  bool get open => _window != null || _presenting;
 
-  /// Opens the client's screen as a second window of the same program.
+  /// Opens the client's screen as a second window of the same program; on Android, on the second display that some
+  /// tills have facing the client (the same screen code runs there, main.dart's customerDisplayMain).
   Future<String?> show() async {
-    if (_window != null) return null;
+    if (open) return null;
     try {
       _server ??= await ServerSocket.bind(InternetAddress.loopbackIPv4, 0)
         ..listen((s) {
@@ -103,6 +106,11 @@ class CustomerDisplayLink {
           if (_last.isNotEmpty) s.write(_last);
           s.listen((_) {}, onDone: () => _clients.remove(s), onError: (_) => _clients.remove(s));
         });
+      if (onAndroid) {
+        final problem = await deviceChannel.invokeMethod<String>('clientScreen', {'port': _server!.port});
+        _presenting = problem == null;
+        return problem;
+      }
       final p = await Process.start(Platform.resolvedExecutable, ['--customer-display', '--port=${_server!.port}']);
       _window = p;
       unawaited(p.exitCode.then((_) => _window = null));
@@ -115,6 +123,10 @@ class CustomerDisplayLink {
   void close() {
     _window?.kill();
     _window = null;
+    if (_presenting) {
+      _presenting = false;
+      deviceChannel.invokeMethod<void>('closeClientScreen').catchError((Object _) {});
+    }
   }
 
   void push(DisplayView v) {

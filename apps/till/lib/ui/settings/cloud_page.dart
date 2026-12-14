@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/export_all.dart';
 
@@ -17,16 +15,17 @@ import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/glass.dart';
+import '../../core/device.dart';
 
 /// Writes every list into a new dated folder under Documents and opens the folder. Returns where it went.
 final dataFolderOutputProvider = Provider<Future<String> Function(String folder, Map<String, String> files)>((ref) => (folder, files) async {
-      final docs = await getApplicationDocumentsDirectory();
+      final docs = await savedFilesDir();
       final dir = Directory('${docs.path}${Platform.pathSeparator}RxPos Pro exports${Platform.pathSeparator}$folder')..createSync(recursive: true);
       for (final f in files.entries) {
         // A byte-order mark first, so Excel reads names with accents right.
         await File('${dir.path}${Platform.pathSeparator}${f.key}').writeAsString('\uFEFF${f.value}');
       }
-      await launchUrl(Uri.directory(dir.path));
+      await openSavedFolder(dir.path, title: 'RxPos Pro lists');
       return dir.path;
     });
 

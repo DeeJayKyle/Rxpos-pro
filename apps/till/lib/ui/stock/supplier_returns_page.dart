@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
@@ -17,6 +15,7 @@ import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
+import '../../core/device.dart';
 
 /// A batch to start a new return with, set by the Expiry page's Return button.
 class BatchToReturn extends Notifier<String?> {
@@ -29,11 +28,11 @@ final batchToReturnProvider = NotifierProvider<BatchToReturn, String?>(BatchToRe
 
 /// Where the returns CSV goes: saved in Documents and opened. Tests swap it.
 final returnsOutputProvider = Provider<Future<String> Function(String name, String csv)>((ref) => (name, csv) async {
-      final docs = await getApplicationDocumentsDirectory();
+      final docs = await savedFilesDir();
       final dir = Directory('${docs.path}${Platform.pathSeparator}RxPos Pro exports')..createSync(recursive: true);
       final file = File('${dir.path}${Platform.pathSeparator}$name');
       await file.writeAsString(csv);
-      await launchUrl(Uri.file(file.path));
+      await openSavedFile(file.path);
       return file.path;
     });
 

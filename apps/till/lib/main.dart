@@ -16,6 +16,15 @@ import 'ui/shell.dart' show appVersion;
 import 'ui/splash.dart';
 import 'ui/widgets/problem_note.dart';
 
+/// The screen facing the client on an Android till with a second display: the Android part starts this in its own
+/// engine on that display (DeviceTools.kt), with the till's port.
+@pragma('vm:entry-point')
+void customerDisplayMain(List<String> args) {
+  WidgetsFlutterBinding.ensureInitialized();
+  final port = int.tryParse(args.firstWhere((a) => a.startsWith('--port='), orElse: () => '--port=0').substring(7)) ?? 0;
+  runApp(CustomerDisplayApp(feed: displayFeed(port)));
+}
+
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   // The screen that faces the client: the till starts this same program with --customer-display. It opens no database.

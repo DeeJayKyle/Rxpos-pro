@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +12,7 @@ import '../../state/sync_state.dart' show databasePathProvider;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
+import '../../core/device.dart';
 
 /// True until this computer has a pharmacy (its own, or the sample one to try). The app shows the wizard meanwhile.
 class SetupNeeded extends Notifier<bool> {
@@ -24,10 +24,7 @@ class SetupNeeded extends Notifier<bool> {
 final setupNeededProvider = NotifierProvider<SetupNeeded, bool>(SetupNeeded.new);
 
 /// Closes RxPos Pro and opens it again, to finish going live. Tests swap it for one that only notes it.
-final restartAppProvider = Provider<Future<void> Function()>((ref) => () async {
-      await Process.start(Platform.resolvedExecutable, const [], mode: ProcessStartMode.detached);
-      exit(0);
-    });
+final restartAppProvider = Provider<Future<void> Function()>((ref) => restartApp);
 
 /// A page to open once the owner first signs in after setting up, such as Import medicines.
 String? pageAfterSetup;
@@ -85,7 +82,7 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
       setState(() {
         _printers = p;
         // The one that looks like a receipt printer is chosen already; the person can change it.
-        _printer ??= p.where((x) => x.likely).firstOrNull?.name;
+        _printer ??= p.where((x) => x.likely).firstOrNull?.id;
       });
     }).catchError((Object _) {
       if (mounted) setState(() => _printers = const []);
@@ -112,7 +109,11 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
         lookMode: _mode.name,
         paperWidth: _width,
         printer: _printer,
+        printerMode: _chosenPrinter?.mode ?? PrinterMode.windows,
+        printerLabel: _chosenPrinter?.mode == PrinterMode.windows ? '' : _chosenPrinter?.name ?? '',
       );
+
+  InstalledPrinter? get _chosenPrinter => _printers?.where((p) => p.id == _printer).firstOrNull;
 
   String? _check(int step) {
     final d = _details;
@@ -374,7 +375,7 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
                   decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
                   items: [
                     const DropdownMenuItem<String?>(value: null, child: Text('Choose later in Settings')),
-                    for (final p in _printers!) DropdownMenuItem<String?>(value: p.name, child: Text(p.likely ? '${p.name}  (receipt printer)' : p.name)),
+                    for (final p in _printers!) DropdownMenuItem<String?>(value: p.id, child: Text(p.likely ? '${p.name}  (receipt printer)' : p.name)),
                   ],
                   onChanged: (v) => setState(() => _printer = v),
                 ),

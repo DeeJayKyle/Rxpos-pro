@@ -5,3 +5,4 @@
 /coverage/
 test/screens/failures/
 test/walk/
+test/android/screens/

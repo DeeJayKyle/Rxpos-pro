@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/money.dart';
 import '../../data/insurers.dart';
@@ -18,14 +16,15 @@ import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
+import '../../core/device.dart';
 
 /// Where a claim file goes: saved in Documents and opened, so it can be checked and emailed. Tests swap it.
 final claimOutputProvider = Provider<Future<String> Function(String name, String csv)>((ref) => (name, csv) async {
-      final docs = await getApplicationDocumentsDirectory();
+      final docs = await savedFilesDir();
       final dir = Directory('${docs.path}${Platform.pathSeparator}RxPos Pro claims')..createSync(recursive: true);
       final file = File('${dir.path}${Platform.pathSeparator}$name');
       await file.writeAsString(csv);
-      await launchUrl(Uri.file(file.path));
+      await openSavedFile(file.path);
       return file.path;
     });
 

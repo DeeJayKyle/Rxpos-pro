@@ -32,6 +32,8 @@ class SetupDetails {
     this.lookMode,
     this.paperWidth = 48,
     this.printer,
+    this.printerMode = PrinterMode.windows,
+    this.printerLabel = '',
   });
   final String pharmacy;
   final String branch;
@@ -43,7 +45,9 @@ class SetupDetails {
   final String? look; // a look family id
   final String? lookMode; // a LookMode name
   final int paperWidth; // 32 for 58 mm, 48 for 80 mm
-  final String? printer; // a Windows printer's name, or null to choose later
+  final String? printer; // a Windows printer's name (on Android a Bluetooth or USB printer's id), or null for later
+  final PrinterMode printerMode;
+  final String printerLabel; // the printer's own name when [printer] is an id
 
   /// What is missing or wrong, in words, or null when it can be saved.
   String? problem() {
@@ -78,7 +82,7 @@ void startPharmacy(AppDatabase db, SetupDetails d, {DateTime? now}) {
     db.setSetting('receipt.tin', d.tin.trim());
     db.setSetting('setup.state', 'live');
     final printer = PrinterSetup.read(db);
-    (d.printer == null ? printer.copyWith(width: d.paperWidth) : printer.copyWith(width: d.paperWidth, mode: PrinterMode.windows, name: d.printer))
+    (d.printer == null ? printer.copyWith(width: d.paperWidth) : printer.copyWith(width: d.paperWidth, mode: d.printerMode, name: d.printer, label: d.printerLabel))
         .save(db);
     if (d.look != null) setDevicePref(db, 'look', d.look!);
     if (d.lookMode != null) setDevicePref(db, 'look.mode', d.lookMode!);

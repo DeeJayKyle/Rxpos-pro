@@ -1,9 +1,14 @@
-# RxPos Pro till for Android (apps/till/android): build the app and check the Android parts. Nothing is published or
-# released from here, and nothing talks to the live RxPOS cloud.
+# RxPos Pro till for Android (apps/till/android): build the app, then start it on an Android emulator (phone and
+# tablet sizes) to check it opens, and keep pictures of the screen. Nothing is published or released from here, and
+# nothing talks to the live RxPOS cloud.
 name: Android
 
 on:
   push:
+    paths:
+      - 'apps/till/**'
+      - 'packages/**'
+      - '.github/workflows/android.yml'
   workflow_dispatch:
 
 permissions:
@@ -17,10 +22,10 @@ env:
   FLUTTER_VERSION: '3.47.9'
 
 jobs:
-  scaffold:
-    name: Android project files (made once, then kept in the repo)
+  apk:
+    name: Android app (APK)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: apps/till
@@ -37,12 +42,71 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Make the Android folder from Flutter's own template
+      - name: Version
+        run: echo "APP_VERSION=3.0.${{ github.run_number }}" >> $GITHUB_ENV
+      - name: Flutter packages
+        run: flutter pub get
+      - name: Build the APK (test build, signed with the debug key)
         run: |
-          if [ -d android ]; then echo "android/ already in the repo"; exit 0; fi
-          flutter create --platforms=android --org com.rxpos --project-name rxpos_pro --android-language kotlin .
-          find android -type f | sort
-          echo "----- files"
-          for f in $(find android -type f -not -name '*.png' -not -name '*.jar' | sort); do echo "===== $f"; cat "$f"; done
-          echo "----- pngs"
-          tar -czf - $(find android -name '*.png') | base64 -w 0 | fold -w 4000 | sed 's/^/PNG64 /'
+          flutter build apk --release --build-name=$APP_VERSION --build-number=${{ github.run_number }} --dart-define=APP_VERSION=$APP_VERSION
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/app-release.apk out/RxPos-Pro-$APP_VERSION.apk
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RxPos-Pro-Android
+          path: apps/till/out/*.apk
+          retention-days: 14
+      - name: Android tests (the phone and tablet layouts, the printer bridge)
+        run: flutter test --reporter expanded test/android
+      - name: Android screen pictures in the log (manual runs only)
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: |
+          [ -d test/android/screens ] || exit 0
+          tar -czf - -C test/android screens | base64 -w 0 | fold -w 4000 | sed 's/^/ASCREENS64 /'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RxPos-Pro-Android-screens
+          path: apps/till/test/android/screens/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+  emulator:
+    name: The app opens on Android (emulator)
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RxPos-Pro-Android
+          path: apk
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start it on a phone and a tablet screen, 30 seconds each
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r "$(ls apk/*.apk | head -1)"
+            mkdir -p shots
+            adb shell am start -n com.rxpos.pro/com.rxpos.rxpos_pro.MainActivity
+            sleep 30
+            adb shell pidof com.rxpos.pro || (echo "::error::RxPos Pro closed by itself on the phone screen"; adb logcat -d | tail -200; exit 1)
+            adb exec-out screencap -p > shots/phone.png
+            adb shell wm size 1280x800 && adb shell wm density 160 && adb shell settings put system user_rotation 1
+            adb shell am force-stop com.rxpos.pro
+            adb shell am start -n com.rxpos.pro/com.rxpos.rxpos_pro.MainActivity
+            sleep 30
+            adb shell pidof com.rxpos.pro || (echo "::error::RxPos Pro closed by itself on the tablet screen"; adb logcat -d | tail -200; exit 1)
+            adb exec-out screencap -p > shots/tablet.png
+            adb logcat -d -s flutter:V | tail -60
+            ls -l shots
+            tar -czf - shots | base64 -w 0 | fold -w 4000 | sed 's/^/EMU64 /'

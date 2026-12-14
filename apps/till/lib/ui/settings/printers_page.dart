@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/device.dart';
 import '../../core/money.dart';
 import '../../print/print_jobs.dart';
 import '../../print/printer.dart';
@@ -28,6 +29,7 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
   late final quick = TextEditingController(text: ref.read(settingsProvider).quickCash.map(shillings).join(', '));
   List<InstalledPrinter> installed = const [];
   bool looking = false;
+  String? lookProblem; // why no printers could be listed (Android: Bluetooth off or not allowed)
   String? busy; // the test that is running: printer, drawer or display
   final _results = <String, PrintOutcome>{}; // each test's result, shown beside its button
   final _unsaved = <String>{};
@@ -50,10 +52,18 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
 
   Future<void> _find() async {
     setState(() => looking = true);
-    final list = await ref.read(printerServiceProvider).installed();
+    List<InstalledPrinter> list;
+    String? problem;
+    try {
+      list = await ref.read(printerServiceProvider).installed();
+    } on PrintFailed catch (e) {
+      list = const [];
+      problem = e.message;
+    }
     if (!mounted) return;
     setState(() {
       installed = list;
+      lookProblem = problem;
       looking = false;
     });
   }
@@ -175,7 +185,8 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
     final settings = ref.watch(settingsProvider);
     final session = ref.watch(sessionProvider);
     final s = setup;
-    final names = {for (final p in installed) p.name};
+    final shown = [for (final p in installed) if (p.mode == s.mode) p];
+    final ids = {for (final p in shown) p.id};
     return PageFrame(
       title: 'Tills and printers',
       trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
@@ -189,38 +200,48 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
               'Nothing is saved until you press Save changes.',
           children: [
             FormRow(
-              label: 'How this PC prints',
+              label: 'How this $thisDevice prints',
               controlWidth: 560,
               child: Choice<PrinterMode>(
-                options: [for (final m in PrinterMode.values) (m, m.label)],
+                options: [for (final m in {...PrinterMode.choices, s.mode}) (m, m.label)],
                 value: s.mode,
                 onChanged: (m) => _change(s.copyWith(mode: m)),
               ),
             ),
-            if (s.mode == PrinterMode.windows)
+            if (s.mode.listed)
               FormRow(
                 label: 'Printer',
                 help: looking
                     ? 'Looking for printers...'
-                    : installed.isEmpty
-                        ? 'No printers found in Windows. Install the printer\'s driver, then look again.'
-                        : 'Receipt printers are marked',
+                    : lookProblem != null && s.mode != PrinterMode.usb
+                        ? lookProblem
+                        : shown.isEmpty
+                            ? switch (s.mode) {
+                                PrinterMode.bluetooth =>
+                                  'No paired printers. Pair the printer in Android\'s Bluetooth settings (its PIN is often 0000 or 1234), then look again. A till\'s built-in printer is usually listed as InnerPrinter.',
+                                PrinterMode.usb => 'No USB printer found. Plug it in with its cable and switch it on, then look again.',
+                                _ => 'No printers found in Windows. Install the printer\'s driver, then look again.',
+                              }
+                            : 'Receipt printers are marked',
                 controlWidth: 460,
                 child: Row(children: [
                   Expanded(
                     child: DropdownButtonFormField<String>(
-                      initialValue: names.contains(s.name) ? s.name : null,
+                      initialValue: ids.contains(s.name) ? s.name : null,
                       isExpanded: true,
-                      hint: Text(s.name.isEmpty ? 'Choose a printer' : '${s.name} (not found now)'),
+                      hint: Text(s.name.isEmpty ? 'Choose a printer' : '${s.where} (not found now)'),
                       items: [
-                        for (final p in installed)
+                        for (final p in shown)
                           DropdownMenuItem(
-                            value: p.name,
+                            value: p.id,
                             child: Text('${p.name}${p.likely ? '  · receipt printer' : ''}${p.isDefault ? '  · default' : ''}',
                                 overflow: TextOverflow.ellipsis),
                           ),
                       ],
-                      onChanged: (v) => _change(s.copyWith(name: v ?? '')),
+                      onChanged: (v) {
+                        final picked = shown.where((p) => p.id == v).firstOrNull;
+                        _change(s.copyWith(name: v ?? '', label: picked == null || picked.mode == PrinterMode.windows ? '' : picked.name));
+                      },
                     ),
                   ),
                   const SizedBox(width: 8),
