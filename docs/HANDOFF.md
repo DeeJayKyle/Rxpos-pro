@@ -694,14 +694,22 @@ Shared code changed for Android (kept small; Windows behaviour is the same):
   `table.dart` `FigureRow` (two to a line when very narrow), `till_page.dart` (phone till with a sale bar; full-width
   payment under 1000 wide; the key bar slides sideways).
 - `test/records_test.dart`: an unnecessary cast removed (it failed the analyzer on the Windows branch too).
-- Phone helpers in `screen_size.dart`, used on many pages: `ToolRow` (a row of controls that wraps under 1000 px
-  wide, on Windows too when the window is small), `Panes` (side panels become tabs on a phone), `SideBySide` (boxes
-  stack on a phone), `Sideways` (a hand-made table keeps its width and scrolls sideways), `FillColumn` (a page with
-  boxes above a list scrolls as a whole on a phone). `RowList` scrolls sideways when too narrow (headings of an empty
-  list too) and `PeriodPicker` becomes one button with a list on a phone.
-- Pages with their own phone layout: sign-in (PIN pad under the people), setup wizard (choices one under another,
-  no side panel), till search results (two lines a medicine), returns (two lines a sale), people (two lines a person),
-  dashboard (tiles two by two).
+- Fitting any phone or tablet: pages decide by the room they actually have, not only by the screen. Helpers in
+  `screen_size.dart`: `ToolRow` (a row of controls that wraps under 1000 px wide, on Windows too when the window is
+  small), `Panes` (side panels become tabs on a phone, or under `least` px), `SideBySide` (boxes stack on a phone, or
+  under `least` px), `Sideways` (a hand-made table keeps its width and scrolls sideways), `FillColumn` (a page with
+  boxes above a list scrolls as a whole on a phone or a screen under 700 px tall), `Segments` (segment buttons scroll
+  sideways under 1000 px), `ByWidth` (one layout or another by the room it gets) and `FieldRow` (form fields side by
+  side, one under another when the form is narrow; not inside an `AlertDialog`, which measures its content first).
+  `RowList` scrolls sideways when too narrow; `PeriodPicker` becomes one button with a list when its row won't fit;
+  `ChartKey` stays on one line. The top bar shrinks search, the saved mark and the person to icons under 1250 px.
+- Pages with their own narrow layout: sign-in (PIN pad under the people), setup wizard (choices one under another;
+  the step list hidden on phones and upright tablets), till search results (two lines a medicine under 560 px),
+  returns (two lines a sale under 900 px), people (two lines a person under 680 px), dashboard (tiles two by two),
+  receipt settings (tabs under 900 px), the set-up card (bar under the title on a small phone).
+- Checks (`test/android`, run by the Android workflow and the Till workflow): every page at five sizes (phone
+  412x915, tablet 1280x800, small phone 360x740, upright tablet 800x1280, small tablet 1024x600), the welcome and
+  set-up steps at the same sizes, and 17 main pop-ups on a phone. Any layout problem fails the check.
 - Printing: `PrinterService.installed(ask:)`. On Android, opening a page lists Bluetooth printers only when the app
   already may (`ask: false`); only a tap on "Look for printers" makes Android ask for Nearby devices.
 

@@ -15,7 +15,7 @@ import 'harness.dart';
 const strict = {'phone': true, 'tablet': true, 'small phone': true, 'upright tablet': true, 'small tablet': true};
 
 /// Pictures are kept for these sizes only (the others are checked, not pictured).
-const pictured = {'phone', 'tablet'};
+const pictured = {'phone', 'tablet', 'small phone', 'upright tablet'};
 
 void main() {
   autoUpdateGoldenFiles = true;
