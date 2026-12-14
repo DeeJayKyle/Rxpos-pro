@@ -1,3 +1,4 @@
+import '../core/allocate.dart';
 import 'database.dart';
 
 enum PriceList { retail, wholesale }
@@ -375,4 +376,38 @@ class Catalog {
   }
 
   int get productCount => db.select('SELECT COUNT(*) AS n FROM product').first['n'] as int;
+
+  /// For each (medicine, units) in [wants], in order, the batches a sale would take them from, as (expiry, units),
+  /// first to expire first, just as the sale itself picks them. A medicine on two lines: the second takes after the
+  /// first. Units past the stock are left out. An entry with no units (a kit) gets an empty list.
+  List<List<(String?, int)>> takesFrom(List<(String, int)> wants, String today, {bool allowExpired = false}) {
+    final left = <String, List<BatchStock>>{};
+    final out = <List<(String?, int)>>[];
+    for (final (pid, units) in wants) {
+      if (units <= 0) {
+        out.add(const []);
+        continue;
+      }
+      final batches = left[pid] ??= [
+        for (final r in db.select('SELECT id, expiry, qty FROM batch WHERE product_id = ? ORDER BY created_at, id', [pid]))
+          BatchStock(id: r['id']! as String, expiry: r['expiry'] as String?, qty: r['qty']! as int),
+      ];
+      final have = batches.fold(0, (a, b) => a + (b.qty > 0 && (allowExpired || !isExpired(b.expiry, today)) ? b.qty : 0));
+      final take = units < have ? units : have;
+      if (take <= 0) {
+        out.add(const []);
+        continue;
+      }
+      final r = allocate(batches: batches, want: take, today: today, allowNegative: false, allowExpired: allowExpired);
+      final taken = <String?, int>{};
+      for (final a in r.allocations) {
+        final i = batches.indexWhere((b) => b.id == a.batchId);
+        final b = batches[i];
+        batches[i] = BatchStock(id: b.id, expiry: b.expiry, qty: b.qty - a.qty);
+        taken[b.expiry] = (taken[b.expiry] ?? 0) + a.qty;
+      }
+      out.add([for (final e in taken.entries) (e.key, e.value)]);
+    }
+    return out;
+  }
 }

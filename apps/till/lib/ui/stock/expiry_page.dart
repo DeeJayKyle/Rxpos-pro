@@ -13,6 +13,7 @@ import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 import 'adjust_dialog.dart';
 import 'expiry_calendar.dart';
+import 'expiry_timeline.dart';
 import '../widgets/glass.dart';
 import 'medicines_page.dart' show medicineToOpenProvider;
 import 'supplier_returns_page.dart' show batchToReturnProvider;
@@ -28,7 +29,7 @@ class ExpiryPage extends ConsumerStatefulWidget {
 class _ExpiryPageState extends ConsumerState<ExpiryPage> {
   int _months = 3; // 0: already expired
   bool _history = false;
-  bool? _calendar; // remembered on this computer
+  String? _view; // list, calendar or timeline; remembered on this computer
 
   Future<void> _writeOff(List<ExpiryRow> expired) async {
     final value = expired.fold(0, (a, r) => a + r.value);
@@ -69,10 +70,16 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
         !ref.watch(sessionProvider).modulesOff.contains('stock.returns');
     final month = DateFormat('d MMM yyyy');
     final db = ref.watch(databaseProvider);
-    final calendar = _calendar ??= devicePref(db, 'expiry_view') == 'calendar';
-    void setView(bool c) {
-      setDevicePref(db, 'expiry_view', c ? 'calendar' : 'list');
-      setState(() => _calendar = c);
+    final view = _view ??= switch (devicePref(db, 'expiry_view')) { 'calendar' => 'calendar', 'timeline' => 'timeline', _ => 'list' };
+    final calendar = view == 'calendar';
+    final timeline = view == 'timeline';
+    void setView(String v) {
+      setDevicePref(db, 'expiry_view', v);
+      setState(() => _view = v);
+    }
+    void openMedicine(ExpiryRow r) {
+      ref.read(medicineToOpenProvider.notifier).set(r.productId);
+      ref.read(pageProvider.notifier).open('stock.medicines');
     }
 
     return PageFrame(
@@ -107,17 +114,18 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
           ? _Adjustments(rows: control.adjustments())
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                SegmentedButton<bool>(
+                SegmentedButton<String>(
                   segments: const [
-                    ButtonSegment(value: false, icon: Icon(Icons.view_list_outlined, semanticLabel: 'List'), tooltip: 'List'),
-                    ButtonSegment(value: true, icon: Icon(Icons.calendar_month_outlined, semanticLabel: 'Calendar'), tooltip: 'Calendar'),
+                    ButtonSegment(value: 'list', icon: Icon(Icons.view_list_outlined, semanticLabel: 'List'), tooltip: 'List'),
+                    ButtonSegment(value: 'calendar', icon: Icon(Icons.calendar_month_outlined, semanticLabel: 'Calendar'), tooltip: 'Calendar'),
+                    ButtonSegment(value: 'timeline', icon: Icon(Icons.bar_chart, semanticLabel: 'Timeline'), tooltip: 'Timeline: value expiring each month'),
                   ],
-                  selected: {calendar},
+                  selected: {view},
                   showSelectedIcon: false,
                   onSelectionChanged: (s) => setView(s.first),
                 ),
                 const SizedBox(width: 12),
-                if (!calendar)
+                if (view == 'list')
                 SegmentedButton<int>(
                   segments: const [
                     ButtonSegment(value: 0, label: Text('Expired')),
@@ -138,7 +146,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                   ),
               ]),
               const SizedBox(height: 12),
-              if (!calendar)
+              if (view == 'list')
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text('${counted(rows.length, 'batch', 'batches')} · UGX ${shillings(rows.fold(0, (a, r) => a + r.value))} at cost',
@@ -150,10 +158,16 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                     rows: control.expiring('9999-12-31'),
                     today: now,
                     warnDays: ref.watch(settingsProvider).expiryWarnDays,
-                    onPick: (r) {
-                      ref.read(medicineToOpenProvider.notifier).set(r.productId);
-                      ref.read(pageProvider.notifier).open('stock.medicines');
-                    },
+                    onPick: openMedicine,
+                  ),
+                )
+              else if (timeline)
+                Expanded(
+                  child: ExpiryTimeline(
+                    rows: control.expiring('9999-12-31'),
+                    today: now,
+                    warnDays: ref.watch(settingsProvider).expiryWarnDays,
+                    onPick: openMedicine,
                   ),
                 )
               else

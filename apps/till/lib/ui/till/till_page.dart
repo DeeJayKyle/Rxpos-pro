@@ -30,6 +30,8 @@ import '../widgets/common.dart';
 import '../widgets/dimmable.dart';
 import '../widgets/tour.dart';
 import 'cart_panel.dart';
+import '../stock/expiry_calendar.dart' show ExpiryTone, expiryTone;
+import 'package:intl/intl.dart';
 import 'command_bar.dart';
 import 'dialogs.dart';
 import 'directions_dialog.dart';
@@ -661,6 +663,32 @@ class TillPageState extends ConsumerState<TillPage> {
     return saving > 0 ? (i, hit, saving) : null;
   }
 
+  final _expiryMemo = Memo();
+
+  /// Each line's batches, first to expire first, said short for the line and in full for its tooltip.
+  List<LineExpiry?> _expiries(Cart c, int version) {
+    final wants = [for (final l in c.lines) (l.productId, l.kit == null ? l.units : 0)];
+    final settings = ref.read(settingsProvider);
+    final takes = _expiryMemo.of('expiries', (wants.map((w) => '${w.$1}:${w.$2}').join(','), version, _today),
+        () => ref.read(catalogProvider).takesFrom(wants, _today, allowExpired: settings.allowExpiredSales));
+    return [for (final (i, t) in takes.indexed) _lineExpiry(t, c.lines[i].baseUnit, settings.expiryWarnDays)];
+  }
+
+  LineExpiry? _lineExpiry(List<(String?, int)> takes, String unit, int warnDays) {
+    final dated = [for (final e in takes) if (e.$1 != null) e.$1!];
+    if (dated.isEmpty) return null;
+    final first = dated.first;
+    final tone = expiryTone(first, DateTime.parse(_today), warnDays);
+    final month = DateFormat('MMM yyyy');
+    return LineExpiry(
+      'Exp ${first.substring(5, 7)}/${first.substring(2, 4)}${takes.length > 1 ? ' +${takes.length - 1}' : ''}',
+      'Sells from the batch that expires first: '
+          '${[for (final (e, n) in takes) '${e == null ? 'no expiry' : month.format(DateTime.parse(e))} (${units(n, unit)})'].join(', ')}',
+      warn: tone != ExpiryTone.later,
+      urgent: tone == ExpiryTone.urgent || tone == ExpiryTone.expired,
+    );
+  }
+
   void swapCheaper((int, ProductHit, int) offer) {
     final (i, hit, saving) = offer;
     final before = cart;
@@ -911,6 +939,7 @@ class TillPageState extends ConsumerState<TillPage> {
     final c = ref.watch(cartProvider);
     final version = ref.watch(dataVersionProvider);
     final cheaper = mode == TillMode.selling ? _cheaper(c, version) : null;
+    final expiries = mode == TillMode.selling && c.lines.isNotEmpty ? _expiries(c, version) : null;
     final practising = ref.watch(trainingProvider);
     final number = practising ? 'Practice' : ref.read(salesProvider).peekNumber(ref.watch(sessionProvider).tillCode);
     final selling = mode == TillMode.selling;
@@ -958,6 +987,7 @@ class TillPageState extends ConsumerState<TillPage> {
                 onPrice: setLinePrice,
                 cheaper: cheaper == null ? null : (name: cheaper.$2.name, saving: cheaper.$3),
                 onCheaper: cheaper == null ? null : () => swapCheaper(cheaper),
+                expiries: expiries,
                 onSwap: (i, part) async {
                   await swapKitPart(i, part);
                   focusSearch();

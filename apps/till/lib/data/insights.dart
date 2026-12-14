@@ -1,6 +1,7 @@
 import '../core/clock.dart';
 import 'database.dart';
 import 'reports.dart';
+import 'stock.dart' show ExpiryRow;
 
 /// Busy hours, dead stock, margin watch, ABC groups and supplier prices: the owner's second set of reports.
 
@@ -204,3 +205,31 @@ List<PriceTrend> priceTrends(AppDatabase db, {required String since}) {
 
 /// The day [days] before [today], for "no sale in 90 days".
 String daysAgo(String today, int days) => dayOf(DateTime.parse(today).subtract(Duration(days: days)));
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Expiry timeline: the stock, at cost, that runs out of date in each month ahead.
+
+class ExpiryMonth {
+  const ExpiryMonth(this.month, this.rows);
+  final DateTime? month; // the first of the month; null for stock already expired
+  final List<ExpiryRow> rows;
+  int get value => rows.fold(0, (a, r) => a + r.value);
+}
+
+/// [rows] (batches with an expiry, as `StockControl.expiring` gives them) by month: first what has expired before
+/// [today], then this month and each of the next [months] - 1, empty months included.
+List<ExpiryMonth> expiryMonths(List<ExpiryRow> rows, String today, {int months = 12}) {
+  final t = DateTime.parse(today);
+  final firsts = [for (var i = 0; i < months; i++) DateTime(t.year, t.month + i)];
+  String key(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+  final by = {for (final f in firsts) key(f): <ExpiryRow>[]};
+  final expired = <ExpiryRow>[];
+  for (final r in rows) {
+    if (r.expiry.compareTo(today) < 0) {
+      expired.add(r);
+    } else {
+      by[r.expiry.substring(0, 7)]?.add(r);
+    }
+  }
+  return [ExpiryMonth(null, expired), for (final f in firsts) ExpiryMonth(f, by[key(f)]!)];
+}

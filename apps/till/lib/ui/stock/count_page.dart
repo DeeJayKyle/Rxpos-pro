@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
+import '../../data/shelves.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -26,6 +27,7 @@ class CountPage extends ConsumerStatefulWidget {
 class _CountPageState extends ConsumerState<CountPage> {
   final _search = TextEditingController();
   final _name = TextEditingController();
+  bool _blind = true;
 
   @override
   void dispose() {
@@ -40,7 +42,7 @@ class _CountPageState extends ConsumerState<CountPage> {
 
   void _start() {
     try {
-      _control.startCount(ref.read(sessionProvider), name: _name.text, now: ref.read(clockProvider)());
+      _control.startCount(ref.read(sessionProvider), name: _name.text, blind: _blind, now: ref.read(clockProvider)());
       _name.clear();
       _done();
     } on StockRefused catch (e) {
@@ -60,9 +62,33 @@ class _CountPageState extends ConsumerState<CountPage> {
           content: SizedBox(
             width: 520,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${lines.length} batches counted, ${changed.length} differ from the system. '
+              Text('${lines.length} batches counted, ${changed.length} ${changed.length == 1 ? 'differs' : 'differ'} from the system. '
                   'Stock moves by ${value < 0 ? 'UGX ${shillings(-value)} less' : 'UGX ${shillings(value)} more'} at cost.',
                   style: const TextStyle(fontSize: 16)),
+              if (c.blind && changed.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text('The system figures, now the counting is done:', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+                const SizedBox(height: 4),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 200),
+                  child: SingleChildScrollView(
+                    child: Column(children: [
+                      for (final l in changed)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(children: [
+                            Expanded(child: Text('${l.name}${l.batchNo.isEmpty ? '' : ' · ${l.batchNo}'}', overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 14.5))),
+                            SizedBox(width: 150, child: Text('counted ${l.counted}, system ${l.systemQty}', textAlign: TextAlign.right,
+                                style: TextStyle(fontSize: 14, color: Palette.quiet))),
+                            SizedBox(width: 60, child: Text(l.diff > 0 ? '+${l.diff}' : '${l.diff}', textAlign: TextAlign.right,
+                                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: l.diff < 0 ? Palette.bad : Palette.good))),
+                          ]),
+                        ),
+                    ]),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
@@ -102,7 +128,19 @@ class _CountPageState extends ConsumerState<CountPage> {
       trailing: open == null
           ? Row(children: [
               SizedBox(width: 280, child: Field('Name', _name, hint: 'e.g. Shelf A or Antibiotics')),
-              const SizedBox(width: 10),
+              const SizedBox(width: 14),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Tooltip(
+                  message: 'Counters do not see the system figure until the count is posted, so they count what is there',
+                  child: Row(children: [
+                    Switch(value: _blind, onChanged: (v) => setState(() => _blind = v)),
+                    const SizedBox(width: 6),
+                    const Text('Blind count', style: TextStyle(fontSize: 15.5)),
+                  ]),
+                ),
+              ),
+              const SizedBox(width: 14),
               Padding(padding: const EdgeInsets.only(bottom: 12), child: FilledButton(onPressed: _start, child: const Text('Start a count'))),
             ])
           : Row(children: [
@@ -135,85 +173,192 @@ class _CountPageState extends ConsumerState<CountPage> {
   }
 }
 
-class _Counting extends ConsumerWidget {
+class _Counting extends ConsumerStatefulWidget {
   const _Counting({required this.count, required this.search, required this.onChanged});
   final CountRow count;
   final TextEditingController search;
   final VoidCallback onChanged;
+  @override
+  ConsumerState<_Counting> createState() => _CountingState();
+}
+
+class _CountingState extends ConsumerState<_Counting> {
+  bool _byShelf = true;
+  String? _shelf; // shelf key; null: the first not yet done
+
+  CountRow get count => widget.count;
+  TextEditingController get search => widget.search;
+
+  void _enter(String batchId, String text) {
+    final n = int.tryParse(text.trim());
+    if (n == null) return;
+    try {
+      StockControl(ref.read(databaseProvider)).enter(ref.read(sessionProvider), count.id, batchId, n, now: ref.read(clockProvider)());
+      ref.read(dataVersionProvider.notifier).bump();
+    } on StockRefused catch (e) {
+      notify(context, e.message, problem: true);
+    }
+  }
+
+  /// One batch to count: its number and expiry (and the system figure unless blind), and a box for what is there.
+  Widget _batch(String id, String batchNo, String? expiry, int qty, Map<String, CountLine> counted) {
+    final done = counted[id];
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: [
+        Icon(done == null ? Icons.radio_button_unchecked : Icons.check_circle, size: 18, color: done == null ? Palette.line : Palette.good),
+        const SizedBox(width: 8),
+        Expanded(
+          child: cellText('${batchNo.isEmpty ? 'No number' : batchNo} · '
+              '${expiry == null ? 'no expiry' : DateFormat('MMM yyyy').format(DateTime.parse(expiry))}'
+              '${count.blind ? '' : ' · system $qty'}'),
+        ),
+        SizedBox(
+          width: 110,
+          child: TextFormField(
+            key: ValueKey('$id-${done?.counted}'),
+            initialValue: done?.counted.toString() ?? '',
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.next,
+            onFieldSubmitted: (t) => _enter(id, t),
+            decoration: InputDecoration(isDense: true, hintText: 'Counted', border: OutlineInputBorder(borderRadius: BorderRadius.circular(6))),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _medicineHead(String name, VoidCallback notListed) => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: Row(children: [
+          Expanded(child: cellText(name, style: strongCell)),
+          TextButton(onPressed: notListed, child: const Text('Batch not listed')),
+        ]),
+      );
+
+  Widget _shelves(List<CountShelf> shelves, Map<String, CountLine> counted) {
+    if (shelves.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 30),
+        child: Text('No stock to count.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
+      );
+    }
+    final at = shelves.indexWhere((x) => x.key == _shelf);
+    final i = at >= 0 ? at : (shelves.indexWhere((x) => !x.done) < 0 ? 0 : shelves.indexWhere((x) => !x.done));
+    final shelf = shelves[i];
+    _shelf ??= shelf.key; // stay on this shelf as it fills up, until Next is pressed
+    final total = shelves.fold(0, (a, x) => a + x.batches);
+    final done = shelves.fold(0, (a, x) => a + x.counted);
+    final shelvesDone = shelves.where((x) => x.done).length;
+    void go(int n) => setState(() => _shelf = shelves[n].key);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        IconButton(tooltip: 'Shelf before', onPressed: i == 0 ? null : () => go(i - 1), icon: const Icon(Icons.chevron_left)),
+        Expanded(
+          child: DropdownButton<int>(
+            isExpanded: true,
+            value: i,
+            items: [
+              for (final (n, x) in shelves.indexed)
+                DropdownMenuItem(
+                  value: n,
+                  child: Row(children: [
+                    Icon(x.done ? Icons.check_circle : Icons.shelves, size: 18, color: x.done ? Palette.good : Palette.quiet),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(x.key.isEmpty ? x.label : 'Shelf ${x.label}', style: const TextStyle(fontSize: 15.5))),
+                    Text('${x.counted} of ${x.batches}', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+                  ]),
+                ),
+            ],
+            onChanged: (n) => n == null ? null : go(n),
+          ),
+        ),
+        IconButton(tooltip: 'Next shelf', onPressed: i == shelves.length - 1 ? null : () => go(i + 1), icon: const Icon(Icons.chevron_right)),
+      ]),
+      const SizedBox(height: 6),
+      Semantics(
+        label: 'Progress: $done of $total batches counted',
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(value: total == 0 ? 0 : done / total, minHeight: 8, backgroundColor: Palette.line, color: Palette.good),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text('$done of $total batches counted · $shelvesDone of ${shelves.length} shelves done',
+          style: TextStyle(fontSize: 14, color: Palette.quiet)),
+      Expanded(
+        child: ListView(children: [
+          for (final m in shelf.medicines) ...[
+            _medicineHead(m.name, () => _foundBatch(context, ref, count.id, m.id, m.name)),
+            for (final b in m.batches) _batch(b.id, b.batchNo, b.expiry, b.qty, counted),
+          ],
+          const SizedBox(height: 14),
+          if (shelf.done && i < shelves.length - 1)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                icon: const Icon(Icons.arrow_forward),
+                label: Text('Next: ${shelves[i + 1].key.isEmpty ? shelves[i + 1].label : 'shelf ${shelves[i + 1].label}'}'),
+                onPressed: () => go(i + 1),
+              ),
+            ),
+          if (shelvesDone == shelves.length)
+            Text('Every shelf is counted. Post the count when you are ready.', style: TextStyle(fontSize: 15, color: Palette.good)),
+        ]),
+      ),
+    ]);
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final db = ref.watch(databaseProvider);
     final meds = Medicines(db);
     final control = StockControl(db);
     final lines = control.lines(count.id);
     final counted = {for (final l in lines) l.batchId: l};
     final found = search.text.trim().length < 2 ? <ProductRow>[] : meds.list(query: search.text).take(6).toList();
-    final session = ref.watch(sessionProvider);
-    final now = ref.watch(clockProvider);
     final value = lines.fold(0, (a, l) => a + l.diff * l.cost);
-    void enter(String batchId, String text) {
-      final n = int.tryParse(text.trim());
-      if (n == null) return;
-      try {
-        control.enter(session, count.id, batchId, n, now: now());
-        ref.read(dataVersionProvider.notifier).bump();
-      } on StockRefused catch (e) {
-        notify(context, e.message, problem: true);
-      }
-    }
 
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(
         width: 470,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SearchBox(controller: search, hint: 'Find a medicine to count', width: 470, autofocus: true, onChanged: (_) => onChanged()),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: true, label: Text('Shelf by shelf'), icon: Icon(Icons.shelves)),
+              ButtonSegment(value: false, label: Text('Find a medicine'), icon: Icon(Icons.search)),
+            ],
+            selected: {_byShelf},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => setState(() => _byShelf = v.first),
+          ),
           const SizedBox(height: 10),
           if (count.blind)
-            Text('Blind count: the system figure stays hidden until the count is posted.', style: quietCell),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text('Blind count: the system figures stay hidden until the count is posted.', style: quietCell),
+            ),
           Expanded(
-            child: ListView(children: [
-              for (final p in found) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 12, bottom: 4),
-                  child: Row(children: [
-                    Expanded(child: cellText(p.name, style: strongCell)),
-                    TextButton(
-                      onPressed: () => _foundBatch(context, ref, count.id, p),
-                      child: const Text('Batch not listed'),
+            child: _byShelf
+                ? _shelves(countByShelf(db, count.id), counted)
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    SearchBox(controller: search, hint: 'Find a medicine to count', width: 470, autofocus: true, onChanged: (_) => widget.onChanged()),
+                    Expanded(
+                      child: ListView(children: [
+                        for (final p in found) ...[
+                          _medicineHead(p.name, () => _foundBatch(context, ref, count.id, p.id, p.name)),
+                          for (final b in meds.batches(p.id, withEmpty: true).where((b) => b.qty != 0 || counted.containsKey(b.id)))
+                            _batch(b.id, b.batchNo, b.expiry, b.qty, counted),
+                        ],
+                        if (found.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 30),
+                            child: Text('Type a name or scan a barcode, then type what is on the shelf for each batch and press Enter.',
+                                textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
+                          ),
+                      ]),
                     ),
                   ]),
-                ),
-                for (final b in meds.batches(p.id, withEmpty: true).where((b) => b.qty != 0 || counted.containsKey(b.id)))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(children: [
-                      Expanded(
-                        child: cellText('${b.batchNo.isEmpty ? 'No number' : b.batchNo} · '
-                            '${b.expiry == null ? 'no expiry' : DateFormat('MMM yyyy').format(DateTime.parse(b.expiry!))}'
-                            '${count.blind ? '' : ' · system ${b.qty}'}'),
-                      ),
-                      SizedBox(
-                        width: 110,
-                        child: TextFormField(
-                          key: ValueKey('${b.id}-${counted[b.id]?.counted}'),
-                          initialValue: counted[b.id]?.counted.toString() ?? '',
-                          keyboardType: TextInputType.number,
-                          onFieldSubmitted: (t) => enter(b.id, t),
-                          decoration: InputDecoration(
-                              isDense: true, hintText: 'Counted', border: OutlineInputBorder(borderRadius: BorderRadius.circular(6))),
-                        ),
-                      ),
-                    ]),
-                  ),
-              ],
-              if (found.isEmpty)
-                Padding(
-                  padding: EdgeInsets.only(top: 30),
-                  child: Text('Type a name or scan a barcode, then type what is on the shelf for each batch and press Enter.',
-                      textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
-                ),
-            ]),
           ),
         ]),
       ),
@@ -222,7 +367,7 @@ class _Counting extends ConsumerWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           FigureRow([
             Figure('Batches counted', '${lines.length}'),
-            Figure('Differ', '${lines.where((l) => l.diff != 0).length}'),
+            Figure('Differ', count.blind ? 'Hidden' : '${lines.where((l) => l.diff != 0).length}'),
             Figure('Difference at cost', count.blind ? 'Hidden' : (value < 0 ? '-${shillings(-value)}' : shillings(value)),
                 tone: !count.blind && value < 0 ? Palette.bad : null),
           ]),
@@ -258,14 +403,14 @@ class _Counting extends ConsumerWidget {
     ]);
   }
 
-  Future<void> _foundBatch(BuildContext context, WidgetRef ref, String countId, ProductRow p) async {
+  Future<void> _foundBatch(BuildContext context, WidgetRef ref, String countId, String productId, String name) async {
     final batch = TextEditingController();
     final expiry = TextEditingController();
     final qty = TextEditingController();
     await showGlass<bool>(
       context: context,
       builder: (c) => SaveDialog(
-        title: 'A batch of ${p.name} not on the system',
+        title: 'A batch of $name not on the system',
         saveLabel: 'Add to the count',
         onSave: () {
           final n = int.tryParse(qty.text.trim());
@@ -274,7 +419,7 @@ class _Counting extends ConsumerWidget {
           if (exp == null) return 'Enter the expiry, like 06/2028';
           try {
             StockControl(ref.read(databaseProvider))
-                .foundBatch(ref.read(sessionProvider), countId, productId: p.id, batchNo: batch.text, expiry: exp, counted: n, now: ref.read(clockProvider)());
+                .foundBatch(ref.read(sessionProvider), countId, productId: productId, batchNo: batch.text, expiry: exp, counted: n, now: ref.read(clockProvider)());
             ref.read(dataVersionProvider.notifier).bump();
             return null;
           } on StockRefused catch (e) {
@@ -315,7 +460,7 @@ class _History extends StatelessWidget {
         }
         return [
           cellText(c.number, style: strongCell),
-          cellText(c.name),
+          cellText(c.blind ? '${c.name} · blind' : c.name),
           cellText(date.format(c.startedAt)),
           cellText(c.startedBy),
           cellText('${c.lines}', right: true),

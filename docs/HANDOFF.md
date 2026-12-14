@@ -437,6 +437,20 @@ from the next one without asking.
   - Tests: two in `labels_test.dart`, one line in `kits_test.dart`, new `test/labels_kits_page_test.dart` (2). Full
     suite 395 pass; walk 552, 0 problems.
 
+- Batch 21 (117–120), count and expiry. The last of the UI plan.
+  - Stock count: a "Blind count" switch when starting (on by default). Counting is "Shelf by shelf" (default) or
+    "Find a medicine". Shelf by shelf walks the shelves in map order (`countByShelf` in `data/shelves.dart`: grid
+    shelves by row then column, other places, then "No shelf"), with previous/next, a progress bar, "X of Y batches
+    counted · a of b shelves done" and "Next: shelf A2". Fields go on with Enter. In a blind count the system figures
+    stay hidden until posting; the post dialog then shows them for the lines that differ ("1 differs").
+  - Expiry: a third view, Timeline (`ui/stock/expiry_timeline.dart`): value expiring each month for 12 months with
+    expired first (`expiryMonths` in `insights.dart`), bars in the expiry colours; tap a bar for its batches, a row
+    opens the medicine. The view is remembered on the device (`expiry_view`).
+  - Till: each cart line shows the expiry it sells from ("Exp 08/27", "+1" when it spans batches), amber inside the
+    warning, red when urgent (`Catalog.takesFrom`, first to expire first, later lines of the same medicine after the
+    earlier ones). An open line shows it beside the total, to leave its second row for editing.
+  - Tests: `test/count_expiry_test.dart` (6). Walk 562 on 55 pages, 0 problems.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

@@ -159,3 +159,69 @@ class Shelves {
     return '${lines.join('\r\n')}\r\n';
   }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A stock count by shelf: the batches to count, shelf by shelf in the order the shop is walked.
+
+class CountBatch {
+  const CountBatch(this.id, this.batchNo, this.expiry, this.qty);
+  final String id;
+  final String batchNo;
+  final String? expiry;
+  final int qty; // the system figure now
+}
+
+class CountMedicine {
+  const CountMedicine(this.id, this.name, this.unit, this.batches);
+  final String id;
+  final String name;
+  final String unit;
+  final List<CountBatch> batches;
+}
+
+class CountShelf {
+  const CountShelf(this.key, this.label, this.medicines, this.counted);
+  final String key; // shelfKey; '' for medicines with no shelf
+  final String label; // "A3", "Fridge", "No shelf"
+  final List<CountMedicine> medicines;
+  final int counted; // batches of this shelf already counted
+  int get batches => medicines.fold(0, (a, m) => a + m.batches.length);
+  bool get done => counted >= batches;
+}
+
+/// Every batch to count in [countId] (those with stock, and any already counted), by shelf: grid shelves row by row
+/// (A1, A2 … B1 …), then named places (Counter, Fridge) by name, then medicines with no shelf. Within a shelf, by name.
+List<CountShelf> countByShelf(AppDatabase db, String countId) {
+  final counted = {for (final r in db.select('SELECT batch_id FROM stock_count_line WHERE count_id = ?', [countId])) r['batch_id']! as String};
+  final byShelf = <String, (String, Map<String, (String, String, List<CountBatch>)>)>{};
+  for (final r in db.select('''
+      SELECT b.id, b.batch_no, b.expiry, b.qty, p.id AS pid, p.name, p.unit, p.shelf FROM batch b JOIN product p ON p.id = b.product_id
+      WHERE p.is_kit = 0 AND p.merged_into IS NULL AND (b.qty <> 0 OR b.id IN (SELECT batch_id FROM stock_count_line WHERE count_id = ?))
+      ORDER BY p.name COLLATE NOCASE, b.expiry IS NULL, b.expiry, b.created_at''', [countId])) {
+    final spot = shelfSpot(r['shelf']! as String);
+    final key = spot?.code.toUpperCase() ?? '';
+    final shelf = byShelf.putIfAbsent(key, () => (spot?.code ?? 'No shelf', {}));
+    final pid = r['pid']! as String;
+    shelf.$2.putIfAbsent(pid, () => (r['name']! as String, r['unit']! as String, [])).$3.add(
+        CountBatch(r['id']! as String, r['batch_no']! as String, r['expiry'] as String?, r['qty']! as int));
+  }
+  int order(String a, String b) {
+    if (a.isEmpty || b.isEmpty) return a.isEmpty ? (b.isEmpty ? 0 : 1) : -1; // no shelf last
+    final x = shelfSpot(a)!, y = shelfSpot(b)!;
+    if (x.named != y.named) return x.named ? 1 : -1; // grid first
+    if (x.named) return a.toLowerCase().compareTo(b.toLowerCase());
+    if (x.row != y.row) return x.row.length != y.row.length ? x.row.length.compareTo(y.row.length) : x.row.compareTo(y.row);
+    return x.column.compareTo(y.column);
+  }
+
+  final keys = byShelf.keys.toList()..sort(order);
+  return [
+    for (final k in keys)
+      CountShelf(
+        k,
+        byShelf[k]!.$1,
+        [for (final e in byShelf[k]!.$2.entries) CountMedicine(e.key, e.value.$1, e.value.$2, e.value.$3)],
+        byShelf[k]!.$2.values.fold(0, (a, m) => a + m.$3.where((b) => counted.contains(b.id)).length),
+      ),
+  ];
+}

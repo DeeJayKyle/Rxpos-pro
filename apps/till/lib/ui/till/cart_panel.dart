@@ -49,8 +49,12 @@ class CartPanel extends StatelessWidget {
     this.onPrice,
     this.cheaper,
     this.onCheaper,
+    this.expiries,
     this.dim = false,
   });
+
+  /// For each line, the expiry of the batch it sells from (first to expire first); null where none is known.
+  final List<LineExpiry?>? expiries;
 
   /// A price typed on a line: null when taken, else why not (above the list price, over the person's limit).
   final String? Function(int index, int price)? onPrice;
@@ -141,6 +145,7 @@ class CartPanel extends StatelessWidget {
                       onPrice: onPrice == null ? null : (v) => onPrice!(i, v),
                       cheaper: cart.lastAdded == i ? cheaper : null,
                       onCheaper: onCheaper,
+                      expiry: expiries != null && i < expiries!.length ? expiries![i] : null,
                     ),
                   ),
                 ),
@@ -344,8 +349,10 @@ class _LineRow extends StatelessWidget {
     this.onPrice,
     this.cheaper,
     this.onCheaper,
+    this.expiry,
   });
 
+  final LineExpiry? expiry;
   final String? Function(int price)? onPrice;
   final ({String name, int saving})? cheaper;
   final VoidCallback? onCheaper;
@@ -367,6 +374,18 @@ class _LineRow extends StatelessWidget {
     if (u.endsWith('ch') || u.endsWith('sh') || u.endsWith('x') || u.endsWith('s')) return '${u}es';
     return '${u}s';
   }
+
+  Widget _expiryTag(LineExpiry e) => Tooltip(
+        message: e.full,
+        child: Semantics(
+          label: e.full,
+          child: ExcludeSemantics(
+            child: Text(e.short,
+                style: TextStyle(fontSize: 14, fontWeight: e.warn ? FontWeight.w600 : FontWeight.w400,
+                    color: e.urgent ? Palette.bad : e.warn ? Palette.amber : Palette.quiet)),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -409,6 +428,8 @@ class _LineRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                       ),
+                      // an open line needs its second row for editing, so its expiry moves up here
+                      if (expiry case final e? when selected) ...[_expiryTag(e), const SizedBox(width: 10)],
                       Text(shillings(figures.total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                     ]),
                     const SizedBox(height: 3),
@@ -426,6 +447,7 @@ class _LineRow extends StatelessWidget {
                               )
                             : Text(detail, style: TextStyle(fontSize: 15, color: Palette.quiet)),
                       ),
+                      if (expiry case final e? when !selected) ...[_expiryTag(e), const SizedBox(width: 8)],
                       // Pack or units, on every line that can be sold both ways.
                       if (packs) ...[
                         line.choices.length == 2 ? _PackSwitch(line: line, onPack: onPack!) : _PackChooser(line: line, onPack: onPack!),
@@ -910,4 +932,13 @@ class _SafetyPillState extends State<SafetyPill> {
       ),
     );
   }
+}
+
+/// The expiry a till line sells from, said short ("Exp 08/27", "Exp 08/27 +1" when it spans batches) and in full.
+class LineExpiry {
+  const LineExpiry(this.short, this.full, {this.warn = false, this.urgent = false});
+  final String short;
+  final String full;
+  final bool warn; // within the expiry warning
+  final bool urgent; // within a month
 }
