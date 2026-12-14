@@ -37,6 +37,11 @@ import '../support/fonts.dart';
 const phone = Size(412, 915);
 const tablet = Size(1280, 800);
 
+/// Other sizes every page must fit: a small, cheap phone; a 10-inch tablet held upright; a 7-inch tablet held sideways.
+const smallPhone = Size(360, 740);
+const uprightTablet = Size(800, 1280);
+const smallTablet = Size(1024, 600);
+
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 100));

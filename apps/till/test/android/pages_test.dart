@@ -11,14 +11,17 @@ import 'package:rxpos_pro/ui/nav.dart';
 import 'harness.dart';
 
 /// Set to true once every page fits; until then the test lists what does not.
-const strict = {'phone': false, 'tablet': false};
+const strict = {'phone': false, 'tablet': false, 'small phone': false, 'upright tablet': false, 'small tablet': false};
+
+/// Pictures are kept for these sizes only (the others are checked, not pictured).
+const pictured = {'phone', 'tablet'};
 
 void main() {
   autoUpdateGoldenFiles = true;
 
-  for (final (name, size) in [('phone', phone), ('tablet', tablet)]) {
+  for (final (name, size) in [('phone', phone), ('tablet', tablet), ('small phone', smallPhone), ('upright tablet', uprightTablet), ('small tablet', smallTablet)]) {
     testWidgets('every page fits a $name', (tester) async {
-      final app = await startAndroid(tester, size, pixelRatio: name == 'phone' ? 2 : 1);
+      final app = await startAndroid(tester, size, pixelRatio: size.width < 640 ? 2 : 1);
       final problems = <String>[];
       // Every error a page raises is kept for that page (the test's own handler would stop at the first).
       final errors = <FlutterErrorDetails>[];
@@ -34,13 +37,15 @@ void main() {
           await settle(tester);
           final seen = <String>{for (final e in errors) describe(e)};
           if (seen.isNotEmpty) problems.add('${p.id}:\n  ${seen.join('\n  ')}');
-          await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/$name/${(++n).toString().padLeft(2, '0')}-${p.id}.png'));
+          n++;
+          if (!pictured.contains(name)) continue;
+          await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/$name/${n.toString().padLeft(2, '0')}-${p.id}.png'));
         }
       } finally {
         FlutterError.onError = before;
         debugDisableShadows = true;
       }
-      File('test/android/screens/$name-problems.txt')
+      File('test/android/screens/${name.replaceAll(' ', '-')}-problems.txt')
         ..createSync(recursive: true)
         ..writeAsStringSync('${problems.join('\n')}\n');
       // ignore: avoid_print

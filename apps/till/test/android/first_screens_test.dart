@@ -17,7 +17,7 @@ import 'pages_test.dart' show describe;
 void main() {
   autoUpdateGoldenFiles = true;
 
-  for (final (name, size, ratio) in [('phone', phone, 2.0), ('tablet', tablet, 1.0)]) {
+  for (final (name, size, ratio) in [('phone', phone, 2.0), ('tablet', tablet, 1.0), ('small-phone', smallPhone, 2.0), ('upright-tablet', uprightTablet, 1.0), ('small-tablet', smallTablet, 1.0)]) {
     testWidgets('the welcome and every setup step fit a $name', (tester) async {
       await loadFonts();
       debugDeviceKind = DeviceKind.android;
