@@ -31,6 +31,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
   String? _supplier; // null: every supplier
   String _buyFrom = 'last'; // last or cheapest
   final _picked = <String, String>{}; // medicine id -> supplier id picked by hand
+  final _left = <String>{}; // medicine ids unticked: left out of the order
 
   /// The supplier each medicine is bought from, with the unit cost that supplier last charged when known.
   ({String? id, String? name, int? cost}) _source(PurchaseOrders orders, ReorderRow r, Map<String, String> names) {
@@ -64,7 +65,9 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
     final value = rows.fold(0, (a, r) => a + r.qty * (source[r.productId]!.cost ?? r.cost));
     final session = ref.watch(sessionProvider);
     final pharmacy = session.pharmacy;
-    final orderable = rows.where((r) => r.qty > 0).toList();
+    final needed = rows.where((r) => r.qty > 0).toList();
+    final orderable = needed.where((r) => !_left.contains(r.productId)).toList();
+    final ticked = orderable.fold(0, (a, r) => a + r.qty * (source[r.productId]!.cost ?? r.cost));
     return PageFrame(
       title: 'Reorder list',
       trailing: Row(children: [
@@ -107,7 +110,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
           const SizedBox(width: 10),
           FilledButton.icon(
             icon: const Icon(Icons.assignment_outlined),
-            label: const Text('Make purchase orders'),
+            label: Text(orderable.length == needed.length ? 'Make purchase orders' : 'Order ${counted(orderable.length, 'ticked line')}'),
             onPressed: orderable.isEmpty ? null : () => _makeOrders(context, orders, orderable, source),
           ),
         ],
@@ -155,9 +158,31 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
           ),
         ]),
         const SizedBox(height: 8),
+        if (needed.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(children: [
+              Text('${orderable.length} of ${counted(needed.length, 'line')} ticked · about UGX ${shillings(ticked)}',
+                  style: TextStyle(fontSize: 15, color: Palette.quiet)),
+              const SizedBox(width: 12),
+              TextButton(
+                onPressed: _left.isEmpty ? null : () => setState(_left.clear),
+                child: const Text('Tick all'),
+              ),
+              TextButton(
+                onPressed: orderable.isEmpty ? null : () => setState(() => _left.addAll(needed.map((r) => r.productId))),
+                child: const Text('Untick all'),
+              ),
+              const Spacer(),
+              Text('Click a line to tick or untick it', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+            ]),
+          ),
         Expanded(
           child: RowList<ReorderRow>(
-            cols: const [Col('Medicine', flex: 3), Col('In stock', width: 90, right: true), Col('Sold in 30 days', width: 130, right: true),
+            onTap: (r) {
+              if (r.qty > 0) setState(() => _left.contains(r.productId) ? _left.remove(r.productId) : _left.add(r.productId));
+            },
+            cols: const [Col('', width: 44), Col('Medicine', flex: 3), Col('In stock', width: 90, right: true), Col('Sold in 30 days', width: 130, right: true),
               Col('Lasts', width: 100, right: true), Col('On order', width: 90, right: true), Col('Order', width: 110, right: true),
               Col('Buy from', flex: 2)],
             rows: rows,
@@ -176,7 +201,14 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
                     ]),
                   ),
             cells: (r) => [
-              cellText(r.name, style: strongCell),
+              r.qty <= 0
+                  ? const SizedBox()
+                  : Checkbox(
+                      value: !_left.contains(r.productId),
+                      semanticLabel: 'Order ${r.name}',
+                      onChanged: (v) => setState(() => v == true ? _left.remove(r.productId) : _left.add(r.productId)),
+                    ),
+              cellText(r.name, style: _left.contains(r.productId) ? quietCell : strongCell),
               InkWell(
                 onTap: () => showBatches(context, ref, productId: r.productId, name: r.name),
                 child: cellText('${r.stock}', right: true, style: TextStyle(fontSize: 15.5, color: r.stock <= 0 ? Palette.bad : Palette.ink,
@@ -239,8 +271,25 @@ extension on _ReorderPageState {
                           : Text(shillings(source[r.productId]!.cost! * r.qty), style: const TextStyle(fontSize: 15)),
                     ]),
                   ),
-                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Row(children: [
+                    const Expanded(child: Text('Expected', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+                    Text(shillings(e.value.fold(0, (a, r) => a + r.qty * (source[r.productId]!.cost ?? 0))),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+                const Divider(height: 22),
               ],
+              if (bySupplier.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(children: [
+                    const Expanded(child: Text('All the orders', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                    Text('UGX ${shillings(bySupplier.values.expand((l) => l).fold(0, (a, r) => a + r.qty * (source[r.productId]!.cost ?? 0)))}',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
               if (noSupplier.isNotEmpty)
                 Text('${counted(noSupplier.length, 'medicine has', 'medicines have')} no supplier yet and ${noSupplier.length == 1 ? 'is' : 'are'} '
                     'left out: ${noSupplier.map((r) => r.name).join(', ')}. Pick a supplier in the Buy from column.',
@@ -268,6 +317,7 @@ extension on _ReorderPageState {
       }, now: ref.read(clockProvider)());
       ref.read(dataVersionProvider.notifier).bump();
       _picked.clear();
+      _left.clear();
       notify(context, '${counted(made.length, 'purchase order')} made: ${made.map((m) => m.$2).join(', ')}. '
           'Find ${made.length == 1 ? 'it' : 'them'} in Stock, Purchase orders.');
     } on StockRefused catch (e) {

@@ -17,8 +17,9 @@ import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
 
-Color statusColour(String status) => switch (status) {
+Color statusColour(OrderRow o) => switch (o.status) {
       'requested' => Palette.amber,
+      'received' when o.partReceived => Palette.amber,
       'draft' => Palette.quiet,
       'sent' => Palette.accent,
       'received' => Palette.good,
@@ -99,7 +100,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
             cells: (o) => [
               cellText(o.number, style: strongCell),
               cellText(o.supplier),
-              Align(alignment: Alignment.centerLeft, child: Tag(o.statusLabel, colour: statusColour(o.status))),
+              Align(alignment: Alignment.centerLeft, child: Tag(o.statusLabel, colour: statusColour(o))),
               if (open == null) ...[
                 cellText('${o.lines}', right: true),
                 cellText('  ${day.format(o.createdAt)}', style: quietCell),
@@ -144,16 +145,19 @@ class _Detail extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Expanded(child: Text('Order ${o.number}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
-        Tag(o.statusLabel, colour: statusColour(o.status)),
+        Tag(o.statusLabel, colour: statusColour(o)),
       ]),
       const SizedBox(height: 4),
-      Text('${o.supplier} · made by ${o.createdBy}, ${when.format(o.createdAt)}', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
-      if (o.sentAt != null) Text('Sent ${when.format(o.sentAt!)}', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
-      if (o.receivedAt != null)
-        Text('Received ${when.format(o.receivedAt!)} on delivery ${o.delivery}', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+      Text(o.supplier, style: TextStyle(fontSize: 15, color: Palette.quiet)),
       const SizedBox(height: 12),
       Expanded(
         child: ListView(children: [
+          OrderTimeline(steps: orders.timeline(o.id), when: when, under: {
+            if (o.partReceived)
+              'Part received': [for (final l in orders.shortLines(o.id)) '${l.name}: ${l.got} of ${units(l.ordered, l.unit)} came'],
+          }),
+          const SizedBox(height: 14),
+          Text('Lines', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Palette.quiet)),
           for (final l in lines)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 9),
@@ -205,6 +209,19 @@ class _Detail extends ConsumerWidget {
             },
             child: const Text('Receive the delivery'),
           ),
+        if (o.partReceived && session.can('receive'))
+          FilledButton(
+            onPressed: () {
+              try {
+                final made = orders.orderRest(session, o.id, now: ref.read(clockProvider)());
+                ref.read(dataVersionProvider.notifier).bump();
+                notify(context, 'Order ${made.$2} made for the rest. Find it under Open.');
+              } on StockRefused catch (e) {
+                notify(context, e.message, problem: true);
+              }
+            },
+            child: const Text('Order the rest'),
+          ),
         OutlinedButton.icon(
           icon: const Icon(Icons.copy, size: 18),
           label: const Text('Copy'),
@@ -241,6 +258,71 @@ class _Detail extends ConsumerWidget {
       ]),
     ]);
   }
+}
+
+/// An order's steps top to bottom: a filled dot for each step done, with its time and who did it, and hollow dots for
+/// the steps still to come.
+class OrderTimeline extends StatelessWidget {
+  const OrderTimeline({super.key, required this.steps, required this.when, this.under = const {}});
+  final List<OrderStep> steps;
+  final DateFormat when;
+  final Map<String, List<String>> under; // lines to show in amber under a step, by its name
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (var i = 0; i < steps.length; i++)
+        Semantics(
+          container: true,
+          label: [steps[i].name, if (!steps[i].done) 'not yet', if (steps[i].at != null) when.format(steps[i].at!), if (steps[i].by != null) 'by ${steps[i].by}',
+            if (steps[i].detail.isNotEmpty) steps[i].detail, ...?under[steps[i].name]].join(', '),
+          excludeSemantics: true,
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(
+                width: 22,
+                child: Column(children: [
+                  const SizedBox(height: 4),
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: steps[i].done ? _dot(steps[i]) : Colors.transparent,
+                      border: Border.all(color: steps[i].done ? _dot(steps[i]) : Palette.line, width: 2),
+                    ),
+                  ),
+                  if (i < steps.length - 1)
+                    Expanded(child: Container(width: 2, color: steps[i + 1].done ? Palette.accent.withValues(alpha: 0.5) : Palette.line)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: i < steps.length - 1 ? 12 : 0),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(steps[i].name,
+                        style: TextStyle(fontSize: 15, fontWeight: steps[i].done ? FontWeight.w600 : FontWeight.w400,
+                            color: steps[i].done ? Palette.ink : Palette.quiet)),
+                    if (steps[i].at != null)
+                      Text('${when.format(steps[i].at!)}${steps[i].by == null ? '' : ' · ${steps[i].by}'}',
+                          style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                    if (steps[i].detail.isNotEmpty) Text(steps[i].detail, style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                    for (final u in under[steps[i].name] ?? const <String>[]) Text(u, style: TextStyle(fontSize: 14, color: Palette.amber)),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+    ]);
+  }
+
+  static Color _dot(OrderStep s) => switch (s.name) {
+        'Part received' => Palette.amber,
+        'Received' => Palette.good,
+        'Deleted' => Palette.bad,
+        _ => Palette.accent,
+      };
 }
 
 class _EditLine {

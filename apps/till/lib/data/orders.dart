@@ -39,6 +39,7 @@ class OrderRow {
     this.sentAt,
     this.receivedAt,
     this.delivery,
+    this.short = 0,
   });
   final String id;
   final String number;
@@ -54,6 +55,8 @@ class OrderRow {
   final DateTime? sentAt;
   final DateTime? receivedAt;
   final String? delivery; // the delivery number that filled it
+  final int short; // lines the delivery brought fewer units of than ordered, or none of
+  bool get partReceived => status == 'received' && short > 0;
   bool get open => status == 'requested' || status == 'draft' || status == 'sent';
   bool get editable => status == 'requested' || status == 'draft';
 
@@ -61,9 +64,31 @@ class OrderRow {
         'requested' => 'Waiting for approval',
         'draft' => 'Draft',
         'sent' => 'Sent',
-        'received' => 'Received',
+        'received' => short > 0 ? 'Part received' : 'Received',
         _ => 'Deleted',
       };
+}
+
+/// One step of an order's life, for its timeline: Made, Approved, Sent, Part received or Received, Deleted.
+class OrderStep {
+  const OrderStep(this.name, {this.at, this.by, this.detail = '', this.done = true});
+  final String name;
+  final DateTime? at;
+  final String? by;
+  final String detail;
+  final bool done; // false: still to come
+}
+
+/// A line of a received order that came short: ordered [ordered] units, the delivery brought [got].
+class ShortLine {
+  const ShortLine(this.productId, this.name, this.unit, this.ordered, this.got, this.unitCost);
+  final String productId;
+  final String name;
+  final String unit;
+  final int ordered;
+  final int got;
+  final int? unitCost;
+  int get missing => ordered - got;
 }
 
 /// What a supplier last charged for a medicine, a unit.
@@ -86,7 +111,9 @@ class PurchaseOrders {
     SELECT o.*, s.name AS supplier, u.name AS by_name, pu.number AS delivery,
       (SELECT COUNT(*) FROM purchase_order_line WHERE order_id = o.id) AS lines,
       (SELECT COALESCE(SUM(qty * unit_cost), 0) FROM purchase_order_line WHERE order_id = o.id AND unit_cost IS NOT NULL) AS total,
-      (SELECT COUNT(*) FROM purchase_order_line WHERE order_id = o.id AND unit_cost IS NULL) AS unpriced
+      (SELECT COUNT(*) FROM purchase_order_line WHERE order_id = o.id AND unit_cost IS NULL) AS unpriced,
+      (SELECT COUNT(*) FROM purchase_order_line l WHERE l.order_id = o.id AND o.purchase_id IS NOT NULL
+        AND COALESCE((SELECT SUM(pl.qty) FROM purchase_line pl WHERE pl.purchase_id = o.purchase_id AND pl.product_id = l.product_id), 0) < l.qty) AS short
     FROM purchase_order o JOIN supplier s ON s.id = o.supplier_id JOIN app_user u ON u.id = o.created_by
     LEFT JOIN purchase pu ON pu.id = o.purchase_id''';
 
@@ -105,6 +132,7 @@ class PurchaseOrders {
         sentAt: r['sent_at'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['sent_at']! as int),
         receivedAt: r['received_at'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['received_at']! as int),
         delivery: r['delivery'] as String?,
+        short: r['short']! as int,
       );
 
   /// [show] is 'open' (requested, draft or sent), 'received', 'deleted' or 'all'. Newest first.
@@ -295,6 +323,69 @@ class PurchaseOrders {
     db.execute("UPDATE purchase_order SET status = 'received', received_at = ?, purchase_id = ?, updated_at = ? WHERE id = ?",
         [t.millisecondsSinceEpoch, purchaseId, t.millisecondsSinceEpoch, id]);
     _record(id, t, session.tillCode);
+  }
+
+  /// The lines a received order's delivery brought fewer units of than ordered. Empty for an order not received.
+  List<ShortLine> shortLines(String orderId) => [
+        for (final r in db.select('''
+          SELECT l.product_id, p.name, p.unit, l.qty, l.unit_cost,
+            COALESCE((SELECT SUM(pl.qty) FROM purchase_line pl WHERE pl.purchase_id = o.purchase_id AND pl.product_id = l.product_id), 0) AS got
+          FROM purchase_order_line l JOIN purchase_order o ON o.id = l.order_id JOIN product p ON p.id = l.product_id
+          WHERE l.order_id = ? AND o.purchase_id IS NOT NULL ORDER BY l.line_no''', [orderId]))
+          if ((r['got']! as int) < (r['qty']! as int))
+            ShortLine(r['product_id']! as String, r['name']! as String, r['unit']! as String, r['qty']! as int, r['got']! as int,
+                r['unit_cost'] as int?),
+      ];
+
+  /// The steps of an order so far, oldest first, with the ones still to come after them (not done).
+  List<OrderStep> timeline(String orderId) {
+    final r = db.select('''
+      SELECT o.*, cu.name AS made_by, au.name AS approved_name, su.name AS sent_name, du.name AS deleted_name,
+        pu.number AS delivery, ru.name AS received_name
+      FROM purchase_order o JOIN app_user cu ON cu.id = o.created_by
+      LEFT JOIN app_user au ON au.id = o.approved_by LEFT JOIN app_user su ON su.id = o.sent_by LEFT JOIN app_user du ON du.id = o.deleted_by
+      LEFT JOIN purchase pu ON pu.id = o.purchase_id LEFT JOIN app_user ru ON ru.id = pu.user_id
+      WHERE o.id = ?''', [orderId]);
+    if (r.isEmpty) return const [];
+    final o = r.first;
+    DateTime? at(String k) => o[k] == null ? null : DateTime.fromMillisecondsSinceEpoch(o[k]! as int);
+    final asked = o['approved_at'] == null || o['approved_at'] != o['created_at'];
+    final status = o['status']! as String;
+    final short = shortLines(orderId);
+    final steps = <OrderStep>[
+      OrderStep(asked ? 'Asked for' : 'Made', at: at('created_at'), by: o['made_by'] as String?),
+      if (asked && o['approved_at'] != null) OrderStep('Approved', at: at('approved_at'), by: o['approved_name'] as String?),
+    ];
+    if (status == 'deleted') {
+      if (o['sent_at'] != null) steps.add(OrderStep('Sent', at: at('sent_at'), by: o['sent_name'] as String?));
+      steps.add(OrderStep('Deleted', at: at('deleted_at'), by: o['deleted_name'] as String?));
+      return steps;
+    }
+    if (asked && o['approved_at'] == null) steps.add(const OrderStep('Approved', done: false));
+    if (o['sent_at'] != null) {
+      steps.add(OrderStep('Sent', at: at('sent_at'), by: o['sent_name'] as String?));
+    } else if (status != 'received') {
+      steps.add(const OrderStep('Sent', done: false));
+    }
+    if (status != 'received') {
+      steps.add(const OrderStep('Received', done: false));
+    } else if (short.isEmpty) {
+      steps.add(OrderStep('Received', at: at('received_at'), by: o['received_name'] as String?, detail: 'Delivery ${o['delivery']}, everything ordered'));
+    } else {
+      steps.add(OrderStep('Part received', at: at('received_at'), by: o['received_name'] as String?,
+          detail: 'Delivery ${o['delivery']}, ${counted(short.length, 'line')} short'));
+      steps.add(const OrderStep('Received in full', done: false, detail: 'Order the rest as a new order'));
+    }
+    return steps;
+  }
+
+  /// A new order to the same supplier for what a part-received order is still short of. Returns its id and number.
+  (String, String) orderRest(Session session, String orderId, {DateTime? now}) {
+    final o = _open(orderId);
+    final short = shortLines(orderId);
+    if (short.isEmpty) throw StockRefused('Order ${o.number} came in full; nothing is left to order');
+    return create(session, o.supplierId, [for (final l in short) OrderLineInput(l.productId, l.missing, l.unitCost)],
+        note: 'The rest of order ${o.number}', now: now);
   }
 
   /// The order as plain text, to paste into WhatsApp or an email, or to print.

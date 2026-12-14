@@ -392,6 +392,19 @@ from the next one without asking.
     (6 months / 1 / 2 years). A row opens the medicine. Both pages are optional in nav, need `reports`.
   - Tests: `test/insights_test.dart` (5). Full suite 383 pass; walk 524 on 54 pages, 0 problems.
 
+- Batch 18 (109–110), ordering.
+  - Reorder list: a tick box on every line that needs ordering (click a line to tick or untick it), "Tick all" and
+    "Untick all", and "N of M lines ticked · about UGX …". Copy, and "Make purchase orders" (then "Order N ticked
+    lines"), take only ticked lines. The preview shows each supplier's expected total, and all the orders' total.
+  - Purchase orders: the detail panel shows a timeline: Made (or Asked for, then Approved), Sent, Received, or Deleted,
+    each with its time and who; steps still to come are hollow. One delivery fills one order (`purchase_order.purchase_id`
+    is unique), so "Part received" is worked out, not stored: a received order whose delivery brought fewer units of a
+    line than ordered. It shows an amber "Part received" tag, the short lines ("Cetirizine 10 mg: 0 of 50 strips came")
+    and "Order the rest", which makes a new draft to the same supplier for what is missing, noted "The rest of order …".
+    `PurchaseOrders.timeline`, `shortLines`, `orderRest`; `OrderRow.short`/`partReceived`. No schema change.
+  - Tests: two more in `orders_test.dart`, new `test/ordering_test.dart` (2 widget tests). Full suite 387 pass; walk 526,
+    0 problems.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

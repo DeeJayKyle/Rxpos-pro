@@ -162,4 +162,63 @@ void main() {
     final prices = orders.pricesFor(para);
     expect(prices.map((p) => (p.supplier, p.unitCost)), [('Abacus', 25), ('Quality Chemicals', 30)]);
   });
+
+  test('the timeline: asked for, approved, sent, then received in full', () {
+    final qc = supplier('Quality Chemicals');
+    final para = productId('Paracetamol 500 mg');
+    final (id, _) = orders.create(buyer, qc, [OrderLineInput(para, 100, 40)], now: now);
+    List<(String, bool)> steps() => [for (final s in orders.timeline(id)) (s.name, s.done)];
+    expect(steps(), [('Asked for', true), ('Approved', false), ('Sent', false), ('Received', false)]);
+    orders.approve(owner, id, now: at(1));
+    orders.markSent(owner, id, now: at(2));
+    expect(steps(), [('Asked for', true), ('Approved', true), ('Sent', true), ('Received', false)]);
+    expect(orders.timeline(id)[2].at, at(2));
+    expect(orders.timeline(id)[1].by, owner.userName);
+    buying.receive(owner, Delivery(supplierId: qc, invoiceDate: today, orderId: id,
+        lines: [ReceiveLine(productId: para, packs: 100, total: 4000, expiry: '2029-06-30')]), now: at(3));
+    expect(steps().last, ('Received', true));
+    expect(orders.byId(id)!.statusLabel, 'Received');
+    expect(orders.shortLines(id), isEmpty);
+    expect(() => orders.orderRest(owner, id, now: at(4)), refused('nothing is left'));
+
+    final (made, _) = orders.create(owner, qc, [OrderLineInput(para, 5)], now: at(5));
+    expect(steps2(orders, made), [('Made', true), ('Sent', false), ('Received', false)], reason: 'an approver needs no approval step');
+    orders.delete(owner, made, now: at(6));
+    expect(steps2(orders, made), [('Made', true), ('Deleted', true)]);
+  });
+
+  test('a short delivery makes the order part received, and the rest can be ordered again', () {
+    final qc = supplier('Quality Chemicals');
+    final para = productId('Paracetamol 500 mg');
+    final cet = productId('Cetirizine 10 mg');
+    final zinc = productId('Zinc 20 mg');
+    final (id, number) = orders.create(owner, qc, [OrderLineInput(para, 100, 40), OrderLineInput(cet, 50, 120), OrderLineInput(zinc, 30)], now: now);
+    orders.markSent(owner, id, now: at(1));
+    buying.receive(owner, Delivery(supplierId: qc, invoiceDate: today, orderId: id, lines: [
+      ReceiveLine(productId: para, packs: 100, total: 4000, expiry: '2029-06-30'),
+      ReceiveLine(productId: cet, packs: 20, total: 2400, expiry: '2029-06-30'),
+    ]), now: at(2));
+    final o = orders.byId(id)!;
+    expect(o.status, 'received');
+    expect(o.short, 2);
+    expect(o.partReceived, isTrue);
+    expect(o.statusLabel, 'Part received');
+    expect(orders.list(show: 'received').single.statusLabel, 'Part received');
+    expect([for (final l in orders.shortLines(id)) (l.name, l.got, l.missing)], [('Cetirizine 10 mg', 20, 30), ('Zinc 20 mg', 0, 30)]);
+    final steps = orders.timeline(id);
+    expect(steps.map((s) => s.name), ['Made', 'Sent', 'Part received', 'Received in full']);
+    expect(steps[2].detail, endsWith('2 lines short'));
+    expect(steps.last.done, isFalse);
+
+    expect(() => orders.orderRest(cashier, id, now: at(3)), refused('may not make'));
+    final (rest, _) = orders.orderRest(owner, id, now: at(3));
+    final r = orders.byId(rest)!;
+    expect(r.supplierId, qc);
+    expect(r.status, 'draft');
+    expect(r.note, 'The rest of order $number');
+    expect([for (final l in orders.lines(rest)) (l.productId, l.qty, l.unitCost)], [(cet, 30, 120), (zinc, 30, null)]);
+    expect(orders.byId(id)!.status, 'received', reason: 'the first order stays closed');
+  });
 }
+
+List<(String, bool)> steps2(PurchaseOrders orders, String id) => [for (final s in orders.timeline(id)) (s.name, s.done)];
