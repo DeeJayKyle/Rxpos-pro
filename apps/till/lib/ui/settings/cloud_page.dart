@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/docs.dart' show tillCodeOf;
 import '../../data/export_all.dart';
 
 import '../../state/app_state.dart';
@@ -70,7 +71,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         token: token.text.trim().isEmpty ? setup.token : token.text.trim(),
       );
 
-  void _save() {
+  Future<void> _save() async {
     final s = _typed;
     final empty = s.url.isEmpty && s.pharmacy.isEmpty;
     if (!empty && !safeAddress(s.url)) {
@@ -86,6 +87,27 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       return;
     }
     final db = ref.read(databaseProvider);
+    var note = 'Saved. Press Send now to check the connection.';
+    if (!empty) {
+      // A code made for another till would have the cloud refuse everything this till sends.
+      setState(() => busy = true);
+      try {
+        final till = await tillOfToken(s, ref.read(cloudTransportProvider));
+        final mine = tillCodeOf(db);
+        if (till != mine) {
+          if (mounted) {
+            setState(() => busy = false);
+            notify(context, 'That code is for till $till, but this PC is till $mine. Ask the owner for till $mine\'s code.', problem: true);
+          }
+          return;
+        }
+        note = 'Connected as till $till.';
+      } on CloudOffline catch (e) {
+        note = 'Saved, but the cloud could not be reached to check it: ${e.message}';
+      }
+      if (!mounted) return;
+      setState(() => busy = false);
+    }
     db.transaction(() {
       (empty ? const CloudSetup() : s).save(db);
       db.setSetting('cloud.last_error', null);
@@ -96,7 +118,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       token.clear();
       dirty = false;
     });
-    notify(context, empty ? 'This till is no longer connected' : 'Saved. Press Send now to check the connection.');
+    notify(context, empty ? 'This till is no longer connected' : note);
   }
 
   Future<void> _sendNow() async {
@@ -127,6 +149,63 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       message = text;
       messageOk = !text.contains('failed') && !text.contains('could not');
     });
+  }
+
+  List<CloudBackup>? inCloud;
+
+  Future<void> _listCloud() async {
+    final backups = ref.read(backupsProvider);
+    if (backups == null) return;
+    setState(() => busy = true);
+    try {
+      final list = await backups.inCloud(ref.read(backupTransportProvider));
+      if (mounted) setState(() => inCloud = list);
+    } on CloudOffline catch (e) {
+      if (mounted) {
+        setState(() {
+          message = e.message;
+          messageOk = false;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _fromCloud(CloudBackup c) async {
+    final backups = ref.read(backupsProvider);
+    if (backups == null) return;
+    final mine = tillCodeOf(ref.read(databaseProvider));
+    if (c.till != mine) {
+      final yes = await showGlass<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text('Make this PC till ${c.till}?'),
+          content: Text('This is till ${c.till}\'s backup. This PC is till $mine now; after the restore it becomes till ${c.till}, '
+              'as when a till\'s PC is replaced. Use it only when till ${c.till}\'s own PC is no longer used.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: Text('Use till ${c.till}\'s backup')),
+          ],
+        ),
+      );
+      if (yes != true || !mounted) return;
+    }
+    setState(() => busy = true);
+    try {
+      final f = await backups.download(c, ref.read(backupTransportProvider));
+      if (!mounted) return;
+      setState(() => busy = false);
+      await _restore(BackupFile(f, c.uploaded, c.size));
+    } on CloudOffline catch (e) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          message = e.message;
+          messageOk = false;
+        });
+      }
+    }
   }
 
   Future<void> _restore(BackupFile b) async {
@@ -245,6 +324,26 @@ class _CloudPageState extends ConsumerState<CloudPage> {
                   Text(sizeText(b.size), style: TextStyle(fontSize: 15, color: Palette.quiet)),
                   const Spacer(),
                   if (canRestore) TextButton(onPressed: busy ? null : () => _restore(b), child: const Text('Go back to this')),
+                ]),
+              ),
+            if (st.connected && canRestore)
+              FormRow(
+                label: 'In the cloud',
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: inCloud == null
+                      ? TextButton(onPressed: busy ? null : _listCloud, child: const Text('Show the backups in the cloud'))
+                      : Text(inCloud!.isEmpty ? 'None yet' : 'The newest ${inCloud!.length < 5 ? inCloud!.length : 5}, from every till',
+                          style: TextStyle(fontSize: 15, color: Palette.quiet)),
+                ),
+              ),
+            for (final c in (inCloud ?? const <CloudBackup>[]).take(5))
+              FormRow(
+                label: 'Till ${c.till} · ${whenText(c.uploaded)}',
+                child: Row(children: [
+                  Text(sizeText(c.size), style: TextStyle(fontSize: 15, color: Palette.quiet)),
+                  const Spacer(),
+                  TextButton(onPressed: busy ? null : () => _fromCloud(c), child: const Text('Bring it here')),
                 ]),
               ),
           ],

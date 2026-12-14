@@ -13,6 +13,7 @@ import '../../state/sync_state.dart' show databasePathProvider;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
+import 'join_dialog.dart';
 
 /// True until this computer has a pharmacy (its own, or the sample one to try). The app shows the wizard meanwhile.
 class SetupNeeded extends Notifier<bool> {
@@ -235,8 +236,22 @@ class _SetupWizardState extends ConsumerState<SetupWizard> {
               ),
             ),
           ]),
+          const SizedBox(height: 18),
+          TextButton.icon(
+            icon: const Icon(Icons.cloud_download_outlined),
+            label: const Text('This pharmacy already uses RxPos Pro on another PC? Join it'),
+            onPressed: _join,
+          ),
         ]),
       );
+
+  Future<void> _join() async {
+    final till = await showJoinPharmacy(context);
+    if (till == null || !mounted) return;
+    ref.read(dataVersionProvider.notifier).bump();
+    ref.read(setupNeededProvider.notifier).done();
+    notify(context, 'This PC is now till $till. Sign in with your usual PIN.');
+  }
 
   Widget _steps5() => IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
