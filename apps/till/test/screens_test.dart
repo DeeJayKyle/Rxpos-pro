@@ -33,12 +33,14 @@ import 'package:rxpos_pro/data/shifts.dart';
 import 'package:rxpos_pro/data/storage_log.dart';
 import 'package:rxpos_pro/data/stock.dart';
 import 'package:rxpos_pro/data/supplier_returns.dart';
+import 'package:rxpos_pro/data/team_chat.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/state/look.dart';
 import 'package:rxpos_pro/state/sync_state.dart';
 import 'package:rxpos_pro/sync/backup.dart';
 import 'package:rxpos_pro/sync/cloud.dart';
+import 'package:rxpos_pro/sync/rxpos_link.dart';
 import 'package:rxpos_pro/ui/sales/quiz_page.dart' show quizRandomProvider;
 import 'package:rxpos_pro/ui/sales/reminders_page.dart' show linkOpenerProvider;
 import 'package:rxpos_pro/ui/shell.dart';
@@ -659,6 +661,56 @@ void main() {
     }
     container.read(lookChoiceProvider.notifier).setMode(LookMode.light);
     container.read(lookChoiceProvider.notifier).pick('midnight-luxe');
+
+    // 100 to 103. Shared with the RxPOS apps: the link on the Cloud page, a slip on Held sales, the team chat, and the
+    // pay screen asking the client's phone for Mobile Money
+    const RxposAccount(url: 'https://rxpos.example.workers.dev', pharmacy: 'kampala-road', email: 'herbert@example.com',
+            token: 'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr', name: 'Sample Pharmacy', branch: 'main')
+        .save(db);
+    db.setSetting('rxpos.last_sync', now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch);
+    db.setSetting('rxpos.started', now.subtract(const Duration(days: 2)).millisecondsSinceEpoch);
+    db.setSetting('rxpos.sent_seq', db.select('SELECT COALESCE(MAX(seq), 0) AS s FROM change_record').first['s']);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('settings.cloud');
+    await _settle(tester);
+    await tester.ensureVisible(find.text('Stop sharing'));
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, 380));
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/100-rxpos-link.png'));
+    final held = Sales(db).hold(
+        const Cart().add(catalog.search('ORS sachet', today).first, 4).add(catalog.search('Paracetamol 500 mg', today).first, 2),
+        container.read(sessionProvider), 'Lady in blue · 2 items · UGX 4,000');
+    db.execute('UPDATE held_sale SET held_by = ? WHERE id = ?', ['Pat Admin at RxPOS', held.id]);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('sell.held');
+    await _settle(tester);
+    expect(find.text('Slip ${held.slip}'), findsOneWidget);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/101-held-slips.png'));
+    final chat = TeamChat(db);
+    chat.send(container.read(sessionProvider), 'Amoxicillin delivery is in, shelf B1', now: now.subtract(const Duration(minutes: 20)));
+    db.execute("INSERT INTO team_message (id, at, from_id, from_name, text, updated_at, sent_at) VALUES ('rx1', ?, 'pat', 'Pat Admin', "
+        "'Thanks, I will count it after lunch', ?, ?)", [for (var i = 0; i < 3; i++) now.subtract(const Duration(minutes: 12)).millisecondsSinceEpoch]);
+    container.read(dataVersionProvider.notifier).bump();
+    container.read(pageProvider.notifier).open('team.chat');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/102-team-chat.png'));
+    container.read(pageProvider.notifier).open('sell.till');
+    await _settle(tester);
+    container.read(cartProvider.notifier).set(const Cart().add(catalog.search('ORS sachet', today).first, 4));
+    await _settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    await _settle(tester);
+    await tester.tap(find.text('Mobile money').first);
+    await _settle(tester);
+    expect(find.text('Ask the client’s phone'), findsOneWidget);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/103-pay-ask-phone.png'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _settle(tester);
+    container.read(cartProvider.notifier).clear();
+    RxposAccount.forget(db);
+    await _settle(tester);
 
     // 60. The till in the dark look
     container.read(lookChoiceProvider.notifier).setMode(LookMode.dark);

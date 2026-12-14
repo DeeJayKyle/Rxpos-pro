@@ -62,5 +62,12 @@ void main() {
     await shot(DisplayView(kind: 'done', pharmacy: 'Sample Pharmacy', total: cart.clientDue, paid: 10000, change: 10000 - cart.clientDue),
         '47-customer-display-thanks');
     await shot(const DisplayView.idle('Sample Pharmacy', hours: 'Mon to Sat 8:00 to 21:00 · Sun 10:00 to 18:00'), '48-customer-display-idle');
+    // The shop window: a medicine in stock between the health tips
+    await shot(
+        const DisplayView.idle('Sample Pharmacy', hours: 'Mon to Sat 8:00 to 21:00 · Sun 10:00 to 18:00', featured: [
+          ('Vitamin C 500 mg', 'ascorbic acid · Chewable tablets · Good value', 5000),
+          ('ORS sachet', 'oral rehydration salts · Powder · In stock now', 500),
+        ]),
+        '48b-customer-display-shop-window');
   });
 }

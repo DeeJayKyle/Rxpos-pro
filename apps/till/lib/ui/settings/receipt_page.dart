@@ -40,6 +40,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late bool sellExpired = ref.read(settingsProvider).allowExpiredSales;
   late bool sellBelowZero = ref.read(settingsProvider).allowNegativeStock;
   late bool clientRequired = ref.read(settingsProvider).clientRequired;
+  late bool shopWindow = ref.read(databaseProvider).setting('display.shop_window') == true;
   late final warnDays = TextEditingController(text: '${ref.read(settingsProvider).expiryWarnDays}');
   late final lossLimit = TextEditingController(text: '${ref.read(settingsProvider).stockLossLimit}');
   late final refundAbove = TextEditingController(text: '${ref.read(settingsProvider).refundApproveAbove}');
@@ -111,6 +112,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     db.transaction(() {
       saveReceiptStyle(db, _style);
       db.setSetting('display.hours', hours.text.trim());
+      db.setSetting('display.shop_window', shopWindow);
       saveA4Extras(db, bank: bank.text.trim(), momo: momo.text.trim(), terms: terms.text.trim().isEmpty ? A4Style.usualTerms : terms.text.trim());
       db.setSetting('pay.methods', [for (final m in PayMethod.values) if (methods.contains(m.code)) m.code]);
       db.setSetting('stock.allow_expired', sellExpired);
@@ -238,6 +240,15 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 FormRow(
                   label: 'Opening hours',
                   child: FormText(controller: hours, hint: 'Mon to Sat 8:00 to 21:00 · Sun 10:00 to 18:00', onChanged: (_) => _touch(_client)),
+                ),
+                FormSwitch(
+                  label: 'Shop window: show medicines in stock, with their prices, between the health tips '
+                      '(never prescription-only or controlled medicines)',
+                  value: shopWindow,
+                  onChanged: (v) {
+                    shopWindow = v;
+                    _touch(_client);
+                  },
                 ),
               ],
             ),

@@ -138,12 +138,40 @@ class SaleSummary {
 }
 
 class HeldSale {
-  const HeldSale(this.id, this.at, this.label, this.cart, [this.by = '']);
+  const HeldSale(this.id, this.at, this.label, this.cart, [this.by = '', this.atRxpos = false]);
   final String id;
   final DateTime at;
   final String label;
   final Cart cart;
   final String by; // who held it
+  final bool atRxpos; // held at an RxPOS till
+
+  /// The code printed on its slip, the same in the RxPOS apps.
+  String get slip => slipCode(id);
+}
+
+const _slipAlphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // no 0/O or 1/I to misread
+
+/// A held sale's slip code: "S-" and six letters or digits worked out from its id, exactly as the RxPOS apps do it
+/// (src/drafts.ts), so a slip from either app opens in the other.
+String slipCode(String id) {
+  var h = 2166136261;
+  for (final c in id.codeUnits) {
+    h = ((h ^ c) * 16777619) & 0xFFFFFFFF;
+  }
+  final out = StringBuffer('S-');
+  for (var i = 0; i < 6; i++) {
+    out.write(_slipAlphabet[h % 32]);
+    final next = h ~/ 32;
+    h = next != 0 ? next : ((h + i + 7) * 2654435761) & 0xFFFFFFFF;
+  }
+  return out.toString();
+}
+
+/// What was typed or scanned, as a slip code ("s-7kq2mx", "S7KQ2MX"), or null when it is not one.
+String? asSlipCode(String typed) {
+  final m = RegExp(r'^S-?([2-9A-HJ-NP-Z]{6})$').firstMatch(typed.trim().toUpperCase().replaceAll(RegExp(r'\s+'), ''));
+  return m == null ? null : 'S-${m.group(1)}';
 }
 
 class Sales {
@@ -576,15 +604,32 @@ class Sales {
   }
 
   // Held sales touch no stock and no money until they are paid.
-  void hold(Cart cart, Session session, String label) {
+  /// Holds [cart]. Returns the held sale, whose slip code opens it at any till.
+  HeldSale hold(Cart cart, Session session, String label) {
+    final at = DateTime.now().millisecondsSinceEpoch;
+    final id = newId();
     db.execute('INSERT INTO held_sale (id, at, user_id, label, cart) VALUES (?, ?, ?, ?, ?)',
-        [newId(), DateTime.now().millisecondsSinceEpoch, session.userId, label, jsonEncode(cart.toJson())]);
+        [id, at, session.userId, label, jsonEncode(cart.toJson())]);
+    // Held sales gone for a month need not be told to the RxPOS cloud any more (it was never linked).
+    db.execute('DELETE FROM held_sale_gone WHERE at < ?', [at - 30 * 86400000]);
+    return held().firstWhere((h) => h.id == id);
+  }
+
+  /// The held sale with this slip code, whichever till or RxPOS app held it.
+  HeldSale? bySlip(String code) {
+    for (final h in held()) {
+      if (h.slip == code) return h;
+    }
+    return null;
   }
 
   List<HeldSale> held() => [
-        for (final r in db.select('SELECT h.id, h.at, h.label, h.cart, u.name FROM held_sale h LEFT JOIN app_user u ON u.id = h.user_id ORDER BY h.at'))
+        for (final r in db.select('SELECT h.id, h.at, h.label, h.cart, h.held_by, u.name FROM held_sale h '
+            'LEFT JOIN app_user u ON u.id = h.user_id ORDER BY h.at'))
           HeldSale(r['id']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['label']! as String,
-              Cart.fromJson((jsonDecode(r['cart']! as String) as Map<String, Object?>)), (r['name'] as String?) ?? ''),
+              Cart.fromJson((jsonDecode(r['cart']! as String) as Map<String, Object?>)),
+              (r['held_by'] as String).isNotEmpty ? r['held_by']! as String : (r['name'] as String?) ?? '',
+              (r['held_by'] as String).isNotEmpty),
       ];
 
   /// Throws a held sale away: nothing was sold, so no stock or money moves; the audit log keeps what it held.

@@ -7,7 +7,7 @@ import 'cart.dart';
 
 /// What the screen facing the client shows. It holds no records and can change nothing.
 class DisplayView {
-  const DisplayView.idle(this.pharmacy, {this.hours = '', this.logo = ''})
+  const DisplayView.idle(this.pharmacy, {this.hours = '', this.logo = '', this.featured = const []})
       : kind = 'idle',
         lines = const [],
         discount = 0,
@@ -25,11 +25,13 @@ class DisplayView {
     this.change = 0,
     this.hours = '',
     this.logo = '',
+    this.featured = const [],
   });
 
   /// The sale as it is built, and while the client pays.
   /// [hours] and [logo] (a [ReceiptLogo] encoded) are only sent while no sale is open: that is when the screen shows them.
-  factory DisplayView.sale(String pharmacy, Cart cart, {Tender? tender, String hours = '', String logo = ''}) {
+  factory DisplayView.sale(String pharmacy, Cart cart,
+      {Tender? tender, String hours = '', String logo = '', List<(String, String, int)> featured = const []}) {
     final f = cart.figures;
     return DisplayView(
       kind: cart.isEmpty ? 'idle' : (tender == null ? 'sale' : 'paying'),
@@ -44,6 +46,7 @@ class DisplayView {
       change: tender?.change ?? 0,
       hours: cart.isEmpty ? hours : '',
       logo: cart.isEmpty ? logo : '',
+      featured: cart.isEmpty ? featured : const [],
     );
   }
 
@@ -57,6 +60,9 @@ class DisplayView {
   final String hours;
   final String logo;
 
+  /// While no sale is open, when the pharmacy shows its "shop window": medicines in stock (name, detail, price).
+  final List<(String, String, int)> featured;
+
   Map<String, Object?> toJson() => {
         'kind': kind,
         'pharmacy': pharmacy,
@@ -67,6 +73,7 @@ class DisplayView {
         'change': change,
         if (hours.isNotEmpty) 'hours': hours,
         if (logo.isNotEmpty) 'logo': logo,
+        if (featured.isNotEmpty) 'featured': [for (final f in featured) [f.$1, f.$2, f.$3]],
       };
 
   static DisplayView fromJson(Map<String, Object?> j) => DisplayView(
@@ -81,6 +88,9 @@ class DisplayView {
         change: j['change']! as int,
         hours: j['hours'] as String? ?? '',
         logo: j['logo'] as String? ?? '',
+        featured: [
+          for (final f in (j['featured'] as List<Object?>? ?? const []).cast<List<Object?>>()) (f[0]! as String, f[1]! as String, f[2]! as int),
+        ],
       );
 }
 

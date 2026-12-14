@@ -748,6 +748,30 @@ Uint8List receiptBytes(List<PrintLine> lines, {required bool cut, required bool 
   return p.bytes();
 }
 
+/// A held sale's slip: the customer carries it to any counter, where its code opens the sale to charge it. Nothing is
+/// charged and no stock moves until then.
+List<PrintLine> layoutSlip({required String pharmacy, required String code, required DateTime at, required String by,
+    required List<(String, int, int)> lines, required int total, required int width}) {
+  final w = width;
+  return [
+    for (final l in wrap(pharmacy, w ~/ 2)) PrintLine(l, align: Align.center, bold: true, big: true),
+    const PrintLine('SALES SLIP - NOT A RECEIPT', align: Align.center, bold: true),
+    PrintLine(code, align: Align.center, bold: true, big: true),
+    const PrintLine('Pay at any counter', align: Align.center),
+    PrintLine('${receiptTime(at)}${by.isEmpty ? '' : ' · $by'}', align: Align.center),
+    PrintLine('-' * w),
+    for (final (name, qty, amount) in lines) ...[
+      for (final t in wrap(name, w)) PrintLine(t),
+      PrintLine(spread('  x $qty', shillings(amount), w)),
+    ],
+    PrintLine('-' * w),
+    PrintLine(spread('TOTAL UGX', shillings(total), w), bold: true),
+    PrintLine('-' * w),
+    const PrintLine('Prices and stock are checked again when it is paid.', align: Align.center),
+    PrintLine(code, qr: code),
+  ];
+}
+
 Uint8List drawerOnlyBytes({int pin = 2}) => (EscPos()..openDrawer(pin: pin)).bytes();
 
 Uint8List testPageBytes(String printerName, int width, {required bool cut}) {

@@ -5,6 +5,7 @@ import '../../core/money.dart';
 import '../../data/database.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/glass.dart';
 
 /// Taking payment: cash with quick amounts and change, or mobile money, card or credit, and splits between them.
 class PayPanel extends StatefulWidget {
@@ -19,7 +20,16 @@ class PayPanel extends StatefulWidget {
     this.onTender,
     this.dueLabel = 'Total due',
     this.pad,
+    this.askPhone,
+    this.clientPhone = '',
   });
+
+  /// Asks the client's phone to approve [amount] by Mobile Money (through the RxPOS cloud, when this till is linked to
+  /// it) and waits; returns the network's transaction id. Null: not offered here.
+  final Future<String> Function(String phone, int amount)? askPhone;
+
+  /// The client's number, to start from.
+  final String clientPhone;
 
   /// Touch screen mode: the number pad beside the panel, whose keys type the amount.
   final PadKeys? pad;
@@ -51,6 +61,7 @@ class _PayPanelState extends State<PayPanel> {
   late bool print = widget.settings.printReceipt;
   late bool drawer = widget.settings.openDrawer;
   String? error;
+  String? asking; // waiting for the client's phone
 
   @override
   void initState() {
@@ -135,6 +146,58 @@ class _PayPanelState extends State<PayPanel> {
       error = null;
     });
     amountFocus.requestFocus();
+  }
+
+  /// Mobile Money through the network: the client approves on their phone and the transaction id fills itself in.
+  Future<void> _askPhone() async {
+    final pay = _entered;
+    final typed = TextEditingController(text: widget.clientPhone);
+    final phone = await showGlass<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Ask for UGX ${shillings(pay)} by Mobile Money'),
+        content: SizedBox(
+          width: 380,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('The client gets a message on their phone and approves it with their PIN.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: typed,
+              autofocus: true,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Client’s mobile money number', hintText: '0772 123456'),
+              onSubmitted: (v) => Navigator.pop(d, v.trim()),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(d, typed.text.trim()), child: const Text('Ask the phone')),
+        ],
+      ),
+    );
+    typed.dispose();
+    if (phone == null || phone.isEmpty || !mounted) return;
+    setState(() {
+      asking = 'Asked $phone for UGX ${shillings(pay)}. The client approves on their phone.';
+      error = null;
+    });
+    try {
+      final txid = await widget.askPhone!(phone, pay);
+      if (!mounted) return;
+      setState(() {
+        asking = null;
+        _setAmount(pay);
+        reference.text = txid;
+      });
+      notify(context, 'Mobile Money received: UGX ${shillings(pay)} (transaction $txid). Complete the sale.');
+    } on Exception catch (e) {
+      if (!mounted) return;
+      setState(() {
+        asking = null;
+        error = '$e';
+      });
+    }
   }
 
   void _setAmount(int v) {
@@ -249,7 +312,21 @@ class _PayPanelState extends State<PayPanel> {
               if (i < _quick.length - 1) const SizedBox(width: 10),
             ],
           ])
-        else
+        else ...[
+          if (method == PayMethod.mobileMoney && widget.askPhone != null) ...[
+            Row(children: [
+              OutlinedButton.icon(
+                icon: asking == null
+                    ? const Icon(Icons.phone_android, size: 18)
+                    : const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                label: Text(asking == null ? 'Ask the client’s phone' : 'Waiting for the client…'),
+                onPressed: asking == null ? _askPhone : null,
+              ),
+              const SizedBox(width: 10),
+              if (asking != null) Expanded(child: Text(asking!, style: TextStyle(fontSize: 14, color: Palette.quiet))),
+            ]),
+            const SizedBox(height: 10),
+          ],
           TextField(
             controller: reference,
             decoration: InputDecoration(
@@ -262,6 +339,7 @@ class _PayPanelState extends State<PayPanel> {
             ),
             onSubmitted: (_) => _complete(),
           ),
+        ],
         const SizedBox(height: 16),
         AnimatedSwitcher(
           duration: Motion.fast,

@@ -4,8 +4,11 @@ import 'dart:math';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../core/clock.dart';
+import '../core/money.dart' show shillings;
 import '../data/database.dart';
+import '../data/catalog.dart';
 import '../data/loyalty.dart' show normaliseVoucherCode;
+import '../state/cart.dart';
 import 'cloud.dart';
 
 /// The link to the RxPOS cloud, so RxPos Pro and the RxPOS apps (Windows, Android, web) work on one pharmacy.
@@ -90,6 +93,68 @@ Future<void> rxposSendSms(AppDatabase db, CloudTransport transport, {required St
   if (!reply.ok) throw CloudOffline(reply.error);
 }
 
+/// MTN or Airtel, from a Ugandan number, as the RxPOS apps guess it (Airtel: 070, 074, 075 and 020).
+String rxposNetwork(String phone) {
+  final local = phone.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp('^256'), '').replaceFirst(RegExp('^0'), '');
+  return RegExp('^(7[045]|20)').hasMatch(local) ? 'airtel' : 'mtn';
+}
+
+/// A Ugandan number in the form the networks want: 2567XXXXXXXX.
+String rxposPhone(String phone) {
+  final d = phone.replaceAll(RegExp(r'\D'), '');
+  if (d.startsWith('256')) return d;
+  if (d.startsWith('0')) return '256${d.substring(1)}';
+  return d.length == 9 ? '256$d' : d;
+}
+
+class RxposPayment {
+  const RxposPayment(this.provider, this.ref);
+  final String provider; // mtn or airtel
+  final String ref;
+}
+
+/// Asks the client's phone to approve a Mobile Money payment, through the RxPOS cloud's MTN or Airtel account, as an
+/// RxPOS till does. The cloud keeps the request with the basket, so a payment approved after this till closed is still
+/// found. Throws [CloudOffline] with the reason in words.
+Future<RxposPayment> rxposAskPhone(AppDatabase db, CloudTransport transport,
+    {required String phone, required int amount, required String reference, required String note, String? deviceId}) async {
+  final account = RxposAccount.read(db);
+  if (!account.ready) throw CloudOffline('Link this till to RxPOS first (Settings, Cloud and backups)');
+  final number = rxposPhone(phone);
+  if (number.length != 12) throw CloudOffline('Enter the client’s mobile money number');
+  final provider = rxposNetwork(number);
+  final reply = await transport.send('POST', account.endpoint('/api/pay/request'),
+      headers: {'authorization': 'Bearer ${account.token}', 'content-type': 'application/json'},
+      body: utf8.encode(jsonEncode({
+        'provider': provider, 'phone': number, 'amount': amount, 'reference': reference, 'note': note,
+        'basket': {'branchId': account.branch, 'source': 'RxPos Pro', 'reference': reference}, if (deviceId != null) 'deviceId': deviceId,
+      })));
+  if (reply.status == 401) throw CloudOffline('Sign in to RxPOS again (Settings, Cloud and backups)');
+  if (!reply.ok) throw CloudOffline(reply.error);
+  return RxposPayment(provider, '${reply.json['ref']}');
+}
+
+/// Where a Mobile Money request stands: PENDING, SUCCESSFUL or FAILED, with the network's transaction id once paid
+/// and the sale already recorded for it, if any till recorded one.
+Future<({String status, String reason, String txid, String? saleNumber})> rxposPaymentStatus(
+    AppDatabase db, CloudTransport transport, RxposPayment p) async {
+  final account = RxposAccount.read(db);
+  final reply = await transport.send('GET', account.endpoint('/api/pay/status').replace(queryParameters: {'provider': p.provider, 'ref': p.ref}),
+      headers: {'authorization': 'Bearer ${account.token}'});
+  if (!reply.ok) throw CloudOffline(reply.error);
+  final j = reply.json;
+  return (status: '${j['status'] ?? 'PENDING'}', reason: '${j['reason'] ?? ''}', txid: '${j['txid'] ?? ''}', saleNumber: j['saleNumber'] as String?);
+}
+
+/// Tells the RxPOS cloud which sale recorded a payment, so it leaves the list of payments still to record.
+Future<void> rxposPaymentRecorded(AppDatabase db, CloudTransport transport, RxposPayment p, {required String saleId, required String saleNumber}) async {
+  final account = RxposAccount.read(db);
+  final reply = await transport.send('POST', account.endpoint('/api/pay/link'),
+      headers: {'authorization': 'Bearer ${account.token}', 'content-type': 'application/json'},
+      body: utf8.encode(jsonEncode({'provider': p.provider, 'ref': p.ref, 'saleId': saleId, 'saleNumber': saleNumber})));
+  if (!reply.ok) throw CloudOffline(reply.error);
+}
+
 class RxposResult {
   const RxposResult({this.sent = 0, this.received = 0, this.applied = 0, this.refused = 0, this.error});
   final int sent;
@@ -111,7 +176,9 @@ class RxposSync {
   int get _sentSeq => (db.setting('rxpos.sent_seq') as int?) ?? 0;
   int get waiting =>
       (db.select('SELECT COUNT(*) AS n FROM change_record WHERE seq > ?', [_sentSeq]).first['n']! as int) +
-      (db.select('SELECT COUNT(*) AS n FROM team_message WHERE sent_at IS NULL').first['n']! as int);
+      (db.select('SELECT COUNT(*) AS n FROM team_message WHERE sent_at IS NULL').first['n']! as int) +
+      (db.select('SELECT (SELECT COUNT(*) FROM held_sale WHERE sent_at IS NULL) + (SELECT COUNT(*) FROM held_sale_gone WHERE sent_at IS NULL) AS n')
+          .first['n']! as int);
   String? get lastError => db.setting('rxpos.last_error') as String?;
   DateTime? get lastSync {
     final v = db.setting('rxpos.last_sync');
@@ -195,6 +262,31 @@ class RxposSync {
           }
         });
       }
+      // Held sales (RxPOS's held-sale drafts): their slips can be charged at any till of the branch, in either app.
+      final heldWaiting = db.select('SELECT h.*, u.name AS who FROM held_sale h LEFT JOIN app_user u ON u.id = h.user_id '
+          'WHERE h.sent_at IS NULL ORDER BY h.at LIMIT ?', [maxChanges]);
+      final gone = db.select('SELECT * FROM held_sale_gone WHERE sent_at IS NULL ORDER BY at LIMIT ?', [maxChanges]);
+      if (heldWaiting.isNotEmpty || gone.isNotEmpty) {
+        final changes = [
+          for (final h in heldWaiting)
+            {'t': 'drafts', 'id': h['id'], 'rec': rxposDraft(h, account.branch), 'at': _iso(h['at']! as int), 'op': 'held:${h['id']}'},
+          for (final g in gone) {'t': 'drafts', 'id': g['id'], 'deleted': true, 'at': _iso(g['at']! as int), 'op': 'gone:${g['id']}'},
+        ];
+        final reply = await _post(account, changes);
+        received += _apply(reply, account);
+        applied += (reply['applied'] as int?) ?? 0;
+        refused += _keepRefused(reply);
+        sent += changes.length;
+        final at = now().millisecondsSinceEpoch;
+        db.transaction(() {
+          for (final h in heldWaiting) {
+            db.execute('UPDATE held_sale SET sent_at = ? WHERE id = ?', [at, h['id']]);
+          }
+          for (final g in gone) {
+            db.execute('DELETE FROM held_sale_gone WHERE id = ? AND at = ?', [g['id'], g['at']]);
+          }
+        });
+      }
       db.setSetting('rxpos.last_sync', now().millisecondsSinceEpoch);
       db.setSetting('rxpos.last_error', null);
       return RxposResult(sent: sent, received: received, applied: applied, refused: refused);
@@ -223,7 +315,7 @@ class RxposSync {
     db.transaction(() {
       // Medicines and batches before the movements that need them.
       const order = {'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3, 'payments': 4, 'expenses': 4,
-        'vouchers': 4, 'sales': 5, 'messages': 6};
+        'vouchers': 4, 'sales': 5, 'drafts': 5, 'messages': 6};
       final sorted = [...changes]..sort((a, b) => (order[a['t']] ?? 9).compareTo(order[b['t']] ?? 9));
       for (final c in sorted) {
         try {
@@ -410,6 +502,70 @@ Map<String, Object?>? rxposProduct(AppDatabase db, String id) {
     'taxRate': (p['vat_rate_bp'] as int? ?? 0) / 100,
     'updatedAt': _iso(at), '_at': at,
   };
+}
+
+/// A held sale as an RxPOS held-sale draft. Its slip code there is worked out from the same id, so it is the same.
+Map<String, Object?> rxposDraft(Map<String, Object?> h, String branch) {
+  final cart = Cart.fromJson(jsonDecode(h['cart']! as String) as Map<String, Object?>);
+  final list = cart.priceList;
+  final at = _iso(h['at']! as int);
+  final lines = [
+    for (final l in cart.lines)
+      () {
+        final each = l.pctOff > 0 ? (l.price(list) * (100 - l.pctOff) / 100).round() : l.price(list);
+        // RxPOS counts a line in single units, with the pack it was sold by.
+        return l.packSize > 1
+            ? {'id': l.productId, 'name': l.name, 'price': each / l.packSize, 'qty': l.units, 'pack': {'name': l.unit, 'size': l.packSize, 'price': each}}
+            : {'id': l.productId, 'name': l.name, 'price': each, 'qty': l.qty};
+      }(),
+  ];
+  final client = cart.customer;
+  return {
+    'id': h['id'], 'kind': 'sale', 'branchId': branch, 'mode': list == PriceList.wholesale ? 'wholesale' : 'retail',
+    'userId': h['user_id'], 'userName': h['who'] ?? '', 'order': h['at'], 'startedAt': at,
+    'title': client?.name ?? (h['label']! as String).split(' · ').first, 'count': lines.length, 'total': cart.figures.total,
+    'data': {
+      'id': h['id'], 'at': at, 'cart': lines, 'customerId': client?.id ?? 'walk-in', 'discount': cart.saleDiscount, 'tendered': '',
+    },
+    'source': 'RxPos Pro',
+  };
+}
+
+/// A sale held at an RxPOS till of this branch, put in this till's held sales at today's prices, so its slip can be
+/// charged here. Medicines this till does not have are left off.
+bool _heldFromRxpos(AppDatabase db, String id, Map<String, Object?> rec, int at, String branch) {
+  if (rec['kind'] != 'sale' || rec['source'] == 'RxPos Pro') return false;
+  if (_str(rec['branchId']).isNotEmpty && _str(rec['branchId']) != branch) return false;
+  if (db.select('SELECT 1 FROM held_sale WHERE id = ? UNION ALL SELECT 1 FROM held_sale_gone WHERE id = ?', [id, id]).isNotEmpty) return false;
+  final data = rec['data'] is Map ? (rec['data']! as Map).cast<String, Object?>() : const <String, Object?>{};
+  final today = dayOf(DateTime.now());
+  final catalog = Catalog(db);
+  var cart = Cart(priceList: rec['mode'] == 'wholesale' ? PriceList.wholesale : PriceList.retail);
+  for (final raw in (data['cart'] as List<Object?>? ?? const [])) {
+    if (raw is! Map) continue;
+    final l = raw.cast<String, Object?>();
+    final hit = catalog.byId(_str(l['id']), today);
+    final qty = _int(l['qty']);
+    if (hit == null || qty <= 0) continue;
+    final pack = l['pack'] is Map ? (l['pack']! as Map).cast<String, Object?>() : null;
+    final size = _int(pack?['size']);
+    final byPack = size > 1 && qty % size == 0 ? hit.packs.where((p) => p.size == size).firstOrNull : null;
+    cart = byPack != null ? cart.add(hit, qty ~/ size, pack: byPack) : cart.add(hit, qty);
+  }
+  if (cart.isEmpty) return false;
+  final client = _str(data['customerId']);
+  final name = client.isEmpty || client == 'walk-in' ? null : db.select('SELECT name FROM customer WHERE id = ?', [client]).firstOrNull?['name'];
+  if (name != null) cart = cart.copyWith(customer: Customer(client, name as String));
+  if (_int(data['discount']) > 0) cart = cart.withSaleDiscount(_int(data['discount']));
+  final who = _str(rec['userName']).isEmpty ? 'RxPOS' : _str(rec['userName']);
+  final title = _str(rec['title']).isEmpty ? (name ?? 'Walk-in') : _str(rec['title']);
+  _ensureLinkUser(db);
+  db.execute('INSERT INTO held_sale (id, at, user_id, label, cart, sent_at, held_by) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+    id, _ms(rec['startedAt'] ?? data['at'], at), rxposUserId,
+    '$title · ${cart.lines.length} item${cart.lines.length == 1 ? '' : 's'} · UGX ${shillings(cart.figures.total)}', jsonEncode(cart.toJson()), at,
+    '$who at RxPOS',
+  ]);
+  return true;
 }
 
 /// A voucher as the RxPOS apps keep one: what it is worth, until when, for whom, and the sale that used it.
@@ -618,6 +774,13 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
   if (id.isEmpty) return false;
   if (c['deleted'] == true || rec is! Map<String, Object?>) {
     if (t == 'products') db.execute('UPDATE product SET active = 0 WHERE id = ?', [id]);
+    if (t == 'drafts') {
+      // A held sale charged or thrown away at an RxPOS till: it leaves the held sales here too.
+      final had = db.select('SELECT 1 FROM held_sale WHERE id = ?', [id]).isNotEmpty;
+      db.execute('DELETE FROM held_sale WHERE id = ?', [id]);
+      db.execute('DELETE FROM held_sale_gone WHERE id = ?', [id]); // RxPOS knows already
+      return had;
+    }
     return t == 'products';
   }
   final at = _ms(rec['updatedAt'] ?? c['at'], DateTime.now().millisecondsSinceEpoch);
@@ -626,6 +789,8 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
       return _product(db, id, rec, at);
     case 'vouchers':
       return _voucher(db, id, rec, at);
+    case 'drafts':
+      return _heldFromRxpos(db, id, rec, at, branch);
     case 'sales':
       return _salePoints(db, id, rec, at);
     case 'payments':

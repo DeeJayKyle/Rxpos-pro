@@ -205,10 +205,20 @@ class _IdleState extends State<_Idle> {
   @override
   void initState() {
     super.initState();
-    _turn = Timer.periodic(const Duration(seconds: 12), (_) {
-      if (mounted) setState(() => _tip = (_tip + 1) % healthTips.length);
+    // With the shop window on, a medicine every eight seconds and a health tip after every second one.
+    _turn = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (mounted) setState(() => _tip++);
     });
   }
+
+  /// The medicine to show now, or null for a health tip: two medicines, then a tip, round again.
+  (String, String, int)? get _slide {
+    final f = widget.view.featured;
+    if (f.isEmpty || _tip % 3 == 2) return null;
+    return f[(_tip ~/ 3 * 2 + _tip % 3) % f.length];
+  }
+
+  int get _tipIndex => (widget.view.featured.isEmpty ? _tip : _tip ~/ 3) % healthTips.length;
 
   @override
   void dispose() {
@@ -222,7 +232,9 @@ class _IdleState extends State<_Idle> {
     final logo = ReceiptLogo.decode(v.logo);
     return Padding(
       padding: const EdgeInsets.fromLTRB(48, 36, 48, 36),
-      child: Column(children: [
+      // the full width, so everything is centred on the screen
+      child: Column(crossAxisAlignment: CrossAxisAlignment.center, mainAxisSize: MainAxisSize.max, children: [
+        const SizedBox(width: double.infinity),
         const Spacer(),
         if (logo != null) ...[
           CustomPaint(size: Size(logo.width * 140 / logo.height, 140), painter: LogoPainter(logo, ink: Palette.ink)),
@@ -241,6 +253,30 @@ class _IdleState extends State<_Idle> {
           ]),
         ],
         const Spacer(),
+        if (_slide case (final name, final detail, final price))
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 700),
+            child: Container(
+              key: ValueKey(name),
+              constraints: const BoxConstraints(maxWidth: 820),
+              padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 22),
+              decoration: BoxDecoration(color: Palette.accentSoft, borderRadius: BorderRadius.circular(18)),
+              child: Row(children: [
+                Icon(Icons.medication_outlined, size: 44, color: Palette.accent),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(name, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
+                    if (detail.isNotEmpty) Text(detail, style: TextStyle(fontSize: 20, color: Palette.quiet)),
+                    const SizedBox(height: 4),
+                    Text('Ask our pharmacist for advice.', style: TextStyle(fontSize: 18, color: Palette.quiet)),
+                  ]),
+                ),
+                Text('UGX ${shillings(price)}', style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+          )
+        else
         Container(
           constraints: const BoxConstraints(maxWidth: 820),
           padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 18),
@@ -252,7 +288,7 @@ class _IdleState extends State<_Idle> {
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 700),
                 layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-                child: Text(healthTips[_tip], key: ValueKey(_tip), style: const TextStyle(fontSize: 24, height: 1.3)),
+                child: Text(healthTips[_tipIndex], key: ValueKey(_tipIndex), style: const TextStyle(fontSize: 24, height: 1.3)),
               ),
             ),
           ]),

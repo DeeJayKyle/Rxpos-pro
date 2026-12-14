@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import '../../data/missed.dart';
 import '../../data/quotes.dart';
 import '../../data/sale_edit.dart';
 import '../../data/sales.dart';
+import '../../data/shop_window.dart';
 import '../../data/shifts.dart';
 import '../../data/training.dart';
 import '../../print/label_pdf.dart';
@@ -21,6 +23,9 @@ import '../../print/receipt.dart';
 import '../../state/touch_state.dart';
 import '../../state/sounds_state.dart';
 import '../../state/app_state.dart';
+import '../../state/sync_state.dart';
+import '../../sync/cloud.dart' show CloudOffline;
+import '../../sync/rxpos_link.dart';
 import '../../state/cart.dart';
 import '../../state/customer_display.dart';
 import '../money/shift_dialogs.dart';
@@ -628,6 +633,25 @@ class TillPageState extends ConsumerState<TillPage> {
       query.clear();
       return;
     }
+    // A slip from another counter (or an RxPOS till): its code opens that held sale here.
+    if (asSlipCode(text) case final code?) {
+      final h = ref.read(salesProvider).bySlip(code);
+      if (h != null) {
+        if (!cart.isEmpty) {
+          notify(context, 'Finish or hold the sale on the till first, then type $code again', problem: true);
+          return;
+        }
+        query.clear();
+        setCart(ref.read(salesProvider).resume(h.id));
+        ref.read(dataVersionProvider.notifier).bump();
+        notify(context, 'Slip $code opened${h.by.isEmpty ? '' : ', held by ${h.by}'}: check the items and charge it');
+        return;
+      }
+      if (results.isEmpty) {
+        notify(context, 'No held sale has the slip $code (already paid, or held at another branch?)', problem: true);
+        return;
+      }
+    }
     if (results.isEmpty) {
       ref.read(scanSoundsProvider.notifier).notFound();
       notify(context, Catalog.isBarcode(text) ? 'No medicine has the barcode $text' : 'Nothing matches "$text"', problem: true);
@@ -755,10 +779,18 @@ class TillPageState extends ConsumerState<TillPage> {
     if (!identical(c, cart)) return;
     final label = '${name.isEmpty ? (c.customer?.name ?? 'Walk-in') : name} · ${c.lines.length} item${c.lines.length == 1 ? '' : 's'} '
         '· UGX ${shillings(c.figures.total)}';
-    ref.read(salesProvider).hold(c, ref.read(sessionProvider), label);
+    final held = ref.read(salesProvider).hold(c, ref.read(sessionProvider), label);
     ref.read(cartProvider.notifier).clear();
     ref.read(dataVersionProvider.notifier).bump();
-    notify(context, 'Sale held. It waits in Held sales.');
+    // Its slip code opens it at any till (and in the RxPOS apps, when shared with them).
+    notify(context, 'Sale held: slip ${held.slip}. Type the code at any till to charge it.',
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+            label: 'Print slip',
+            onPressed: () async {
+              final out = await ref.read(printJobsProvider).slip(held);
+              if (mounted) notify(context, out.message, problem: out.failed);
+            }));
     focusSearch();
   }
 
@@ -812,6 +844,34 @@ class TillPageState extends ConsumerState<TillPage> {
   }
 
   /// Saves the sale. Returns an error message, or null when it was saved.
+  /// A Mobile Money payment the client approved on their phone, to tell the RxPOS cloud which sale recorded it.
+  (RxposPayment, String)? _phonePaid;
+
+  /// Asks the client's phone through the RxPOS cloud and waits up to three minutes for them to approve.
+  Future<String> askPhone(String phone, int amount) async {
+    final db = ref.read(databaseProvider);
+    final transport = ref.read(cloudTransportProvider);
+    final pharmacy = db.select('SELECT pharmacy FROM branch LIMIT 1').firstOrNull?['pharmacy'] as String? ?? 'Pharmacy';
+    final asked = await rxposAskPhone(db, transport,
+        phone: phone, amount: amount, reference: 'PP${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}',
+        note: '$pharmacy payment');
+    for (var i = 0; i < 45; i++) {
+      await Future<void>.delayed(const Duration(seconds: 4));
+      if (!mounted || mode != TillMode.paying) throw CloudOffline('Stopped waiting for the client’s phone');
+      final st = await rxposPaymentStatus(db, transport, asked).catchError((_) => (status: 'PENDING', reason: '', txid: '', saleNumber: null));
+      if (st.status == 'SUCCESSFUL') {
+        if (st.saleNumber != null) throw CloudOffline('That payment is already recorded as sale ${st.saleNumber} on another till');
+        final txid = st.txid.isEmpty ? asked.ref : st.txid;
+        _phonePaid = (asked, txid);
+        return txid;
+      }
+      if (st.status == 'FAILED') {
+        throw CloudOffline('The client declined or the payment failed${st.reason.isEmpty ? '' : ': ${st.reason}'}');
+      }
+    }
+    throw CloudOffline('No answer from the client’s phone. Try again, or take the transaction ID from their message.');
+  }
+
   String? complete(Tender tender, {required bool print, required bool drawer}) {
     if (training) {
       try {
@@ -859,6 +919,15 @@ class TillPageState extends ConsumerState<TillPage> {
             ref.read(clockProvider)());
       }
       _safetyReason = null;
+      if (_phonePaid case (final p, final txid)) {
+        _phonePaid = null;
+        if (tender.parts.any((x) => x.method == PayMethod.mobileMoney && x.reference == txid)) {
+          // The RxPOS cloud keeps it on its list of payments still to record until it knows the sale (sent quietly; the
+          // sale itself goes up with the next round anyway).
+          unawaited(rxposPaymentRecorded(ref.read(databaseProvider), ref.read(cloudTransportProvider), p, saleId: saved.id, saleNumber: saved.number)
+              .catchError((_) {}));
+        }
+      }
       ref.read(cartProvider.notifier).clear();
       ref.read(dataVersionProvider.notifier).bump();
       setState(() {
@@ -997,7 +1066,13 @@ class TillPageState extends ConsumerState<TillPage> {
     link.push(DisplayView.sale(pharmacy, cart,
         tender: mode == TillMode.paying ? tender : null,
         hours: (db.setting('display.hours') as String?) ?? '',
-        logo: (db.setting('receipt.logo') as String?) ?? ''));
+        logo: (db.setting('receipt.logo') as String?) ?? '',
+        featured: cart.isEmpty && db.setting('display.shop_window') == true
+            ? [
+                for (final f in shopWindow(db, dayOf(ref.read(clockProvider)()), warnDays: ref.read(settingsProvider).expiryWarnDays))
+                  (f.name, f.detail.isEmpty ? f.why : '${f.detail} · ${f.why}', f.price),
+              ]
+            : const []));
   }
 
   Future<void> openDisplay() async {
@@ -1156,6 +1231,12 @@ class TillPageState extends ConsumerState<TillPage> {
                 onComplete: complete,
                 onTender: (t) => showOnDisplay(tender: t),
                 pad: ref.watch(touchModeProvider) ? padKeys : null,
+                askPhone: RxposAccount.read(ref.read(databaseProvider)).ready && !training ? askPhone : null,
+                clientPhone: c.customer == null
+                    ? ''
+                    : (ref.read(databaseProvider).select('SELECT phone FROM customer WHERE id = ?', [c.customer!.id]).firstOrNull?['phone']
+                            as String? ??
+                        ''),
               ),
             ),
           ],

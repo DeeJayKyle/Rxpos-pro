@@ -23,17 +23,18 @@ needed to change, so the RxPOS apps keep working as they are.
 | Clients paying what they owe | Clients paying what they owe (for credit given at RxPos Pro; a payment against an RxPOS-only debt stays in RxPOS) |
 | Expenses (with their category) | Expenses |
 | Vouchers issued, cancelled and used (with the sale that used one) | Vouchers issued, cancelled and used at RxPOS tills (one used there cannot be used here) |
+| Held sales, as RxPOS held-sale drafts: the slip code (S- and six letters) is the same in both apps | Sales held at an RxPOS till of this branch, at today's prices; charged or thrown away in either app, they leave both |
 | A sale's rewards (points spent, voucher) apart from its discount, and the points it earned | The points each RxPOS sale earned and spent count in the client's balance (a refund takes them back) |
 
 Checked by `apps/till/test/rxpos_link_test.dart` against RxPOS's own hub: a till already selling links and sends
 everything; cash, credit, mobile money, a return and a void arrive as RxPOS keeps them; a delivery, a sale, a price
 change and a client made in an RxPOS app arrive in RxPos Pro; **stock is the same in both, medicine by medicine**;
 what a client owes is the same in both after paying in either app; expenses go both ways; a voucher issued in either
-app is used in the other once only; **a client's loyalty points are the same in both**; the RxPOS cloud's own sale
+app is used in the other once only; a sale held in either app is charged at the other by its slip code; **a client's loyalty points are the same in both**; the RxPOS cloud's own sale
 checks (anomalies) find nothing out of place; nothing is sent or received twice.
 
 Not shared (each app keeps its own): staff and their sign-ins (RxPOS uses email and password, RxPos Pro uses PINs),
-shifts and cash counts, banks and loans, held sales, settings. The loyalty rates (points per shilling, what a point is
+shifts and cash counts, banks and loans, settings. The loyalty rates (points per shilling, what a point is
 worth, the fewest spent at a time) are set in each app: set them the same in both (RxPOS's defaults, 1 point per 1,000,
 worth 10, from 100 points, are RxPos Pro's too).
 
@@ -49,8 +50,8 @@ Limits, said plainly:
 | RxPOS feature | RxPos Pro |
 |---|---|
 | Till: retail and wholesale, barcode, full keyboard, held sales, proformas, refunds into the same batches | Yes |
-| Sale slips (S-code charged at any till) | Held sales on one till only. Not yet across tills |
-| MTN and Airtel Mobile Money requests | Not yet. The RxPOS cloud has them (`/api/pay/request`); next to use through the link |
+| Sale slips (S-code charged at any till) | Yes: the same codes, printed with a QR code; across tills and with the RxPOS apps through the link |
+| MTN and Airtel Mobile Money requests | **Yes, new** when linked: "Ask the client's phone" on the pay screen, through the RxPOS cloud's MTN or Airtel account; the transaction id fills itself in, and the RxPOS cloud is told which sale recorded it |
 | Batches, first-expiry-first-out, expired stock blocked | Yes |
 | Built-in catalogue of about 9,700 medicines | No: Herbert to say if it may be copied |
 | Excel and CSV import, labels, shelves, stock counts (blind, by shelf) | Yes |
@@ -70,7 +71,7 @@ Limits, said plainly:
 | Expenses, banks, loans, debtors, cash book, payroll | Yes; expenses and client payments are shared with RxPOS |
 | Reports, balance sheet, cash flow, CSV everywhere | Yes |
 | Audit log, roles and permissions | Yes |
-| Idle-screen shop window | Not yet |
+| Idle-screen shop window | **Yes, new**: on the client's screen while no sale is open (Settings > Receipt and till > Client screen), medicines in stock with their prices between the health tips; never prescription-only or controlled medicines |
 | Calendar, ICS link | Calendar yes; the private ICS link comes from the RxPOS cloud |
 | Weather, fridge and room temperature log | Yes |
 | URA EFRIS | Built to work offline; sending needs URA keys |
@@ -81,4 +82,8 @@ Limits, said plainly:
 
 1. Before going live: Herbert's go-ahead to link a real pharmacy to the live RxPOS cloud (until then, only the local
    hub has been used), and an RxPOS administrator account for each linked till.
-2. Sale slips across tills (RxPOS `drafts`), Mobile Money requests through the RxPOS cloud, the idle-screen shop window.
+2. Check on real hardware and accounts: a Mobile Money request needs the pharmacy's MTN or Airtel account in the
+   RxPOS cloud (the local hub has none, so only the "not set up" answer has been tested); the client screen needs a
+   second monitor.
+3. Not built (need Herbert's say or an account): the built-in catalogue of about 9,700 medicines, AI reading of
+   prescriptions and invoices, voice calls and voice notes in chat, Android camera scanning.

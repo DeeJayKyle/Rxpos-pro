@@ -58,7 +58,7 @@ SMS accounts are secrets); no tokens or pharmacy data in this public repo.
   welcome screen; the till code is checked when the cloud is saved; backups can be brought down from the cloud. Two
   tills tested end to end through the local cloud.
 - Batch 33, RxPOS and RxPos Pro on one cloud: the RxPOS link (see RXPOS_COMPARISON.md). RxPos Pro speaks the RxPOS
-  apps' own sync, so medicines, batches, stock movements, sales, returns, voids, clients, suppliers, client payments, expenses, vouchers, loyalty points and the team chat
+  apps' own sync, so medicines, batches, stock movements, sales, returns, voids, clients, suppliers, client payments, expenses, vouchers, loyalty points, held sales (slips) and the team chat (plus Mobile Money requests through the RxPOS cloud and the client-screen shop window)
   go both ways and stock agrees in both, tested against RxPOS's own hub; RxPOS is unchanged. New: Team chat, and
   reminders by SMS through the RxPOS cloud.
 

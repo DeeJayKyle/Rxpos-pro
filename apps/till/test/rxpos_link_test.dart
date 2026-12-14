@@ -74,14 +74,21 @@ void main() {
     Future<void> rxSync([List<Map<String, Object?>> changes = const []]) async {
       // The app keeps what it sends (the cloud does not send a device its own records back).
       for (final c in changes) {
-        (rxSeen[c['t']! as String] ??= {})[c['id']! as String] = (c['rec']! as Map).cast<String, Object?>();
+        if (c['deleted'] == true) {
+          rxSeen[c['t']! as String]?.remove(c['id']! as String);
+        } else {
+          (rxSeen[c['t']! as String] ??= {})[c['id']! as String] = (c['rec']! as Map).cast<String, Object?>();
+        }
       }
       var more = true;
       while (more) {
         final r = await post('/api/sync', {'v': 2, 'deviceId': 'rxpos-windows-1', 'since': rxCursor, 'changes': changes}, token: rx);
         changes = const [];
         for (final c in (r['changes']! as List).cast<Map<String, Object?>>()) {
-          if (c['deleted'] == true) continue;
+          if (c['deleted'] == true) {
+            rxSeen[c['t']! as String]?.remove(c['id']! as String);
+            continue;
+          }
           (rxSeen[c['t']! as String] ??= {})[c['id']! as String] = (c['rec']! as Map).cast<String, Object?>();
         }
         rxCursor = r['cursor']! as int;
@@ -347,6 +354,45 @@ void main() {
     ]);
     expect((await link.run(now: () => at(139))).ok, isTrue);
     expect(loyalty.balance(grace), 1 - 100 + 4);
+
+    // ---- Sales slips: a sale held in either app is charged at a till of the other by its slip code.
+    final sales = Sales(db);
+    final heldHere = sales.hold(const Cart().add(find(para), 2), owner, 'Lady in blue');
+    expect((await link.run(now: () => at(140))).refused, 0, reason: '${db.setting('rxpos.refused')}');
+    await rxSync();
+    final draft = rxSeen['drafts']![heldHere.id]!;
+    expect(draft['kind'], 'sale');
+    expect(draft['branchId'], 'main');
+    expect(draft['total'], 1000);
+    expect((draft['data']! as Map)['cart'], [{'id': para, 'name': 'Paracetamol 500 mg', 'price': 500, 'qty': 2}]);
+    // The RxPOS till charges it (its draft goes) and holds one of its own for Grace.
+    await rxSync([
+      // (held sales are stamped with the computer's clock, so the charge is too)
+      {'t': 'drafts', 'id': heldHere.id, 'deleted': true, 'op': 'op-d1', 'at': DateTime.now().toUtc().toIso8601String()},
+      {'t': 'drafts', 'id': 'rx-d-1', 'op': 'op-d2', 'at': iso(142),
+        'rec': {'id': 'rx-d-1', 'kind': 'sale', 'branchId': 'main', 'mode': 'retail', 'userId': 'pat', 'userName': 'Pat Admin',
+          'order': 1, 'startedAt': iso(142), 'title': 'Nakato Grace', 'count': 1, 'total': 1500,
+          'data': {'id': 'rx-d-1', 'at': iso(142), 'customerId': grace, 'discount': 0,
+            'cart': [{'id': para, 'name': 'Paracetamol 500 mg', 'price': 500, 'qty': 3}]}}},
+    ]);
+    expect((await link.run(now: () => at(143))).ok, isTrue);
+    expect(sales.held().where((h) => h.id == heldHere.id), isEmpty);
+    final slipThere = sales.bySlip(slipCode('rx-d-1'))!;
+    expect(slipThere.by, 'Pat Admin at RxPOS');
+    expect(slipThere.atRxpos, isTrue);
+    final charged = sales.resume(slipThere.id);
+    expect(charged.customer?.id, grace);
+    expect([for (final l in charged.lines) (l.productId, l.qty)], [(para, 3)]);
+    expect(charged.figures.total, 1500);
+    // Taken back here: it leaves the RxPOS apps' held sales too.
+    expect(link.waiting, 1);
+    expect((await link.run(now: () => at(144))).ok, isTrue);
+    await rxSync();
+    expect(rxSeen['drafts']!.containsKey('rx-d-1'), isFalse);
+
+    // ---- Mobile Money asked of the client's phone through the RxPOS cloud's MTN account. This local copy has none.
+    await expectLater(rxposAskPhone(db, transport, phone: '0772000111', amount: 4000, reference: 'PPTEST1', note: 'Sample Pharmacy payment'),
+        throwsA(isA<CloudOffline>().having((e) => e.message, 'message', contains('MTN MoMo is not set up'))));
 
     // Nothing comes back twice, and nothing goes up twice.
     final r5 = await link.run(now: () => at(160));

@@ -697,6 +697,22 @@ from the next one without asking.
     without the rewards and its lines at full price (RxPOS's own checks add the lines up to the subtotal). RxPOS sales
     of a registered client go into `outside_points` (earned less spent, 0 once refunded), which `Loyalty.balance`,
     `leaders` and the receipt's balance add in.
+  - Sales slips (migration 029): `slipCode` in `data/sales.dart` is RxPOS's own (FNV-1a over the id, checked against
+    codes RxPOS made in `test/slip_test.dart`), `asSlipCode`, `Sales.bySlip`; `hold` returns the held sale. Typing a
+    code at the till opens that held sale (`_enter` in `till_page.dart`); holding shows the code with Print slip;
+    Held sales shows each code with Print slip (`PrintJobs.slip`, `layoutSlip`: code, lines, total and a QR code).
+    Held sales go to RxPOS as `drafts` (kind sale) and come back from it (`_heldFromRxpos`, at today's prices, held_by
+    "<name> at RxPOS"); one taken back or thrown away goes as a deleted draft through `held_sale_gone` (a trigger
+    fills it for held sales the RxPOS cloud had).
+  - Mobile Money requests: `rxposAskPhone` (POST /api/pay/request, network guessed from the number as RxPOS does:
+    `rxposNetwork`, `rxposPhone`), `rxposPaymentStatus` (GET /api/pay/status), `rxposPaymentRecorded` (POST
+    /api/pay/link). Pay screen: "Ask the client's phone" when the method is Mobile Money and the till is linked
+    (`PayPanel.askPhone`; the till polls every 4 s for 3 minutes and fills in the transaction id; after the sale is
+    saved it tells the cloud the sale).
+  - Shop window: `data/shop_window.dart` (`shopWindow`: in stock, priced, not Rx-only, not controlled, not a kit;
+    short expiry first, then margin ≥ 25 %, then by price), `DisplayView.featured`, the client screen's idle view
+    shows two medicines then a health tip, every 8 s. Off until Settings > Receipt and till > Client screen > Shop
+    window (`display.shop_window`). `test/shop_window_test.dart`.
   - `rxposSendSms` (POST /api/sms): Reminders page has an SMS button when linked.
   - Migration 027 `team_message`; `data/team_chat.dart`; Team > Team chat (`ui/sales/chat_page.dart`, page `team.chat`).
   - Settings > Cloud and backups: `ui/settings/rxpos_section.dart` (link, status, refused count, stop sharing). The
@@ -711,8 +727,8 @@ from the next one without asking.
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).
 2. Updates: an in-app updater needs GitHub releases, so ask Herbert before making one.
 3. The shared cloud connection: built (batches 32 and 33) and tested on local copies. Linking a real pharmacy to the
-   live RxPOS cloud waits for Herbert's go-ahead. Expenses, client payments, loyalty and vouchers are shared. Next: sale slips across tills;
-   Mobile Money requests and the shop window (docs/RXPOS_COMPARISON.md).
+   live RxPOS cloud waits for Herbert's go-ahead. Expenses, client payments, loyalty, vouchers and sales slips are shared; Mobile Money requests and the
+   shop window are built. What is left is in docs/RXPOS_COMPARISON.md ("Still to do").
    With it come the features that need the cloud: SMS and messages, team chat, scheduled report emails, the daily owner
    summary, other branches' live stock, the Google Sheet link, the calendar link, sending problem reports, and
    Windows notifications for alerts.

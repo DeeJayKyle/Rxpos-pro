@@ -101,7 +101,8 @@ class _RxposSectionState extends ConsumerState<RxposSection> {
     final link = ref.watch(rxposSyncProvider);
     final refused = (db.setting('rxpos.refused') as List<Object?>? ?? const []).length;
     const note = 'RxPos Pro and the RxPOS apps (Windows, Android and the web) on one pharmacy, through the RxPOS cloud. '
-        'Medicines, prices, batches, stock, sales, returns, clients and suppliers go both ways, so stock agrees in both. '
+        'Medicines, prices, batches, stock, sales, returns, clients, suppliers, client payments, expenses, loyalty points, '
+        'vouchers, held sales (their slips) and the team chat go both ways, so stock and money agree in both. '
         'Staff keep their own sign-ins in each app.';
     if (!account.ready) {
       return FormSection(title: 'Share with the RxPOS apps', note: note, children: [

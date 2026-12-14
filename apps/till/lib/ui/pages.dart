@@ -62,7 +62,8 @@ class HeldSalesPage extends ConsumerWidget {
     return PageFrame(
       title: 'Held sales',
       child: held.isEmpty
-          ? const EmptyState('No held sales. F2 on the till holds a sale.', icon: Icons.pause_circle_outline)
+          ? const EmptyState('No held sales. F2 on the till holds a sale; its slip code opens it at any till.',
+              icon: Icons.pause_circle_outline)
           : ListView(children: [
               for (final h in held)
                 Builder(builder: (context) {
@@ -88,6 +89,7 @@ class HeldSalesPage extends ConsumerWidget {
                               '${h.cart.lines.length} item${h.cart.lines.length == 1 ? '' : 's'} · UGX ${shillings(h.cart.figures.total)}'
                               '${h.by.isEmpty ? '' : ' · held by ${h.by}'}',
                               style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                          Text('Slip ${h.slip}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 1)),
                         ]),
                       ),
                       TextButton(
@@ -117,6 +119,15 @@ class HeldSalesPage extends ConsumerWidget {
                           }
                         },
                         child: const Text('Throw away'),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.receipt_outlined, size: 18),
+                        label: const Text('Print slip'),
+                        onPressed: () async {
+                          final out = await ref.read(printJobsProvider).slip(h);
+                          if (context.mounted) notify(context, out.message, problem: out.failed);
+                        },
                       ),
                       const SizedBox(width: 8),
                       TillButton(

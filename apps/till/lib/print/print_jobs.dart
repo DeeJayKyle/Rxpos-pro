@@ -1,4 +1,5 @@
 import '../data/database.dart';
+import '../data/sales.dart' show HeldSale;
 import '../data/shifts.dart';
 import 'printer.dart';
 import 'receipt.dart';
@@ -116,6 +117,23 @@ class PrintJobs {
     try {
       await service.send(s, receiptBytes(layoutDayReport(db, d, readReceiptStyle(db, width: s.width)), cut: s.cut, drawer: false));
       return const PrintOutcome.done('Day report printed');
+    } on PrintFailed catch (e) {
+      return PrintOutcome.failed(e.message);
+    }
+  }
+
+  /// Prints a held sale's slip, with its code as text and as a QR code to scan at another till.
+  Future<PrintOutcome> slip(HeldSale h) async {
+    final s = setup;
+    if (!s.ready) return PrintOutcome.none;
+    final pharmacy = db.select('SELECT pharmacy FROM branch LIMIT 1').firstOrNull?['pharmacy'] as String? ?? 'RxPos Pro';
+    final list = h.cart.priceList;
+    final lines = layoutSlip(
+        pharmacy: pharmacy, code: h.slip, at: h.at, by: h.by, total: h.cart.figures.total, width: s.width,
+        lines: [for (final l in h.cart.lines) ('${l.name} (${l.unit})', l.qty, l.qty * l.price(list))]);
+    try {
+      await service.send(s, receiptBytes(lines, cut: s.cut, drawer: false));
+      return PrintOutcome.done('Slip ${h.slip} printed');
     } on PrintFailed catch (e) {
       return PrintOutcome.failed(e.message);
     }
