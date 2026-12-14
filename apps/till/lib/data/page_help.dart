@@ -71,6 +71,16 @@ const pageHelp = <String, PageHelp>{
     'To match mobile money, save the day\'s statement from the MoMo or Airtel portal as CSV and load it in step 2.',
     'When closing a shift, a note for the next person is shown to them once when they sign in.',
   ], faqs: ['shift']),
+  'reports.health': PageHelp([
+    'Not selling: medicines in stock with no sale for 60, 90 or 180 days, and the money tied up in them.',
+    'Margin watch: today\'s price against the cost of the last delivery. Pick the lowest margin you accept.',
+    'ABC groups: A brings the first 80% of sales, B the next 15%, C the rest. Keep the A group in stock.',
+    'Supplier prices: what each delivery cost a unit, and the supplier who charged the least. Click a medicine to open it.',
+  ]),
+  'reports.busy': PageHelp([
+    'Each square is one hour of one weekday: the darker, the more was sold. Point at a square for its figures.',
+    'Use it to plan who works when, and when to restock the shelves.',
+  ]),
   'team.board': PageHelp([
     'Each person\'s sales for the month, best first. Only the owner sees this page.',
     'Use the arrows to go back a month. Voided sales do not count toward a total and show on the right.',

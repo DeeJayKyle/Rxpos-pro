@@ -380,6 +380,18 @@ from the next one without asking.
     first two that are out (the same form first), marked "In stock instead of …"; Down and Enter adds one.
   - Tests: narrator test, one more in `till_lines_test.dart`. Full suite 378 pass; walk 498, 0 problems.
 
+- Batch 17 (104–108), reports second set.
+  - New `lib/data/insights.dart` (no UI): `busyHours` (weekday by hour, voided sales left out), `deadStock` (in stock,
+    no sale since a day, value at cost), `marginWatch` (today's price without VAT against the last delivery's unit
+    cost, with the margin at the delivery before), `abc` (A = first 80% of sales without VAT, B to 95%, C the rest)
+    and `priceTrends` (cost a unit per delivery, change first to last, cheapest supplier). `daysAgo(today, n)`.
+  - Reports, Busy hours (`reports.busy`): 4 weeks / 3 months / 12 months; busiest hour and day, sales, taken; a
+    shaded grid Monday to Sunday by opening hours, each square with a tooltip and a spoken name.
+  - Reports, Stock health (`reports.health`): four views. Not selling (60/90/180 days, money tied up), Margin watch
+    (floor 10–30%, kept in setting `reports.margin_floor`, default 20), ABC groups (period picker), Supplier prices
+    (6 months / 1 / 2 years). A row opens the medicine. Both pages are optional in nav, need `reports`.
+  - Tests: `test/insights_test.dart` (5). Full suite 383 pass; walk 524 on 54 pages, 0 problems.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

@@ -25,6 +25,7 @@ import 'money/shift_dialogs.dart';
 import 'money/shifts_page.dart';
 import 'nav.dart';
 import 'pages.dart';
+import 'reports/insights_pages.dart';
 import 'reports/audit_page.dart';
 import 'reports/report_pages.dart';
 import 'reports/sales_lines_page.dart';
@@ -407,6 +408,8 @@ class _ShellState extends ConsumerState<Shell> {
         'team.notes' => const NotesPage(),
         'team.quiz' => const QuizPage(),
         'team.board' => const StaffBoardPage(),
+        'reports.health' => const StockHealthPage(),
+        'reports.busy' => const BusyHoursPage(),
         'team.help' => const HelpPage(),
         'settings.look' => const LookPage(),
         'stock.import' => const ImportPage(),
