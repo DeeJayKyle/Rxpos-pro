@@ -28,12 +28,12 @@ class _NamesPageState extends ConsumerState<NamesPage> {
     final check = NameCheck(ref.watch(databaseProvider));
     return PageFrame(
       title: 'Tidy names',
-      trailing: SegmentedButton<bool>(
+      trailing: Segments(child: SegmentedButton<bool>(
         segments: const [ButtonSegment(value: false, label: Text('Names')), ButtonSegment(value: true, label: Text('On the list twice'))],
         selected: {_merge},
         showSelectedIcon: false,
         onSelectionChanged: (s) => setState(() => _merge = s.first),
-      ),
+      )),
       child: AnimatedSwitcher(
         duration: Motion.normal,
         child: _merge ? _Duplicates(key: const ValueKey('dup'), check: check) : _Names(key: const ValueKey('names'), check: check),

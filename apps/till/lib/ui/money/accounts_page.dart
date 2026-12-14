@@ -13,6 +13,7 @@ import 'money_widgets.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
+import '../screen_size.dart';
 
 /// Money > Banks and accounts: where the money sits and what each account holds now, the deposits, withdrawals and
 /// transfers between them, and loans with what is left to repay.
@@ -107,7 +108,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
             }
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SegmentedButton<String>(
+            Segments(child: SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'deposit', label: Text('Deposit')),
                 ButtonSegment(value: 'withdrawal', label: Text('Withdrawal')),
@@ -120,7 +121,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                 from = kind == 'deposit' ? cashAccount : accounts.firstWhere((x) => x.id != cashAccount).id;
                 to = kind == 'withdrawal' ? cashAccount : accounts.firstWhere((x) => x.kind == 'bank').id;
               }),
-            ),
+            )),
             const SizedBox(height: 14),
             if (kind == 'deposit')
               pickField('Into', to, list((x) => x.id != cashAccount), (v) => set(() => to = v), key: const ValueKey('dep'))
@@ -243,7 +244,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     ref.watch(dataVersionProvider);
     final money = Money(ref.watch(databaseProvider));
     final mayEdit = ref.watch(sessionProvider).can('money');
-    final tabs = SegmentedButton<int>(
+    final tabs = Segments(child: SegmentedButton<int>(
       segments: const [
         ButtonSegment(value: 0, label: Text('Accounts')),
         ButtonSegment(value: 1, label: Text('Moves')),
@@ -252,7 +253,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       selected: {_tab},
       showSelectedIcon: false,
       onSelectionChanged: (s) => setState(() => _tab = s.first),
-    );
+    ));
     return PageFrame(
       title: 'Banks and accounts',
       trailing: Row(children: [

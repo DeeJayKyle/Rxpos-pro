@@ -281,12 +281,12 @@ class _StoragePageState extends ConsumerState<StoragePage> {
             ToolRow(children: [
               const Text('Last 30 readings', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               const Spacer(),
-              SegmentedButton<String>(
+              Segments(child: SegmentedButton<String>(
                 segments: [for (final p in ['fridge', 'room', 'store']) ButtonSegment(value: p, label: Text(placeName(p)))],
                 selected: {_chart},
                 showSelectedIcon: false,
                 onSelectionChanged: (s) => setState(() => _chart = s.first),
-              ),
+              )),
             ]),
             const SizedBox(height: 6),
             Expanded(child: _Trend(readings: log.trend(_chart), band: limits.band(_chart))),

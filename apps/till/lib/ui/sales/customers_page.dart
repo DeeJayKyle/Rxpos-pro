@@ -175,7 +175,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             Text('Owes now: UGX ${shillings(c.owed)}', style: const TextStyle(fontSize: 16)),
             const SizedBox(height: 12),
             Field('Amount, UGX', amount, required: true, digits: true, autofocus: true),
-            SegmentedButton<String>(
+            Segments(child: SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'cash', label: Text('Cash')),
                 ButtonSegment(value: 'mobile_money', label: Text('Mobile money')),
@@ -185,7 +185,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
               selected: {method},
               showSelectedIcon: false,
               onSelectionChanged: (v) => set(() => method = v.first),
-            ),
+            )),
             const SizedBox(height: 12),
             Field('Reference', reference),
           ]),
@@ -215,12 +215,12 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         ToolRow(children: [
           SearchBox(controller: _search, hint: 'Name or phone', autofocus: true, onChanged: (_) => setState(() {})),
           const SizedBox(width: 16),
-          SegmentedButton<bool>(
+          Segments(child: SegmentedButton<bool>(
             segments: const [ButtonSegment(value: false, label: Text('Everyone')), ButtonSegment(value: true, label: Text('Owing'))],
             selected: {_owing},
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _owing = keep('customers.owing', s.first)),
-          ),
+          )),
         ]),
         const SizedBox(height: 12),
         Expanded(

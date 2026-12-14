@@ -149,17 +149,31 @@ class _OpenShift extends ConsumerWidget {
           Text('Blind cash-up: count the cash when you close. ${counted(f.salesCount, 'sale')} so far.',
               style: TextStyle(fontSize: 15.5, color: Palette.quiet))
         else ...[
-          Row(children: [
-            tile('Sales this shift', '${f.salesCount}'),
-            const SizedBox(width: 10),
-            tile('Taken, UGX', shillings(f.salesTotal)),
-            const SizedBox(width: 10),
-            tile('Returns, UGX', shillings(f.refundsTotal)),
-            const SizedBox(width: 10),
-            tile('Drawer, UGX', shillings(f.expected)),
-          ]),
+          // Four across, or two by two on a phone.
+          if (context.isCompact) ...[
+            Row(children: [
+              tile('Sales this shift', '${f.salesCount}'),
+              const SizedBox(width: 10),
+              tile('Taken, UGX', shillings(f.salesTotal)),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              tile('Returns, UGX', shillings(f.refundsTotal)),
+              const SizedBox(width: 10),
+              tile('Drawer, UGX', shillings(f.expected)),
+            ]),
+          ] else
+            Row(children: [
+              tile('Sales this shift', '${f.salesCount}'),
+              const SizedBox(width: 10),
+              tile('Taken, UGX', shillings(f.salesTotal)),
+              const SizedBox(width: 10),
+              tile('Returns, UGX', shillings(f.refundsTotal)),
+              const SizedBox(width: 10),
+              tile('Drawer, UGX', shillings(f.expected)),
+            ]),
           const SizedBox(height: 14),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SideBySide(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('By payment method', style: TextStyle(fontSize: 14, color: Palette.quiet)),

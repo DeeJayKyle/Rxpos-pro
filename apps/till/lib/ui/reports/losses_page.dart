@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../screen_size.dart';
 
 /// Owner checks > Stock losses: stock taken off or found other than by selling and buying, by reason and by person,
 /// with shrinkage against the cost of what was sold.
@@ -71,7 +72,7 @@ class _LossesPageState extends ConsumerState<LossesPage> {
         ]),
         const SizedBox(height: 14),
         Expanded(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Panes(labels: const ['Lines', 'Totals'], crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               flex: 3,
               child: RowList<LossLine>(

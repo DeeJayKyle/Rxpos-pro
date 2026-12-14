@@ -78,7 +78,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               const SizedBox(width: 12),
               Expanded(child: Field('Paid to', payee, suggestions: namesUsed(db, 'expense', 'payee'))),
             ]),
-            SegmentedButton<String>(
+            Segments(child: SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'cash', label: Text('Cash from drawer')),
                 ButtonSegment(value: 'mobile_money', label: Text('Mobile money')),
@@ -90,7 +90,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 method = v.first;
                 account = null;
               }),
-            ),
+            )),
             const SizedBox(height: 12),
             if (method != 'cash' && accounts.where((a) => a.kind == method).length > 1) ...[
               DropdownButtonFormField<String>(

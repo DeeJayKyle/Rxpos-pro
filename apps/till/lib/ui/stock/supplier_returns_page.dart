@@ -133,14 +133,14 @@ class _SupplierReturnsPageState extends ConsumerState<SupplierReturnsPage> {
                 ),
               ),
               const SizedBox(width: 12),
-              SegmentedButton<String>(
+              Segments(child: SegmentedButton<String>(
                 segments: const [
                   ButtonSegment(value: 'credit', label: Text('Credit note')),
                   ButtonSegment(value: 'refund', label: Text('Money back')),
                 ],
                 selected: {settled},
                 onSelectionChanged: (v) => set(() => settled = v.first),
-              ),
+              )),
             ]),
             const SizedBox(height: 10),
             if (settled == 'credit')

@@ -16,6 +16,7 @@ import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/manager_pin.dart';
 import '../widgets/common.dart';
+import '../screen_size.dart';
 
 /// Stock > Stock count: count shelves while selling goes on. Each batch keeps the system figure from the moment it was
 /// counted, so only the difference is posted, however much is sold meanwhile.
@@ -346,11 +347,11 @@ class _CountingState extends ConsumerState<_Counting> {
     final found = search.text.trim().length < 2 ? <ProductRow>[] : meds.list(query: search.text).take(6).toList();
     final value = lines.fold(0, (a, l) => a + l.diff * l.cost);
 
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Panes(labels: const ['Count', 'So far'], crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(
         width: 470,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SegmentedButton<bool>(
+          Segments(child: SegmentedButton<bool>(
             segments: const [
               ButtonSegment(value: true, label: Text('Shelf by shelf'), icon: Icon(Icons.shelves)),
               ButtonSegment(value: false, label: Text('Find a medicine'), icon: Icon(Icons.search)),
@@ -358,7 +359,7 @@ class _CountingState extends ConsumerState<_Counting> {
             selected: {_byShelf},
             showSelectedIcon: false,
             onSelectionChanged: (v) => setState(() => _byShelf = v.first),
-          ),
+          )),
           const SizedBox(height: 10),
           if (count.blind)
             Padding(

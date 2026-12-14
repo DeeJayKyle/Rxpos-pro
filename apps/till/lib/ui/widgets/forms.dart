@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../theme.dart';
 import 'common.dart';
+import '../screen_size.dart';
 
 /// The setting the search palette asked for: its row or section scrolls into view and glows once.
 final settingToShow = ValueNotifier<String?>(null);
@@ -225,10 +226,10 @@ class Choice<T> extends StatelessWidget {
   final T value;
   final ValueChanged<T> onChanged;
   @override
-  Widget build(BuildContext context) => SegmentedButton<T>(
+  Widget build(BuildContext context) => Segments(child: SegmentedButton<T>(
         segments: [for (final (v, label) in options) ButtonSegment(value: v, label: Text(label))],
         selected: {value},
         showSelectedIcon: false,
         onSelectionChanged: (s) => onChanged(s.first),
-      );
+      ));
 }

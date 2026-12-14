@@ -90,12 +90,12 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
         OutlinedButton.icon(
             onPressed: () => findBatchToRecall(context, ref), icon: const Icon(Icons.campaign_outlined), label: const Text('Batch recall')),
         const SizedBox(width: 10),
-        SegmentedButton<bool>(
+        Segments(child: SegmentedButton<bool>(
           segments: const [ButtonSegment(value: false, label: Text('Expiring')), ButtonSegment(value: true, label: Text('Adjustments made'))],
           selected: {_history},
           showSelectedIcon: false,
           onSelectionChanged: (s) => setState(() => _history = s.first),
-        ),
+        )),
         if (!_history) ...[
           const SizedBox(width: 8),
           PdfButton(
@@ -119,7 +119,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
           ? _Adjustments(rows: control.adjustments())
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               ToolRow(children: [
-                SegmentedButton<String>(
+                Segments(child: SegmentedButton<String>(
                   segments: const [
                     ButtonSegment(value: 'list', icon: Icon(Icons.view_list_outlined, semanticLabel: 'List'), tooltip: 'List'),
                     ButtonSegment(value: 'calendar', icon: Icon(Icons.calendar_month_outlined, semanticLabel: 'Calendar'), tooltip: 'Calendar'),
@@ -128,10 +128,10 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                   selected: {view},
                   showSelectedIcon: false,
                   onSelectionChanged: (s) => setView(s.first),
-                ),
+                )),
                 const SizedBox(width: 12),
                 if (view == 'list')
-                SegmentedButton<int>(
+                Segments(child: SegmentedButton<int>(
                   segments: const [
                     ButtonSegment(value: 0, label: Text('Expired')),
                     ButtonSegment(value: 1, label: Text('1 month')),
@@ -142,7 +142,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                   selected: {_months},
                   showSelectedIcon: false,
                   onSelectionChanged: (s) => setState(() => _months = s.first),
-                ),
+                )),
                 const Spacer(),
                 if (canEdit)
                   FilledButton.tonal(

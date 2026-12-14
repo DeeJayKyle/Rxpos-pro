@@ -12,6 +12,7 @@ import '../widgets/manager_pin.dart';
 import '../../data/database.dart' show Settings;
 import '../../core/money.dart';
 import '../widgets/common.dart';
+import '../screen_size.dart';
 
 /// Takes stock off, or puts it back, for the batches of one medicine, with a reason.
 Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) async {
@@ -69,12 +70,12 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
           return save();
         },
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SegmentedButton<bool>(
+          Segments(child: SegmentedButton<bool>(
             segments: const [ButtonSegment(value: true, label: Text('Take off')), ButtonSegment(value: false, label: Text('Put back'))],
             selected: {takeOff},
             showSelectedIcon: false,
             onSelectionChanged: (s) => set(() => takeOff = s.first),
-          ),
+          )),
           const SizedBox(height: 14),
           for (final b in batches)
             Padding(

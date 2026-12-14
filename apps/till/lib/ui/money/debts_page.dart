@@ -12,6 +12,7 @@ import '../widgets/record_link.dart';
 import '../widgets/table.dart';
 import 'money_widgets.dart';
 import '../widgets/common.dart';
+import '../screen_size.dart';
 
 /// Money > Debtors and creditors: who owes the pharmacy and whom the pharmacy owes, on one page.
 class DebtsPage extends ConsumerStatefulWidget {
@@ -57,12 +58,12 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
       trailing: Row(children: [
         SearchBox(controller: _search, hint: 'Name or phone', width: 200, onChanged: (_) => setState(() {})),
         const SizedBox(width: 12),
-        SegmentedButton<bool>(
+        Segments(child: SegmentedButton<bool>(
           segments: const [ButtonSegment(value: true, label: Text('Owe the pharmacy')), ButtonSegment(value: false, label: Text('The pharmacy owes'))],
           selected: {_owedToUs},
           showSelectedIcon: false,
           onSelectionChanged: (s) => setState(() => _owedToUs = keep('debts.owedToUs', s.first)),
-        ),
+        )),
         const SizedBox(width: 12),
         PdfButton(
           onPressed: () => exportReportPdf(context, ref,

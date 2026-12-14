@@ -785,7 +785,7 @@ class PeriodPicker extends StatelessWidget {
           )
         : null;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (picker != null) picker else SegmentedButton<Period>(
+      if (picker != null) picker else Segments(child: SegmentedButton<Period>(
         segments: [for (final p in options) ButtonSegment(value: p, label: Text(p.label))],
         // While picked days are in force none of the buttons is lit; the From–to button is.
         selected: custom ? const {} : {value},
@@ -794,7 +794,7 @@ class PeriodPicker extends StatelessWidget {
         onSelectionChanged: (s) {
           if (s.isNotEmpty) onChanged(s.first);
         },
-      ),
+      )),
       if (dates) ...[
         const SizedBox(width: 6),
         custom

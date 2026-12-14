@@ -19,6 +19,7 @@ import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../money/money_widgets.dart';
+import '../screen_size.dart';
 
 /// Records the prescription behind a sale. Returns true when it was saved.
 Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required String saleId, required String saleNumber, String items = ''}) async {
@@ -315,7 +316,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 14, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          SegmentedButton<String>(
+          Segments(child: SegmentedButton<String>(
             segments: [
               ButtonSegment(value: 'needs', label: Text('Sales without one (${missing.length})')),
               ButtonSegment(value: 'waiting', label: Text('Waiting (${waiting.length})')),
@@ -325,7 +326,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
             selected: {_view},
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _view = s.first),
-          ),
+          )),
           if (_view != 'needs')
             SearchBox(controller: _search, width: 400, hint: 'Patient, prescriber, diagnosis or number', onChanged: (_) => setState(() {})),
         ]),

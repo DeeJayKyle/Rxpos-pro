@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/glass.dart';
+import '../screen_size.dart';
 
 IconData pageIcon(String name) => switch (name) {
       'checklist' => Icons.checklist,
@@ -184,7 +185,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
         ],
         child: IgnorePointer(child: FilledButton.icon(onPressed: () {}, icon: const Icon(Icons.add), label: const Text('New page'))),
       ),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Panes(labels: const ['Pages', 'Page'], crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
           width: 270,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

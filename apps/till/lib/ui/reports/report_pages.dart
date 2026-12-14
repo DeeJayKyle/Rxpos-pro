@@ -513,7 +513,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
         ]),
         const SizedBox(height: 14),
         ToolRow(children: [
-          SegmentedButton<String>(
+          Segments(child: SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'medicine', label: Text('By medicine')),
               ButtonSegment(value: 'day', label: Text('By day')),
@@ -524,7 +524,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
             selected: {_view},
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _view = s.first),
-          ),
+          )),
         ]),
         const SizedBox(height: 10),
         Expanded(

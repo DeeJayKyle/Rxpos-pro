@@ -30,7 +30,7 @@ class ToolRow extends StatelessWidget {
   static Widget? _forWrap(Widget w) {
     if (w is Spacer) return null;
     if (w is SizedBox && w.child == null && w.height == null) return null; // a gap between controls
-    if (w is Flexible) return w.child; // Expanded too
+    if (w is Flexible) return SizedBox(width: double.infinity, child: w.child); // Expanded too: a line of its own
     return w;
   }
 
@@ -75,7 +75,7 @@ class Panes extends StatelessWidget {
   final CrossAxisAlignment crossAxisAlignment;
 
   static Widget? _pane(Widget w) {
-    if (w is Spacer) return null;
+    if (w is Spacer || w is VerticalDivider) return null;
     if (w is SizedBox) return w.child; // a gap gives null; a pane given a width gives the pane
     if (w is Flexible) return w.child;
     return w;
@@ -132,5 +132,21 @@ class FillColumn extends StatelessWidget {
     return ListView(padding: EdgeInsets.zero, children: [
       for (final c in children) c is Expanded ? SizedBox(height: phoneHeight, child: c.child) : c,
     ]);
+  }
+}
+
+/// A row of segment buttons. On a phone it keeps each label on one line and scrolls sideways when it does not fit,
+/// in place of squeezing the labels letter by letter.
+class Segments extends StatelessWidget {
+  const Segments({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.isCompact) return child;
+    return LayoutBuilder(builder: (context, box) {
+      if (!box.hasBoundedWidth) return child;
+      return SingleChildScrollView(scrollDirection: Axis.horizontal, child: child);
+    });
   }
 }

@@ -17,6 +17,7 @@ import 'label_face.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../../core/device.dart';
+import '../screen_size.dart';
 
 /// Saves the labels PDF and opens it in the PC's PDF viewer, which prints it. Returns where it was saved.
 final labelsOutputProvider = Provider<Future<String> Function(Uint8List pdf, DateTime at)>((ref) => (pdf, at) async {
@@ -138,7 +139,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
         ),
         if (_items.isNotEmpty) TextButton(onPressed: () => setState(_items.clear), child: const Text('Clear')),
       ]),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Panes(labels: const ['Medicines', 'Layout'], crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Align(

@@ -260,7 +260,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final total = _lines.fold(0, (a, l) => a + l.money);
     return PageFrame(
       title: 'Receive a delivery',
-      trailing: SegmentedButton<int>(
+      trailing: Segments(child: SegmentedButton<int>(
         segments: const [
           ButtonSegment(value: 0, label: Text('New delivery')),
           ButtonSegment(value: 1, label: Text('Past deliveries')),
@@ -269,7 +269,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
         selected: {_tab},
         showSelectedIcon: false,
         onSelectionChanged: (s) => setState(() => _tab = s.first),
-      ),
+      )),
       child: _tab == 1
           ? const DeliveriesList()
           : _tab == 2

@@ -86,7 +86,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
         ToolRow(children: [
           SearchBox(controller: _search, hint: 'Name, generic name or barcode', autofocus: true, onChanged: (_) => setState(() {})),
           const SizedBox(width: 16),
-          SegmentedButton<String>(
+          Segments(child: SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'all', label: Text('All')),
               ButtonSegment(value: 'low', label: Text('Low')),
@@ -96,7 +96,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
             selected: {_filter},
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _filter = s.first),
-          ),
+          )),
           const Spacer(),
           if (canEdit && rows.isNotEmpty)
             Tooltip(

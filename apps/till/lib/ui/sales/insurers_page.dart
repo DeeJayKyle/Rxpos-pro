@@ -17,6 +17,7 @@ import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
 import '../../core/device.dart';
+import '../screen_size.dart';
 
 /// Where a claim file goes: saved in Documents and opened, so it can be checked and emailed. Tests swap it.
 final claimOutputProvider = Provider<Future<String> Function(String name, String csv)>((ref) => (name, csv) async {
@@ -175,7 +176,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
             Text('Owes now: UGX ${shillings(i.owed)}', style: const TextStyle(fontSize: 16)),
             const SizedBox(height: 12),
             Field('Amount, UGX', amount, required: true, digits: true, autofocus: true),
-            SegmentedButton<String>(
+            Segments(child: SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'bank', label: Text('Bank')),
                 ButtonSegment(value: 'mobile_money', label: Text('Mobile money')),
@@ -185,7 +186,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
               selected: {method},
               showSelectedIcon: false,
               onSelectionChanged: (v) => set(() => method = v.first),
-            ),
+            )),
             const SizedBox(height: 12),
             Field('Reference', reference, hint: 'Cheque or transfer number'),
           ]),
@@ -331,7 +332,7 @@ class _DetailState extends ConsumerState<_Detail> {
         if (widget.mayChange) OutlinedButton(onPressed: widget.onEdit, child: const Text('Edit')),
       ]),
       const SizedBox(height: 16),
-      SegmentedButton<bool>(
+      Segments(child: SegmentedButton<bool>(
         segments: [
           ButtonSegment(value: false, label: Text('Sales billed (${billed.length})')),
           ButtonSegment(value: true, label: Text('Payments (${payments.length})')),
@@ -339,7 +340,7 @@ class _DetailState extends ConsumerState<_Detail> {
         selected: {_payments},
         showSelectedIcon: false,
         onSelectionChanged: (v) => setState(() => _payments = v.first),
-      ),
+      )),
       const SizedBox(height: 8),
       Expanded(
         child: _payments
