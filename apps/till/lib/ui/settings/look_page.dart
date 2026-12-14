@@ -164,9 +164,8 @@ class _LookCard extends StatelessWidget {
         if (family.core.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Row(children: [
+            child: Wrap(spacing: 10, runSpacing: 4, children: [
               for (final (i, c) in family.core.indexed) ...[
-                if (i > 0) const SizedBox(width: 10),
                 Tooltip(
                   message: const ['Main', 'Secondary', 'Accent'][i],
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -185,7 +184,7 @@ class _LookCard extends StatelessWidget {
             Checkbox(value: allowed, onChanged: (v) => onAllowed(v ?? false), semanticLabel: '${family.name} allowed'),
             const Text('Allowed'),
           ]),
-          Row(mainAxisSize: MainAxisSize.min, children: [
+          Wrap(children: [
             if (!isDefault) TextButton(onPressed: onDefault, child: const Text('Start new ones on it')),
             if (!mine && allowed) TextButton(onPressed: onUse, child: const Text('Use here')),
           ]),

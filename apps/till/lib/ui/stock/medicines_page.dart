@@ -97,15 +97,17 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
             onSelectionChanged: (s) => setState(() => _filter = s.first),
           ),
           const Spacer(),
-          Text(counted(rows.length, 'medicine'), style: TextStyle(fontSize: 15, color: Palette.quiet)),
-          if (canEdit && rows.isNotEmpty) ...[
-            const SizedBox(width: 12),
-            OutlinedButton.icon(
-              onPressed: () => showBulkChange(context, ref, rows),
-              icon: const Icon(Icons.edit_note, size: 20),
-              label: const Text('Change all shown'),
-            ),
-          ],
+          if (canEdit && rows.isNotEmpty)
+            Tooltip(
+              message: 'Change prices, category, reorder level or VAT of every medicine shown',
+              child: TextButton.icon(
+                onPressed: () => showBulkChange(context, ref, rows),
+                icon: const Icon(Icons.edit_note, size: 20),
+                label: Text(rows.length == 1 ? 'Change this 1' : 'Change these ${rows.length}'),
+              ),
+            )
+          else
+            Text(counted(rows.length, 'medicine'), style: TextStyle(fontSize: 15, color: Palette.quiet)),
         ]),
         const SizedBox(height: 12),
         Expanded(

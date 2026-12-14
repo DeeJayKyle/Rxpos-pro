@@ -613,6 +613,40 @@ from the next one without asking.
     wrapped to two rows).
   - Tests: `test/rx_receipt_test.dart` (9). Full suite 459 + 1 walk fix; walk 592 buttons on 56 pages, 0 problems.
 
+- Batch 30, records, settings and keys (GAPS_PLAN.md).
+  - Migration 026: customer gains `email`, `address`, `birth_date`, `kind` (person/business/facility), `insurer_id`;
+    supplier gains `contact`, `tin`; app_user gains `custom_role`; new append-only table `shift_recount`. Change-record
+    entity `shift_recount`.
+  - Shifts: `Shifts.recount` (needs `day_close`, a reason, a closed shift on a day not closed) and `recounts`;
+    `countedSql` (latest recount, else the count) is used by the shift list, safety and day checks. Shifts page:
+    "Change the count" pencil. Audit `shift_recount` (money, risky).
+  - Clients (`Customers.save`, `CustomerRow`, `customerKinds`) and suppliers (`saveSupplier`: TIN 10 digits) with the new
+    fields; "Bought" figures. Insurance dialog puts the client's usual insurer first.
+  - Audit log: `auditEntries(from:, to:)`, `auditCsv`; page has a period picker and CSV.
+  - `data/export_all.dart` `allLists(db)`: 19 CSVs (no PINs). Cloud and backups: "Your data as spreadsheets"
+    (`dataFolderOutputProvider`, writes to "RxPos Pro exports/<folder>").
+  - Dates: `DayStyle` (words, slashes, iso) in `core/clock.dart`, global `dayStyle`, `dayFormat()`; `dayShown` follows it.
+    Device pref `date_format`, `dayStyleProvider` in `state/look.dart`; Look page rows "Dates" and "My text size".
+  - Keys: `ui/widgets/key_sheet.dart` (`altLetters`, `altPage`, `showKeySheet`). `shell.dart` `_onKey` handles Alt+letter,
+    Alt+digit (the nth visible menu section) and "?" (not while typing in a box). Till: F9 charges, like F12.
+  - Roles (`data/people.dart`): `baseRoles` (the four the database knows), `ExtraRole`, `extraRoles(db)` (setting
+    `roles.extra`; Manager on admin and Dispenser on pharmacist to start), `allRoles`. A person with an extra role is
+    stored as its base in `role` with the code in `custom_role`; `People.all` and `Session.forUser` show
+    `COALESCE(custom_role, role)`. `copyRole`, `removeRole` (refused while someone holds it). New rights `price_set`,
+    `cost_view`, `stock_adjust`: a role list saved before the split (no `+split` marker) keeps them when it had
+    `stock_edit`/`stock_view`. `Medicines.save` refuses a price change (and a new medicine) without `price_set`;
+    `adjust` and count `post` need `stock_adjust`; medicines page hides costs and margins without `cost_view`.
+    Settings > Users and roles: role dropdown in the person dialog; the grid has a column per role, "Copy a role", and a
+    tap on a made role's name removes it.
+  - `Medicines.bulkChange` (prices by -90..+500%, rounded to the price rounding, wholesale and pack prices too; category,
+    reorder level, VAT); audit `bulk_change` plus one `price_change` per medicine. Medicines page: "Change these N"
+    applies to the list as filtered (`ui/stock/bulk_dialog.dart`).
+  - Look page colour cards wrap their colour codes and buttons (they overflowed with larger text). Medicines page:
+    the count and "Change these N" share one button so the toolbar fits 1366 px. `safety_test` taps "Yesterday" on the
+    audit log's period picker.
+  - Tests: `test/records_test.dart` (4), `test/roles_bulk_test.dart` (6). Full suite 470 (5 failed at first, all fixed
+    and rerun); walk 606 buttons on 56 pages, 0 problems.
+
 ## Still to do
 
 1. Merge this branch into `main` and confirm the Till workflow is green there (it is green locally).

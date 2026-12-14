@@ -39,6 +39,13 @@ SMS accounts are secrets); no tokens or pharmacy data in this public repo.
   recall (medicine detail and Expiry page): what is left, who has the rest, every movement, PDF and CSV. Receipt: batch
   and expiry under each line (can be turned off), VAT letters A and E, balance on account after credit, returns made and
   REFUNDED on a reprint, receipt PDF from the sale-done panel (D). Cash drawer on pin 2 or 5.
+- Batch 30: Clients keep email, address, birth date, kind (person, business, facility) and usual insurer (its schemes
+  come first at the till), with what they have bought; suppliers a contact person, TIN and what was bought. Audit log
+  by period, with CSV. "Your data as spreadsheets" saves every list as its own CSV in one folder. Dates shown as
+  14 Dec 2026, 14/12/2026 or 2026-12-14, and text size, on the Look page. Keys: Alt+C, D, R, H, M, Alt+1..9 for the menu
+  sections, F9 to charge, "?" for a sheet of every key. Manager and Dispenser roles, copy a role into a new one, and
+  three rights split out: change selling prices, see costs and margins, correct stock by hand. A closed shift's cash
+  count can be put right with a reason. Change many medicines at once: prices by a percent, category, reorder level, VAT.
 
 ## Part 1: a compact app (batch 22, made shorter in 22b)
 

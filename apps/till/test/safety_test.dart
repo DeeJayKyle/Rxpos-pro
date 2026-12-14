@@ -136,7 +136,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.tap(find.byTooltip('Day before'));
+    await tester.tap(find.text('Yesterday').last);
     await tester.pump();
     final before = find.byIcon(Icons.flag).evaluate().length;
     final risky = auditEntries(db, day: dayOf(yesterday), riskyOnly: true).length;
