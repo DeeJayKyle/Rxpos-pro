@@ -72,10 +72,11 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
     final picked = _picked == null ? null : meds.byId(_picked!);
     final (cost, retail, _) = _memo.of('worth', version, meds.stockValue);
     final canEdit = session.can('stock_edit');
+    final seeCost = session.can('cost_view');
     return PageFrame(
       title: 'Medicines and prices',
       trailing: Row(children: [
-        Text('Stock at cost UGX ${shillings(cost)} · at price UGX ${shillings(retail)}', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
+        Text(seeCost ? 'Stock at cost UGX ${shillings(cost)} · at price UGX ${shillings(retail)}' : 'Stock at price UGX ${shillings(retail)}', style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
         const SizedBox(width: 20),
         if (canEdit) FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('Add a medicine')),
       ]),
@@ -102,14 +103,14 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
               child: RowList<ProductRow>(
-                cols: const [
-                  Col('Medicine', flex: 3),
-                  Col('Shelf', width: 70),
-                  Col('In stock', width: 110, right: true),
-                  Col('Price', width: 90, right: true),
-                  Col('Cost', width: 80, right: true),
-                  Col('Next expiry', width: 120, right: true),
-                  Col('', width: 120, right: true),
+                cols: [
+                  const Col('Medicine', flex: 3),
+                  const Col('Shelf', width: 70),
+                  const Col('In stock', width: 110, right: true),
+                  const Col('Price', width: 90, right: true),
+                  if (seeCost) const Col('Cost', width: 80, right: true),
+                  const Col('Next expiry', width: 120, right: true),
+                  const Col('', width: 120, right: true),
                 ],
                 total: _search.text.trim().isEmpty ? null : _memo.of('total', (version, _filter), () => meds.list(filter: _filter).length),
                 filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
@@ -119,7 +120,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                 menu: (p) => [
                   RowAction('Open', (p) => setState(() => _picked = p.id), icon: Icons.open_in_new),
                   if (canEdit) RowAction('Edit', (p) => _edit(p), icon: Icons.edit_outlined),
-                  if (canEdit && p.stock > 0) RowAction('Adjust stock', (p) => showAdjust(context, ref, p.id), icon: Icons.tune),
+                  if (session.can('stock_adjust') && p.stock > 0) RowAction('Adjust stock', (p) => showAdjust(context, ref, p.id), icon: Icons.tune),
                   if (!session.modulesOff.contains('stock.labels'))
                     RowAction('Shelf label', (p) {
                       ref.read(labelsToPrintProvider.notifier).set([p.id]);
@@ -138,7 +139,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                   cellText(p.shelf),
                   StockBar(stock: p.stock, reorderLevel: p.reorderLevel, label: units(p.stock, p.unit)),
                   cellText(shillings(p.retailPrice), right: true),
-                  cellText(p.cost == 0 ? '' : shillings(p.cost), right: true, style: quietCell),
+                  if (seeCost) cellText(p.cost == 0 ? '' : shillings(p.cost), right: true, style: quietCell),
                   cellText(p.nextExpiry == null ? '' : _month(p.nextExpiry!), right: true,
                       style: TextStyle(fontSize: 15.5, color: p.stock <= 0 ? Palette.quiet : expiryTone(p.nextExpiry, today))),
                   Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
@@ -174,7 +175,7 @@ class _Detail extends ConsumerWidget {
     final batches = meds.batches(p.id);
     final card = meds.card(p.id, limit: 60);
     final today = dayOf(ref.watch(clockProvider)());
-    final canAdjust = ref.watch(sessionProvider).can('stock_edit');
+    final canAdjust = ref.watch(sessionProvider).can('stock_adjust');
     final date = DateFormat('d MMM HH:mm');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
@@ -190,7 +191,8 @@ class _Detail extends ConsumerWidget {
       FigureRow([
         Figure('In stock', '${p.stock}', note: p.unit),
         Figure('Price', shillings(p.retailPrice), note: p.wholesalePrice == null ? 'no wholesale' : 'wholesale ${shillings(p.wholesalePrice!)}'),
-        Figure('Margin', p.marginPct == null ? '–' : '${p.marginPct}%', note: p.cost == 0 ? 'no cost yet' : 'cost ${shillings(p.cost)}',
+        if (ref.watch(sessionProvider).can('cost_view'))
+          Figure('Margin', p.marginPct == null ? '–' : '${p.marginPct}%', note: p.cost == 0 ? 'no cost yet' : 'cost ${shillings(p.cost)}',
             tone: (p.marginPct ?? 1) <= 0 ? Palette.bad : null),
       ]),
       const SizedBox(height: 14),
@@ -226,7 +228,7 @@ class _Detail extends ConsumerWidget {
                   style: TextStyle(fontSize: 15.5, color: expiryTone(b.expiry, today))),
             ),
             SizedBox(width: 70, child: cellText('${b.qty}', right: true, style: strongCell)),
-            SizedBox(width: 90, child: cellText('@ ${shillings(b.cost)}', right: true, style: quietCell)),
+            SizedBox(width: 90, child: cellText(ref.watch(sessionProvider).can('cost_view') ? '@ ${shillings(b.cost)}' : '', right: true, style: quietCell)),
             IconButton(
               tooltip: 'Recall this batch',
               padding: EdgeInsets.zero,

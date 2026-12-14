@@ -295,6 +295,7 @@ class Medicines {
       throw StockRefused('A repeat medicine is bought again every 1 to 365 days');
     }
     if ((p.cost ?? 0) < 0) throw StockRefused('The cost cannot be less than zero');
+    if (p.id == null && !session.can('price_set')) throw StockRefused('Your role may not set prices, so it cannot add a medicine');
     final t = now ?? DateTime.now();
     final o = p.id == null ? p.opening : null;
     if (o != null) {
@@ -332,6 +333,13 @@ class Medicines {
         final before = db.select('SELECT name, retail_price, wholesale_price, active FROM product WHERE id = ?', [id]);
         if (before.isEmpty) throw StockRefused('That medicine is no longer on the list');
         final old = before.first;
+        if (!session.can('price_set')) {
+          String prices(List<Pack> l) => [for (final k in l) if (k.retailPrice != null || k.wholesalePrice != null) '${k.size}:${k.retailPrice}:${k.wholesalePrice}'].join(',');
+          if (old['retail_price'] != p.retailPrice || old['wholesale_price'] != p.wholesalePrice ||
+              prices(packsOf(db, [id])[id] ?? const <Pack>[]) != prices(packs)) {
+            throw StockRefused('Your role may not change prices. Put the price back, or ask someone who may');
+          }
+        }
         db.execute(
             'UPDATE product SET name = ?, generic = ?, form = ?, pack = ?, unit = ?, barcode = ?, retail_price = ?, wholesale_price = ?, '
             'vat_rate_bp = ?, reorder_level = ?, shelf = ?, category = ?, rx_only = ?, controlled = ?, active = ?, loose = ?, sell_as = ?, '
@@ -1005,7 +1013,7 @@ class StockControl {
   /// the loss limit at cost needs [approverId] and [approverPin] when [session] may not approve.
   String adjust(Session session, {required String reason, required List<AdjustLine> lines, String note = '', DateTime? now,
       String? approverId, String? approverPin}) {
-    if (!session.can('stock_edit')) throw StockRefused('Your role may not adjust stock');
+    if (!session.can('stock_adjust')) throw StockRefused('Your role may not correct stock by hand');
     if (!adjustReasons.contains(reason)) throw StockRefused('Pick a reason');
     final n = note.trim();
     if ((reason == 'Correction' || reason == 'Lost or stolen') && n.isEmpty) throw StockRefused('Say what happened');
@@ -1155,7 +1163,7 @@ class StockControl {
   /// Posts the count once: each counted batch moves by counted minus its system figure at counting.
   /// With [zeroUncounted], batches of the counted medicines that nobody counted are set to nought too.
   Map<String, int> post(Session session, String countId, {bool zeroUncounted = false, DateTime? now, String? approverId, String? approverPin}) {
-    if (!session.can('stock_edit')) throw StockRefused('Your role may not post a count');
+    if (!session.can('stock_adjust')) throw StockRefused('Your role may not post a count');
     final t = now ?? DateTime.now();
     final at = t.millisecondsSinceEpoch;
     final loss = zeroUncounted ? _zeroLoss(session, countId) : countNeedsApproval(session, countId);

@@ -10,6 +10,7 @@ import 'audit.dart';
 import 'database.dart';
 import 'docs.dart' show owedSql, recordChange, rowOf;
 import 'loyalty.dart';
+import 'people.dart' as people show roleLabel;
 import 'people.dart' show permissionsOf;
 import 'rx.dart';
 import 'till_checks.dart';
@@ -45,12 +46,12 @@ class Session {
 
   bool can(String permission) => role == 'owner' || permissions.contains(permission);
   bool get isAdmin => can('settings');
-  String get roleLabel => role[0].toUpperCase() + role.substring(1);
+  String get roleLabel => people.roleLabel(role);
 
   /// The session for [userId] on this till, with their role's permissions as the administrator set them.
   static Session forUser(AppDatabase db, String userId) {
     final b = db.select('SELECT id, name, pharmacy, till_code FROM branch LIMIT 1').first;
-    final u = db.select('SELECT id, name, role, max_discount_pct FROM app_user WHERE id = ?', [userId]).first;
+    final u = db.select('SELECT id, name, COALESCE(custom_role, role) AS role, max_discount_pct FROM app_user WHERE id = ?', [userId]).first;
     final role = u['role']! as String;
     return Session(
       branchId: b['id']! as String,

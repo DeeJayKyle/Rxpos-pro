@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/pin.dart';
 import '../../data/audit.dart';
-import '../../core/money.dart' show upFirst;
 import '../../data/people.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -224,11 +223,17 @@ class _PersonDialogState extends ConsumerState<_PersonDialog> {
           FormRow(label: 'Name', child: FormText(controller: _name)),
           FormRow(
             label: 'Role',
-            controlWidth: 420,
-            child: Choice<String>(
-              options: [for (final r in roles) (r, roleLabel(r))],
-              value: _role,
-              onChanged: (v) => setState(() => _role = v),
+            controlWidth: 260,
+            child: DropdownButtonFormField<String>(
+              initialValue: _role,
+              isDense: true,
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              items: [for (final r in allRoles(ref.read(databaseProvider))) DropdownMenuItem(value: r, child: Text(roleLabel(r)))],
+              onChanged: (v) => setState(() => _role = v ?? _role),
             ),
           ),
           FormRow(label: 'Largest discount they may give', help: 'Percent of the sale', controlWidth: 120, child: FormText(controller: _discount, digitsOnly: true)),
@@ -272,48 +277,143 @@ class _RoleMatrix extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(dataVersionProvider);
     final db = ref.watch(databaseProvider);
-    const editable = ['admin', 'pharmacist', 'cashier'];
+    final editable = [for (final r in allRoles(db)) if (r != 'owner') r];
+    final extra = {for (final r in extraRoles(db)) r.code};
     final current = {for (final r in editable) r: permissionsOf(db, r)};
+    final me = ref.read(sessionProvider);
     void toggle(String role, String code, bool on) {
       final next = {...current[role]!};
       on ? next.add(code) : next.remove(code);
-      People(db).setPermissions(role, next, byUserId: ref.read(sessionProvider).userId, now: ref.read(clockProvider)());
+      People(db).setPermissions(role, next, byUserId: me.userId, now: ref.read(clockProvider)());
       ref.read(sessionProvider.notifier).refresh();
       ref.read(dataVersionProvider.notifier).bump();
     }
 
-    final head = TextStyle(fontSize: 15, color: Palette.quiet, fontWeight: FontWeight.w500);
+    Future<void> remove(String role) async {
+      if (!await confirmDanger(context, title: 'Remove ${roleLabel(role)}?', body: 'Nobody can be given this role after it is removed.', action: 'Remove')) {
+        return;
+      }
+      try {
+        People(db).removeRole(role, byUserId: me.userId, now: ref.read(clockProvider)());
+        ref.read(dataVersionProvider.notifier).bump();
+      } on ArgumentError catch (e) {
+        if (context.mounted) notify(context, '${e.message}');
+      }
+    }
+
+    const w = 96.0;
+    final head = TextStyle(fontSize: 14, color: Palette.quiet, fontWeight: FontWeight.w500);
     return FormSection(
       title: 'What each role may do',
-      note: 'Changes apply at once. Pages a person may not use are hidden from their menu.',
+      note: 'Changes apply at once. Pages a person may not use are hidden from their menu. Copy a role to make a new one, such as Senior cashier.',
       children: [
         Padding(
-          padding: EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
-            Expanded(child: Text('', style: head)),
-            SizedBox(width: 110, child: Text('Owner', textAlign: TextAlign.center, style: head)),
-            SizedBox(width: 110, child: Text('Admin', textAlign: TextAlign.center, style: head)),
-            SizedBox(width: 110, child: Text('Pharmacist', textAlign: TextAlign.center, style: head)),
-            SizedBox(width: 110, child: Text('Cashier', textAlign: TextAlign.center, style: head)),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () => showGlass<void>(context: context, builder: (_) => _CopyRoleDialog(roles: ['owner', ...editable])),
+                  icon: const Icon(Icons.copy_all_outlined, size: 18),
+                  label: const Text('Copy a role'),
+                ),
+              ),
+            ),
+            SizedBox(width: w, child: Text('Owner', textAlign: TextAlign.center, style: head)),
+            for (final r in editable)
+              SizedBox(
+                width: w,
+                child: extra.contains(r)
+                    ? InkWell(
+                        onTap: () => remove(r),
+                        borderRadius: BorderRadius.circular(6),
+                        child: Tooltip(
+                          message: 'Remove this role',
+                          child: Text(roleLabel(r), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: head),
+                        ),
+                      )
+                    : Text(roleLabel(r), textAlign: TextAlign.center, style: head),
+              ),
           ]),
         ),
         const Divider(),
         for (final p in Permission.values)
           SizedBox(
-            height: 44,
+            height: 42,
             child: Row(children: [
-              Expanded(child: Text(p.label, style: const TextStyle(fontSize: 15.5))),
-              SizedBox(width: 110, child: Checkbox(value: true, onChanged: null, semanticLabel: 'Owner: ${p.label}')),
+              Expanded(child: Text(p.label, style: const TextStyle(fontSize: 15))),
+              SizedBox(width: w, child: Checkbox(value: true, onChanged: null, semanticLabel: 'Owner: ${p.label}')),
               for (final r in editable)
                 SizedBox(
-                  width: 110,
-                  child: Checkbox(value: current[r]!.contains(p.code), onChanged: (v) => toggle(r, p.code, v ?? false), semanticLabel: '${upFirst(r)}: ${p.label}'),
+                  width: w,
+                  child: Checkbox(value: current[r]!.contains(p.code), onChanged: (v) => toggle(r, p.code, v ?? false), semanticLabel: '${roleLabel(r)}: ${p.label}'),
                 ),
             ]),
           ),
       ],
     );
   }
+}
+
+class _CopyRoleDialog extends ConsumerStatefulWidget {
+  const _CopyRoleDialog({required this.roles});
+  final List<String> roles;
+  @override
+  ConsumerState<_CopyRoleDialog> createState() => _CopyRoleDialogState();
+}
+
+class _CopyRoleDialogState extends ConsumerState<_CopyRoleDialog> {
+  final _name = TextEditingController();
+  late String _from = widget.roles.contains('cashier') ? 'cashier' : widget.roles.first;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    try {
+      final code = People(ref.read(databaseProvider)).copyRole(_from, _name.text, byUserId: ref.read(sessionProvider).userId, now: ref.read(clockProvider)());
+      ref.read(dataVersionProvider.notifier).bump();
+      Navigator.pop(context);
+      notify(context, '${roleLabel(code)} made. Tick or untick what it may do.');
+    } on ArgumentError catch (e) {
+      setState(() => _error = '${e.message}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Copy a role'),
+        content: SizedBox(
+          width: 480,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            FormRow(
+              label: 'Start from',
+              controlWidth: 220,
+              child: DropdownButtonFormField<String>(
+                initialValue: _from,
+                decoration: InputDecoration(
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                items: [for (final r in widget.roles) DropdownMenuItem(value: r, child: Text(roleLabel(r)))],
+                onChanged: (v) => setState(() => _from = v ?? _from),
+              ),
+            ),
+            FormRow(label: 'Name of the new role', controlWidth: 220, child: FormText(controller: _name)),
+            if (_error != null) Text(_error!, style: TextStyle(color: Palette.bad, fontSize: 15)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: _save, child: const Text('Make the role')),
+        ],
+      );
 }
 
 /// Lets the person signed in change their own PIN, after typing the one they have.

@@ -204,7 +204,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                             },
                             child: const Text('Return'),
                           ),
-                        if (canEdit) TextButton(onPressed: () => showAdjust(context, ref, r.productId), child: const Text('Adjust')),
+                        if (ref.watch(sessionProvider).can('stock_adjust')) TextButton(onPressed: () => showAdjust(context, ref, r.productId), child: const Text('Adjust')),
                       ]),
                     ];
                   },

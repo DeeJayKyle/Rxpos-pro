@@ -185,7 +185,10 @@ class _CountPageState extends ConsumerState<CountPage> {
                 child: const Text('Cancel the count'),
               ),
               const SizedBox(width: 8),
-              FilledButton(onPressed: () => _post(open, control.lines(open.id)), child: const Text('Post the count')),
+              if (ref.watch(sessionProvider).can('stock_adjust'))
+                FilledButton(onPressed: () => _post(open, control.lines(open.id)), child: const Text('Post the count'))
+              else
+                Tooltip(message: 'Someone who may correct stock posts the count', child: FilledButton(onPressed: null, child: const Text('Post the count'))),
             ]),
       child: open == null ? _History(counts: control.counts()) : _Counting(count: open, search: _search, onChanged: () => setState(() {})),
     );

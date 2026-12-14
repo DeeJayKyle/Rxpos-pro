@@ -257,7 +257,7 @@ class MedicineImport {
   /// Saves the plan in one go: new medicines added, matched ones updated or left, and stock put up as one
   /// "Opening stock (import)" adjustment. Rows with problems are left out; expired stock only with [withExpired].
   ImportDone apply(Session session, ImportPlan plan, {required ImportMode mode, bool withExpired = false, DateTime? now}) {
-    if (!session.can('stock_edit')) throw StockRefused('Your role may not import medicines');
+    if (!session.can('stock_edit') || !session.can('price_set')) throw StockRefused('Your role may not import medicines and prices');
     if (plan.good.isEmpty) throw StockRefused('There is nothing to import');
     final t = now ?? DateTime.now();
     final at = t.millisecondsSinceEpoch;

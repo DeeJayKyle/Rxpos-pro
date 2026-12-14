@@ -1182,6 +1182,7 @@ class TillPageState extends ConsumerState<TillPage> {
               const SingleActivator(LogicalKeyboardKey.f6): insurance,
               const SingleActivator(LogicalKeyboardKey.f8): openReturns,
               const SingleActivator(LogicalKeyboardKey.f10): saveQuote,
+              const SingleActivator(LogicalKeyboardKey.f9): openPay,
               const SingleActivator(LogicalKeyboardKey.f12): openPay,
               const SingleActivator(LogicalKeyboardKey.keyJ, control: true): () => showCommandBar(context, this),
             }

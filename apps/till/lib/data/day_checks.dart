@@ -255,7 +255,7 @@ List<StaffMonth> staffBoard(AppDatabase db, String month) {
   final from = '$month-01', to = '$month-31';
   return [
     for (final r in db.select('''
-      SELECT u.id, u.name, u.role,
+      SELECT u.id, u.name, COALESCE(u.custom_role, u.role) AS role,
         (SELECT COUNT(*) FROM sale s WHERE s.user_id = u.id AND s.day BETWEEN ?1 AND ?2
           AND NOT EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id)) AS n,
         (SELECT COALESCE(SUM(s.total), 0) FROM sale s WHERE s.user_id = u.id AND s.day BETWEEN ?1 AND ?2

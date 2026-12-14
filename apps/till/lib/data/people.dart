@@ -18,9 +18,12 @@ enum Permission {
   customers('customers', 'Customers and credit'),
   prescriptions('prescriptions', 'Prescriptions and the controlled-drug register'),
   stockView('stock_view', 'See medicines, stock and expiry'),
-  stockEdit('stock_edit', 'Add and change medicines and prices'),
+  stockEdit('stock_edit', 'Add and change medicines'),
+  priceSet('price_set', 'Change selling prices'),
+  costView('cost_view', 'See cost prices and margins'),
   receive('receive', 'Receive deliveries'),
-  count('count', 'Count stock and correct it'),
+  count('count', 'Count stock'),
+  stockAdjust('stock_adjust', 'Correct stock by hand and post counts'),
   shifts('shifts', 'Open and close their own shift'),
   dayClose('day_close', 'Close the day'),
   dayReopen('day_reopen', 'Reopen a closed day, with a reason'),
@@ -36,28 +39,84 @@ enum Permission {
   final String label;
 }
 
-const roles = ['owner', 'admin', 'pharmacist', 'cashier'];
+/// The roles the database itself knows. Every other role (Manager, Dispenser, or one the owner copies) is stored as
+/// one of these, its "base", with its own name in `app_user.custom_role` and its own rights in settings.
+const baseRoles = ['owner', 'admin', 'pharmacist', 'cashier'];
 
-String roleLabel(String role) => role[0].toUpperCase() + role.substring(1);
+/// A role beyond the four the database knows.
+class ExtraRole {
+  const ExtraRole(this.code, this.name, this.base);
+  final String code;
+  final String name;
+  final String base; // admin, pharmacist or cashier
+  Map<String, Object?> toJson() => {'code': code, 'name': name, 'base': base};
+}
+
+/// Manager and Dispenser are there from the start; the owner may rename their rights or copy any role into a new one.
+const starterRoles = [ExtraRole('manager', 'Manager', 'admin'), ExtraRole('dispenser', 'Dispenser', 'pharmacist')];
+
+List<ExtraRole> extraRoles(AppDatabase db) {
+  final saved = db.setting('roles.extra');
+  if (saved is! List) return starterRoles;
+  return [
+    for (final r in saved)
+      if (r is Map && r['code'] is String && r['name'] is String && baseRoles.contains(r['base']) && r['base'] != 'owner')
+        ExtraRole(r['code'] as String, r['name'] as String, r['base'] as String),
+  ];
+}
+
+/// Every role a person may be given, in the order the menus show them.
+List<String> allRoles(AppDatabase db) => [...baseRoles, for (final r in extraRoles(db)) r.code];
+
+String roleLabel(String role) {
+  final words = role.replaceAll(RegExp(r'[-_]+'), ' ').trim();
+  return words.isEmpty ? role : words[0].toUpperCase() + words.substring(1);
+}
 
 /// Where each role starts. The owner always has everything, so the pharmacy can never lock itself out.
 const defaultPermissions = <String, Set<String>>{
   'admin': {
     'sell', 'wholesale', 'discount', 'price_edit', 'quotes', 'refund', 'approve', 'sales_view', 'sales_edit', 'customers', 'prescriptions',
-    'stock_view', 'stock_edit', 'receive', 'count', 'shifts', 'day_close', 'day_reopen', 'money', 'payroll', 'reports', 'audit', 'vouchers', 'settings',
+    'stock_view', 'stock_edit', 'price_set', 'cost_view', 'receive', 'count', 'stock_adjust', 'shifts', 'day_close', 'day_reopen', 'money',
+    'payroll', 'reports', 'audit', 'vouchers', 'settings',
   },
   'pharmacist': {
     'sell', 'wholesale', 'discount', 'price_edit', 'quotes', 'refund', 'approve', 'sales_view', 'customers', 'prescriptions', 'stock_view',
-    'receive', 'count', 'shifts', 'day_close', 'reports',
+    'cost_view', 'receive', 'count', 'shifts', 'day_close', 'reports',
   },
-  'cashier': {'sell', 'discount', 'quotes', 'sales_view', 'customers', 'stock_view', 'shifts'},
+  'cashier': {'sell', 'discount', 'quotes', 'sales_view', 'customers', 'stock_view', 'cost_view', 'shifts'},
+  // Runs the shop day to day: everything an administrator does except settings, users and staff pay.
+  'manager': {
+    'sell', 'wholesale', 'discount', 'price_edit', 'quotes', 'refund', 'approve', 'sales_view', 'sales_edit', 'customers', 'prescriptions',
+    'stock_view', 'stock_edit', 'price_set', 'cost_view', 'receive', 'count', 'stock_adjust', 'shifts', 'day_close', 'money', 'reports',
+    'audit', 'vouchers',
+  },
+  // Gives out medicines against prescriptions: sells and counts, but sets no prices and sees no costs.
+  'dispenser': {'sell', 'quotes', 'sales_view', 'customers', 'prescriptions', 'stock_view', 'receive', 'count', 'shifts'},
 };
+
+/// Rights that used to be part of another. A role saved before they were split keeps what it could do: if it had the
+/// older right, it has the new one too until someone changes that role's ticks.
+const _splitFrom = {'price_set': 'stock_edit', 'cost_view': 'stock_view', 'stock_adjust': 'stock_edit'};
+const _splitMark = '+split';
 
 Set<String> permissionsOf(AppDatabase db, String role) {
   if (role == 'owner') return {for (final p in Permission.values) p.code};
   final saved = db.setting('roles.$role');
-  if (saved is List) return {for (final c in saved) if (c is String) c};
-  return defaultPermissions[role] ?? const {};
+  if (saved is List) {
+    final codes = {for (final c in saved) if (c is String) c};
+    if (!codes.remove(_splitMark)) {
+      for (final e in _splitFrom.entries) {
+        if (codes.contains(e.value)) codes.add(e.key);
+      }
+    }
+    return codes;
+  }
+  if (defaultPermissions[role] case final d?) return d;
+  for (final r in extraRoles(db)) {
+    if (r.code == role) return permissionsOf(db, r.base);
+  }
+  return const {};
 }
 
 class Person {
@@ -112,12 +171,12 @@ class People {
 
   List<Person> all({bool activeOnly = false}) => [
         for (final r in db.select(
-            'SELECT * FROM app_user ${activeOnly ? 'WHERE active = 1' : ''} '
+            'SELECT *, COALESCE(custom_role, role) AS shown_role FROM app_user ${activeOnly ? 'WHERE active = 1' : ''} '
             "ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'pharmacist' THEN 2 ELSE 3 END, name"))
           Person(
             id: r['id'] as String,
             name: r['name'] as String,
-            role: r['role'] as String,
+            role: r['shown_role'] as String,
             maxDiscountPct: r['max_discount_pct'] as int,
             active: (r['active'] as int) == 1,
             hasPin: r['pin_hash'] != null,
@@ -211,10 +270,13 @@ class People {
   }) {
     final n = name.trim();
     if (n.isEmpty) throw ArgumentError('Give the person a name');
-    if (!roles.contains(role)) throw ArgumentError('Unknown role');
+    final extra = extraRoles(db).where((r) => r.code == role).firstOrNull;
+    if (!baseRoles.contains(role) && extra == null) throw ArgumentError('Unknown role');
+    final base = extra?.base ?? role;
+    final custom = extra?.code;
     final t = now ?? DateTime.now();
     return db.transaction(() {
-      if (id != null && !active || id != null && role != 'owner') {
+      if (id != null && !active || id != null && base != 'owner') {
         final owners = db.select("SELECT COUNT(*) AS n FROM app_user WHERE role = 'owner' AND active = 1 AND id <> ?", [id]).first['n'] as int;
         final wasOwner = db.select("SELECT 1 FROM app_user WHERE id = ? AND role = 'owner' AND active = 1", [id]).isNotEmpty;
         if (wasOwner && owners == 0) throw ArgumentError('Keep at least one active owner, so someone can always change settings');
@@ -222,8 +284,8 @@ class People {
       if (id == null) {
         final nid = newId();
         db.execute(
-          'INSERT INTO app_user (id, name, role, max_discount_pct, active, phone, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [nid, n, role, maxDiscountPct.clamp(0, 100), active ? 1 : 0, phone.trim(), t.millisecondsSinceEpoch],
+          'INSERT INTO app_user (id, name, role, custom_role, max_discount_pct, active, phone, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [nid, n, base, custom, maxDiscountPct.clamp(0, 100), active ? 1 : 0, phone.trim(), t.millisecondsSinceEpoch],
         );
         audit(db, userId: byUserId, action: 'user', summary: 'Added $n as ${roleLabel(role).toLowerCase()}', entity: 'user', entityId: nid, now: t);
         shareUser(db, nid, t);
@@ -231,8 +293,8 @@ class People {
       }
       final before = byId(id);
       db.execute(
-        'UPDATE app_user SET name = ?, role = ?, max_discount_pct = ?, active = ?, phone = ?, updated_at = ? WHERE id = ?',
-        [n, role, maxDiscountPct.clamp(0, 100), active ? 1 : 0, phone.trim(), t.millisecondsSinceEpoch, id],
+        'UPDATE app_user SET name = ?, role = ?, custom_role = ?, max_discount_pct = ?, active = ?, phone = ?, updated_at = ? WHERE id = ?',
+        [n, base, custom, maxDiscountPct.clamp(0, 100), active ? 1 : 0, phone.trim(), t.millisecondsSinceEpoch, id],
       );
       final changes = <String>[
         if (before != null && before.name != n) 'name from ${before.name}',
@@ -255,8 +317,46 @@ class People {
   void setPermissions(String role, Set<String> codes, {required String byUserId, DateTime? now}) {
     if (role == 'owner') throw ArgumentError('The owner always has every permission');
     db.transaction(() {
-      db.setSetting('roles.$role', [for (final p in Permission.values) if (codes.contains(p.code)) p.code]);
+      db.setSetting('roles.$role', [for (final p in Permission.values) if (codes.contains(p.code)) p.code, _splitMark]);
       audit(db, userId: byUserId, action: 'roles', summary: 'Changed what ${roleLabel(role).toLowerCase()}s may do', now: now);
+    });
+  }
+
+  /// Makes a new role called [name] that starts with the rights [from] has now. Returns its code.
+  String copyRole(String from, String name, {required String byUserId, DateTime? now}) {
+    final n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (n.length < 3 || n.length > 30) throw ArgumentError('Give the role a name of 3 to 30 letters');
+    final code = n.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
+    if (code.isEmpty) throw ArgumentError('Use letters in the name');
+    final extras = extraRoles(db);
+    if (allRoles(db).contains(code) || extras.any((r) => r.name.toLowerCase() == n.toLowerCase())) {
+      throw ArgumentError('There is already a role called $n');
+    }
+    if (from != 'owner' && !allRoles(db).contains(from)) throw ArgumentError('Unknown role');
+    // An owner's copy is stored as an administrator: only real owners may never be locked out.
+    final base = switch (from) {
+      'owner' || 'admin' => 'admin',
+      'pharmacist' || 'cashier' => from,
+      _ => extras.firstWhere((r) => r.code == from).base,
+    };
+    db.transaction(() {
+      db.setSetting('roles.extra', [for (final r in extras) r.toJson(), ExtraRole(code, n, base).toJson()]);
+      db.setSetting('roles.$code', [for (final p in Permission.values) if (permissionsOf(db, from).contains(p.code)) p.code, _splitMark]);
+      audit(db, userId: byUserId, action: 'roles', summary: 'Made the role $n, copied from ${roleLabel(from).toLowerCase()}', now: now);
+    });
+    return code;
+  }
+
+  /// Removes a role nobody holds any more.
+  void removeRole(String code, {required String byUserId, DateTime? now}) {
+    final extras = extraRoles(db);
+    final r = extras.where((e) => e.code == code).firstOrNull;
+    if (r == null) throw ArgumentError('Only a role made here can be removed');
+    final held = db.select('SELECT COUNT(*) AS n FROM app_user WHERE custom_role = ? AND active = 1', [code]).first['n'] as int;
+    if (held > 0) throw ArgumentError('$held ${held == 1 ? 'person has' : 'people have'} this role: give them another first');
+    db.transaction(() {
+      db.setSetting('roles.extra', [for (final e in extras) if (e.code != code) e.toJson()]);
+      audit(db, userId: byUserId, action: 'roles', summary: 'Removed the role ${r.name}', now: now);
     });
   }
 }
@@ -278,7 +378,7 @@ class OnDuty {
 /// Who signed in on [day], earliest first, from the audit log, with their shift that day.
 List<OnDuty> onDuty(AppDatabase db, String day) => [
       for (final r in db.select(
-          "SELECT a.user_id, u.name, u.role, MIN(a.at) AS first_in, MAX(a.at) AS last_in, "
+          "SELECT a.user_id, u.name, COALESCE(u.custom_role, u.role) AS role, MIN(a.at) AS first_in, MAX(a.at) AS last_in, "
           "(SELECT s.opened_at FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS shift_from, "
           "(SELECT s.closed_at FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS shift_to, "
           "(SELECT s.till_code FROM shift s WHERE s.user_id = a.user_id AND s.day = ? ORDER BY s.opened_at DESC LIMIT 1) AS till "

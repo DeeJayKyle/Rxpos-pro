@@ -76,6 +76,7 @@ import 'widgets/problem_note.dart';
 import 'till/till_page.dart';
 import 'setup/setup_wizard.dart' show pageAfterSetup;
 import 'widgets/alert_toast.dart';
+import 'widgets/key_sheet.dart';
 import 'widgets/glass.dart';
 import 'widgets/common.dart';
 import 'widgets/dimmable.dart';
@@ -285,7 +286,28 @@ class _ShellState extends ConsumerState<Shell> {
       ref.read(pageProvider.notifier).open('sell.till');
       return true;
     }
+    if (_paletteOpen || ModalRoute.of(context)?.isCurrent == false) return false;
+    final session = ref.read(sessionProvider);
+    if (HardwareKeyboard.instance.isAltPressed && !ctrl) {
+      final page = altPage(session, e.logicalKey);
+      if (page != null) {
+        ref.read(pageProvider.notifier).open(page);
+        return true;
+      }
+    }
+    if (e.character == '?' && !ctrl && !_typing()) {
+      _paletteOpen = true;
+      showKeySheet(context, session).whenComplete(() => _paletteOpen = false);
+      return true;
+    }
     return false;
+  }
+
+  /// True while the cursor is in a text box, so "?" types a question mark there.
+  bool _typing() {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused == null) return false;
+    return focused.widget is EditableText || focused.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
   @override
