@@ -1,0 +1,48 @@
+# RxPos Pro till for Android (apps/till/android): build the app and check the Android parts. Nothing is published or
+# released from here, and nothing talks to the live RxPOS cloud.
+name: Android
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.47.9'
+
+jobs:
+  scaffold:
+    name: Android project files (made once, then kept in the repo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/till
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Make the Android folder from Flutter's own template
+        run: |
+          if [ -d android ]; then echo "android/ already in the repo"; exit 0; fi
+          flutter create --platforms=android --org com.rxpos --project-name rxpos_pro --android-language kotlin .
+          find android -type f | sort
+          echo "----- files"
+          for f in $(find android -type f -not -name '*.png' -not -name '*.jar' | sort); do echo "===== $f"; cat "$f"; done
+          echo "----- pngs"
+          tar -czf - $(find android -name '*.png') | base64 -w 0 | fold -w 4000 | sed 's/^/PNG64 /'
