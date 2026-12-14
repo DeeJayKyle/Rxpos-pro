@@ -17,6 +17,11 @@ import 'ui/rxpos_sign_in.dart' show rxposSignInProvider;
 import 'ui/splash.dart';
 import 'ui/widgets/problem_note.dart';
 
+/// The client's screen on an Android tablet's second display: the same screen as the Windows app's second window,
+/// started by android/.../MainActivity.kt in its own Flutter engine.
+@pragma('vm:entry-point')
+Future<void> customerDisplayMain(List<String> args) => main(args);
+
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   // The screen that faces the client: the till starts this same program with --customer-display. It opens no database.

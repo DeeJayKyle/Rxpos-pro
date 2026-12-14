@@ -11,6 +11,7 @@ import 'ui/widgets/day_picker.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/problem_note.dart';
+import 'ui/widgets/fit_screen.dart';
 
 class RxPosApp extends ConsumerStatefulWidget {
   const RxPosApp({super.key});
@@ -64,6 +65,7 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
     final setup = ref.watch(startNeededProvider);
     final scale = setup ? 1.0 : ref.watch(textSizeProvider).scale;
     final touch = !setup && ref.watch(touchModeProvider);
+    final fit = ref.watch(fitSmallScreensProvider);
     final app = MaterialApp(
       title: 'RxPos Pro',
       debugShowCheckedModeBanner: false,
@@ -73,8 +75,9 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
       localizationsDelegates: const [UgandaMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate],
       // Each person's text size (Normal, Large, Larger) scales every word on the screen.
       builder: (context, child) {
-        if (scale == 1.0) return child!;
-        return MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!);
+        final page = scale == 1.0 ? child! : MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!);
+        // A small Android tablet or phone shows the same page, shrunk to fit.
+        return fit ? FitScreen(child: page) : page;
       },
       home: setup ? const RxposSignInScreen() : const Shell(),
     );

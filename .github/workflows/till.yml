@@ -1,4 +1,4 @@
-# RxPos Pro till (apps/till): check, test and picture every change, then build the Windows app and installer as
+# RxPos Pro till (apps/till): check, test and picture every change, then build the Windows app and installer and the Android APK as
 # downloadable artifacts and start it once to check it opens. A release is published only when a version tag is pushed (see the last job), and
 # nothing talks to the live RxPOS cloud or to any installed app.
 name: Till
@@ -132,13 +132,47 @@ jobs:
           Stop-Process -Id $p.Id -Force
           Write-Output "RxPos Pro was still open after 30 seconds."
 
+  android:
+    name: Android app (APK for tablets and phones)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/till
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      # Signed with the build's own debug key until Herbert gives a release key (that needs a secret).
+      - name: Build the APK
+        run: |
+          flutter pub get
+          flutter build apk --release --build-name=1.0.0 --build-number=${{ github.run_number }} --dart-define=APP_VERSION=1.0.0
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/app-release.apk out/RxPos-Pro-1.0.0.apk
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RxPos-Pro-Android
+          path: apps/till/out/*.apk
+          retention-days: 14
+
   # Publishes a GitHub release only when a version tag (v1.0.0 and so on) is pushed, and only after the tests and the
-  # Windows build both pass. It attaches the installer and the portable zip from the build above and uses the notes in
+  # Windows and Android builds pass. It attaches the installer, the portable zip and the Android APK from the build above and uses the notes in
   # docs/releases/<tag>.md. It uses GitHub's own token for this repository: no other secrets.
   release:
     name: Publish the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, windows]
+    needs: [test, windows, android]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -150,6 +184,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: RxPos-Pro-Windows
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: RxPos-Pro-Android
           path: out
       - name: Create the release with the installer and portable zip
         env:

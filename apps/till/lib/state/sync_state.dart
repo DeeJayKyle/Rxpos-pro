@@ -6,6 +6,7 @@ import '../sync/backup.dart';
 import '../sync/cloud.dart';
 import '../sync/rxpos_link.dart';
 import 'app_state.dart';
+import '../core/device.dart';
 
 /// How the till reaches the cloud. Tests put a fake one in.
 final cloudTransportProvider = Provider<CloudTransport>((ref) => HttpCloudTransport());
@@ -104,23 +105,23 @@ class SyncNotifier extends Notifier<bool> {
   /// Makes a backup now. Returns what happened, in words for the person.
   Future<String> backupNow() async {
     final backups = ref.read(backupsProvider);
-    if (backups == null) return 'Backups are not set up on this PC';
+    if (backups == null) return 'Backups are not set up on this $deviceWord';
     final BackupFile b;
     try {
       b = backups.make(now: ref.read(clockProvider)());
     } on Object catch (e) {
       ref.read(databaseProvider).setSetting('backup.last_error', 'The backup could not be made: $e');
-      return 'The backup could not be made on this PC';
+      return 'The backup could not be made on this $deviceWord';
     }
     final db = ref.read(databaseProvider);
     db.setSetting('backup.last_error', null);
-    if (!CloudSetup.read(db).ready) return 'Backed up on this PC';
+    if (!CloudSetup.read(db).ready) return 'Backed up on this $deviceWord';
     try {
       await backups.upload(b, ref.read(backupTransportProvider));
-      return 'Backed up on this PC and in the cloud';
+      return 'Backed up on this $deviceWord and in the cloud';
     } on CloudOffline catch (e) {
-      db.setSetting('backup.last_error', 'Kept on this PC; the cloud copy failed: ${e.message}');
-      return 'Backed up on this PC. The cloud copy failed: ${e.message}';
+      db.setSetting('backup.last_error', 'Kept on this $deviceWord; the cloud copy failed: ${e.message}');
+      return 'Backed up on this $deviceWord. The cloud copy failed: ${e.message}';
     }
   }
 }

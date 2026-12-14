@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/docs.dart' show tillCodeOf;
 import '../../data/export_all.dart';
@@ -19,16 +17,16 @@ import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/glass.dart';
 import 'rxpos_section.dart';
+import '../../core/device.dart';
 
 /// Writes every list into a new dated folder under Documents and opens the folder. Returns where it went.
 final dataFolderOutputProvider = Provider<Future<String> Function(String folder, Map<String, String> files)>((ref) => (folder, files) async {
-      final docs = await getApplicationDocumentsDirectory();
-      final dir = Directory('${docs.path}${Platform.pathSeparator}RxPos Pro exports${Platform.pathSeparator}$folder')..createSync(recursive: true);
+      final dir = Directory('${(await savedFolder('exports')).path}${Platform.pathSeparator}$folder')..createSync(recursive: true);
       for (final f in files.entries) {
         // A byte-order mark first, so Excel reads names with accents right.
         await File('${dir.path}${Platform.pathSeparator}${f.key}').writeAsString('\uFEFF${f.value}');
       }
-      await launchUrl(Uri.directory(dir.path));
+      await openSavedFolder(dir);
       return dir.path;
     });
 
@@ -98,7 +96,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         if (till != mine) {
           if (mounted) {
             setState(() => busy = false);
-            notify(context, 'That code is for till $till, but this PC is till $mine. Ask the owner for till $mine\'s code.', problem: true);
+            notify(context, 'That code is for till $till, but this $deviceWord is till $mine. Ask the owner for till $mine\'s code.', problem: true);
           }
           return;
         }
@@ -181,8 +179,8 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       final yes = await showGlass<bool>(
         context: context,
         builder: (d) => AlertDialog(
-          title: Text('Make this PC till ${c.till}?'),
-          content: Text('This is till ${c.till}\'s backup. This PC is till $mine now; after the restore it becomes till ${c.till}, '
+          title: Text('Make this $deviceWord till ${c.till}?'),
+          content: Text('This is till ${c.till}\'s backup. This $deviceWord is till $mine now; after the restore it becomes till ${c.till}, '
               'as when a till\'s PC is replaced. Use it only when till ${c.till}\'s own PC is no longer used.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
@@ -260,12 +258,12 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       child: ListView(children: [
         FormSection(
           title: 'The pharmacy\'s cloud',
-          note: 'Sales are always saved on this PC first. When connected, this till sends them to the cloud every half minute and '
+          note: 'Sales are always saved on this $deviceWord first. When connected, this till sends them to the cloud every half minute and '
               'receives medicines, prices, customers and staff changed on the other tills.',
           children: [
             FormRow(
               label: 'Cloud address',
-              help: 'Starts with https:// (or http://127.0.0.1 for a copy on this PC)',
+              help: 'Starts with https:// (or http://127.0.0.1 for a copy on this $deviceWord)',
               child: FormText(controller: url, hint: 'https://rxpos-pro.example.workers.dev', onChanged: (_) => setState(() => dirty = true)),
             ),
             FormRow(
@@ -308,16 +306,16 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         const RxposSection(),
         FormSection(
           title: 'Backups',
-          note: 'A full copy of this till\'s data is made on this PC every day, and the newest ${Backups.keep} are kept. '
+          note: 'A full copy of this till\'s data is made on this $deviceWord every day, and the newest ${Backups.keep} are kept. '
               'When connected, each copy also goes to the cloud.',
           children: [
-            FormRow(label: 'Last backup on this PC', child: Text(whenText(at('backup.last_local')), style: const TextStyle(fontSize: 16))),
+            FormRow(label: 'Last backup on this $deviceWord', child: Text(whenText(at('backup.last_local')), style: const TextStyle(fontSize: 16))),
             FormRow(label: 'Last backup in the cloud', child: Text(whenText(at('backup.last_cloud')), style: const TextStyle(fontSize: 16))),
             if (backupError != null)
               FormRow(label: 'Problem', child: Text(backupError, style: TextStyle(fontSize: 16, color: Palette.bad))),
             FormRow(
               label: 'Folder',
-              child: Text(backups?.folder.path ?? 'Not set on this PC', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+              child: Text(backups?.folder.path ?? 'Not set on this $deviceWord', style: TextStyle(fontSize: 15, color: Palette.quiet)),
             ),
             for (final b in local.take(5))
               FormRow(

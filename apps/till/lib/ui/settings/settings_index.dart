@@ -24,7 +24,7 @@ const settingsIndex = <SettingEntry>[
   SettingEntry('Staff', 'settings.people', 'Users & Roles', 'people users cashier pharmacist add person pin'),
   SettingEntry('What each role may do', 'settings.people', 'Users & Roles', 'permissions rights access'),
   // This Device & Updates
-  SettingEntry('How this PC prints', 'settings.tills', 'This Device & Updates · Receipt printer', 'printer usb network windows'),
+  SettingEntry('How this PC prints', 'settings.tills', 'This Device & Updates · Receipt printer', 'printer usb network windows bluetooth tablet'),
   SettingEntry('Printer', 'settings.tills', 'This Device & Updates · Receipt printer', 'receipt printer driver'),
   SettingEntry('Paper width', 'settings.tills', 'This Device & Updates · Receipt printer', '58 80 mm roll'),
   SettingEntry('Cut the paper after each receipt', 'settings.tills', 'This Device & Updates · Receipt printer', 'cutter'),

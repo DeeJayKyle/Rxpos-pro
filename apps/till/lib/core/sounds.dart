@@ -2,6 +2,8 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/services.dart';
+
 /// The till's two sounds: a short soft beep when a scan adds a line, a low tone when nothing matches.
 abstract class TillSounds {
   void found();
@@ -44,4 +46,15 @@ class WindowsBeeps implements TillSounds {
   void found() => _play(1750, 45);
   @override
   void notFound() => _play(330, 220);
+}
+
+/// Android's own tone player (ToneGenerator), through the app's `rxpos/app` channel. The same two sounds as Windows.
+class AndroidBeeps implements TillSounds {
+  const AndroidBeeps();
+  static const _app = MethodChannel('rxpos/app');
+  void _play(bool found) => _app.invokeMethod('tone', {'found': found}).catchError((_) => null).ignore();
+  @override
+  void found() => _play(true);
+  @override
+  void notFound() => _play(false);
 }

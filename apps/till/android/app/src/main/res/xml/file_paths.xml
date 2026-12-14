@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folders RxPos Pro saves papers and lists in, shared with a viewer or another app only when the user asks. -->
+<paths>
+    <files-path name="files" path="." />
+    <external-files-path name="external" path="." />
+    <cache-path name="cache" path="." />
+</paths>

@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/phone.dart';
 import '../../data/database.dart';
 import '../../print/receipt.dart';
+import '../../core/device.dart';
 
 enum ShareWay { whatsapp, email }
 
@@ -29,9 +30,9 @@ Future<String?> shareReceipt(AppDatabase db, String saleId, ShareWay way) async 
   };
   try {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!ok) return way == ShareWay.whatsapp ? 'WhatsApp could not be opened on this PC' : 'No email app is set up on this PC';
+    if (!ok) return way == ShareWay.whatsapp ? 'WhatsApp could not be opened on this $deviceWord' : 'No email app is set up on this $deviceWord';
   } catch (_) {
-    return way == ShareWay.whatsapp ? 'WhatsApp could not be opened on this PC' : 'No email app is set up on this PC';
+    return way == ShareWay.whatsapp ? 'WhatsApp could not be opened on this $deviceWord' : 'No email app is set up on this $deviceWord';
   }
   return null;
 }

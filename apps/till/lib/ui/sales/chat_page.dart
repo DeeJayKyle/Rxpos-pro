@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
 import '../widgets/page_frame.dart';
+import '../../core/device.dart';
 
 /// Team > Team chat: one conversation for the whole team, shared with the RxPOS apps (their "General" chat) when this
 /// till is linked to RxPOS. Your own messages can be edited or deleted for everyone.
@@ -155,7 +156,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         if (!linked)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text('Messages stay on this PC until it is linked to RxPOS (Settings, Cloud & Backups); then they reach the '
+            child: Text('Messages stay on this $deviceWord until it is linked to RxPOS (Settings, Cloud & Backups); then they reach the '
                 'RxPOS apps\' General chat and theirs come here.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
           ),
         Expanded(

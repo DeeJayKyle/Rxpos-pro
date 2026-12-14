@@ -16,6 +16,7 @@ import '../widgets/page_frame.dart';
 import '../widgets/key_sheet.dart' show showKeySheet;
 import '../widgets/table.dart' show forgetPages;
 import '../shell.dart' show appVersion;
+import '../../core/device.dart';
 
 /// This Device & Updates: the receipt printer, the cash drawer and what the till does by default.
 class PrintersPage extends ConsumerStatefulWidget {
@@ -51,12 +52,21 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
     super.dispose();
   }
 
+  String? _findProblem; // Bluetooth off, or not allowed yet, on Android
+
   Future<void> _find() async {
     setState(() => looking = true);
-    final list = await ref.read(printerServiceProvider).installed();
+    var list = const <InstalledPrinter>[];
+    String? problem;
+    try {
+      list = await ref.read(printerServiceProvider).installed();
+    } on PrintFailed catch (e) {
+      problem = e.message;
+    }
     if (!mounted) return;
     setState(() {
       installed = list;
+      _findProblem = problem;
       looking = false;
     });
   }
@@ -192,22 +202,27 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
               'Nothing is saved until you press Save changes.',
           children: [
             FormRow(
-              label: 'How this PC prints',
+              label: 'How this $deviceWord prints',
               controlWidth: 560,
               child: Choice<PrinterMode>(
-                options: [for (final m in PrinterMode.values) (m, m.label)],
-                value: s.mode,
+                options: [for (final m in ref.watch(printerModesProvider)) (m, m.label)],
+                // A Windows till's choice restored onto a tablet (or the other way) shows as no printer until one is picked.
+                value: ref.watch(printerModesProvider).contains(s.mode) ? s.mode : PrinterMode.none,
                 onChanged: (m) => _change(s.copyWith(mode: m)),
               ),
             ),
-            if (s.mode == PrinterMode.windows)
+            if (s.mode == PrinterMode.windows || s.mode == PrinterMode.bluetooth)
               FormRow(
                 label: 'Printer',
                 help: looking
                     ? 'Looking for printers...'
-                    : installed.isEmpty
-                        ? 'No printers found in Windows. Install the printer\'s driver, then look again.'
-                        : 'Receipt printers are marked',
+                    : _findProblem != null
+                        ? _findProblem!
+                        : installed.isEmpty
+                            ? (s.mode == PrinterMode.bluetooth
+                                ? 'No paired printers. Pair the printer in Android\'s Bluetooth settings, then look again.'
+                                : 'No printers found in Windows. Install the printer\'s driver, then look again.')
+                            : 'Receipt printers are marked',
                 controlWidth: 460,
                 child: Row(children: [
                   Expanded(
@@ -327,7 +342,9 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
         ),
         FormSection(
           title: 'Client screen',
-          note: 'A second screen facing the client shows each line, the total and the change. Open it from Options on the till.',
+          note: onAndroid
+              ? 'On a tablet with a second screen facing the client (a dual-screen till), it shows each line, the total and the change. Open it from Options on the till.'
+              : 'A second screen facing the client shows each line, the total and the change. Open it from Options on the till.',
           children: [
             FormRow(
               label: 'Test the client screen',
@@ -343,11 +360,13 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
             FormRow(label: 'Branch', child: Text(session.branch, style: const TextStyle(fontSize: 16))),
           ],
         ),
-        const FormSection(
+        FormSection(
           title: 'App version',
-          note: 'A new version comes as a new installer from the pharmacy\'s releases page. Sales, stock and settings stay.',
+          note: onAndroid
+              ? 'A new version comes as a new APK from the pharmacy\'s releases page; install it over this one. Sales, stock and settings stay.'
+              : 'A new version comes as a new installer from the pharmacy\'s releases page. Sales, stock and settings stay.',
           children: [
-            FormRow(label: 'This computer runs', child: Text('RxPos Pro $appVersion · Windows', style: TextStyle(fontSize: 16))),
+            FormRow(label: 'This $deviceWord runs', child: Text('RxPos Pro $appVersion · $systemName', style: const TextStyle(fontSize: 16))),
           ],
         ),
         FormSection(

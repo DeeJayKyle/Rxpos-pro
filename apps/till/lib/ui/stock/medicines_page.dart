@@ -86,7 +86,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          SearchBox(controller: _search, hint: 'Name, generic name or barcode', autofocus: true, onChanged: (_) => setState(() {})),
+          Flexible(child: SearchBox(controller: _search, hint: 'Name, generic name or barcode', autofocus: true, onChanged: (_) => setState(() {}))),
           const SizedBox(width: 16),
           SegmentedButton<String>(
             segments: const [

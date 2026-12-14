@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/clock.dart';
+import '../core/device.dart';
 import '../data/catalog.dart';
 import '../data/database.dart';
 import '../data/device_prefs.dart';
@@ -43,6 +44,8 @@ final kitsProvider = Provider<Kits>((ref) => Kits(ref.watch(databaseProvider)));
 
 /// The receipt printer link. Tests swap in a RecordingPrinterService.
 final printerServiceProvider = Provider<PrinterService>((ref) => ChannelPrinterService());
+/// The ways this device can print: Bluetooth on an Android tablet, Windows printers on a PC, network printers on both.
+final printerModesProvider = Provider<List<PrinterMode>>((ref) => PrinterMode.here(android: onAndroid));
 final printJobsProvider = Provider<PrintJobs>((ref) => PrintJobs(ref.watch(databaseProvider), ref.watch(printerServiceProvider)));
 final printerSetupProvider = Provider<PrinterSetup>((ref) {
   ref.watch(dataVersionProvider);

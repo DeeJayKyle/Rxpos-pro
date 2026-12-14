@@ -92,6 +92,7 @@ import 'widgets/glass.dart';
 import 'widgets/common.dart';
 import 'widgets/dimmable.dart';
 import 'widgets/tour.dart';
+import '../core/device.dart';
 
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.0.0');
 
@@ -581,17 +582,17 @@ class _SavedStatus extends ConsumerWidget {
     final st = ref.watch(syncStatusProvider);
     final now = ref.read(clockProvider)();
     final (Color dot, String text, String tip) = !st.connected
-        ? (Palette.good, 'Saved on this PC', 'Every sale is saved on this PC the moment it is completed. This till is not connected to the cloud.')
+        ? (Palette.good, 'Saved on this $deviceWord', 'Every sale is saved on this $deviceWord the moment it is completed. This till is not connected to the cloud.')
         : st.running
             ? (Palette.accent, 'Sending…', 'Sending this till\'s records to the cloud.')
             : st.error != null
                 ? (
                     Palette.amber,
                     st.waiting > 0 ? 'Offline · ${st.waiting} waiting' : 'Offline',
-                    'Everything is saved on this PC. ${st.error}. It sends by itself when the internet is back.'
+                    'Everything is saved on this $deviceWord. ${st.error}. It sends by itself when the internet is back.'
                   )
                 : st.waiting > 0
-                    ? (Palette.amber, '${st.waiting} waiting', 'Saved on this PC; sends to the cloud within half a minute.')
+                    ? (Palette.amber, '${st.waiting} waiting', 'Saved on this $deviceWord; sends to the cloud within half a minute.')
                     : (
                         Palette.good,
                         st.lastSync == null ? 'Connected' : 'Synced ${_ago(st.lastSync!, now)}',
@@ -765,7 +766,7 @@ class SideMenu extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(28, 8, 16, 18),
-                    child: Text('RxPos Pro $appVersion · Windows', style: TextStyle(fontSize: 14, color: Palette.menuQuiet)),
+                    child: Text('RxPos Pro $appVersion · $systemName', style: TextStyle(fontSize: 14, color: Palette.menuQuiet)),
                   ),
                 ]),
         ),

@@ -4,6 +4,9 @@ import 'dart:io';
 
 import '../core/money.dart';
 import 'cart.dart';
+import 'package:flutter/services.dart';
+
+import '../core/device.dart';
 
 /// What the screen facing the client shows. It holds no records and can change nothing.
 class DisplayView {
@@ -100,12 +103,13 @@ class CustomerDisplayLink {
   final _clients = <Socket>[];
   String _last = '';
   Process? _window;
+  bool _onTablet = false;
 
-  bool get open => _window != null;
+  bool get open => _window != null || _onTablet;
 
   /// Opens the client's screen as a second window of the same program.
   Future<String?> show() async {
-    if (_window != null) return null;
+    if (open) return null;
     try {
       _server ??= await ServerSocket.bind(InternetAddress.loopbackIPv4, 0)
         ..listen((s) {
@@ -113,10 +117,18 @@ class CustomerDisplayLink {
           if (_last.isNotEmpty) s.write(_last);
           s.listen((_) {}, onDone: () => _clients.remove(s), onError: (_) => _clients.remove(s));
         });
+      if (onAndroid) {
+        // a tablet's second, customer-facing display (android/.../MainActivity.kt)
+        await const MethodChannel('rxpos/display').invokeMethod<void>('open', {'port': _server!.port});
+        _onTablet = true;
+        return null;
+      }
       final p = await Process.start(Platform.resolvedExecutable, ['--customer-display', '--port=${_server!.port}']);
       _window = p;
       unawaited(p.exitCode.then((_) => _window = null));
       return null;
+    } on PlatformException catch (e) {
+      return e.message ?? 'The client screen did not open';
     } on Object catch (e) {
       return 'The client screen did not open: $e';
     }
@@ -125,6 +137,8 @@ class CustomerDisplayLink {
   void close() {
     _window?.kill();
     _window = null;
+    if (_onTablet) unawaited(const MethodChannel('rxpos/display').invokeMethod<void>('close'));
+    _onTablet = false;
   }
 
   void push(DisplayView v) {

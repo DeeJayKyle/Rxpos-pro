@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +16,7 @@ import '../sync/rxpos_accounts.dart';
 import '../sync/rxpos_link.dart';
 import 'nav.dart';
 import 'theme.dart';
+import '../core/device.dart';
 
 /// True in the app: every computer signs in with RxPOS accounts. Tests that build the app on the sample data leave it
 /// off, and sign in with the sample people's PINs.
@@ -40,10 +40,7 @@ class StartNeeded extends Notifier<bool> {
 final startNeededProvider = NotifierProvider<StartNeeded, bool>(StartNeeded.new);
 
 /// Closes RxPos Pro and opens it again. Tests swap it for one that only notes it.
-final restartAppProvider = Provider<Future<void> Function()>((ref) => () async {
-      await Process.start(Platform.resolvedExecutable, const [], mode: ProcessStartMode.detached);
-      exit(0);
-    });
+final restartAppProvider = Provider<Future<void> Function()>((ref) => restartApp);
 
 /// The sign-in, as in the RxPOS apps: an RxPOS email or username and its password. On a new computer it is the first
 /// thing shown and the first sign-in downloads the pharmacy; on the pharmacy's computer it covers the till whenever it

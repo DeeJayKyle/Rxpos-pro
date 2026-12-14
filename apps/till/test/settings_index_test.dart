@@ -5,6 +5,7 @@ import 'package:rxpos_pro/data/help.dart';
 import 'package:rxpos_pro/data/page_help.dart';
 import 'package:rxpos_pro/ui/nav.dart';
 import 'package:rxpos_pro/ui/settings/settings_index.dart';
+import 'package:rxpos_pro/core/device.dart';
 
 void main() {
   const files = {
@@ -19,7 +20,8 @@ void main() {
 
   test('every setting the search offers names a row or section that is on its page', () {
     for (final e in settingsIndex) {
-      final source = File('lib/ui/settings/${files[e.pageId]}').readAsStringSync();
+      // A label that names the device ("this PC", "this tablet") reads as it does on this device.
+      final source = File('lib/ui/settings/${files[e.pageId]}').readAsStringSync().replaceAll(r'$deviceWord', deviceWord);
       final title = pageOf(e.pageId).title;
       expect(source.contains("'${e.label}'") || e.label == title, isTrue, reason: '${e.label} is not on ${e.pageId}');
     }

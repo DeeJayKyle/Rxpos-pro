@@ -892,6 +892,33 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
   Staff Sales Board, Tidy Names, the four settings pages) stay as in batch 40.
 - Tests: compact_menu (entries and tabs), money_tabs, regroup and settings_home updated. Full suite 503 passed.
 
+## The Android app (14 Dec 2026, batch 42)
+
+- At the owner's request ("handle the android version; make sure it works exactly like the windows version") the same
+  code now builds for Android (apps/till/android, app id com.rxpospro.till, Android 7 and later, landscape). Every
+  page, right, report and the cloud link are the same code as Windows; only what the device does differs, all in
+  `lib/core/device.dart` and `android/app/src/main/kotlin/com/rxpospro/till/MainActivity.kt`:
+  - Receipt printer and cash drawer: "Bluetooth printer" (a printer paired in Android's Bluetooth settings, sent
+    ESC/POS over Bluetooth SPP) or "Network printer" (TCP 9100, as on Windows). Windows offers "Windows printer" and
+    "Network printer". `PrinterMode.here`, `printerModesProvider`; a Windows choice restored onto a tablet shows as
+    No printer until one is picked. Android 12+ asks for the Bluetooth permission the first time.
+  - PDFs, CSVs and the data export are saved in the app's folder (Android/data/com.rxpospro.till/files/RxPos Pro ...)
+    and opened in a viewer or offered to share (email, WhatsApp, Drive) through a FileProvider.
+  - The client's screen opens on a second display (HDMI or a till's built-in customer screen) as an Android
+    Presentation running `customerDisplayMain`; with none connected it says so.
+  - Scan sounds use Android's ToneGenerator; restart after sign-in relaunches the app.
+  - Small screens: below 1280 x 720 the page is drawn at that size and shrunk to fit (`FitScreen`), so a 7-inch tablet
+    shows the same page as Windows, smaller. 10-inch tablets (1280 x 800) draw as they are.
+  - Wording: "this PC" becomes "this tablet"; the menu footer and This Device & Updates say Android; Look says
+    "Follow Android".
+- CI: the Till workflow's new "Android app" job builds `RxPos-Pro-1.0.0.apk` (artifact RxPos-Pro-Android), and the
+  release job attaches it. The APK is signed with the build's debug key: a proper release key needs a secret, so that
+  waits for Herbert. It installs by side-loading ("install unknown apps").
+- Tests: android_test (printer choices per device, Bluetooth choice saved, picking a paired printer, and every page
+  opened at 1280 x 800 and 1024 x 600 with no overflow). Fixed: Inventory's search row at 1280 wide. Full suite 508.
+- Not checked on real hardware (no Android SDK or device here): the APK on a tablet, Bluetooth printing and the drawer,
+  the second-display client screen, sounds, sharing files. The launcher icon is the Windows app icon.
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).
@@ -912,7 +939,7 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
    With it come the features that need the cloud: SMS and messages, team chat, scheduled report emails, the daily owner
    summary, other branches' live stock, the Google Sheet link, the calendar link, sending problem reports, and
    Windows notifications for alerts.
-4. Android and web versions, once Herbert is happy with Windows.
+4. Android: built (batch 42); needs a check on a real tablet and printer, and a release signing key (Herbert). Web: not started.
 
 ## Open questions for Herbert
 

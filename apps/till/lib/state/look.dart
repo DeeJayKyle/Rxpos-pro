@@ -9,16 +9,20 @@ import '../data/database.dart';
 import '../data/device_prefs.dart';
 import '../ui/theme.dart';
 import 'app_state.dart';
+import '../core/device.dart';
 
 /// Light, dark, whatever Windows is set to, or dark only in the evening and night hours set on this computer.
 enum LookMode {
   light('Light'),
   dark('Dark'),
-  system('Follow Windows'),
+  system('Follow the system'),
   night('Dark at night');
 
-  const LookMode(this.label);
-  final String label;
+  const LookMode(this._label);
+  final String _label;
+
+  /// "Follow Windows" on a PC, "Follow Android" on a tablet.
+  String get label => this == LookMode.system ? 'Follow $systemName' : _label;
 }
 
 /// The pharmacy's choices: which looks its tills may use, and the one a new computer starts on.

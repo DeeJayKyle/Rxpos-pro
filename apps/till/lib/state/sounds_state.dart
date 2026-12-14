@@ -8,7 +8,13 @@ import 'app_state.dart';
 
 /// What makes the till's sounds. Tests swap in [RecordingSounds].
 final tillSoundsProvider = Provider<TillSounds>(
-    (ref) => Platform.isWindows && !Platform.environment.containsKey('FLUTTER_TEST') ? const WindowsBeeps() : const SilentSounds());
+    (ref) => Platform.environment.containsKey('FLUTTER_TEST')
+        ? const SilentSounds()
+        : Platform.isWindows
+            ? const WindowsBeeps()
+            : Platform.isAndroid
+                ? const AndroidBeeps()
+                : const SilentSounds());
 
 /// Scan sounds, on unless turned off on this computer (This Device & Updates).
 class ScanSounds extends Notifier<bool> {

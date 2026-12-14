@@ -4,10 +4,11 @@ import 'package:flutter/services.dart';
 
 import '../data/database.dart';
 
-/// How this PC reaches its receipt printer. Cash drawers plug into the printer, so they come along with it.
+/// How this PC or tablet reaches its receipt printer. Cash drawers plug into the printer, so they come along with it.
 enum PrinterMode {
   none('none', 'No printer'),
   windows('windows', 'Windows printer'),
+  bluetooth('bluetooth', 'Bluetooth printer'),
   network('network', 'Network printer');
 
   const PrinterMode(this.code, this.label);
@@ -15,6 +16,10 @@ enum PrinterMode {
   final String label;
 
   static PrinterMode of(Object? code) => values.firstWhere((m) => m.code == code, orElse: () => none);
+
+  /// The ways this device can print: Windows printers on Windows, Bluetooth printers on Android, network printers on
+  /// both.
+  static List<PrinterMode> here({required bool android}) => [none, android ? bluetooth : windows, network];
 }
 
 class PrinterSetup {
@@ -42,13 +47,13 @@ class PrinterSetup {
 
   bool get ready => switch (mode) {
         PrinterMode.none => false,
-        PrinterMode.windows => name.isNotEmpty,
+        PrinterMode.windows || PrinterMode.bluetooth => name.isNotEmpty,
         PrinterMode.network => host.isNotEmpty,
       };
 
   String get where => switch (mode) {
         PrinterMode.none => 'No printer',
-        PrinterMode.windows => name,
+        PrinterMode.windows || PrinterMode.bluetooth => name,
         PrinterMode.network => '$host:$port',
       };
 
@@ -109,7 +114,8 @@ class PrintFailed implements Exception {
   String toString() => message;
 }
 
-/// Sends bytes to the printer. The Windows app does the sending in C++ (windows/runner/receipt_printer.cpp).
+/// Sends bytes to the printer. The Windows app does the sending in C++ (windows/runner/receipt_printer.cpp), the
+/// Android app in Kotlin (android/app/src/main/kotlin/com/rxpospro/till/MainActivity.kt).
 abstract class PrinterService {
   Future<List<InstalledPrinter>> installed();
   Future<void> send(PrinterSetup setup, Uint8List bytes);
@@ -129,6 +135,8 @@ class ChannelPrinterService implements PrinterService {
       ].where((p) => p.name.isNotEmpty).toList();
     } on MissingPluginException {
       return const [];
+    } on PlatformException catch (e) {
+      throw PrintFailed(e.message ?? 'No printers found');
     }
   }
 
@@ -146,7 +154,7 @@ class ChannelPrinterService implements PrinterService {
     } on PlatformException catch (e) {
       throw PrintFailed(e.message ?? 'The printer did not answer');
     } on MissingPluginException {
-      throw PrintFailed('Printing works in the Windows app');
+      throw PrintFailed('Printing works in the Windows and Android apps');
     } on TimeoutException {
       throw PrintFailed('The printer did not answer within 20 seconds');
     }
