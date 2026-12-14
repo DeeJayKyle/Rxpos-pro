@@ -107,8 +107,22 @@ class SavedSale {
 
 class SaleSummary {
   const SaleSummary(this.id, this.number, this.at, this.total, this.methods, this.lines, this.userName, this.voided,
-      {this.returned = 0, this.customer});
+      {this.returned = 0, this.customer, this.corrected = false});
+  final bool corrected; // replaced by a correction: taken back in full and saved again
   final int returned; // value taken back on credit notes so far
+
+  String get status => voided
+      ? 'Voided'
+      : corrected
+          ? 'Corrected'
+          : returned >= total && total > 0
+              ? 'All returned'
+              : returned > 0
+                  ? 'Part returned'
+                  : 'Sold';
+
+  /// What it still counts for: voided and corrected sales count nothing, returns come off.
+  int get counts => voided || corrected ? 0 : total - returned;
   final String? customer;
   bool get fullyReturned => returned >= total && total > 0;
   final String id;
@@ -490,31 +504,75 @@ class Sales {
   }
 
   /// Sales newest first: one day's, or (with [query]) any whose number or customer matches.
-  List<SaleSummary> recent({String? day, String query = '', int limit = 200}) {
+  List<SaleSummary> recent({String? day, String query = '', int limit = 200}) =>
+      find(from: day, to: day, query: query, limit: limit);
+
+  /// Sales from [from] to [to] (either may be null for no end), newest first. [query] matches the sale number or the
+  /// client; [medicine] a medicine on it. [status]: all, kept (not voided), voided, returned (some or all back),
+  /// corrected (replaced by a correction).
+  List<SaleSummary> find({
+    String? from,
+    String? to,
+    String query = '',
+    String medicine = '',
+    String? userId,
+    String? method,
+    String status = 'all',
+    int limit = 1000,
+  }) {
     final q = query.trim();
+    final med = medicine.trim();
     final rows = db.select('''
       SELECT s.id, s.number, s.at, s.total, u.name AS user_name, c.name AS customer,
         (SELECT COUNT(*) FROM sale_line l WHERE l.sale_id = s.id) AS lines,
         (SELECT GROUP_CONCAT(method, ',') FROM payment p WHERE p.sale_id = s.id) AS methods,
         (SELECT COALESCE(SUM(r.amount), 0) FROM sale_return r WHERE r.sale_id = s.id) AS returned,
-        EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id) AS voided
+        EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id) AS voided,
+        EXISTS (SELECT 1 FROM sale_edit e WHERE e.old_sale_id = s.id) AS corrected
       FROM sale s JOIN app_user u ON u.id = s.user_id LEFT JOIN customer c ON c.id = s.customer_id
-      WHERE (?1 IS NULL OR s.day = ?1) AND (?3 = '' OR s.number LIKE ?4 OR c.name LIKE ?4)
-      ORDER BY s.at DESC LIMIT ?2''', [day, limit, q, '%$q%']);
+      WHERE (?1 IS NULL OR s.day >= ?1) AND (?2 IS NULL OR s.day <= ?2)
+        AND (?4 = '' OR s.number LIKE ?5 OR c.name LIKE ?5)
+        AND (?6 = '' OR EXISTS (SELECT 1 FROM sale_line l WHERE l.sale_id = s.id AND l.name LIKE ?7))
+        AND (?8 IS NULL OR s.user_id = ?8)
+        AND (?9 IS NULL OR EXISTS (SELECT 1 FROM payment p WHERE p.sale_id = s.id AND p.method = ?9))
+      ORDER BY s.at DESC LIMIT ?3''', [from, to, limit, q, '%$q%', med, '%$med%', userId, method]);
     String label(String? codes) => (codes ?? '')
         .split(',')
         .where((c) => c.isNotEmpty)
         .toSet()
         .map((c) => PayMethod.values.firstWhere((m) => m.code == c, orElse: () => PayMethod.cash).label)
         .join(' + ');
-    return [
+    final all = [
       for (final r in rows)
         SaleSummary(r['id']! as String, r['number']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int),
             r['total']! as int, label(r['methods'] as String?), r['lines']! as int, r['user_name']! as String,
             (r['voided']! as int) == 1,
             returned: r['returned']! as int,
-            customer: r['customer'] as String?),
+            customer: r['customer'] as String?,
+            corrected: (r['corrected']! as int) == 1),
     ];
+    return switch (status) {
+      'kept' => [for (final x in all) if (!x.voided && !x.corrected) x],
+      'voided' => [for (final x in all) if (x.voided) x],
+      'returned' => [for (final x in all) if (!x.voided && !x.corrected && x.returned > 0) x],
+      'corrected' => [for (final x in all) if (x.corrected) x],
+      _ => all,
+    };
+  }
+
+  /// The listed sales as CSV, one line a sale.
+  static String csv(List<SaleSummary> sales) {
+    String q(String s) => s.contains(RegExp(r'[",\n]')) ? '"${s.replaceAll('"', '""')}"' : s;
+    final b = StringBuffer('Sale,Date,Time,Items,Paid by,Customer,Served by,Total UGX,Returned UGX,Status\n');
+    for (final s in sales) {
+      final d = s.at;
+      String two(int n) => n.toString().padLeft(2, '0');
+      b.writeln([
+        s.number, '${d.year}-${two(d.month)}-${two(d.day)}', '${two(d.hour)}:${two(d.minute)}', s.lines, q(s.methods), q(s.customer ?? 'Walk-in'),
+        q(s.userName), s.total, s.returned, s.status,
+      ].join(','));
+    }
+    return b.toString();
   }
 
   // Held sales touch no stock and no money until they are paid.

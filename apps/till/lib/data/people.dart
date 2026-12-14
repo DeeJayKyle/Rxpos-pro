@@ -14,6 +14,7 @@ enum Permission {
   refund('refund', 'Take back items and refund'),
   approve('approve', 'Approve large refunds with their PIN'),
   salesView('sales_view', 'See sales history'),
+  salesEdit('sales_edit', 'Correct a past sale (it is taken back and saved again)'),
   customers('customers', 'Customers and credit'),
   prescriptions('prescriptions', 'Prescriptions and the controlled-drug register'),
   stockView('stock_view', 'See medicines, stock and expiry'),
@@ -42,8 +43,8 @@ String roleLabel(String role) => role[0].toUpperCase() + role.substring(1);
 /// Where each role starts. The owner always has everything, so the pharmacy can never lock itself out.
 const defaultPermissions = <String, Set<String>>{
   'admin': {
-    'sell', 'wholesale', 'discount', 'price_edit', 'quotes', 'refund', 'approve', 'sales_view', 'customers', 'prescriptions', 'stock_view',
-    'stock_edit', 'receive', 'count', 'shifts', 'day_close', 'day_reopen', 'money', 'payroll', 'reports', 'audit', 'vouchers', 'settings',
+    'sell', 'wholesale', 'discount', 'price_edit', 'quotes', 'refund', 'approve', 'sales_view', 'sales_edit', 'customers', 'prescriptions',
+    'stock_view', 'stock_edit', 'receive', 'count', 'shifts', 'day_close', 'day_reopen', 'money', 'payroll', 'reports', 'audit', 'vouchers', 'settings',
   },
   'pharmacist': {
     'sell', 'wholesale', 'discount', 'price_edit', 'quotes', 'refund', 'approve', 'sales_view', 'customers', 'prescriptions', 'stock_view',

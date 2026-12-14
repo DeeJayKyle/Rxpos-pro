@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/returns.dart';
+import '../../data/sale_edit.dart';
 import '../../print/a4.dart';
 import '../../print/invoice_pdf.dart';
 import '../../print/papers_pdf.dart';
@@ -61,7 +62,8 @@ class SaleDetail extends ConsumerWidget {
         Text('Sale ${r.number}', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600)),
         const SizedBox(width: 14),
         if (sale.voided) const _Tag('Voided', bad: true),
-        if (!sale.voided && !sale.anythingLeft) const _Tag('All returned', bad: true),
+        if (!sale.voided && SaleEdits(db).linkOf(saleId)?.$1 == r.number) const _Tag('Corrected', bad: true)
+        else if (!sale.voided && !sale.anythingLeft) const _Tag('All returned', bad: true),
         if (!sale.voided && sale.anythingLeft && sale.earlier.isNotEmpty) const _Tag('Part returned'),
         const Spacer(),
         Text(when.format(r.at), style: quiet),
@@ -70,6 +72,12 @@ class SaleDetail extends ConsumerWidget {
         width: 720,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Sold by ${r.cashier} · ${r.customer ?? 'Walk-in customer'}', style: quiet),
+          if (SaleEdits(db).linkOf(saleId) case (final o, final n, final why)?)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(o == r.number ? 'Corrected: replaced by $n. Why: $why' : 'This corrects $o. Why: $why',
+                  style: TextStyle(fontSize: 15, color: Palette.amber)),
+            ),
           for (final v in db.select('SELECT v.reason, u.name, a.name AS approver FROM sale_void v JOIN app_user u ON u.id = v.user_id '
               'LEFT JOIN app_user a ON a.id = v.approver_id WHERE v.sale_id = ?', [saleId]))
             Padding(

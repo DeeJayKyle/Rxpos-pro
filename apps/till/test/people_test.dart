@@ -153,7 +153,8 @@ void main() {
       people.setPermissions('cashier', {'sell', 'audit'}, byUserId: owner);
       final changed = Session.forUser(db, amina);
       expect(mayOpen(changed, 'reports.audit'), isTrue);
-      expect(mayOpen(changed, 'sales.history'), isFalse);
+      expect(mayOpen(changed, 'sales.history'), isTrue, reason: 'anyone who sells sees their own receipts of today');
+      expect(mayOpen(changed, 'money.expenses'), isFalse);
     });
 
     test('a page the administrator turned off is gone for everyone, and can come back', () {

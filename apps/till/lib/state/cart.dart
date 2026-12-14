@@ -258,6 +258,18 @@ class CartRegister {
   }
 }
 
+/// A past sale being corrected on the till: when paid, it is taken back in full and this cart is saved in its place.
+class CartEditing {
+  const CartEditing({required this.saleId, required this.number, required this.reason});
+  final String saleId;
+  final String number;
+  final String reason;
+  Map<String, Object?> toJson() => {'saleId': saleId, 'number': number, 'reason': reason};
+  static CartEditing? fromJson(Object? j) => j is Map
+      ? CartEditing(saleId: j['saleId']! as String, number: (j['number'] as String?) ?? '', reason: (j['reason'] as String?) ?? '')
+      : null;
+}
+
 class Cart {
   const Cart({
     this.lines = const [],
@@ -273,7 +285,11 @@ class Cart {
     this.register,
     this.expiredReason,
     this.creditReason,
+    this.editing,
   });
+
+  /// Set when this cart corrects a past sale.
+  final CartEditing? editing;
 
   /// Why this sale may pass the client's credit limit, given by a seller who may not decide that alone.
   final String? creditReason;
@@ -358,6 +374,8 @@ class Cart {
     String? expiredReason,
     bool noExpiredReason = false,
     String? creditReason,
+    CartEditing? editing,
+    bool noEditing = false,
   }) {
     final nextCustomer = walkIn ? null : (customer ?? this.customer);
     // A new client never spends the last one's points, nor a voucher that was for someone else.
@@ -378,6 +396,7 @@ class Cart {
       register: noRegister ? null : (register ?? this.register),
       expiredReason: noExpiredReason ? null : (expiredReason ?? this.expiredReason),
       creditReason: sameClient ? (creditReason ?? this.creditReason) : creditReason,
+      editing: noEditing ? null : (editing ?? this.editing),
     );
   }
 
@@ -506,6 +525,7 @@ class Cart {
         'saleDiscount': saleDiscount,
         if (quoteId != null) 'quoteId': quoteId,
         if (insurance != null) 'insurance': insurance!.toJson(),
+        if (editing != null) 'editing': editing!.toJson(),
       };
 
   factory Cart.fromJson(Map<String, Object?> j) {
@@ -520,6 +540,7 @@ class Cart {
       saleDiscount: (j['saleDiscount'] as int?) ?? 0,
       quoteId: j['quoteId'] as String?,
       insurance: CartInsurance.fromJson(j['insurance']),
+      editing: CartEditing.fromJson(j['editing']),
     );
   }
 }

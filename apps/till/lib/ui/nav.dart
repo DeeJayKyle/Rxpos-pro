@@ -75,7 +75,7 @@ const sections = <NavSection>[
     NavPage('sell.till', 'Till', needs: 'sell', key: 'F1', built: true),
   ]),
   NavSection('sales', 'Sales', Icons.receipt_long_outlined, [
-    NavPage('sales.history', 'Sales history', needs: 'sales_view', built: true),
+    NavPage('sales.history', 'Sales history', needs: 'sell', built: true),
     NavPage('sell.held', 'Held sales', needs: 'sell', built: true, optional: true, about: 'Park a sale (F2) and finish it later.'),
     NavPage('sell.quotes', 'Quotations', needs: 'quotes', built: true, optional: true, about: 'Price quotations that can be sold later.'),
     NavPage('sell.returns', 'Returns and refunds', needs: 'refund', built: true),

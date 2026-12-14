@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 
 import '../core/clock.dart';
 import '../core/money.dart';
+import '../data/people.dart';
+import '../data/sale_edit.dart';
 import '../data/sales.dart';
 import '../state/app_state.dart';
 import 'nav.dart';
@@ -15,7 +17,9 @@ import 'widgets/glass.dart';
 import 'widgets/page_frame.dart';
 import 'widgets/record_link.dart';
 import 'widgets/table.dart';
-import 'widgets/day_picker.dart';
+import 'widgets/dispose_later.dart';
+import 'widgets/report_export.dart';
+import 'stock/supplier_returns_page.dart' show returnsOutputProvider;
 
 /// A page that is planned but not built yet: says what it will hold and when.
 class PlannedPage extends StatelessWidget {
@@ -144,80 +148,153 @@ class SalesHistoryPage extends ConsumerStatefulWidget {
 
 class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
   final _search = TextEditingController();
-  String? _day; // null: today
+  final _medicine = TextEditingController();
+  Period _period = recall('history.period', Period.today);
   String _query = '';
+  String _med = '';
+  String? _userId;
+  String? _method;
+  String _status = 'all';
 
   @override
   void dispose() {
     _search.dispose();
+    _medicine.dispose();
     super.dispose();
   }
 
-  String _shift(String day, int by) {
-    final d = DateTime.parse(day).add(Duration(days: by));
-    return dayOf(d);
+  Future<void> _correct(SaleSummary s) async {
+    final edits = SaleEdits(ref.read(databaseProvider));
+    final no = edits.whyNot(s.id);
+    if (no != null) {
+      notify(context, '${s.number} cannot be corrected: $no.', problem: true);
+      return;
+    }
+    if (ref.read(cartProvider).isNotEmpty) {
+      notify(context, 'Finish or clear the sale on the till first.', problem: true);
+      return;
+    }
+    final why = TextEditingController();
+    final ok = await showGlass<bool>(
+      context: context,
+      builder: (c) => SaveDialog(
+        title: 'Correct ${s.number}',
+        saveLabel: 'Open it on the till',
+        onSave: () => why.text.trim().length < 3 ? 'Say why it is being corrected' : null,
+        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('The sale opens on the till with its medicines, prices and client. Change what was wrong and take payment. '
+              'The old sale is then taken back in full on a credit note and the corrected one saved in its place. '
+              'Discounts are not carried over.',
+              style: TextStyle(fontSize: 15, color: Palette.quiet)),
+          const SizedBox(height: 12),
+          Field('Why', why, required: true, autofocus: true, hint: 'For example: paid by mobile money, not cash'),
+        ]),
+      ),
+    );
+    final reason = why.text.trim();
+    disposeLater(why.dispose);
+    if (ok != true || !mounted) return;
+    final today = dayOf(ref.read(clockProvider)());
+    ref.read(cartProvider.notifier).set(edits.cartFor(s.id, today, reason));
+    ref.read(pageProvider.notifier).open('sell.till');
   }
 
   @override
   Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
+    final db = ref.watch(databaseProvider);
+    final session = ref.watch(sessionProvider);
     final now = ref.read(clockProvider)();
-    final today = dayOf(now);
-    final day = _day ?? today;
-    final searching = _query.trim().isNotEmpty;
-    // A search looks through every day; otherwise the list is the chosen day's.
-    final sales = ref.watch(salesProvider).recent(day: searching ? null : day, query: _query);
-    final kept = sales.where((s) => !s.voided).toList();
-    final total = kept.fold(0, (a, s) => a + s.total - s.returned);
-    final voided = sales.length - kept.length;
-    final dayWords = day == today
-        ? 'Today'
-        : day == _shift(today, -1)
-            ? 'Yesterday'
-            : DateFormat('EEE d MMM yyyy').format(DateTime.parse(day));
-    final time = DateFormat(searching ? 'd MMM HH:mm' : 'HH:mm');
-
-    Future<void> pick() async {
-      final picked = await pickDay(context, title: 'Show the sales of', initial: DateTime.parse(day), first: DateTime(now.year - 5), last: now);
-      if (picked != null) setState(() => _day = dayOf(picked));
-    }
+    final everyone = session.can('sales_view');
+    // Without the sales history permission, a seller sees their own receipts of today only.
+    final (from, to) = everyone ? _period.range(now) : (dayOf(now), dayOf(now));
+    final sales = ref.watch(salesProvider).find(
+          from: from,
+          to: to,
+          query: _query,
+          medicine: _med,
+          userId: everyone ? _userId : session.userId,
+          method: _method,
+          status: _status,
+        );
+    final total = sales.fold(0, (a, s) => a + s.counts);
+    final time = DateFormat(from == to ? 'HH:mm' : 'd MMM HH:mm');
+    final canEdit = session.can('sales_edit') && session.can('refund');
+    Widget pickBox<T>(String hint, T value, List<(T, String)> options, ValueChanged<T> onChanged, {double width = 170}) => SizedBox(
+          width: width,
+          child: DropdownButton<T>(
+            isExpanded: true,
+            value: value,
+            items: [for (final (v, l) in options) DropdownMenuItem<T>(value: v, child: Text(l, overflow: TextOverflow.ellipsis))],
+            onChanged: (v) => setState(() => onChanged(v as T)),
+            hint: Text(hint),
+          ),
+        );
 
     return PageFrame(
       title: 'Sales history',
-      trailing: Text(
-        searching
-            ? '${counted(sales.length, 'sale')} found'
-            : '${counted(kept.length, 'sale')}${voided > 0 ? ' · $voided voided' : ''} · UGX ${shillings(total)}',
-        style: const TextStyle(fontSize: 17),
-      ),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (everyone) ...[
+          PdfButton(
+            onPressed: () => exportReportPdf(context, ref,
+                    title: 'Sales history',
+                    subtitle: from == to ? dayShown(from) : '${dayShown(from)} to ${dayShown(to)}',
+                    figures: [('Sales', '${sales.length}'), ('Total', 'UGX ${shillings(total)}')],
+                    tables: [
+                      ReportTable(
+                        heading: 'Sales',
+                        columns: const ['Sale', 'Time', 'Paid by', 'Customer', 'Served by', 'Status', 'UGX'],
+                        right: const {6},
+                        rows: [
+                          for (final s in sales)
+                            [s.number, time.format(s.at), s.methods, s.customer ?? 'Walk-in', s.userName, s.status, shillings(s.total)],
+                        ],
+                        totals: ['Counted', '', '', '', '', '', shillings(total)],
+                      ),
+                    ]),
+          ),
+          const SizedBox(width: 8),
+          BusyButton(
+            onPressed: () async {
+              if (sales.isEmpty) {
+                notify(context, 'No sales to save');
+                return;
+              }
+              final path = await ref.read(returnsOutputProvider)('Sales $from to $to.csv', Sales.csv(sales));
+              if (context.mounted) notify(context, 'Saved $path');
+            },
+            icon: Icons.download_outlined,
+            label: 'CSV',
+            busyLabel: 'Saving…',
+          ),
+        ] else
+          Text('Your sales today', style: TextStyle(fontSize: 16, color: Palette.quiet)),
+      ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (everyone)
+          Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('history.period', p))),
+            pickBox<String?>('Everyone', _userId, [(null, 'Everyone'), for (final p in People(db).all()) (p.id, p.name)], (v) => _userId = v),
+            pickBox<String?>('Any payment', _method, [(null, 'Any payment'), for (final m in PayMethod.values) (m.code, m.label)],
+                (v) => _method = v),
+            pickBox<String>('Any status', _status,
+                const [('all', 'Any status'), ('kept', 'Sold'), ('returned', 'Returned'), ('voided', 'Voided'), ('corrected', 'Corrected')],
+                (v) => _status = v, width: 140),
+          ]),
+        const SizedBox(height: 6),
         Row(children: [
-          IconButton(
-            tooltip: 'Day before',
-            onPressed: searching ? null : () => setState(() => _day = _shift(day, -1)),
-            icon: const Icon(Icons.chevron_left),
-          ),
-          SizedBox(
-            width: 210,
-            child: OutlinedButton.icon(
-              onPressed: searching ? null : pick,
-              icon: const Icon(Icons.event_outlined, size: 18),
-              label: Text(dayWords, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Day after',
-            onPressed: searching || day == today ? null : () => setState(() => _day = _shift(day, 1)),
-            icon: const Icon(Icons.chevron_right),
-          ),
-          if (day != today && !searching)
-            TextButton(onPressed: () => setState(() => _day = null), child: const Text('Today')),
-          const Spacer(),
           SearchBox(
             controller: _search,
-            hint: 'Sale number or customer, any day',
-            width: 320,
+            hint: 'Sale number or customer',
+            width: 300,
             onChanged: (v) => setState(() => _query = v),
+          ),
+          const SizedBox(width: 12),
+          SearchBox(
+            controller: _medicine,
+            hint: 'A medicine on the sale',
+            width: 300,
+            onChanged: (v) => setState(() => _med = v),
           ),
         ]),
         const SizedBox(height: 8),
@@ -234,31 +311,38 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
             ],
             rows: sales,
             emptyIcon: Icons.receipt_long_outlined,
-            empty: searching ? 'No sale matches "${_query.trim()}"' : (day == today ? 'No sales yet today' : 'No sales on this day'),
+            empty: 'No sales match',
             onTap: (s) => showSaleDetail(context, s.id),
             menu: (s) => [
               RowAction('Open', (s) => showSaleDetail(context, s.id), icon: Icons.open_in_new),
-              if (ref.read(sessionProvider).can('refund')) RowAction('Return items', (s) => showReturnSheet(context, s.id), icon: Icons.undo),
+              if (session.can('refund')) RowAction('Return items', (s) => showReturnSheet(context, s.id), icon: Icons.undo),
+              if (canEdit && !s.voided && !s.corrected && s.returned == 0) RowAction('Correct the sale', _correct, icon: Icons.edit_note),
             ],
             cells: (s) => [
               cellText(s.number, style: strongCell),
               cellText(time.format(s.at)),
               cellText('${s.lines}', right: true),
               cellText(
-                s.voided ? '${s.methods} · voided' : (s.returned > 0 ? '${s.methods} · ${s.fullyReturned ? 'all returned' : 'part returned'}' : s.methods),
-                style: TextStyle(fontSize: 15.5, color: s.voided || s.returned > 0 ? Palette.bad : Palette.ink),
+                s.status == 'Sold' ? s.methods : '${s.methods} · ${s.status.toLowerCase()}',
+                style: TextStyle(fontSize: 15.5, color: s.status == 'Sold' ? Palette.ink : Palette.bad),
               ),
               s.customer == null ? cellText('Walk-in', style: quietCell) : RecordLink(s.customer!, onTap: () => openCustomerNamed(ref, s.customer!)),
               cellText(s.userName),
               cellText(shillings(s.total),
                   right: true,
-                  style: s.voided ? strongCell.copyWith(color: Palette.faint, decoration: TextDecoration.lineThrough) : strongCell),
+                  style: s.voided || s.corrected ? strongCell.copyWith(color: Palette.faint, decoration: TextDecoration.lineThrough) : strongCell),
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        Text('Click a sale to see it, print a copy or take items back. The total leaves out voided sales and money given back.',
-            style: TextStyle(color: Palette.quiet)),
+        const Divider(height: 18),
+        Row(children: [
+          Expanded(
+            child: Text('Click a sale to see it, print a copy or take items back. The total leaves out voided and corrected sales '
+                'and money given back.',
+                style: TextStyle(color: Palette.quiet)),
+          ),
+          Text('${counted(sales.length, 'sale')} · UGX ${shillings(total)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        ]),
       ]),
     );
   }

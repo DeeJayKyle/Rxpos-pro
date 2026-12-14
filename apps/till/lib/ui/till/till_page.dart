@@ -11,6 +11,7 @@ import '../../data/insurers.dart';
 import '../../data/loyalty.dart';
 import '../../data/missed.dart';
 import '../../data/quotes.dart';
+import '../../data/sale_edit.dart';
 import '../../data/sales.dart';
 import '../../data/shifts.dart';
 import '../../data/training.dart';
@@ -837,13 +838,21 @@ class TillPageState extends ConsumerState<TillPage> {
       }
     }
     try {
-      final saved = ref.read(salesProvider).complete(
-            cart: cart,
-            tender: tender,
-            session: ref.read(sessionProvider),
-            settings: ref.read(settingsProvider),
-            now: ref.read(clockProvider)(),
-          );
+      final saved = cart.editing != null
+          ? SaleEdits(ref.read(databaseProvider)).save(
+              cart: cart,
+              tender: tender,
+              session: ref.read(sessionProvider),
+              settings: ref.read(settingsProvider),
+              now: ref.read(clockProvider)(),
+            )
+          : ref.read(salesProvider).complete(
+              cart: cart,
+              tender: tender,
+              session: ref.read(sessionProvider),
+              settings: ref.read(settingsProvider),
+              now: ref.read(clockProvider)(),
+            );
       final checked = safety;
       if (checked.major && _safetyReason != null) {
         recordSafetyReason(ref.read(databaseProvider), ref.read(sessionProvider), saved.id, saved.number, checked, _safetyReason!,
@@ -1002,6 +1011,13 @@ class TillPageState extends ConsumerState<TillPage> {
     focusSearch();
   }
 
+  /// Leaves a correction: the past sale stays as it was and the till is empty again.
+  void cancelEdit() {
+    ref.read(cartProvider.notifier).clear();
+    notify(context, 'Correction cancelled. The sale stays as it was.');
+    focusSearch();
+  }
+
   void startTraining() {
     if (cart.isNotEmpty) {
       notify(context, 'Finish or clear the sale first, then start training.');
@@ -1051,7 +1067,9 @@ class TillPageState extends ConsumerState<TillPage> {
             const SizedBox(width: 24),
             SizedBox(
               width: 470,
-              child: TourTarget(id: 'cart', child: CartPanel(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (c.editing != null) _EditingBanner(editing: c.editing!, onCancel: cancelEdit),
+                Expanded(child: TourTarget(id: 'cart', child: CartPanel(
                 dim: ref.watch(nightTillProvider),
                 cart: c,
                 number: number,
@@ -1091,7 +1109,8 @@ class TillPageState extends ConsumerState<TillPage> {
                 onRemovePoints: () => setCart(c.withPoints(0, 0)),
                 onVoucher: enterVoucher,
                 onRemoveVoucher: () => setCart(c.withVoucher(null)),
-              )),
+              ))),
+              ]),
             ),
           ],
         ),
@@ -1340,4 +1359,27 @@ Future<void> showPracticeReceipts(BuildContext context, WidgetRef ref) async {
       actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Close'))],
     ),
   );
+}
+
+
+/// Above the cart while a past sale is being corrected.
+class _EditingBanner extends StatelessWidget {
+  const _EditingBanner({required this.editing, required this.onCancel});
+  final CartEditing editing;
+  final VoidCallback onCancel;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        decoration: BoxDecoration(color: Palette.amberSoft, borderRadius: BorderRadius.circular(10)),
+        child: Row(children: [
+          Icon(Icons.edit_note, color: Palette.amber),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('Correcting ${editing.number}. Paying takes it back and saves this sale in its place.',
+                style: TextStyle(fontSize: 14.5, color: Palette.ink)),
+          ),
+          TextButton(onPressed: onCancel, child: const Text('Cancel')),
+        ]),
+      );
 }

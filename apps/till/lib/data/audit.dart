@@ -47,13 +47,13 @@ enum AuditKind {
 }
 
 const _kinds = <AuditKind, Set<String>>{
-  AuditKind.sales: {'void', 'return', 'sell_expired', 'held_discard', 'till_price', 'credit_over_limit', 'quote', 'safety_override', 'missed_sale', 'vouchers_issued', 'voucher_used', 'voucher_cancelled',
+  AuditKind.sales: {'void', 'return', 'sale_edit', 'sell_expired', 'held_discard', 'till_price', 'credit_over_limit', 'quote', 'safety_override', 'missed_sale', 'vouchers_issued', 'voucher_used', 'voucher_cancelled',
     'voucher_back', 'loyalty_spent', 'loyalty_back', 'credit_payment', 'credit_limit', 'customer_add', 'insurer_payment'},
   AuditKind.money: {'shift_open', 'shift_close', 'day_close', 'day_reopen', 'day_checks', 'expense', 'expense_category', 'money_account',
     'bank_move', 'loan', 'loan_payment', 'salary_advance', 'payroll_paid', 'handover', 'handover_read'},
   AuditKind.stock: {'stock_adjust', 'stock_import', 'count_start', 'count_post', 'count_cancel', 'price_change', 'product_add', 'product_rename',
     'packs_change', 'medicines_merged', 'medicines_import', 'names_tidied', 'barcode_made', 'kit_add', 'kit_change', 'kit_swap', 'kit_warning',
-    'shelves_changed', 'transfer_sent', 'transfer_received'},
+    'shelves_changed', 'transfer_sent', 'transfer_received', 'unit_change', 'cost_change', 'opening_stock'},
   AuditKind.orders: {'receive', 'purchase_correction', 'supplier_add', 'supplier_pay', 'supplier_return', 'po_create', 'po_edit', 'po_approve',
     'po_sent', 'po_delete'},
   AuditKind.people: {'sign_in', 'pin_wrong', 'pin_locked', 'pin_unlocked', 'pin_set', 'user', 'roles'},
@@ -64,7 +64,7 @@ const _kinds = <AuditKind, Set<String>>{
 const riskyActions = {
   'void', 'return', 'safety_override', 'pin_wrong', 'pin_locked', 'pin_unlocked', 'price_change', 'stock_adjust', 'count_cancel',
   'day_reopen', 'purchase_correction', 'credit_limit', 'voucher_cancelled', 'salary_advance', 'loan', 'po_delete', 'roles', 'user',
-  'medicines_merged', 'sell_expired', 'till_price', 'credit_over_limit',
+  'medicines_merged', 'sell_expired', 'till_price', 'credit_over_limit', 'sale_edit', 'unit_change',
 };
 
 class AuditEntry {

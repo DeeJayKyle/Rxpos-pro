@@ -120,6 +120,15 @@ class _ReturnSheetState extends ConsumerState<ReturnSheet> {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (db.select('SELECT 1 FROM day_close WHERE day = ?', [sale.day]).isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: Palette.amberSoft, borderRadius: BorderRadius.circular(8)),
+                  child: Text('The day of this sale is closed. The return goes into today\'s figures and today\'s drawer, '
+                      'not that day\'s.',
+                      style: TextStyle(fontSize: 15, color: Palette.ink)),
+                ),
               if (sale.earlier.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
