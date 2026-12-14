@@ -20,7 +20,8 @@ class RxposSection extends ConsumerStatefulWidget {
 }
 
 class _RxposSectionState extends ConsumerState<RxposSection> {
-  final _url = TextEditingController();
+  // The RxPOS apps' own cloud address (their DEFAULT_CLOUD), so linking a real pharmacy needs only its sign-in.
+  final _url = TextEditingController(text: rxposLiveAddress);
   final _code = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();

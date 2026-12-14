@@ -354,6 +354,26 @@ void main() {
     ]);
     expect((await link.run(now: () => at(139))).ok, isTrue);
     expect(loyalty.balance(grace), 1 - 100 + 4);
+    // A return of part of a sale at RxPos Pro: the points still agree in both apps afterwards.
+    final s5Line = SaleForReturn.load(db, s5.id)!.lines.first;
+    final pointsBeforeReturn = loyalty.balance(grace);
+    Returns(db).save(saleId: s5.id, qty: {s5Line.saleLineId: 1}, reason: 'Customer returned it', session: owner, settings: settings, now: at(139));
+    expect((await link.run(now: () => at(139))).refused, 0, reason: '${db.setting('rxpos.refused')}');
+    await rxSync();
+    int rxPointsNow() => rxSeen['sales']!.values.where((x) => x['customerId'] == grace && x['returnOf'] == null && x['status'] != 'refunded').fold<int>(
+        0, (a, x) => a + ((x['pointsEarned'] as num?) ?? 0).toInt() - (((x['rewards'] as Map?)?['points'] as num?) ?? 0).toInt());
+    expect(loyalty.balance(grace), lessThan(pointsBeforeReturn)); // the returned box's points went back
+    expect(rxPointsNow(), loyalty.balance(grace));
+    expect(rxSeen['anomalies'] ?? const {}, isEmpty, reason: jsonEncode(rxSeen['anomalies']));
+    // Another RxPos Pro till of the pharmacy shares through RxPOS too: its sale's points and its held sale arrive here.
+    final before = loyalty.balance(grace);
+    applyRxposChange(db, {'t': 'sales', 'id': 'pro2-s1', 'at': iso(139), 'rec': {'id': 'pro2-s1', 'number': 'K2-000001', 'date': iso(139),
+      'customerId': grace, 'status': 'completed', 'pointsEarned': 7, 'source': 'RxPos Pro'}});
+    expect(loyalty.balance(grace), before + 7);
+    applyRxposChange(db, {'t': 'drafts', 'id': 'pro2-h1', 'at': iso(139), 'rec': {'id': 'pro2-h1', 'kind': 'sale', 'branchId': 'main',
+      'userName': 'Amina', 'title': 'Boda man', 'source': 'RxPos Pro', 'data': {'cart': [{'id': para, 'name': 'Paracetamol 500 mg', 'price': 500, 'qty': 1}]}}});
+    expect(Sales(db).bySlip(slipCode('pro2-h1'))?.by, 'Amina at RxPOS');
+    Sales(db).discardHeld('pro2-h1', owner, now: at(139));
 
     // ---- Sales slips: a sale held in either app is charged at a till of the other by its slip code.
     final sales = Sales(db);

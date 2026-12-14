@@ -6,6 +6,7 @@ import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../core/pricing.dart';
 import '../../data/catalog.dart';
+import '../../data/standard_catalogue.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -360,6 +361,39 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
         },
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Field('Name, with strength', name, required: true, autofocus: p == null),
+          // A new medicine: names from the standard list, to fill in its generic name, form and unit with one click.
+          if (p == null)
+            FutureBuilder<StandardCatalogue>(
+              future: StandardCatalogue.load(),
+              builder: (_, snap) => ValueListenableBuilder<TextEditingValue>(
+                valueListenable: name,
+                builder: (_, typed, _) {
+                  final list = snap.data;
+                  if (list == null) return const SizedBox.shrink();
+                  final have = {for (final r in db.select('SELECT lower(name) AS n FROM product')) r['n']! as String};
+                  final hits = list.search(typed.text, have: have);
+                  if (hits.isEmpty) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      Text('From the standard list:', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                      for (final e in hits)
+                        ActionChip(
+                          label: Text(e.name, style: const TextStyle(fontSize: 13.5)),
+                          tooltip: [e.generic, e.form].where((x) => x.isNotEmpty).join(' · '),
+                          onPressed: () => set(() {
+                            name.text = e.name;
+                            name.selection = TextSelection.collapsed(offset: e.name.length);
+                            if (e.generic.isNotEmpty) generic.text = e.generic;
+                            form = e.form;
+                            if (e.unit.isNotEmpty) unit.text = e.unit;
+                          }),
+                        ),
+                    ]),
+                  );
+                },
+              ),
+            ),
           Field('Also called', aliases, hint: 'Other names clients use, separated by commas'),
           Row(children: [
             Expanded(child: Field('Generic name', generic)),

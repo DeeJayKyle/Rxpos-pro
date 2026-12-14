@@ -38,12 +38,13 @@ shifts and cash counts, banks and loans, settings. The loyalty rates (points per
 worth, the fewest spent at a time) are set in each app: set them the same in both (RxPOS's defaults, 1 point per 1,000,
 worth 10, from 100 points, are RxPos Pro's too).
 
-Limits, said plainly:
-- A return of part of a sale: RxPos Pro takes back the points the returned part earned; RxPOS does not take back points
-  on a part return (only on a full refund), so after one the two balances differ by those points.
-- Points and vouchers from RxPOS reach the RxPos Pro till that is linked. With several RxPos Pro tills, link each one.
-- Link one RxPos Pro till per RxPOS branch name unless the tills also share RxPos Pro's own cloud: two linked tills
-  of one branch would each take the other's stock movements from RxPOS as well.
+How the edge cases are handled:
+- A return of part of a sale: RxPos Pro takes back the points the returned part earned, and sends the sale again with
+  the points it earns now, so a client's balance stays the same in both apps (RxPOS itself counts a sale's points from
+  the sale, not from its credit notes).
+- Several RxPos Pro tills: link each one (each with an RxPOS administrator's sign-in). They then share stock, points,
+  vouchers and slips through the RxPOS cloud as RxPOS tills do (RxPos Pro's own cloud shares only medicines, clients,
+  suppliers, insurers, staff and settings, so nothing is counted twice). A till that is not linked sees none of it.
 
 ## What RxPOS has, and where RxPos Pro is
 
@@ -53,7 +54,7 @@ Limits, said plainly:
 | Sale slips (S-code charged at any till) | Yes: the same codes, printed with a QR code; across tills and with the RxPOS apps through the link |
 | MTN and Airtel Mobile Money requests | **Yes, new** when linked: "Ask the client's phone" on the pay screen, through the RxPOS cloud's MTN or Airtel account; the transaction id fills itself in, and the RxPOS cloud is told which sale recorded it |
 | Batches, first-expiry-first-out, expired stock blocked | Yes |
-| Built-in catalogue of about 9,700 medicines | No: Herbert to say if it may be copied |
+| Built-in catalogue of about 9,700 medicines | **Yes, new**: names, generic names, forms and units (no prices, which each pharmacy sets) suggested while adding a medicine |
 | Excel and CSV import, labels, shelves, stock counts (blind, by shelf) | Yes |
 | Supplier returns, price comparison, profit and margins | Yes |
 | Daily owner summary at 9 pm, 7 am low-stock email, report emails | Through the link: the RxPOS cloud sends them from what it holds, which now includes RxPos Pro's sales and stock |
@@ -80,10 +81,12 @@ Limits, said plainly:
 
 ## Still to do, in order
 
-1. Before going live: Herbert's go-ahead to link a real pharmacy to the live RxPOS cloud (until then, only the local
-   hub has been used), and an RxPOS administrator account for each linked till.
+1. Going live: on each till, Settings > Cloud and backups > Share with the RxPOS apps, with the pharmacy's RxPOS
+   code and an RxPOS administrator's email and password (the address, https://rxposug.com, is filled in). That step is
+   done by Herbert on the till: the password is his and is never kept. Until then only the local copy of the RxPOS
+   cloud has been used.
 2. Check on real hardware and accounts: a Mobile Money request needs the pharmacy's MTN or Airtel account in the
    RxPOS cloud (the local hub has none, so only the "not set up" answer has been tested); the client screen needs a
    second monitor.
-3. Not built (need Herbert's say or an account): the built-in catalogue of about 9,700 medicines, AI reading of
-   prescriptions and invoices, voice calls and voice notes in chat, Android camera scanning.
+3. Not built: AI reading of prescriptions and invoices (needs an AI account and its key), voice calls and voice notes
+   in chat, Android camera scanning (comes with the Android version).

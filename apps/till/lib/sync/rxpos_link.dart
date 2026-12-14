@@ -19,6 +19,9 @@ import 'cloud.dart';
 /// What comes down from the RxPOS apps: medicines, batches, stock movements, clients and suppliers, so stock and prices
 /// agree in both. RxPOS sales stay in RxPOS's reports; their stock movements are what this till takes.
 /// People are not shared: RxPos Pro staff sign in with their PINs; the link signs in as one RxPOS account.
+/// The address the RxPOS apps use for their cloud.
+const rxposLiveAddress = 'https://rxposug.com';
+
 class RxposAccount {
   const RxposAccount({this.url = '', this.pharmacy = '', this.email = '', this.token = '', this.name = '', this.branch = 'main'});
   final String url;
@@ -440,6 +443,13 @@ List<Map<String, Object?>> rxposChangesFor(AppDatabase db, String recordId, Stri
       if (!voided) {
         final cn = rxposCreditNote(db, entityId, branch);
         if (cn != null) add('sales', entityId, cn, DateTime.parse(cn['date']! as String).millisecondsSinceEpoch);
+        // The sale again, with the points it earns now (see rxposSale), when the return changed them.
+        final saleId = db.select('SELECT sale_id FROM sale_return WHERE id = ?', [entityId]).firstOrNull?['sale_id'] as String?;
+        if (saleId != null && db.select('SELECT 1 FROM loyalty_entry WHERE return_id = ?', [entityId]).isNotEmpty) {
+          final s = rxposSale(db, saleId, branch);
+          final at = db.select('SELECT at FROM sale_return WHERE id = ?', [entityId]).first['at']! as int;
+          if (s != null) add('sales', saleId, s, at);
+        }
       }
       movements('m.doc_type = ? AND m.doc_id = ?', ['return', entityId]);
       for (final r in db.select('SELECT sale_id, at FROM sale_return WHERE id = ?', [entityId])) {
@@ -534,7 +544,7 @@ Map<String, Object?> rxposDraft(Map<String, Object?> h, String branch) {
 /// A sale held at an RxPOS till of this branch, put in this till's held sales at today's prices, so its slip can be
 /// charged here. Medicines this till does not have are left off.
 bool _heldFromRxpos(AppDatabase db, String id, Map<String, Object?> rec, int at, String branch) {
-  if (rec['kind'] != 'sale' || rec['source'] == 'RxPos Pro') return false;
+  if (rec['kind'] != 'sale') return false; // also another RxPos Pro till's: its slip opens here
   if (_str(rec['branchId']).isNotEmpty && _str(rec['branchId']) != branch) return false;
   if (db.select('SELECT 1 FROM held_sale WHERE id = ? UNION ALL SELECT 1 FROM held_sale_gone WHERE id = ?', [id, id]).isNotEmpty) return false;
   final data = rec['data'] is Map ? (rec['data']! as Map).cast<String, Object?>() : const <String, Object?>{};
@@ -660,7 +670,14 @@ Map<String, Object?>? rxposSale(AppDatabase db, String saleId, String branch) {
   // Rewards come off inside the discount here; RxPOS keeps them apart from it.
   final rewards = {for (final w in db.select('SELECT * FROM sale_reward WHERE sale_id = ?', [saleId])) w['kind']! as String: w};
   final rewardOff = rewards.values.fold<int>(0, (a, w) => a + (w['amount']! as int));
-  final earned = db.select("SELECT COALESCE(SUM(points), 0) AS p FROM loyalty_entry WHERE sale_id = ? AND kind = 'earn'", [saleId]).first['p']! as int;
+  // The points it earned. After a return (not a void, which RxPOS counts as a refund) RxPOS keeps the sale's points as
+  // they were, so the sale goes again with what it earns now, plus any points given back, so the client's balance is the
+  // same in both apps.
+  final pts = db.select('''
+    SELECT COALESCE(SUM(CASE WHEN kind = 'earn' THEN points END), 0) AS earned,
+      COALESCE(SUM(CASE WHEN kind IN ('earn', 'earn_back', 'spend_back') THEN points END), 0) AS now
+    FROM loyalty_entry WHERE sale_id = ?''', [saleId]).first;
+  final earned = s['void_at'] != null ? pts['earned']! as int : pts['now']! as int;
   return {
     'id': saleId, 'number': s['number'], 'date': _iso(s['at']! as int), 'type': s['price_list'], 'branchId': branch,
     'items': items, 'subtotal': s['subtotal'], 'discount': (s['discount']! as int) - rewardOff, 'tax': s['vat'], 'total': s['total'],
@@ -960,7 +977,8 @@ bool _voucher(AppDatabase db, String id, Map<String, Object?> rec, int at) {
 /// The loyalty points a sale at an RxPOS till earned and spent, for its client's balance here. A refund takes them
 /// back, as RxPOS does. The sale itself (its money and stock) stays in RxPOS: its stock comes as movements.
 bool _salePoints(AppDatabase db, String id, Map<String, Object?> rec, int at) {
-  if (rec['returnOf'] != null || rec['source'] == 'RxPos Pro') return false;
+  // Another RxPos Pro till's sale counts too: tills share loyalty only through the RxPOS cloud.
+  if (rec['returnOf'] != null) return false;
   final client = _str(rec['customerId']);
   if (client.isEmpty || client == 'walk-in' || db.select('SELECT 1 FROM customer WHERE id = ?', [client]).isEmpty) return false;
   final rewards = rec['rewards'] is Map ? rec['rewards']! as Map : const {};

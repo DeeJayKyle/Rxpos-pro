@@ -713,6 +713,13 @@ from the next one without asking.
     short expiry first, then margin ≥ 25 %, then by price), `DisplayView.featured`, the client screen's idle view
     shows two medicines then a health tip, every 8 s. Off until Settings > Receipt and till > Client screen > Shop
     window (`display.shop_window`). `test/shop_window_test.dart`.
+  - After a return (not a void) the sale goes to RxPOS again with `pointsEarned` = earned + earned back + spent back,
+    so RxPOS's per-sale count equals RxPos Pro's balance. Sales and held sales from another RxPos Pro till (source
+    "RxPos Pro") are taken like RxPOS's own: RxPos Pro's own cloud does not carry stock, points or slips.
+  - The RxPOS address is filled in with the RxPOS apps' own (`rxposLiveAddress`, https://rxposug.com).
+  - Standard list: `assets/catalogue.json` (9,710 names, generic names, forms mapped to `productForms`, units; no
+    prices or barcodes), `data/standard_catalogue.dart`; "Add a medicine" shows matches as chips under the name.
+    `test/standard_catalogue_test.dart`.
   - `rxposSendSms` (POST /api/sms): Reminders page has an SMS button when linked.
   - Migration 027 `team_message`; `data/team_chat.dart`; Team > Team chat (`ui/sales/chat_page.dart`, page `team.chat`).
   - Settings > Cloud and backups: `ui/settings/rxpos_section.dart` (link, status, refused count, stop sharing). The
