@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/money.dart';
+import '../../data/stock.dart' show methodWords;
 import '../../state/app_state.dart';
 import '../stock/supplier_returns_page.dart' show returnsOutputProvider;
 import '../widgets/page_frame.dart';
@@ -97,6 +99,7 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
         ]),
         const SizedBox(height: 16),
         Expanded(
+          flex: 3,
           child: RowList<DebtRow>(
             cols: const [Col('Name', flex: 3), Col('Kind', width: 120), Col('Phone', width: 150), Col('UGX', width: 140, right: true)],
             total: _search.text.trim().isEmpty ? null : (_owedToUs ? owedToUs : weOwe).length,
@@ -112,6 +115,27 @@ class _DebtsPageState extends ConsumerState<DebtsPage> {
               cellText(d.kind == 'customer' && d.amount < 0 ? 'Credit held' : _kinds[d.kind]!, style: quietCell),
               d.phone.isEmpty ? cellText('–', style: quietCell) : cellText(d.phone),
               moneyText(d.amount.abs(), strong: true),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text('Payment history', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Expanded(
+          flex: 2,
+          child: RowList<BalancePayment>(
+            cols: const [Col('Date', width: 170), Col('Payment', width: 130), Col('Name', flex: 3), Col('Method', width: 140), Col('Note', flex: 2),
+              Col('Amount', width: 140, right: true)],
+            rows: money.paymentHistory(received: _owedToUs),
+            emptyIcon: Icons.receipt_long_outlined,
+            empty: _owedToUs ? 'No payments received on a balance yet' : 'No payments made to suppliers yet',
+            cells: (p) => [
+              cellText(DateFormat('d MMM yyyy HH:mm').format(p.at), style: quietCell),
+              cellText(p.number),
+              cellText(p.name, style: strongCell),
+              cellText(upFirst(methodWords(p.method))),
+              cellText(p.note, style: quietCell),
+              moneyText(p.amount),
             ],
           ),
         ),

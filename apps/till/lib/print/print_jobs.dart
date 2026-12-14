@@ -89,10 +89,10 @@ class PrintJobs {
     final s = setup;
     if (!s.ready) return PrintOutcome.none;
     final lines = layoutQuote(db, quoteId, readReceiptStyle(db, width: s.width));
-    if (lines == null) return const PrintOutcome.failed('That quotation was not found');
+    if (lines == null) return const PrintOutcome.failed('That proforma was not found');
     try {
       await service.send(s, receiptBytes(lines, cut: s.cut, drawer: false));
-      return const PrintOutcome.done('Quotation printed');
+      return const PrintOutcome.done('Proforma printed');
     } on PrintFailed catch (e) {
       return PrintOutcome.failed(e.message);
     }

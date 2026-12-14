@@ -56,8 +56,8 @@ class Quotes {
 
   /// Saves [cart] as a quotation and returns its id and number.
   (String id, String number) save(Cart cart, Session session, {DateTime? now}) {
-    if (cart.isEmpty) throw QuoteRefused('The quotation has no items');
-    if (!session.can('quotes')) throw QuoteRefused('Your role may not make quotations');
+    if (cart.isEmpty) throw QuoteRefused('The proforma has no items');
+    if (!session.can('quotes')) throw QuoteRefused('Your role may not make proformas');
     final t = now ?? DateTime.now();
     final at = t.millisecondsSinceEpoch;
     final day = dayOf(t);
@@ -94,7 +94,7 @@ class Quotes {
         'priceList': cart.priceList.name, 'subtotal': f.subtotal, 'discount': f.discount, 'vat': f.vat, 'total': f.total,
         'validUntil': validUntil, 'status': 'open', 'lines': lineJson,
       });
-      audit(db, userId: session.userId, action: 'quote', summary: 'Quotation $number for UGX ${shillings(f.total)}', entity: 'quote', entityId: id, now: t);
+      audit(db, userId: session.userId, action: 'quote', summary: 'Proforma $number for UGX ${shillings(f.total)}', entity: 'quote', entityId: id, now: t);
       return (id, number);
     });
   }
@@ -127,9 +127,9 @@ class Quotes {
   /// The quotation as a cart for the till: the quoted prices while it is valid, today's prices after that.
   Cart toCart(String id, {required String today, required ProductHit? Function(String productId) current}) {
     final r = db.select('SELECT cart, status, valid_until FROM quote WHERE id = ?', [id]);
-    if (r.isEmpty) throw QuoteRefused('That quotation was not found');
+    if (r.isEmpty) throw QuoteRefused('That proforma was not found');
     final row = r.first;
-    if (row['status'] != 'open') throw QuoteRefused('That quotation was already ${row['status']}');
+    if (row['status'] != 'open') throw QuoteRefused('That proforma was already ${row['status']}');
     final quoted = Cart.fromJson(jsonDecode(row['cart'] as String) as Map<String, Object?>);
     if ((row['valid_until'] as String).compareTo(today) >= 0) return quoted.copyWith(quoteId: id);
     // Expired: same medicines and quantities at today's prices, without the old discount.
@@ -154,10 +154,10 @@ class Quotes {
     final t = now ?? DateTime.now();
     db.transaction(() {
       final r = db.select('SELECT number, status FROM quote WHERE id = ?', [id]);
-      if (r.isEmpty || r.first['status'] != 'open') throw QuoteRefused('Only an open quotation can be cancelled');
+      if (r.isEmpty || r.first['status'] != 'open') throw QuoteRefused('Only an open proforma can be cancelled');
       db.execute("UPDATE quote SET status = 'cancelled' WHERE id = ?", [id]);
       _record(t.millisecondsSinceEpoch, session.tillCode, id, {'id': id, 'status': 'cancelled'});
-      audit(db, userId: session.userId, action: 'quote', summary: 'Cancelled quotation ${r.first['number']}', entity: 'quote', entityId: id, now: t);
+      audit(db, userId: session.userId, action: 'quote', summary: 'Cancelled proforma ${r.first['number']}', entity: 'quote', entityId: id, now: t);
     });
   }
 

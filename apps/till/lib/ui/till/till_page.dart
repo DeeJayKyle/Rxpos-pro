@@ -1007,35 +1007,35 @@ class TillPageState extends ConsumerState<TillPage> {
 
   Future<void> saveQuote() async {
     if (training && cart.isNotEmpty) {
-      notify(context, 'Practice sales cannot be saved as quotations. Stop training first.');
+      notify(context, 'Practice sales cannot be saved as proformas. Stop training first.');
       return;
     }
     final c = ref.read(cartProvider);
     if (c.isEmpty) {
-      notify(context, 'Add medicines first, then F10 saves them as a quotation');
+      notify(context, 'Add medicines first, then F10 saves them as a proforma');
       return;
     }
     if (!ref.read(sessionProvider).can('quotes')) {
-      notify(context, 'Your role may not make quotations', problem: true);
+      notify(context, 'Your role may not make proformas', problem: true);
       return;
     }
     if (c.hasRewards) {
-      notify(context, 'Take the loyalty points or voucher off first, then save the quotation');
+      notify(context, 'Take the loyalty points or voucher off first, then save the proforma');
       return;
     }
     if (c.quoteId != null) {
-      notify(context, 'This sale came from a quotation. Take payment to sell it, or Esc to clear it.');
+      notify(context, 'This sale came from a proforma. Take payment to sell it, or Esc to clear it.');
       return;
     }
     final ok = await showGlass<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Save as a quotation?'),
+        title: const Text('Save as a proforma?'),
         content: Text('UGX ${shillings(c.figures.total)} for ${c.lines.length} item${c.lines.length == 1 ? '' : 's'}. '
             'No stock moves and no money is taken. The till is cleared for the next customer.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep selling')),
-          FilledButton(autofocus: true, onPressed: () => Navigator.pop(d, true), child: const Text('Save quotation')),
+          FilledButton(autofocus: true, onPressed: () => Navigator.pop(d, true), child: const Text('Save proforma')),
         ],
       ),
     );
@@ -1046,7 +1046,7 @@ class TillPageState extends ConsumerState<TillPage> {
       ref.read(dataVersionProvider.notifier).bump();
       final printed = await ref.read(printJobsProvider).quote(id);
       if (!mounted) return;
-      notify(context, printed.ok ? 'Quotation $number saved and printed' : 'Quotation $number saved. ${printed.message}');
+      notify(context, printed.ok ? 'Proforma $number saved and printed' : 'Proforma $number saved. ${printed.message}');
       focusSearch();
     } on QuoteRefused catch (e) {
       notify(context, e.message, problem: true);

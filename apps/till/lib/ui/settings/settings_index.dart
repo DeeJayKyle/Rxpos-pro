@@ -39,7 +39,7 @@ const settingsIndex = <SettingEntry>[
   SettingEntry('Message at the bottom', 'settings.receipt', 'Receipt, tax and payments · On every receipt', 'footer thank you'),
   SettingEntry('Pay by bank', 'settings.receipt', 'Receipt, tax and payments · On A4 papers', 'bank account invoice a4'),
   SettingEntry('Pay by mobile money', 'settings.receipt', 'Receipt, tax and payments · On A4 papers', 'momo airtel mtn merchant invoice'),
-  SettingEntry('Quotation terms', 'settings.receipt', 'Receipt, tax and payments · On A4 papers', 'quote proforma valid terms'),
+  SettingEntry('Proforma terms', 'settings.receipt', 'Receipt, tax and payments · On A4 papers', 'quote proforma valid terms'),
   SettingEntry('Logo', 'settings.receipt', 'Receipt, tax and payments · On every receipt', 'picture image brand'),
   SettingEntry('QR code with the sale number at the foot, for returns', 'settings.receipt', 'Receipt, tax and payments · On every receipt', 'barcode'),
   SettingEntry('Opening hours', 'settings.receipt', 'Receipt, tax and payments · Client screen', 'customer display open close time'),

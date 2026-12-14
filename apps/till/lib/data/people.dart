@@ -10,7 +10,7 @@ enum Permission {
   wholesale('wholesale', 'Sell at wholesale prices'),
   discount('discount', 'Give discounts (up to their own limit)'),
   priceEdit('price_edit', 'Type a new price on a line at the till'),
-  quotes('quotes', 'Make and sell quotations'),
+  quotes('quotes', 'Make and sell proformas'),
   refund('refund', 'Take back items and refund'),
   approve('approve', 'Approve large refunds with their PIN'),
   salesView('sales_view', 'See sales history'),

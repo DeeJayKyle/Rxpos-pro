@@ -168,7 +168,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
               child: RowList<SupplierRow>(
-                cols: const [Col('Supplier', flex: 2), Col('Phone', width: 150), Col('Last delivery', width: 140), Col('Owed', width: 130, right: true)],
+                cols: const [Col('Supplier', flex: 2), Col('Phone', width: 150), Col('Last delivery', width: 140), Col('Total purchased', width: 150, right: true), Col('Owed', width: 130, right: true)],
                 total: _search.text.trim().isEmpty ? null : _memo.of('total', (version, null), () => buying.suppliers(withInactive: true).length),
                 filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
                 rows: rows,
@@ -180,6 +180,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
                   cellText(s.active ? s.name : '${s.name} (not supplying)', style: s.active ? strongCell : quietCell),
                   cellText(s.phone),
                   cellText(s.lastDelivery == null ? '–' : date.format(s.lastDelivery!)),
+                  cellText(s.bought == 0 ? '–' : shillings(s.bought), right: true),
                   cellText(s.owed == 0 ? '–' : s.owed < 0 ? 'Credit ${shillings(-s.owed)}' : shillings(s.owed), right: true, style: s.owed > 0 ? strongCell : quietCell),
                 ],
               ),

@@ -11,13 +11,13 @@ left is below, with what was done.
 
 | RxPOS page | What RxPOS has | Done in RxPos Pro |
 |---|---|---|
-| People (Suppliers) | Total purchased per supplier | batch 37 |
-| Finance (Debtors, Creditors) | Payment history of each debtor and creditor | batch 37 |
-| Kits | Delete kit (past sales stay) | batch 37 |
-| POS | Save the sale as a proforma from the till | batch 37 |
-| Sales History | Tick sales, then Print receipts / Export | batch 37 |
-| Inventory (Count / adjust) | Physical count, Add, Remove tabs | batch 37 |
-| Reports (Stock Valuation) | By formulation | batch 37 |
+| People (Suppliers) | Total purchased per supplier | done, batch 37 |
+| Finance (Debtors, Creditors) | Payment history of each debtor and creditor | done, batch 37 |
+| Kits | Delete kit (past sales stay) | done, batch 37 |
+| POS | Save the sale as a proforma from the till | done, batch 37 |
+| Sales History | Tick sales, then Print receipts / Export | done, batch 37 |
+| Inventory (Count / adjust) | Physical count, Add, Remove tabs | done, batch 37 |
+| Reports (Stock Valuation) | By formulation | done, batch 37 |
 | Settings | Sections: Pharmacy, Payment methods, Menu, Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup; Quick switches | batch 38 |
 | This Device & Updates | This device's printers, screen and sign-in, reset this device's layout | batch 38 |
 | All Branches | Each branch's stock and sales | batch 39 |

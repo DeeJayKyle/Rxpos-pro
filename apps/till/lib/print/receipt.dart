@@ -608,7 +608,7 @@ List<PrintLine>? layoutQuote(AppDatabase db, String quoteId, ReceiptStyle st) {
     for (final l in wrap(st.address, w)) PrintLine(l, align: Align.center),
     if (st.phone.isNotEmpty) PrintLine('Tel ${st.phone}', align: Align.center),
     if (st.tin.isNotEmpty) PrintLine('TIN ${st.tin}', align: Align.center),
-    const PrintLine('QUOTATION', align: Align.center, bold: true),
+    const PrintLine('PROFORMA INVOICE', align: Align.center, bold: true),
     rule,
     PrintLine(spread(q['number'] as String, receiptTime(DateTime.fromMillisecondsSinceEpoch(q['at'] as int)), w)),
     PrintLine('Prepared by ${q['by_name']}'),

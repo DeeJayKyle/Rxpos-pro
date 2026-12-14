@@ -1991,7 +1991,13 @@ ALTER TABLE app_user ADD COLUMN pass_hash TEXT;
 ALTER TABLE app_user ADD COLUMN pass_salt TEXT;
 ALTER TABLE app_user ADD COLUMN signed_in_at INTEGER;
 ''',
+  // 031-kit-deleted.sql
+  r'''
+-- A kit can be deleted, as in RxPOS: it is no longer sold or listed, and its past sales and the stock its medicines
+-- used stay as they are (the kit's product row stays for them, switched off).
+ALTER TABLE kit ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
+''',
 ];
 
 /// The data version a database is at after every step (PRAGMA user_version).
-const schemaVersion = 30;
+const schemaVersion = 31;

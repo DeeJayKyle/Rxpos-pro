@@ -23,9 +23,9 @@ const pageHelp = <String, PageHelp>{
     'The money goes back the way it was paid. A large refund needs a manager\'s approval.',
   ], faqs: ['refund']),
   'sell.quotes': PageHelp([
-    'Make a quotation on the till with F10; it is kept here with its number.',
+    'Make a proforma on the till with F10; it is kept here with its number.',
     'Open one to turn it into a sale at today\'s prices, or print it again.',
-    'The page icon makes an A4 quotation with its "Valid until" date, to print or send.',
+    'The page icon makes an A4 proforma with its "Valid until" date, to print or send.',
   ]),
   'sales.history': PageHelp([
     'Every sale, newest first. Pick a period at the top, or search by number, customer or medicine.',

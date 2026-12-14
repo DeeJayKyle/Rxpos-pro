@@ -59,7 +59,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
         content: const Text('It stays in the list as cancelled and can no longer be sold.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep it')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: Palette.bad), onPressed: () => Navigator.pop(c, true), child: const Text('Cancel the quotation')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Palette.bad), onPressed: () => Navigator.pop(c, true), child: const Text('Cancel the proforma')),
         ],
       ),
     );
@@ -82,7 +82,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
     final head = TextStyle(fontSize: 15, color: Palette.quiet);
     String until(String d) => DateFormat('d MMM').format(DateTime.parse(d));
     return PageFrame(
-      title: 'Quotations',
+      title: 'Proformas',
       trailing: Row(children: [
         Text('${open.length} open · UGX ${shillings(open.fold(0, (a, q) => a + q.total))}', style: const TextStyle(fontSize: 17)),
         const SizedBox(width: 20),
@@ -104,7 +104,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
         Padding(
           padding: EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
-            SizedBox(width: 140, child: Text('Quotation', style: head)),
+            SizedBox(width: 140, child: Text('Proforma', style: head)),
             SizedBox(width: 130, child: Text('Made', style: head)),
             Expanded(child: Text('Customer', style: head)),
             SizedBox(width: 60, child: Text('Items', style: head)),
@@ -117,7 +117,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
         Expanded(
           child: quotes.isEmpty
               ? Center(
-                  child: Text('No quotations yet. On the till, F10 saves the sale as a quotation.',
+                  child: Text('No proformas yet. On the till, F10 saves the sale as a proforma.',
                       style: TextStyle(fontSize: 16, color: Palette.quiet)))
               : ListView.builder(
                   itemCount: quotes.length,
@@ -151,13 +151,13 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
                               },
                             ),
                             IconButton(
-                              tooltip: 'A4 quotation',
+                              tooltip: 'A4 proforma',
                               icon: const Icon(Icons.description_outlined),
                               onPressed: () {
                                 final db = ref.read(databaseProvider);
                                 final doc = QuoteDoc.load(db, q.id);
                                 if (doc == null) return;
-                                openA4(context, ref, folder: 'quotations', file: 'quotation-${q.number}.pdf', what: 'Quotation ${q.number}',
+                                openA4(context, ref, folder: 'proformas', file: 'proforma-${q.number}.pdf', what: 'Proforma ${q.number}',
                                     make: () => quotationPdf(doc, readA4Style(db)));
                               },
                             ),

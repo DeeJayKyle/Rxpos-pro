@@ -107,7 +107,7 @@ class Kits {
     final q = query.trim();
     final rows = db.select('''
       SELECT p.id, p.name, p.barcode, p.active, p.vat_rate_bp, k.fixed_price, k.fixed_wholesale FROM product p JOIN kit k ON k.product_id = p.id
-      WHERE p.is_kit = 1 ${withInactive ? '' : 'AND p.active = 1'} ${q.isEmpty ? '' : 'AND (p.name LIKE ? OR p.barcode = ?)'}
+      WHERE p.is_kit = 1 AND k.deleted = 0 ${withInactive ? '' : 'AND p.active = 1'} ${q.isEmpty ? '' : 'AND (p.name LIKE ? OR p.barcode = ?)'}
       ORDER BY p.active DESC, p.name COLLATE NOCASE''', q.isEmpty ? const [] : ['%$q%', q]);
     final figs = kitFigures(db, rows.map((r) => r['id']! as String), today);
     return [
@@ -228,6 +228,20 @@ class Kits {
       db.execute('UPDATE product SET active = ?, updated_at = ? WHERE id = ?', [active ? 1 : 0, t.millisecondsSinceEpoch, id]);
       audit(db, userId: session.userId, action: 'kit_change', summary: 'Kit ${r.first['name']} ${active ? 'switched on' : 'switched off'}',
           entity: 'product', entityId: id, now: t);
+      recordChange(db, t, session.tillCode, 'product', id, productRecord(db, id));
+    });
+  }
+
+  /// Deletes a kit, as in RxPOS: it is no longer sold or listed. Its past sales, and the stock its medicines used, stay.
+  void delete(Session session, String id, {DateTime? now}) {
+    if (!session.can('stock_edit')) throw StockRefused('Your role may not change kits');
+    final t = now ?? DateTime.now();
+    db.transaction(() {
+      final r = db.select('SELECT p.name FROM product p JOIN kit k ON k.product_id = p.id WHERE p.id = ? AND k.deleted = 0', [id]);
+      if (r.isEmpty) throw StockRefused('That kit is no longer on the list');
+      db.execute('UPDATE product SET active = 0, updated_at = ? WHERE id = ?', [t.millisecondsSinceEpoch, id]);
+      db.execute('UPDATE kit SET deleted = 1 WHERE product_id = ?', [id]);
+      audit(db, userId: session.userId, action: 'kit_delete', summary: 'Kit ${r.first['name']} deleted', entity: 'product', entityId: id, now: t);
       recordChange(db, t, session.tillCode, 'product', id, productRecord(db, id));
     });
   }

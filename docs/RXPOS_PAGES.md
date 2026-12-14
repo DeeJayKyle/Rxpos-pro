@@ -27,7 +27,7 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 | Stock | Expiring / Expired | stock.expiry | same |
 | Stock | Reorder & Dead Stock (Reorder suggestions, Dead stock, Purchase orders) | stock.reorder (Reorder suggestions), stock.dead (Dead stock) | same, batch 35; Purchase orders sit under Purchase History |
 | Stock | Controlled Drugs & Recalls (register, Batch recall lookup) | sales.controlled | same |
-| Stock | Kits | stock.kits | same |
+| Stock | Kits | stock.kits | same (Delete kit, batch 37) |
 | Stock | Shelves | stock.shelves | same |
 | Stock | Barcode Labels | stock.labels | same |
 | Stock | Import Medicines | stock.import | same |
@@ -42,7 +42,7 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 | Money | Expenses: Expenses, Expense Categories | money.expenses, money.categories | same, batch 36 (Expense Categories was a dialog; now RxPOS's tab with total spent) |
 | Money | Banks: Banks, Deposits & Withdrawals | money.accounts, money.banktx | same |
 | Money | Loans | money.loans | same |
-| Money | Debtors | money.debts | same |
+| Money | Debtors | money.debts | same (payment history, batch 37) |
 | Money | Creditors | money.creditors | same |
 | Money | Cash Book | money.cashbook | same |
 | Money | Payroll & HR (Staff, Attendance & leave, Salary advances, Payroll) | money.payroll | same |
@@ -65,7 +65,7 @@ yet as its own tab; **to do** = not there yet (the batch it is planned for).
 
 Each RxPOS page's own tabs, as found in its source, for the batches that match them button by button:
 
-- Sales History: Completed, Refunded, Edited, Held sales; Paid, Owing.
+- Sales History: Completed, Refunded, Edited, Held sales; Paid, Owing. Tick sales to Print receipts or Export (batch 37).
 - Shifts: My shifts, All staff.
 - Chat: Team, Clients, General (whole team).
 - Controlled: Controlled drugs register, Batch recall lookup.

@@ -414,7 +414,7 @@ class Sales {
 
       if (cart.quoteId != null) {
         final q = db.select('SELECT number, status FROM quote WHERE id = ?', [cart.quoteId]);
-        if (q.isEmpty || q.first['status'] != 'open') throw SaleRefused('That quotation was already sold or cancelled');
+        if (q.isEmpty || q.first['status'] != 'open') throw SaleRefused('That proforma was already sold or cancelled');
         db.execute("UPDATE quote SET status = 'sold', sale_id = ? WHERE id = ?", [id, cart.quoteId]);
       }
 

@@ -166,6 +166,22 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
   String? _userId;
   String? _method;
   String _status = 'all';
+  final _ticked = <String>{}; // sale ids ticked for Print receipts or Export, as in RxPOS
+
+  /// Prints a copy of each sale's receipt, one after another; says how many printed.
+  Future<void> _printReceipts(List<String> ids) async {
+    var done = 0;
+    String? problem;
+    for (final id in ids) {
+      final o = await ref.read(printJobsProvider).sale(id, copy: true);
+      if (o.ok) {
+        done++;
+      } else {
+        problem ??= o.message;
+      }
+    }
+    if (mounted) notify(context, problem == null ? '${counted(done, 'receipt')} printed' : '$done printed. $problem', problem: problem != null);
+  }
 
   @override
   void dispose() {
@@ -312,10 +328,12 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
         Expanded(
           child: RowList<SaleSummary>(
             cols: const [
+              Col('', width: 44),
               Col('Sale', width: 140),
               Col('Time', width: 120),
               Col('Items', width: 70, right: true),
-              Col('Paid by', flex: 3),
+              Col('Paid by', flex: 2),
+              Col('Status', width: 120),
               Col('Customer', flex: 2),
               Col('Served by', width: 130),
               Col('UGX', width: 120, right: true),
@@ -326,17 +344,21 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
             onTap: (s) => showSaleDetail(context, s.id),
             menu: (s) => [
               RowAction('Open', (s) => showSaleDetail(context, s.id), icon: Icons.open_in_new),
+              RowAction('Print receipt', (s) => _printReceipts([s.id]), icon: Icons.print_outlined),
               if (session.can('refund')) RowAction('Return items', (s) => showReturnSheet(context, s.id), icon: Icons.undo),
               if (canEdit && !s.voided && !s.corrected && s.returned == 0) RowAction('Correct the sale', _correct, icon: Icons.edit_note),
             ],
             cells: (s) => [
+              Checkbox(
+                value: _ticked.contains(s.id),
+                semanticLabel: 'Tick sale ${s.number}',
+                onChanged: (v) => setState(() => v == true ? _ticked.add(s.id) : _ticked.remove(s.id)),
+              ),
               cellText(s.number, style: strongCell),
               cellText(time.format(s.at)),
               cellText('${s.lines}', right: true),
-              cellText(
-                s.status == 'Sold' ? s.methods : '${s.methods} · ${s.status.toLowerCase()}',
-                style: TextStyle(fontSize: 15.5, color: s.status == 'Sold' ? Palette.ink : Palette.bad),
-              ),
+              cellText(s.methods),
+              s.status == 'Sold' ? cellText('Completed', style: quietCell) : Tag(s.status, colour: Palette.bad),
               s.customer == null ? cellText('Walk-in', style: quietCell) : RecordLink(s.customer!, onTap: () => openCustomerNamed(ref, s.customer!)),
               cellText(s.userName),
               cellText(shillings(s.total),
@@ -345,6 +367,34 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
             ],
           ),
         ),
+        if (_ticked.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Container(
+            key: const Key('sales-bulk-bar'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: Palette.softBox(),
+            child: Row(children: [
+              Text('${counted(_ticked.length, 'sale')} ticked', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+              const SizedBox(width: 16),
+              OutlinedButton.icon(
+                  onPressed: () => _printReceipts([for (final x in sales) if (_ticked.contains(x.id)) x.id]),
+                  icon: const Icon(Icons.print_outlined, size: 18),
+                  label: const Text('Print receipts')),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final rows = [for (final x in sales) if (_ticked.contains(x.id)) x];
+                  final path = await ref.read(returnsOutputProvider)('Sales ticked $from to $to.csv', Sales.csv(rows));
+                  if (context.mounted) notify(context, 'Saved $path');
+                },
+                icon: const Icon(Icons.download_outlined, size: 18),
+                label: const Text('Export'),
+              ),
+              const Spacer(),
+              TextButton(onPressed: () => setState(_ticked.clear), child: const Text('Clear')),
+            ]),
+          ),
+        ],
         const Divider(height: 18),
         Row(children: [
           Expanded(

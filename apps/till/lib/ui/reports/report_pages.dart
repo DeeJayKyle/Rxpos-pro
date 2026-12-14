@@ -62,7 +62,7 @@ class Bars extends StatelessWidget {
 }
 
 class _Box extends StatelessWidget {
-  const _Box({required this.title, required this.child});
+  const _Box({super.key, required this.title, required this.child});
   final String title;
   final Widget child;
   @override
@@ -651,6 +651,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
     final moves = reports.movements(from: from, to: to);
     final slow = reports.slowMovers(today: dayOf(now));
     final categories = reports.stockByCategory();
+    final forms = reports.stockByFormulation();
     return PageFrame(
       title: 'Stock value and movements',
       trailing: Row(children: [
@@ -680,6 +681,12 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
                   columns: const ['Category', 'Medicines', 'At cost', 'At price'],
                   right: const {1, 2, 3},
                   rows: [for (final (name, c, r, n) in categories) [name, '$n', shillings(c), shillings(r)]],
+                ),
+                ReportTable(
+                  heading: 'By formulation, now',
+                  columns: const ['Formulation', 'Medicines', 'At cost', 'At price'],
+                  right: const {1, 2, 3},
+                  rows: [for (final (name, c, r, n) in forms) [name, '$n', shillings(c), shillings(r)]],
                 ),
                 ReportTable(
                   heading: 'Not sold in 90 days',
@@ -743,6 +750,24 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
             ),
           ),
         ]),
+        const SizedBox(height: 16),
+        _Box(
+          key: const Key('by-formulation'),
+          title: 'By formulation, now',
+          child: Column(children: [
+            _heads(const [('Formulation', null), ('Items', 56.0), ('At cost', 110.0), ('At price', 110.0)]),
+            for (final (name, c, r, n) in forms)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(children: [
+                  Expanded(child: cellText(name)),
+                  SizedBox(width: 56, child: cellText('$n', right: true, style: quietCell)),
+                  SizedBox(width: 110, child: cellText(shillings(c), right: true, style: strongCell)),
+                  SizedBox(width: 110, child: cellText(shillings(r), right: true, style: quietCell)),
+                ]),
+              ),
+          ]),
+        ),
         const SizedBox(height: 16),
         _Box(
           title: 'Not sold in 90 days',

@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/memo.dart';
 import '../widgets/medicine_finder.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/common.dart' show confirmDanger, notify;
 import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
@@ -34,6 +35,22 @@ class _KitsPageState extends ConsumerState<KitsPage> {
   }
 
   String get _today => dayOf(ref.read(clockProvider)());
+
+  Future<void> _delete(KitRow k) async {
+    if (!await confirmDanger(context,
+        title: 'Delete ${k.name}?',
+        body: 'The kit is no longer sold. Its past sales, and the stock its medicines used, stay as they are.',
+        action: 'Delete kit')) {
+      return;
+    }
+    try {
+      Kits(ref.read(databaseProvider)).delete(ref.read(sessionProvider), k.id, now: ref.read(clockProvider)());
+      if (_picked == k.id) _picked = null;
+      ref.read(dataVersionProvider.notifier).bump();
+    } on StockRefused catch (e) {
+      if (mounted) notify(context, e.message, problem: true);
+    }
+  }
 
   Future<void> _edit(KitRow? k, {KitTemplate? template, List<KitPart>? templateParts}) async {
     final name = TextEditingController(text: k?.name ?? template?.name ?? '');
@@ -248,6 +265,12 @@ class _KitsPageState extends ConsumerState<KitsPage> {
                 rows: rows,
                 selected: (r) => r.id == _picked,
                 onTap: (r) => setState(() => _picked = _picked == r.id ? null : r.id),
+                menu: mayChange
+                    ? (r) => [
+                          RowAction('Edit', (r) => _edit(r), icon: Icons.edit_outlined),
+                          RowAction('Delete kit', (r) => _delete(r), icon: Icons.delete_outline),
+                        ]
+                    : null,
                 emptyIcon: Icons.medical_services_outlined,
                 emptyAction: mayChange ? OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New kit')) : null,
                 empty: 'No kits yet. A kit sells several medicines (and services) as one item, from their own stock.',

@@ -59,7 +59,7 @@ const sections = <NavSection>[
     NavPage('money.shifts', 'Shifts & Cash-up', needs: 'shifts', built: true),
   ]),
   NavSection('proformas', 'Proformas', Icons.description_outlined, group: 'Sell', [
-    NavPage('sell.quotes', 'Proformas', needs: 'quotes', built: true, optional: true, about: 'Price quotations that can be sold later.'),
+    NavPage('sell.quotes', 'Proformas', needs: 'quotes', built: true, optional: true, about: 'Price proformas that can be sold later.'),
   ]),
   NavSection('prescriptions', 'Prescriptions', Icons.assignment_outlined, group: 'Sell', short: 'Rx', [
     NavPage('sales.prescriptions', 'Prescriptions & Refills', needs: 'prescriptions', built: true, optional: true,

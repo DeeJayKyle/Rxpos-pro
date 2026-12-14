@@ -44,7 +44,7 @@ class A4Style {
   final String terms;
 
   static const usualTerms = 'Prices hold until the date above. Stock is not set aside until you buy. '
-      'This quotation is not a receipt or an invoice.';
+      'This proforma is not a receipt or an invoice.';
 
   bool get howToPay => bank.trim().isNotEmpty || momo.trim().isNotEmpty;
 }

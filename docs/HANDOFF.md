@@ -824,7 +824,25 @@ RxPOS's Stock > Medicines entry has five tabs; RxPos Pro now has the same (docs/
   goes when its delivery is saved; discarding asks and is audited. Owners see their own, money or settings see all.
   Stock never moves for a draft. Drafts stay on the computer they were made on (not sent to the cloud).
 - Tests: `test/reports_hub_test.dart` (picture 112), `test/delivery_drafts_test.dart`.
-- Next: batch 37 (All Branches; Messages & SMS through RxPOS), batch 38 (Settings tab by tab; This Device & Updates).
+- Next: see docs/RXPOS_AUDIT.md (batches 37 to 39).
+
+## Audit gaps, part 1 (14 Dec 2026, batch 37)
+
+From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
+- Suppliers: a Total purchased column.
+- Debtors and Creditors: a Payment history list under the balances (`Money.paymentHistory(received:)`: customer and
+  insurer payments, or supplier payments).
+- Kits: Delete kit (migration 031 adds `kit.deleted`; `Kits.delete` turns the kit's product off, keeps its past sales,
+  audits `kit_delete` and is sent as a change).
+- Quotations are called Proformas everywhere the user reads them (menu, till's "Save proforma", lists, help); the
+  printed title is PROFORMA INVOICE. Code names (`quote`, `quotes.dart`) are unchanged.
+- Sales History: a tick box on each sale, a Status column and a "Print receipt" row action; with sales ticked a bar
+  offers Print receipts (a copy of each), Export (CSV of the ticked sales) and Clear.
+- Count / adjust (was Adjust stock): Physical count (filled with what the till holds; the difference is saved as a
+  Correction with the note "Physical count"), Add and Remove tabs, as RxPOS's Inventory has.
+- Stock Valuation: By formulation (`Reports.stockByFormulation`), on the page and in its PDF.
+- Tests: `test/batch37_test.dart` (picture 113). Full suite 497 passed.
+- Next: batch 38 (Settings sections and Quick switches; This Device & Updates), batch 39 (All Branches; Messages & SMS).
 
 ## Still to do
 

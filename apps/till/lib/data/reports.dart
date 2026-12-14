@@ -231,6 +231,15 @@ class Reports {
           (r['c']! as String, r['cost']! as int, r['retail']! as int, r['n']! as int),
       ];
 
+  /// Stock by formulation (tablets, syrup ...), as RxPOS's Stock Valuation shows it.
+  List<(String form, int cost, int retail, int lines)> stockByFormulation() => [
+        for (final r in db.select('''
+          SELECT CASE WHEN p.form = '' THEN 'No formulation' ELSE p.form END AS f, SUM(b.qty * b.cost) AS cost,
+            SUM(b.qty * p.retail_price) AS retail, COUNT(DISTINCT p.id) AS n
+          FROM batch b JOIN product p ON p.id = b.product_id WHERE b.qty > 0 GROUP BY f ORDER BY cost DESC'''))
+          (r['f']! as String, r['cost']! as int, r['retail']! as int, r['n']! as int),
+      ];
+
   /// Medicines with stock that have not sold in [days] days, most money tied up first.
   List<(String name, int qty, int value, String? lastSold)> slowMovers({required String today, int days = 90, int limit = 50}) {
     final since = DateTime.parse(today).subtract(Duration(days: days));

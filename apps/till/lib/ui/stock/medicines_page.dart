@@ -134,7 +134,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                 menu: (p) => [
                   RowAction('Open', (p) => setState(() => _picked = p.id), icon: Icons.open_in_new),
                   if (canEdit) RowAction('Edit', (p) => _edit(p), icon: Icons.edit_outlined),
-                  if (session.can('stock_adjust') && p.stock > 0) RowAction('Adjust stock', (p) => showAdjust(context, ref, p.id), icon: Icons.tune),
+                  if (session.can('stock_adjust') && p.stock > 0) RowAction('Count / adjust', (p) => showAdjust(context, ref, p.id), icon: Icons.tune),
                   if (!session.modulesOff.contains('stock.labels'))
                     RowAction('Shelf label', (p) {
                       ref.read(labelsToPrintProvider.notifier).set([p.id]);
@@ -214,7 +214,7 @@ class _Detail extends ConsumerWidget {
         if (onEdit != null) OutlinedButton.icon(onPressed: onEdit, icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
         if (canAdjust && batches.isNotEmpty)
           OutlinedButton.icon(
-              onPressed: () => showAdjust(context, ref, p.id), icon: const Icon(Icons.tune), label: const Text('Adjust stock')),
+              onPressed: () => showAdjust(context, ref, p.id), icon: const Icon(Icons.tune), label: const Text('Count / adjust')),
         OutlinedButton.icon(
             onPressed: () => openStockCard(ref, p.id), icon: const Icon(Icons.receipt_long_outlined), label: const Text('Stock card')),
         if (onEdit != null)

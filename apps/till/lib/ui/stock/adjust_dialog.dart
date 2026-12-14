@@ -13,7 +13,8 @@ import '../../data/database.dart' show Settings;
 import '../../core/money.dart';
 import '../widgets/common.dart';
 
-/// Takes stock off, or puts it back, for the batches of one medicine, with a reason.
+/// Counts, adds or removes stock for the batches of one medicine, as RxPOS's Count / adjust does.
+/// Physical count takes what is on the shelf and saves the difference as a correction.
 Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) async {
   final db = ref.read(databaseProvider);
   final meds = Medicines(db);
@@ -23,7 +24,14 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
   final fields = {for (final b in batches) b.id: TextEditingController()};
   final note = TextEditingController();
   var reason = 'Damaged';
-  var takeOff = true;
+  var mode = 'count'; // count, add or remove
+  void fillFor(String m) {
+    for (final b in batches) {
+      fields[b.id]!.text = m == 'count' ? '${b.qty}' : '';
+    }
+  }
+
+  fillFor(mode);
   final saved = await showGlass<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
@@ -37,7 +45,13 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
             if (t.isEmpty) continue;
             final n = int.tryParse(t);
             if (n == null || n < 0) return 'Enter whole numbers';
-            if (n > 0) lines.add(AdjustLine(b.id, takeOff ? -n : n));
+            final diff = switch (mode) { 'count' => n - b.qty, 'add' => n, _ => -n };
+            if (diff != 0) lines.add(AdjustLine(b.id, diff));
+          }
+          if (mode == 'count') {
+            if (lines.isEmpty) return 'The count matches what the till holds; nothing to change';
+            reason = 'Correction';
+            if (note.text.trim().isEmpty) note.text = 'Physical count';
           }
           final control = StockControl(db);
           final session = ref.read(sessionProvider);
@@ -69,11 +83,20 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
           return save();
         },
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SegmentedButton<bool>(
-            segments: const [ButtonSegment(value: true, label: Text('Take off')), ButtonSegment(value: false, label: Text('Put back'))],
-            selected: {takeOff},
+          SegmentedButton<String>(
+            key: const Key('adjust-mode'),
+            segments: const [
+              ButtonSegment(value: 'count', label: Text('Physical count')),
+              ButtonSegment(value: 'add', label: Text('Add')),
+              ButtonSegment(value: 'remove', label: Text('Remove')),
+            ],
+            selected: {mode},
             showSelectedIcon: false,
-            onSelectionChanged: (s) => set(() => takeOff = s.first),
+            onSelectionChanged: (s) => set(() {
+              mode = s.first;
+              reason = mode == 'add' ? 'Found' : mode == 'remove' ? 'Damaged' : reason;
+              fillFor(mode);
+            }),
           ),
           const SizedBox(height: 14),
           for (final b in batches)
@@ -86,12 +109,17 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
                       '${b.expiry == null ? 'no expiry' : DateFormat('MMM yyyy').format(DateTime.parse(b.expiry!))} · ${units(b.qty, p.unit)}',
                       style: const TextStyle(fontSize: 15.5)),
                 ),
-                SizedBox(width: 110, child: Field('How many', fields[b.id]!, digits: true)),
+                SizedBox(width: 110, child: Field(mode == 'count' ? 'Counted' : 'How many', fields[b.id]!, digits: true)),
               ]),
             ),
           const SizedBox(height: 6),
+          if (mode == 'count')
+            Text('Type what is on the shelf. The difference is saved as a correction.',
+                style: TextStyle(fontSize: 14, color: Palette.quiet))
+          else
           DropdownButtonFormField<String>(
-                      isExpanded: true,
+            key: ValueKey('reason-$mode'),
+            isExpanded: true,
             initialValue: reason,
             decoration: InputDecoration(labelText: 'Reason', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
             items: [for (final r in adjustReasons) DropdownMenuItem(value: r, child: Text(r))],

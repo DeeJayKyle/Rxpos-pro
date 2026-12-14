@@ -118,6 +118,18 @@ class LoanRow {
 /// What a loan costs in all: the amount and its flat interest, rounded to the shilling.
 int loanTotal(int amount, int interestBp) => amount + (amount * interestBp + 5000) ~/ 10000;
 
+/// A payment on a balance: from a customer or an insurer (received), or to a supplier (paid).
+class BalancePayment {
+  const BalancePayment(this.number, this.at, this.name, this.kind, this.method, this.note, this.amount);
+  final String number;
+  final DateTime at;
+  final String name;
+  final String kind; // customer, insurer or supplier
+  final String method;
+  final String note;
+  final int amount;
+}
+
 /// Someone the pharmacy is owed by or owes. amount > 0: they owe the pharmacy. amount < 0: the pharmacy owes them.
 class DebtRow {
   const DebtRow(this.id, this.name, this.kind, this.phone, this.amount);
@@ -204,6 +216,20 @@ class Money {
           summary: id == null ? 'Added expense category $n' : (active ? 'Changed expense category $n' : 'Retired expense category $n'));
       return key;
     });
+  }
+
+  /// Every payment on a balance, newest first: received from customers and insurers ([received]), or paid to suppliers.
+  List<BalancePayment> paymentHistory({required bool received, int limit = 2000}) {
+    final sql = received
+        ? '''SELECT p.number, p.at, c.name, 'customer' AS kind, p.method, p.note, p.amount FROM customer_payment p JOIN customer c ON c.id = p.customer_id
+             UNION ALL
+             SELECT p.number, p.at, i.name, 'insurer', p.method, p.note, p.amount FROM insurer_payment p JOIN insurer i ON i.id = p.insurer_id'''
+        : '''SELECT p.number, p.at, s.name, 'supplier' AS kind, p.method, p.note, p.amount FROM supplier_payment p JOIN supplier s ON s.id = p.supplier_id''';
+    return [
+      for (final r in db.select('SELECT * FROM ($sql) ORDER BY at DESC LIMIT ?', [limit]))
+        BalancePayment(r['number']! as String, DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['name']! as String,
+            r['kind']! as String, r['method']! as String, r['note']! as String, r['amount']! as int),
+    ];
   }
 
   // -------------------------------------------------------------------------------------------------------------------

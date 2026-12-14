@@ -195,7 +195,7 @@ void main() {
     await tester.tap(find.text('Keep the sale'));
     await _settle(tester);
 
-    // 14. F10 on the till: save the sale as a quotation
+    // 14. F10 on the till: save the sale as a proforma
     final cat = Catalog(db);
     final day = dayOf(now);
     ProductHit hit(String name) => cat.search(name, day).firstWhere((p) => p.name == name);
@@ -209,13 +209,13 @@ void main() {
     await _settle(tester);
     await tester.tap(find.text('Quote')); // the F10 key on the bar under the till
     await _settle(tester);
-    expect(find.text('Save as a quotation?'), findsOneWidget);
+    expect(find.text('Save as a proforma?'), findsOneWidget);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/14-save-quote.png'));
-    await tester.tap(find.text('Save quotation'));
+    await tester.tap(find.text('Save proforma'));
     await _settle(tester);
     expect(container.read(cartProvider).isEmpty, isTrue);
 
-    // 15. The quotations list: open, expired and cancelled
+    // 15. The proformas list: open, expired and cancelled
     container.read(pageProvider.notifier).open('sell.quotes');
     await _settle(tester);
     expect(find.text('W1-Q000003'), findsOneWidget);

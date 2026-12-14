@@ -256,7 +256,7 @@ class _Keys extends StatelessWidget {
     ('F4', 'Discount'),
     ('F6', 'Insurance'),
     ('F8', 'Returns'),
-    ('F10', 'Save as a quotation'),
+    ('F10', 'Save as a proforma'),
     ('F9, F12', 'Pay'),
     ('Esc', 'Clear the sale'),
   ];

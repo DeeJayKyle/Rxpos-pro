@@ -254,8 +254,8 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
             ),
             FormSection(
               title: _a4,
-              note: 'Invoices, quotations, statements and delivery notes use the logo, address, phone and TIN above, '
-                  'and these details. Bank and mobile money show on invoices with a balance, quotations and statements; '
+              note: 'Invoices, proformas, statements and delivery notes use the logo, address, phone and TIN above, '
+                  'and these details. Bank and mobile money show on invoices with a balance, proformas and statements; '
                   'put the bank, account name and number on separate lines. Leave a box empty to keep it off the paper.',
               unsaved: _unsaved.contains(_a4),
               onReset: () {
@@ -276,7 +276,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                       onChanged: (_) => _touch(_a4)),
                 ),
                 FormRow(
-                  label: 'Quotation terms',
+                  label: 'Proforma terms',
                   child: FormText(controller: terms, maxLines: 3, onChanged: (_) => _touch(_a4)),
                 ),
               ],

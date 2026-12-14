@@ -191,11 +191,11 @@ class QuoteDoc {
 Future<Uint8List> quotationPdf(QuoteDoc q, A4Style st) {
   final anyDiscount = q.lines.any((l) => l.$5 > 0);
   final pay = a4HowToPay(st);
-  return a4Document(st, title: 'Quotation ${q.number}', build: () => [
+  return a4Document(st, title: 'Proforma ${q.number}', build: () => [
         a4Head(st,
-            title: 'QUOTATION',
+            title: 'PROFORMA INVOICE',
             mark: switch (q.status) { 'cancelled' => 'CANCELLED', 'sold' => 'SOLD', _ => null },
-            facts: [('Quotation no.', q.number), ('Date', a4Date(q.at)), ('Valid until', a4Day(q.validUntil))]),
+            facts: [('Proforma no.', q.number), ('Date', a4Date(q.at)), ('Valid until', a4Day(q.validUntil))]),
         a4Rule(),
         a4Parties([
           a4Party('Prepared for', q.customer ?? 'Client', [if (q.customerPhone.isNotEmpty) 'Tel ${q.customerPhone}']),
