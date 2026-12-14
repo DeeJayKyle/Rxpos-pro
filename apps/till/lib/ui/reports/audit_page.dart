@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/clock.dart';
 import '../../data/audit.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../../core/money.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/common.dart';
+import '../stock/supplier_returns_page.dart' show returnsOutputProvider;
 
 /// Reports > Audit log: who did what and when, one day at a time, newest first, narrowed by person, kind of action, or
 /// to the risky ones (marked with a flag). Nothing here can be changed or removed.
@@ -19,7 +20,7 @@ class AuditPage extends ConsumerStatefulWidget {
 }
 
 class _AuditPageState extends ConsumerState<AuditPage> {
-  late DateTime _day = ref.read(clockProvider)();
+  Period _period = recall('audit.period', Period.today);
   final _search = TextEditingController();
   String? _who;
   AuditKind? _kind;
@@ -31,42 +32,36 @@ class _AuditPageState extends ConsumerState<AuditPage> {
     super.dispose();
   }
 
-  void _move(int days) => setState(() => _day = _day.add(Duration(days: days)));
-
   @override
   Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
     final db = ref.watch(databaseProvider);
     final now = ref.watch(clockProvider)();
-    final today = dayOf(now);
-    final day = dayOf(_day);
-    final entries = auditEntries(db, day: day, query: _search.text.trim(), userId: _who, kind: _kind, riskyOnly: _risky);
+    final (from, to) = _period.range(now);
+    final entries =
+        auditEntries(db, from: from, to: to, query: _search.text.trim(), userId: _who, kind: _kind, riskyOnly: _risky, limit: 5000);
     final risky = _risky ? entries.length : entries.where((e) => e.risky).length;
     final people = auditPeople(db);
-    final time = DateFormat('HH:mm:ss');
+    final time = from == to ? DateFormat('HH:mm:ss') : DateFormat('d MMM HH:mm');
     final filtered = _who != null || _kind != null || _risky || _search.text.trim().isNotEmpty;
     return PageFrame(
       title: 'Audit log',
-      trailing: Row(children: [
-        SearchBox(controller: _search, hint: 'Search names and actions', width: 280, onChanged: (_) => setState(() {})),
-        const SizedBox(width: 14),
-        IconButton(tooltip: 'Day before', onPressed: () => _move(-1), icon: const Icon(Icons.chevron_left)),
-        SizedBox(
-          width: 160,
-          child: Text(day == today ? 'Today' : DateFormat('EEE d MMM yyyy').format(_day),
-              textAlign: TextAlign.center, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w500)),
-        ),
-        IconButton(tooltip: 'Day after', onPressed: day == today ? null : () => _move(1), icon: const Icon(Icons.chevron_right)),
-        IconButton(
-          tooltip: 'Pick a day',
-          icon: const Icon(Icons.calendar_month_outlined),
-          onPressed: () async {
-            final d = await showDatePicker(context: context, initialDate: _day, firstDate: DateTime(2020), lastDate: now);
-            if (d != null) setState(() => _day = d);
-          },
-        ),
-      ]),
+      trailing: BusyButton(
+        onPressed: () async {
+          if (entries.isEmpty) return notify(context, 'Nothing to save');
+          final path = await ref.read(returnsOutputProvider)('Audit log $from to $to.csv', auditCsv(entries));
+          if (context.mounted) notify(context, 'Saved $path');
+        },
+        icon: Icons.download_outlined,
+        label: 'CSV',
+        busyLabel: 'Saving…',
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Wrap(spacing: 14, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('audit.period', p))),
+          SearchBox(controller: _search, hint: 'Search names and actions', width: 280, onChanged: (_) => setState(() {})),
+        ]),
+        const SizedBox(height: 6),
         Row(children: [
           DropdownButton<String?>(
             value: _who,
@@ -115,10 +110,10 @@ class _AuditPageState extends ConsumerState<AuditPage> {
         const SizedBox(height: 6),
         Expanded(
           child: RowList<AuditEntry>(
-            cols: const [Col('', width: 36), Col('Time', width: 100), Col('Who', width: 180), Col('Kind', width: 200), Col('What happened', flex: 4)],
+            cols: [const Col('', width: 36), Col(from == to ? 'Time' : 'When', width: from == to ? 100 : 130), Col('Who', width: 180), Col('Kind', width: 200), Col('What happened', flex: 4)],
             rows: entries,
             emptyIcon: Icons.history,
-            empty: filtered ? 'Nothing on this day matches' : 'Nothing recorded on this day',
+            empty: filtered ? 'Nothing in this time matches' : 'Nothing recorded in this time',
             cells: (e) => [
               e.risky
                   ? Semantics(label: 'Risky', child: Icon(Icons.flag, size: 18, color: Palette.bad))

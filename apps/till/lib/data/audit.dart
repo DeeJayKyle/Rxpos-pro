@@ -79,10 +79,10 @@ class AuditEntry {
 
 /// The log, newest first. [day] null: every day. [userId], [kind] and [riskyOnly] narrow it further.
 List<AuditEntry> auditEntries(AppDatabase db,
-    {String? day, String query = '', String? userId, AuditKind? kind, bool riskyOnly = false, int limit = 500}) {
-  final where = StringBuffer("(? IS NULL OR a.day = ?) AND (? = '' OR a.summary LIKE ? OR u.name LIKE ? OR a.action LIKE ?) "
-      'AND (? IS NULL OR a.user_id = ?)');
-  final args = <Object?>[day, day, query, '%$query%', '%$query%', '%$query%', userId, userId];
+    {String? day, String? from, String? to, String query = '', String? userId, AuditKind? kind, bool riskyOnly = false, int limit = 500}) {
+  final where = StringBuffer("(? IS NULL OR a.day = ?) AND (? IS NULL OR a.day >= ?) AND (? IS NULL OR a.day <= ?) "
+      "AND (? = '' OR a.summary LIKE ? OR u.name LIKE ? OR a.action LIKE ?) AND (? IS NULL OR a.user_id = ?)");
+  final args = <Object?>[day, day, from, from, to, to, query, '%$query%', '%$query%', '%$query%', userId, userId];
   void within(Set<String> s, {bool not = false}) {
     where.write(' AND a.action ${not ? 'NOT ' : ''}IN (${s.map((_) => '?').join(', ')})');
     args.addAll(s);
@@ -101,6 +101,21 @@ List<AuditEntry> auditEntries(AppDatabase db,
     for (final r in rows)
       AuditEntry(DateTime.fromMillisecondsSinceEpoch(r['at'] as int), r['name'] as String, r['action'] as String, r['summary'] as String),
   ];
+}
+
+/// The log as a spreadsheet, oldest first.
+String auditCsv(List<AuditEntry> newestFirst) {
+  String cell(Object? v) {
+    final t = '$v';
+    return t.contains(RegExp('[",\n]')) ? '"${t.replaceAll('"', '""')}"' : t;
+  }
+
+  final out = StringBuffer()..writeln('When,Who,Kind,Action,Risky,What happened');
+  for (final e in newestFirst.reversed) {
+    out.writeln([e.at.toIso8601String().substring(0, 19).replaceFirst('T', ' '), e.userName, e.kind.label, e.action, e.risky ? 'yes' : '',
+      e.summary].map(cell).join(','));
+  }
+  return out.toString();
 }
 
 /// Everyone who has a line in the log, by name, to filter by.

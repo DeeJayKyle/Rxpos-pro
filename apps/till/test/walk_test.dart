@@ -28,6 +28,7 @@ import 'package:rxpos_pro/ui/stock/labels_page.dart' show labelsOutputProvider;
 import 'package:rxpos_pro/ui/stock/supplier_returns_page.dart' show returnsOutputProvider;
 import 'package:rxpos_pro/ui/sales/quiz_page.dart' show quizRandomProvider;
 import 'package:rxpos_pro/ui/sales/reminders_page.dart' show linkOpenerProvider;
+import 'package:rxpos_pro/ui/settings/cloud_page.dart' show dataFolderOutputProvider;
 import 'package:rxpos_pro/ui/shell.dart';
 import 'package:rxpos_pro/ui/stock/drug_info_page.dart' show drugInfoFetchProvider;
 import 'package:rxpos_pro/ui/stock/storage_page.dart' show weatherFetchProvider;
@@ -130,6 +131,7 @@ void main() {
         returnsOutputProvider.overrideWithValue((name, _) async => 'Documents/RxPos Pro/$name'),
         claimOutputProvider.overrideWithValue((name, _) async => 'Documents/RxPos Pro claims/$name'),
         labelsOutputProvider.overrideWithValue((_, _) async => 'Documents/RxPos Pro labels/labels.pdf'),
+        dataFolderOutputProvider.overrideWithValue((folder, _) async => 'Documents/RxPos Pro exports/$folder'),
       ],
       child: const RxPosApp(),
     ));

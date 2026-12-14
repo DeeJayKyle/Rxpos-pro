@@ -1,6 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../data/export_all.dart';
 
 import '../../state/app_state.dart';
 import '../../state/sync_state.dart';
@@ -11,6 +17,18 @@ import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/glass.dart';
+
+/// Writes every list into a new dated folder under Documents and opens the folder. Returns where it went.
+final dataFolderOutputProvider = Provider<Future<String> Function(String folder, Map<String, String> files)>((ref) => (folder, files) async {
+      final docs = await getApplicationDocumentsDirectory();
+      final dir = Directory('${docs.path}${Platform.pathSeparator}RxPos Pro exports${Platform.pathSeparator}$folder')..createSync(recursive: true);
+      for (final f in files.entries) {
+        // A byte-order mark first, so Excel reads names with accents right.
+        await File('${dir.path}${Platform.pathSeparator}${f.key}').writeAsString('\uFEFF${f.value}');
+      }
+      await launchUrl(Uri.directory(dir.path));
+      return dir.path;
+    });
 
 String whenText(DateTime? t) {
   if (t == null) return 'Never';
@@ -230,6 +248,31 @@ class _CloudPageState extends ConsumerState<CloudPage> {
                   if (canRestore) TextButton(onPressed: busy ? null : () => _restore(b), child: const Text('Go back to this')),
                 ]),
               ),
+          ],
+        ),
+        FormSection(
+          title: 'Your data as spreadsheets',
+          note: 'Every list (medicines, batches, clients, suppliers, sales and their lines, payments, returns, deliveries, stock '
+              'movements, expenses, prescriptions, shifts, staff and the audit log) saved as its own CSV file in one folder, '
+              'to open in Excel or give to an accountant. PINs are never included.',
+          children: [
+            FormRow(
+              label: 'Save every list',
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: BusyButton(
+                  icon: Icons.folder_zip_outlined,
+                  label: 'Save as spreadsheets',
+                  busyLabel: 'Saving…',
+                  onPressed: () async {
+                    final files = allLists(ref.read(databaseProvider));
+                    final stamp = DateFormat('yyyy-MM-dd HHmm').format(ref.read(clockProvider)());
+                    final path = await ref.read(dataFolderOutputProvider)('All lists $stamp', files);
+                    if (context.mounted) notify(context, '${files.length} spreadsheets saved in $path');
+                  },
+                ),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 4),
