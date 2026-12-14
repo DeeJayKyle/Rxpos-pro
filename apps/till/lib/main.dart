@@ -13,6 +13,7 @@ import 'state/customer_display.dart';
 import 'sync/backup.dart';
 import 'ui/customer_display_app.dart';
 import 'ui/shell.dart' show appVersion;
+import 'ui/rxpos_sign_in.dart' show rxposSignInProvider;
 import 'ui/splash.dart';
 import 'ui/widgets/problem_note.dart';
 
@@ -40,7 +41,7 @@ Future<void> main(List<String> args) async {
     runApp(SplashApp(problem: '$e', version: appVersion));
     return;
   }
-  // A new computer opens on the setup wizard: the pharmacy's own details, or the sample data to try it first.
+  // A new computer opens on the RxPOS sign-in, which downloads the pharmacy.
   // Errors the app meets are kept on this computer for support, scrubbed of anything that could name a person.
   final crashes = CrashLog(db);
   final shown = FlutterError.onError;
@@ -66,6 +67,7 @@ Future<void> main(List<String> args) async {
       databasePathProvider.overrideWithValue(path),
       backupFolderProvider.overrideWithValue(backups),
       autoSyncProvider.overrideWithValue(true),
+      rxposSignInProvider.overrideWithValue(true), // everyone signs in with their RxPOS account
     ],
     child: const RxPosApp(),
   ));

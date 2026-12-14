@@ -16,6 +16,7 @@ import 'package:rxpos_pro/data/stock.dart';
 import 'package:rxpos_pro/data/team_chat.dart';
 import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/sync/cloud.dart';
+import 'package:rxpos_pro/sync/rxpos_accounts.dart';
 import 'package:rxpos_pro/sync/rxpos_link.dart';
 
 /// RxPos Pro and the RxPOS apps on one pharmacy, through the RxPOS cloud, against a local copy of it: RxPOS's own hub
@@ -419,6 +420,60 @@ void main() {
     expect(r5.sent, 0);
     expect(r5.received, 0);
     expect(link.waiting, 0);
+    db.close();
+  }, skip: ready ? false : 'No RxPOS checkout with its packages here', timeout: const Timeout(Duration(minutes: 3)));
+
+  test('A new computer signs in with RxPOS accounts: the pharmacy and its people come down; offline after that', () async {
+    final made = await post('/api/owner/tenants',
+        {'name': 'Herbert Pharmacy', 'admin': {'name': 'Grace Admin', 'email': 'grace@herbert.rx', 'password': 'grace-pass-12345'}},
+        token: ownerKey);
+    final tenant = made['tenant']! as Map;
+    final slug = tenant['slug']! as String;
+    // The RxPOS owner adds a cashier; an RxPOS app adds a medicine.
+    await post('/api/owner/tenants/${tenant['id'] ?? slug}/users',
+        {'user': {'name': 'Sam Cashier', 'email': 'sam@herbert.rx', 'role': 'cashier', 'password': 'sam-pass-12345'}}, token: ownerKey);
+    final grace = (await post('/api/login', {'email': 'grace@herbert.rx', 'password': 'grace-pass-12345', 'tenant': slug}))['token']! as String;
+    final at = DateTime.now().toUtc().toIso8601String();
+    await post('/api/sync', {'v': 2, 'deviceId': 'rxpos-windows-9', 'since': 0, 'changes': [
+      {'t': 'products', 'id': 'med-1', 'op': 'op-med-1', 'at': at, 'rec': {'name': 'Panadol 500 mg', 'price': 500, 'unit': 'tablet', 'updatedAt': at}},
+    ]}, token: grace);
+
+    final db = AppDatabase.memory();
+    final transport = HttpCloudTransport();
+    final url = base.toString();
+    // A wrong password is RxPOS's no; the right one signs in.
+    await expectLater(rxposLogin(transport, url: url, login: 'grace@herbert.rx', password: 'nope-nope-nope'), throwsA(isA<RxposRefused>()));
+    final login = await rxposLogin(transport, url: url, login: 'GRACE@herbert.rx', password: 'grace-pass-12345');
+    expect(login, isA<RxposSignedIn>());
+    final s = login as RxposSignedIn;
+    expect(s.pharmacy, 'Herbert Pharmacy');
+    expect(s.role, 'admin');
+    expect(rxposStartOf(db), RxposStart.empty);
+    final id = rxposSignedIn(db, s, url: url, login: 'grace@herbert.rx', password: 'grace-pass-12345');
+    expect(rxposLinked(db), isTrue);
+    final r = await RxposSync(db, transport).run();
+    expect(r.error, isNull);
+    // The pharmacy came down: its medicine and both accounts (without any password or hash).
+    expect(db.select("SELECT name FROM product WHERE id = 'med-1'").single['name'], 'Panadol 500 mg');
+    final people = {for (final u in db.select("SELECT name, role, email, pass_hash FROM app_user WHERE id <> 'rxpos-link'")) u['email']: u};
+    expect(people['grace@herbert.rx']!['role'], 'owner');
+    expect(people['sam@herbert.rx']!['role'], 'cashier');
+    expect(people['sam@herbert.rx']!['pass_hash'], isNull, reason: 'RxPOS never sends passwords: Sam signs in online here once');
+    expect(people['grace@herbert.rx']!['pass_hash'], isNotNull);
+    // Offline: Grace again with her password; Sam not until he has signed in here online.
+    expect(rxposSignInOffline(db, 'grace@herbert.rx', 'grace-pass-12345'), id);
+    expect(() => rxposSignInOffline(db, 'grace@herbert.rx', 'wrong'), throwsA(isA<RxposRefused>()));
+    expect(() => rxposSignInOffline(db, 'sam@herbert.rx', 'sam-pass-12345'), throwsA(isA<RxposRefused>()));
+    // Sam online: his account, this pharmacy; the link keeps the administrator's pass.
+    final sam = await rxposLogin(transport, url: url, login: 'sam@herbert.rx', password: 'sam-pass-12345', pharmacy: slug) as RxposSignedIn;
+    rxposSignedIn(db, sam, url: url, login: 'sam@herbert.rx', password: 'sam-pass-12345');
+    expect(RxposAccount.read(db).token, s.token);
+    expect(rxposSignInOffline(db, 'sam@herbert.rx', 'sam-pass-12345'), sam.userId);
+    // An account of another pharmacy cannot sign in on this computer.
+    await post('/api/owner/tenants', {'name': 'Other Pharmacy', 'admin': {'name': 'Ola', 'email': 'ola@other.rx', 'password': 'ola-pass-12345'}},
+        token: ownerKey);
+    final ola = await rxposLogin(transport, url: url, login: 'ola@other.rx', password: 'ola-pass-12345') as RxposSignedIn;
+    expect(() => rxposSignedIn(db, ola, url: url, login: 'ola@other.rx', password: 'ola-pass-12345'), throwsA(isA<RxposRefused>()));
     db.close();
   }, skip: ready ? false : 'No RxPOS checkout with its packages here', timeout: const Timeout(Duration(minutes: 3)));
 }

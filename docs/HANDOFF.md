@@ -729,6 +729,40 @@ from the next one without asking.
     with the owner API and drives an RxPOS app over /api/sync. Checks stock is equal in both apps and the RxPOS
     cloud's anomalies are empty.
 
+## RxPOS sign-in instead of setup (14 Dec 2026, batch 34)
+
+Asked for (from a photo of the 1.0.0 welcome screen): no "Set up my pharmacy", no sample data, no "Join it"; the app
+opens on a sign-in to the RxPOS cloud, as the RxPOS apps do; only the owner sets up accounts. Done:
+- A new computer opens on the RxPOS sign-in (`ui/rxpos_sign_in.dart`, `RxposSignInScreen`): email or username and
+  password, the pharmacy's code when a username or an email at several pharmacies needs it, "Which pharmacy?",
+  two-step codes, "Forgot password?" (opens the RxPOS web page). It signs in to https://rxposug.com
+  (`rxposAddressProvider`; a build for checking against a local copy passes `--dart-define=RXPOS_URL=...`).
+- The first sign-in makes the computer that pharmacy's (`rxposSignedIn` in `sync/rxpos_accounts.dart`: branch "Main",
+  document prefix P + two letters of the device id, the link saved, `rxpos.home` = the RxPOS pharmacy id) and downloads
+  it at once (medicines, stock, clients, suppliers and the people). Signing in with another pharmacy's account on that
+  computer is refused. A computer still holding the sample pharmacy must clear it first (`stageEmpty` + restart; the
+  old file is kept); one with a pharmacy made in 1.0.0's wizard asks, then joins it to the RxPOS pharmacy (its records
+  go up, as the Settings link did).
+- People come from RxPOS (`users` in `applyRxposChange` → `applyRxposUser`): admin → owner, manager → admin (Manager),
+  pharmacist, dispenser → pharmacist (Dispenser), cashier and others → cashier; disabled or deleted → cannot sign in.
+  RxPOS never sends passwords: when someone signs in online here, this computer keeps its own salted PBKDF2 check
+  (migration 030: `pass_hash`, `pass_salt`, `signed_in_at`, `email`, `username`, `rxpos_role`), so they can sign in
+  again offline (`rxposSignInOffline`, 5 wrong tries lock it here for 5 minutes). Someone who never signed in here
+  needs the internet once.
+- The locked till shows the same sign-in with the people who signed in here to tap (`recentRxposPeople`) and their
+  quick PIN if one is set here. The link sends with the pass of the person signed in here who may do most
+  (`rxpos.role`); a 401 marks it (`rxpos.token_bad`) and the next online sign-in renews it.
+- Users page on a linked computer: no "Add a person" (a button opens RxPOS instead); an RxPOS person's name, role and
+  sign-in are read only; their discount limit, phone and quick PIN can still be set here.
+- Removed: `ui/setup/setup_wizard.dart`, `ui/setup/join_dialog.dart`, `joinPharmacy`, `stageGoLive`, the "Go live"
+  banner and the owner-PIN checklist item. `rxposSignInProvider` is on in the app (main.dart); tests that build the app
+  on the sample data leave it off and sign in with the sample PINs as before.
+- Tests: `test/setup_test.dart` (a stand-in RxPOS: new computer, wrong password, download, roles, offline sign-in,
+  username with the pharmacy's code, the administrator's pass kept; pictures 105 and 106), `test/rxpos_link_test.dart`
+  (the same against RxPOS's own cloud code: the owner adds a cashier, both come down without any password, offline
+  sign-in, another pharmacy's account refused).
+- Not checked on a real computer yet: signing in to the live rxposug.com with a real pharmacy account.
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

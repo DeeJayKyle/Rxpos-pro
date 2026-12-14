@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/pin.dart';
 import '../../data/audit.dart';
 import '../../data/people.dart';
 import '../../state/app_state.dart';
+import '../../sync/rxpos_accounts.dart' show rxposLinked;
+import '../../sync/rxpos_link.dart' show RxposAccount;
 import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
@@ -65,6 +68,9 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
     final db = ref.watch(databaseProvider);
     final people = People(db).all();
     final now = ref.watch(clockProvider)();
+    // A computer that signs in with RxPOS takes its people from RxPOS: accounts are made there, not here.
+    final rxpos = rxposLinked(db);
+    final account = RxposAccount.read(db);
     return PageFrame(
       title: 'Branches, users and roles',
       trailing: SizedBox(width: 160, child: TillButton(label: _dirty ? 'Save changes' : 'Saved', primary: _dirty, onPressed: _dirty ? _saveNames : null)),
@@ -88,7 +94,11 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
         ]),
         FormSection(
           title: 'Staff',
-          note: 'Each person signs in with their own PIN, so every sale, refund and change shows who did it.',
+          note: rxpos
+              ? 'Each person signs in with their own RxPOS account, so every sale, refund and change shows who did it. Accounts are '
+                  'made in RxPOS: staff by the pharmacy\'s administrator (Users & Roles), administrators by the RxPOS owner. They come '
+                  'here with the next sync. A PIN set here is only a quick way back in on this computer.'
+              : 'Each person signs in with their own PIN, so every sale, refund and change shows who did it.',
           children: [
             for (final p in people)
               _PersonRow(
@@ -100,7 +110,13 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
               alignment: Alignment.centerLeft,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                child: OutlinedButton.icon(onPressed: () => _editPerson(null), icon: const Icon(Icons.add), label: const Text('Add a person')),
+                child: rxpos
+                    ? OutlinedButton.icon(
+                        onPressed: () => launchUrl(Uri.parse('${account.url.endsWith('/') ? account.url.substring(0, account.url.length - 1) : account.url}/${account.pharmacy}'),
+                            mode: LaunchMode.externalApplication),
+                        icon: const Icon(Icons.open_in_new),
+                        label: const Text('Add or change accounts in RxPOS'))
+                    : OutlinedButton.icon(onPressed: () => _editPerson(null), icon: const Icon(Icons.add), label: const Text('Add a person')),
               ),
             ),
           ],
@@ -212,16 +228,29 @@ class _PersonDialogState extends ConsumerState<_PersonDialog> {
     Navigator.pop(context);
   }
 
+  /// An RxPOS account: its name, role and whether it may sign in are set in RxPOS and come down with the sync.
+  bool get _fromRxpos {
+    final id = widget.person?.id;
+    return id != null && ref.read(databaseProvider).select('SELECT 1 FROM app_user WHERE id = ? AND rxpos_role IS NOT NULL', [id]).isNotEmpty;
+  }
+
   @override
   Widget build(BuildContext context) {
     final editing = widget.person != null;
+    final fromRxpos = _fromRxpos;
     return AlertDialog(
       title: Text(editing ? widget.person!.name : 'Add a person'),
       content: SizedBox(
         width: 620,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          FormRow(label: 'Name', child: FormText(controller: _name)),
-          FormRow(
+          if (fromRxpos)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text('An RxPOS account: the name, role and sign-in are changed in RxPOS (Users & Roles).',
+                  style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+            ),
+          FormRow(label: 'Name', child: IgnorePointer(ignoring: fromRxpos, child: Opacity(opacity: fromRxpos ? 0.6 : 1, child: FormText(controller: _name)))),
+          if (!fromRxpos) FormRow(
             label: 'Role',
             controlWidth: 260,
             child: DropdownButtonFormField<String>(
@@ -239,8 +268,10 @@ class _PersonDialogState extends ConsumerState<_PersonDialog> {
           FormRow(label: 'Largest discount they may give', help: 'Percent of the sale', controlWidth: 120, child: FormText(controller: _discount, digitsOnly: true)),
           FormRow(label: 'Phone', child: FormText(controller: _phone)),
           FormRow(
-            label: editing ? 'New PIN' : 'PIN',
-            help: editing ? 'Leave empty to keep the PIN. A new PIN also lifts a lock after wrong tries.' : '4 to 8 digits',
+            label: fromRxpos ? 'Quick PIN on this computer' : (editing ? 'New PIN' : 'PIN'),
+            help: fromRxpos
+                ? 'Optional: a quick way back in here, instead of the password'
+                : (editing ? 'Leave empty to keep the PIN. A new PIN also lifts a lock after wrong tries.' : '4 to 8 digits'),
             controlWidth: 200,
             child: TextField(
               controller: _pin,
@@ -253,7 +284,7 @@ class _PersonDialogState extends ConsumerState<_PersonDialog> {
               ),
             ),
           ),
-          if (editing) FormSwitch(label: 'Can sign in', help: 'Turn off for someone who has left; their history stays', value: _active, onChanged: (v) => setState(() => _active = v)),
+          if (editing && !fromRxpos) FormSwitch(label: 'Can sign in', help: 'Turn off for someone who has left; their history stays', value: _active, onChanged: (v) => setState(() => _active = v)),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),

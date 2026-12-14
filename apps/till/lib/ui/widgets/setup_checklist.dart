@@ -3,11 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/setup.dart';
 import '../../state/app_state.dart';
-import '../setup/setup_wizard.dart';
 import '../theme.dart';
 
 /// The owner's list of what is left to set up, at the top of the dashboard until everything is done or it is hidden.
-/// While the sample data is in use, it leads with going live.
 class SetupChecklistCard extends ConsumerWidget {
   const SetupChecklistCard({super.key});
   @override
@@ -16,9 +14,8 @@ class SetupChecklistCard extends ConsumerWidget {
     ref.watch(dataVersionProvider);
     if (!ref.watch(sessionProvider).can('settings') || setupChecklistHidden(db)) return const SizedBox.shrink();
     final items = setupChecklist(db);
-    final trying = setupStage(db) == SetupStage.trying;
     final done = items.where((i) => i.done).length;
-    if (done == items.length && !trying) return const SizedBox.shrink();
+    if (done == items.length) return const SizedBox.shrink();
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.fromLTRB(20, 16, 12, 14),
@@ -46,26 +43,6 @@ class SetupChecklistCard extends ConsumerWidget {
             child: const Text('Hide'),
           ),
         ]),
-        if (trying) ...[
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-            decoration: BoxDecoration(color: Palette.amberSoft, borderRadius: BorderRadius.circular(10)),
-            child: Row(children: [
-              Icon(Icons.science_outlined, color: Palette.amber),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text('You are trying RxPos Pro on sample data. When you are ready, go live: the samples are put aside and '
-                    'you set up your own pharmacy.', style: TextStyle(fontSize: 14.5)),
-              ),
-              const SizedBox(width: 10),
-              Tooltip(
-                message: canGoLive(ref, db) ? '' : 'Going live works in the installed app',
-                child: FilledButton(onPressed: canGoLive(ref, db) ? () => openGoLive(context) : null, child: const Text('Go live')),
-              ),
-            ]),
-          ),
-        ],
         const SizedBox(height: 8),
         Wrap(spacing: 10, runSpacing: 8, children: [
           for (final i in items)

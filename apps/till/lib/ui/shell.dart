@@ -75,7 +75,8 @@ import 'sign_in.dart';
 import 'theme.dart';
 import 'widgets/problem_note.dart';
 import 'till/till_page.dart';
-import 'setup/setup_wizard.dart' show pageAfterSetup;
+import 'rxpos_sign_in.dart';
+import '../sync/rxpos_accounts.dart' show rxposLinked;
 import 'widgets/alert_toast.dart';
 import 'widgets/key_sheet.dart';
 import 'widgets/glass.dart';
@@ -109,11 +110,6 @@ class _ShellState extends ConsumerState<Shell> {
     _glance = Timer(const Duration(seconds: 9), _weeklyGlance);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ref.read(lockedProvider)) return;
-      // Straight from setup, already signed in: open the page the last step chose.
-      if (pageAfterSetup case final page?) {
-        pageAfterSetup = null;
-        ref.read(pageProvider.notifier).open(page);
-      }
       if (ref.read(pageProvider) == 'sell.till') _firstTour();
     });
     if (ref.read(autoSyncProvider)) {
@@ -326,10 +322,6 @@ class _ShellState extends ConsumerState<Shell> {
       if (was == true && !now) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _greet();
-          if (pageAfterSetup case final page?) {
-            pageAfterSetup = null;
-            ref.read(pageProvider.notifier).open(page);
-          }
           if (ref.read(pageProvider) == 'sell.till') _firstTour();
         });
       }
@@ -349,7 +341,10 @@ class _ShellState extends ConsumerState<Shell> {
           duration: Motion.of(context, Motion.normal),
           switchInCurve: Motion.curve,
           child: locked
-              ? const SignInScreen(key: ValueKey('locked'))
+              // RxPOS accounts sign in where the computer is linked (always, in the app); the sample people's PINs in tests
+              ? (ref.watch(rxposSignInProvider) || rxposLinked(ref.watch(databaseProvider))
+                  ? const RxposSignInScreen(key: ValueKey('locked'))
+                  : const SignInScreen(key: ValueKey('locked')))
               : Column(key: const ValueKey('open'), children: [
                   Dimmable(dim: page == 'sell.till' && ref.watch(nightTillProvider), child: const TopBar()),
                   const Divider(),

@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'state/look.dart';
 import 'state/touch_state.dart';
-import 'ui/setup/setup_wizard.dart';
+import 'ui/rxpos_sign_in.dart';
 import 'ui/widgets/day_picker.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
@@ -60,8 +60,8 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
       Palette.use(look);
       WidgetsBinding.instance.addPostFrameCallback((_) => _repaintAll());
     }
-    // A new computer sets up first: nobody can sign in, and no person's text size applies, until there is a pharmacy.
-    final setup = ref.watch(setupNeededProvider);
+    // A new computer signs in with RxPOS first, which downloads its pharmacy; no person's text size applies until then.
+    final setup = ref.watch(startNeededProvider);
     final scale = setup ? 1.0 : ref.watch(textSizeProvider).scale;
     final touch = !setup && ref.watch(touchModeProvider);
     final app = MaterialApp(
@@ -76,7 +76,7 @@ class _RxPosAppState extends ConsumerState<RxPosApp> with WidgetsBindingObserver
         if (scale == 1.0) return child!;
         return MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!);
       },
-      home: setup ? const SetupWizard() : const Shell(),
+      home: setup ? const RxposSignInScreen() : const Shell(),
     );
     final before = _before;
     return Directionality(

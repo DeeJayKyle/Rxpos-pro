@@ -33,8 +33,10 @@ what a client owes is the same in both after paying in either app; expenses go b
 app is used in the other once only; a sale held in either app is charged at the other by its slip code; **a client's loyalty points are the same in both**; the RxPOS cloud's own sale
 checks (anomalies) find nothing out of place; nothing is sent or received twice.
 
-Not shared (each app keeps its own): staff and their sign-ins (RxPOS uses email and password, RxPos Pro uses PINs),
-shifts and cash counts, banks and loans, settings. The loyalty rates (points per shilling, what a point is
+People: RxPos Pro signs in with RxPOS accounts (email or username and password, two-step codes too); accounts are
+made in RxPOS and come down to RxPos Pro; after one online sign-in on a computer, offline sign-in works there too.
+
+Not shared (each app keeps its own): shifts and cash counts, banks and loans, settings. The loyalty rates (points per shilling, what a point is
 worth, the fewest spent at a time) are set in each app: set them the same in both (RxPOS's defaults, 1 point per 1,000,
 worth 10, from 100 points, are RxPos Pro's too).
 
@@ -59,7 +61,7 @@ How the edge cases are handled:
 | Supplier returns, price comparison, profit and margins | Yes |
 | Daily owner summary at 9 pm, 7 am low-stock email, report emails | Through the link: the RxPOS cloud sends them from what it holds, which now includes RxPos Pro's sales and stock |
 | Controlled register, batch recall | Yes |
-| Two-step sign-in | Not applicable (PIN sign-in on the till) |
+| Sign-in, two-step sign-in | **Yes, the same accounts**: RxPOS email or username and password, two-step codes |
 | Camera scanning, GS1 | Android only (not yet) |
 | Team chat | **Yes, new**: Team > Team chat, shared with the RxPOS apps |
 | Voice calls, photos and voice notes in chat | No (a file sent in RxPOS shows as "[file] in RxPOS") |

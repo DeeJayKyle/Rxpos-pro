@@ -152,17 +152,17 @@ void main() {
     // Sending again sends nothing.
     expect((await syncA.run(now: () => at(121))).sent, 0);
 
-    // ---- Till K2 joins: before K2 is connected nothing can be taken, then everything shared arrives.
+    // ---- Till K2 is connected: everything shared arrives, then it becomes till K2.
     final b = AppDatabase.memory();
-    await expectLater(
-        joinPharmacy(b, const CloudSetup(url: 'http://127.0.0.1:1', pharmacy: pid, token: 'xxxxxxxxxxxxxxxxxxxxxxxx'), transport,
-            pharmacy: 'Sample Pharmacy', branch: 'Kampala Road'),
-        throwsA(isA<JoinRefused>()));
-    expect(b.isEmpty, isTrue);
-    final code = await joinPharmacy(b, await connectTill('K2'), transport, pharmacy: 'Sample Pharmacy', branch: 'Kampala Road',
-        now: () => at(130));
-    expect(code, 'K2');
-    expect(b.isEmpty, isFalse);
+    final setupB = await connectTill('K2');
+    expect(await tillOfToken(setupB, transport), 'K2');
+    setupB.save(b);
+    final joined = await CloudSync(b, transport).run(now: () => at(130));
+    expect(joined.ok, isTrue, reason: joined.error);
+    b.transaction(() {
+      b.execute("INSERT INTO branch (id, name, pharmacy, till_code) VALUES ('b2', 'Kampala Road', 'Sample Pharmacy', 'K2')");
+      b.setSetting('setup.state', 'live');
+    });
     expect(setupStage(b), SetupStage.live);
     String one(AppDatabase db, String sql) => db.select(sql).first.values.first.toString();
     expect(one(b, "SELECT retail_price FROM product WHERE name = 'Amoxicillin 500 mg'"), '3000');

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -12,7 +13,10 @@ import 'package:rxpos_pro/data/setup.dart';
 import 'package:rxpos_pro/print/printer.dart';
 import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/sync/backup.dart';
-import 'package:rxpos_pro/ui/setup/setup_wizard.dart';
+import 'package:rxpos_pro/state/sync_state.dart';
+import 'package:rxpos_pro/sync/cloud.dart';
+import 'package:rxpos_pro/sync/rxpos_link.dart' show rxposLiveAddress;
+import 'package:rxpos_pro/ui/rxpos_sign_in.dart';
 import 'package:rxpos_pro/ui/shell.dart';
 
 import 'support/fonts.dart';
@@ -56,25 +60,23 @@ void main() {
     expect(const SetupDetails(pharmacy: 'Ph', branch: '12 Main', ownerName: 'Ann', ownerPin: '4826').tillCode, 'M1');
   });
 
-  test('going live: a fresh database is staged beside the sample one and swapped in on the next start', () {
-    final dir = Directory.systemTemp.createTempSync('rxpos-golive');
+  test('clearing the sample: an empty database is staged beside it and swapped in on the next start', () {
+    final dir = Directory.systemTemp.createTempSync('rxpos-clear');
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = '${dir.path}/rxpos-pro.db';
     final db = AppDatabase.file(path);
     startTrying(db, now: now);
     setDevicePref(db, 'text.someone', 'large');
-    stageGoLive(db, path, herbert, now: now);
+    stageEmpty(db, path);
     db.close();
     expect(File('$path.restore').existsSync(), isTrue);
     final kept = Backups.applyStagedRestore(path, now: now);
     expect(kept, isNotNull, reason: 'the sample database is kept beside it');
-    final live = AppDatabase.file(path);
-    expect(setupStage(live), SetupStage.live);
-    expect(live.select('SELECT COUNT(*) n FROM product').first['n'], 0);
-    expect(live.select('SELECT COUNT(*) n FROM sale').first['n'], 0);
-    expect(live.select('SELECT name FROM app_user').single['name'], 'Herbert');
-    expect(devicePref(live, 'text.someone'), 'large', reason: 'this computer\'s own choices come across');
-    live.close();
+    final fresh = AppDatabase.file(path);
+    expect(setupStage(fresh), SetupStage.fresh);
+    expect(fresh.select('SELECT COUNT(*) n FROM app_user').first['n'], 0);
+    expect(devicePref(fresh, 'text.someone'), 'large', reason: 'this computer\'s own choices come across');
+    fresh.close();
     final old = AppDatabase.file(kept!);
     expect(old.select('SELECT COUNT(*) n FROM product').first['n'], greaterThan(10));
     old.close();
@@ -100,7 +102,7 @@ void main() {
 
   ProviderContainer container(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(Shell)));
 
-  Future<AppDatabase> open(WidgetTester tester) async {
+  Future<AppDatabase> open(WidgetTester tester, CloudTransport transport, {bool rxposSignIn = true}) async {
     await loadFonts();
     tester.view.physicalSize = const Size(1366, 768);
     tester.view.devicePixelRatio = 1.0;
@@ -110,55 +112,87 @@ void main() {
     await tester.pumpWidget(ProviderScope(overrides: [
       databaseProvider.overrideWithValue(db),
       clockProvider.overrideWithValue(() => now),
+      cloudTransportProvider.overrideWithValue(transport),
+      rxposSignInProvider.overrideWithValue(rxposSignIn),
       printerServiceProvider.overrideWithValue(RecordingPrinterService(printers: const [InstalledPrinter('EPSON TM-T20III Receipt', likely: true)])),
     ], child: const RxPosApp()));
     await tester.pump();
     return db;
   }
 
-  testWidgets('an empty database opens on the wizard; trying the samples opens the till', (tester) async {
-    final db = await open(tester);
-    expect(find.byType(SetupWizard), findsOneWidget);
+  Future<void> signIn(WidgetTester tester, String login, String password) async {
+    await tester.enterText(find.byKey(const ValueKey('rxpos-login')), login);
+    await tester.enterText(find.byKey(const ValueKey('rxpos-password')), password);
+    await tester.tap(find.byKey(const ValueKey('rxpos-sign-in')));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('a new computer opens on the RxPOS sign-in: no setup, no sample data, no joining', (tester) async {
+    final rx = _FakeRxpos(online: false);
+    await open(tester, rx);
+    expect(find.byType(RxposSignInScreen), findsOneWidget);
     expect(find.byType(Shell), findsNothing);
-    await tester.tap(find.text('Try it with sample data first'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(Shell), findsOneWidget);
-    expect(setupStage(db), SetupStage.trying);
+    for (final gone in ['Set up my pharmacy', 'Try it with sample data first', 'Join it']) {
+      expect(find.textContaining(gone), findsNothing);
+    }
+    expect(find.text('Email or username'), findsOneWidget);
+    autoUpdateGoldenFiles = true; // a picture to look at, never a comparison
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/105-rxpos-sign-in.png'));
+    autoUpdateGoldenFiles = false;
+    await signIn(tester, 'grace@herbert.rx', 'grace-pass-123');
+    expect(find.textContaining('No internet connection. The first sign-in'), findsOneWidget);
+    expect(find.byType(Shell), findsNothing);
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('setting up in five steps, with a check on each', (tester) async {
-    final db = await open(tester);
-    await tester.tap(find.text('Set up my pharmacy'));
-    await tester.pump();
-    await tester.tap(find.text('Next'));
-    await tester.pump();
-    expect(find.text('Type the pharmacy\'s name'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Pharmacy name'), 'Herbert Pharmacy');
-    await tester.enterText(find.widgetWithText(TextField, 'Branch'), 'Ntinda');
-    await tester.tap(find.text('Next'));
-    await tester.pump();
-    await tester.enterText(find.widgetWithText(TextField, 'Your name'), 'Herbert');
-    await tester.enterText(find.widgetWithText(TextField, 'PIN, 4 to 6 digits'), '4826');
-    await tester.enterText(find.widgetWithText(TextField, 'The same PIN again'), '4827');
-    await tester.tap(find.text('Next'));
-    await tester.pump();
-    expect(find.text('The two PINs are not the same'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'The same PIN again'), '4826');
-    await tester.tap(find.text('Next'));
-    await tester.pump();
-    await tester.tap(find.text('Next')); // look
-    await tester.pump();
-    await tester.tap(find.text('Next')); // printer
-    await tester.pump();
-    await tester.tap(find.text('Start selling'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(Shell), findsOneWidget);
+  testWidgets('the first sign-in downloads the pharmacy and its people; after that it also works offline', (tester) async {
+    final rx = _FakeRxpos();
+    final db = await open(tester, rx);
+    await signIn(tester, 'Grace@Herbert.rx', 'wrong-pass');
+    expect(find.textContaining('Wrong email or password'), findsOneWidget);
+    await signIn(tester, 'Grace@Herbert.rx', 'grace-pass-123');
+    expect(find.byType(Shell), findsOneWidget, reason: 'signed in, straight to the till');
+    expect(rx.logins.last['email'], 'grace@herbert.rx');
     expect(db.select('SELECT pharmacy FROM branch').single['pharmacy'], 'Herbert Pharmacy');
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(container(tester).read(pageProvider), 'stock.import', reason: 'the last step chose to import medicines next');
+    expect(db.setting('rxpos.url'), rxposLiveAddress, reason: 'the app signs in to the RxPOS cloud itself');
+    expect(db.setting('rxpos.pharmacy'), 'herbert-pharmacy');
+    final people = {for (final r in db.select('SELECT id, name, role, custom_role, rxpos_role, active FROM app_user WHERE id <> \'rxpos-link\'')) r['id']: r};
+    expect(people['u-grace']!['role'], 'owner', reason: 'an RxPOS administrator can do everything');
+    expect(people['u-sam']!['role'], 'cashier');
+    expect(people['u-joan']!['custom_role'], 'manager');
+    expect(people['u-old']!['active'], 0, reason: 'an account switched off in RxPOS cannot sign in');
+    expect(db.select("SELECT name FROM product WHERE id = 'p1'").single['name'], 'Panadol 500 mg');
+    expect(container(tester).read(sessionProvider).userId, 'u-grace');
+
+    // Locked, without the internet: Grace signs in again with the password she used here; Sam, who never signed in on
+    // this computer, cannot yet.
+    container(tester).read(lockedProvider.notifier).lock();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(RxposSignInScreen), findsOneWidget);
+    expect(find.text('Grace'), findsOneWidget, reason: 'the people who signed in here are there to tap');
+    await tester.pump(const Duration(seconds: 1));
+    autoUpdateGoldenFiles = true;
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/106-rxpos-sign-in-locked.png'));
+    autoUpdateGoldenFiles = false;
+    rx.online = false;
+    await signIn(tester, 'sam', 'sam-pass-123');
+    expect(find.textContaining('signed in on this computer before'), findsOneWidget);
+    await signIn(tester, 'grace@herbert.rx', 'not-it');
+    expect(find.textContaining('tries left'), findsOneWidget);
+    await signIn(tester, 'grace@herbert.rx', 'grace-pass-123');
+    expect(container(tester).read(lockedProvider), isFalse);
+    expect(container(tester).read(sessionProvider).userId, 'u-grace');
+
+    // Online again: Sam signs in with his username; the link keeps the administrator's pass for sending.
+    container(tester).read(lockedProvider.notifier).lock();
+    await tester.pump(const Duration(milliseconds: 400));
+    rx.online = true;
+    await signIn(tester, 'sam', 'sam-pass-123');
+    expect(container(tester).read(sessionProvider).userId, 'u-sam');
+    expect(rx.logins.last['tenant'], 'herbert-pharmacy', reason: 'usernames are per pharmacy: this computer\'s goes with it');
+    expect(db.setting('rxpos.token'), 'token-u-grace');
     await tester.pump(const Duration(seconds: 6));
   });
 
@@ -168,4 +202,48 @@ void main() {
     expect(setupStage(db), SetupStage.live, reason: 'a sample database without the trying mark counts as set up');
     db.close();
   });
+}
+
+/// A stand-in for the RxPOS cloud: its sign-in and its sync, as the RxPOS worker answers them.
+class _FakeRxpos implements CloudTransport {
+  _FakeRxpos({this.online = true});
+  bool online;
+  final logins = <Map<String, Object?>>[];
+  static const _accounts = {
+    'grace@herbert.rx': ('u-grace', 'Grace Nakato', 'admin', 'grace-pass-123'),
+    'sam': ('u-sam', 'Sam Okello', 'cashier', 'sam-pass-123'),
+  };
+
+  @override
+  Future<CloudReply> send(String method, Uri url, {Map<String, String> headers = const {}, List<int>? body}) async {
+    if (!online) throw CloudOffline('No internet connection');
+    CloudReply reply(int status, Object json) => CloudReply(status, utf8.encode(jsonEncode(json)));
+    final b = body == null ? const <String, Object?>{} : jsonDecode(utf8.decode(body)) as Map<String, Object?>;
+    if (url.path == '/api/login') {
+      logins.add(b);
+      final a = _accounts[b['email']];
+      if (a == null || a.$4 != b['password']) return reply(401, {'error': 'Wrong email or password (4 attempts left before a 15-minute lock).'});
+      return reply(200, {
+        'token': 'token-${a.$1}', 'tenant': 't-herbert', 'slug': 'herbert-pharmacy', 'pharmacy': 'Herbert Pharmacy',
+        'user': {'id': a.$1, 'name': a.$2, 'email': a.$1 == 'u-grace' ? 'grace@herbert.rx' : '', 'role': a.$3},
+      });
+    }
+    if (url.path == '/api/sync') {
+      final at = DateTime(2026, 12, 1).toIso8601String();
+      return reply(200, {
+        'cursor': 5,
+        'applied': (b['changes'] as List?)?.length ?? 0,
+        'changes': (b['since'] as int? ?? 0) > 0
+            ? const []
+            : [
+                {'t': 'users', 'id': 'u-grace', 'at': at, 'rec': {'name': 'Grace Nakato', 'email': 'grace@herbert.rx', 'role': 'admin'}},
+                {'t': 'users', 'id': 'u-sam', 'at': at, 'rec': {'name': 'Sam Okello', 'username': 'sam', 'role': 'cashier'}},
+                {'t': 'users', 'id': 'u-joan', 'at': at, 'rec': {'name': 'Joan Atim', 'email': 'joan@herbert.rx', 'role': 'manager'}},
+                {'t': 'users', 'id': 'u-old', 'at': at, 'rec': {'name': 'Old Staff', 'email': 'old@herbert.rx', 'role': 'pharmacist', 'disabled': true}},
+                {'t': 'products', 'id': 'p1', 'at': at, 'rec': {'name': 'Panadol 500 mg', 'price': 500, 'unit': 'tablet', 'updatedAt': at}},
+              ],
+      });
+    }
+    return reply(404, {'error': 'not here'});
+  }
 }

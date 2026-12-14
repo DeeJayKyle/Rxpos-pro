@@ -10,6 +10,7 @@ import '../data/catalog.dart';
 import '../data/loyalty.dart' show normaliseVoucherCode;
 import '../state/cart.dart';
 import 'cloud.dart';
+import 'rxpos_accounts.dart' show applyRxposUser;
 
 /// The link to the RxPOS cloud, so RxPos Pro and the RxPOS apps (Windows, Android, web) work on one pharmacy.
 ///
@@ -18,7 +19,8 @@ import 'cloud.dart';
 /// (with their lines, payments and insurer), returns as credit notes, voids as refunded sales, clients and suppliers.
 /// What comes down from the RxPOS apps: medicines, batches, stock movements, clients and suppliers, so stock and prices
 /// agree in both. RxPOS sales stay in RxPOS's reports; their stock movements are what this till takes.
-/// People are not shared: RxPos Pro staff sign in with their PINs; the link signs in as one RxPOS account.
+/// People come down from RxPOS (their accounts are made there) and sign in here with them (rxpos_accounts.dart); none
+/// go up. The link sends with the pass of the person who signed in here and may do most.
 /// The address the RxPOS apps use for their cloud.
 const rxposLiveAddress = 'https://rxposug.com';
 
@@ -306,7 +308,10 @@ class RxposSync {
     final reply = await transport.send('POST', account.endpoint('/api/sync'),
         headers: {'authorization': 'Bearer ${account.token}', 'content-type': 'application/json'},
         body: utf8.encode(jsonEncode({'v': 2, 'deviceId': deviceId, 'since': since, 'changes': changes})));
-    if (reply.status == 401) throw CloudOffline('Sign in to RxPOS again (Settings, Cloud and backups)');
+    if (reply.status == 401) {
+      db.setSetting('rxpos.token_bad', true); // the next person to sign in online renews the link's pass
+      throw CloudOffline('RxPOS asks for a new sign-in: lock the till and sign in again');
+    }
     if (!reply.ok) throw CloudOffline(reply.error);
     return reply.json;
   }
@@ -317,7 +322,7 @@ class RxposSync {
     var skipped = 0;
     db.transaction(() {
       // Medicines and batches before the movements that need them.
-      const order = {'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3, 'payments': 4, 'expenses': 4,
+      const order = {'users': 0, 'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3, 'payments': 4, 'expenses': 4,
         'vouchers': 4, 'sales': 5, 'drafts': 5, 'messages': 6};
       final sorted = [...changes]..sort((a, b) => (order[a['t']] ?? 9).compareTo(order[b['t']] ?? 9));
       for (final c in sorted) {
@@ -791,6 +796,11 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
   if (id.isEmpty) return false;
   if (c['deleted'] == true || rec is! Map<String, Object?>) {
     if (t == 'products') db.execute('UPDATE product SET active = 0 WHERE id = ?', [id]);
+    if (t == 'users') {
+      // An account removed in RxPOS can no longer sign in here.
+      db.execute('UPDATE app_user SET active = 0 WHERE id = ? AND rxpos_role IS NOT NULL', [id]);
+      return true;
+    }
     if (t == 'drafts') {
       // A held sale charged or thrown away at an RxPOS till: it leaves the held sales here too.
       final had = db.select('SELECT 1 FROM held_sale WHERE id = ?', [id]).isNotEmpty;
@@ -802,6 +812,9 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
   }
   final at = _ms(rec['updatedAt'] ?? c['at'], DateTime.now().millisecondsSinceEpoch);
   switch (t) {
+    case 'users':
+      applyRxposUser(db, id, rec, at: at);
+      return true;
     case 'products':
       return _product(db, id, rec, at);
     case 'vouchers':

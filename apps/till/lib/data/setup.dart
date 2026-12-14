@@ -8,7 +8,6 @@ import 'device_prefs.dart';
 import 'people.dart';
 import 'sales.dart' show newId;
 import 'seed.dart';
-import '../sync/cloud.dart';
 
 /// Where this computer is with setting up: nothing yet, trying the sample data, or running the real pharmacy.
 enum SetupStage { fresh, trying, live }
@@ -86,54 +85,16 @@ void startPharmacy(AppDatabase db, SetupDetails d, {DateTime? now}) {
   });
 }
 
-class JoinRefused implements Exception {
-  JoinRefused(this.message);
-  final String message;
-  @override
-  String toString() => message;
-}
-
-/// Another PC joining a pharmacy that already uses RxPos Pro, through the cloud. The owner connects the till in the
-/// cloud first (which gives its code, such as K2, and a token); this PC asks the cloud which till the token is for,
-/// takes everything the other tills share (medicines, clients, suppliers, insurers, people with their PINs, settings)
-/// and only then becomes that till. Stock is not shared: each till receives and counts its own.
-/// Returns the till code. Throws [JoinRefused] when it cannot, leaving this PC still to be set up.
-Future<String> joinPharmacy(AppDatabase db, CloudSetup cloud, CloudTransport transport,
-    {required String pharmacy, required String branch, DateTime Function() now = DateTime.now}) async {
-  if (!db.isEmpty) throw StateError('This database already has a pharmacy');
-  if (pharmacy.trim().length < 2) throw JoinRefused('Type the pharmacy\'s name');
-  if (branch.trim().length < 2) throw JoinRefused('Type the branch, such as the street or town');
-  if (!cloud.ready) throw JoinRefused('Fill in the cloud address, pharmacy id and the till token the owner was given');
-  final String till;
-  try {
-    till = await tillOfToken(cloud, transport);
-  } on CloudOffline catch (e) {
-    throw JoinRefused(e.message);
-  }
-  cloud.save(db);
-  final r = await CloudSync(db, transport).run(now: now);
-  if (!r.ok) throw JoinRefused(r.error!);
-  final owners = db.select("SELECT 1 FROM app_user WHERE role = 'owner' AND active = 1 AND pin_hash IS NOT NULL");
-  if (owners.isEmpty) {
-    throw JoinRefused('Nothing has come from the pharmacy yet. Let the first till send to the cloud, then try again.');
-  }
-  db.transaction(() {
-    db.execute('INSERT INTO branch (id, name, pharmacy, till_code) VALUES (?, ?, ?, ?)', [newId(), branch.trim(), pharmacy.trim(), till]);
-    db.setSetting('setup.state', 'live');
-  });
-  return till;
-}
-
 /// The sample pharmacy, to try RxPos Pro before going live.
 void startTrying(AppDatabase db, {DateTime? now}) {
   SampleData.install(db, now: now);
   db.setSetting('setup.state', 'trying');
 }
 
-/// Going live after trying: a fresh database is made beside this one with the real pharmacy in it, and swapped in when
-/// RxPos Pro next opens (as a restore is). The sample database is kept beside it, untouched. This computer's own
-/// choices (look, text size, printer) come across.
-void stageGoLive(AppDatabase db, String dbPath, SetupDetails d, {DateTime? now}) {
+/// Clears this computer for a new start (the sample pharmacy from trying RxPos Pro, before signing in with RxPOS): an
+/// empty database is made beside this one and swapped in when RxPos Pro next opens, as a restore is. The old database
+/// is kept beside it, untouched. This computer's own choices (look, text size, printer) come across.
+void stageEmpty(AppDatabase db, String dbPath) {
   final staged = '$dbPath.restore';
   final old = File(staged);
   if (old.existsSync()) old.deleteSync();
@@ -142,9 +103,8 @@ void stageGoLive(AppDatabase db, String dbPath, SetupDetails d, {DateTime? now})
     for (final r in db.select("SELECT key, value FROM meta WHERE key LIKE 'device.%'")) {
       fresh.execute('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', [r['key'], r['value']]);
     }
-    startPharmacy(fresh, d, now: now);
     final printer = PrinterSetup.read(db);
-    if (printer.mode != PrinterMode.none && d.printer == null) printer.copyWith(width: d.paperWidth).save(fresh);
+    if (printer.mode != PrinterMode.none) printer.save(fresh);
   } finally {
     fresh.close();
   }
@@ -165,14 +125,13 @@ List<SetupItem> setupChecklist(AppDatabase db) {
   String text(String key) => switch (db.setting(key)) { final String v => v.trim(), _ => '' };
   final products = db.select('SELECT COUNT(*) n FROM product WHERE active = 1').first['n']! as int;
   final staff = db.select("SELECT COUNT(*) n FROM app_user WHERE active = 1 AND role <> 'owner'").first['n']! as int;
-  final ownerPin = db.select("SELECT 1 FROM app_user WHERE role = 'owner' AND active = 1 AND pin_hash IS NOT NULL").isNotEmpty;
   return [
     SetupItem('Pharmacy address and phone', text('receipt.address').isNotEmpty && text('receipt.phone').isNotEmpty, 'settings.receipt',
         why: 'Printed on every receipt and invoice'),
-    SetupItem('The owner\'s own PIN', ownerPin && !trying, 'settings.people', why: 'So only you can open the owner\'s pages'),
     SetupItem('Receipt printer', PrinterSetup.read(db).mode != PrinterMode.none, 'settings.tills', why: 'Choose it and print a test'),
     SetupItem('Medicines and opening stock', products > 0 && !trying, 'stock.import', why: 'Import a spreadsheet, or add them one by one'),
-    SetupItem('Staff and their PINs', staff > 0 && !trying, 'settings.people', why: 'Each person signs in with their own PIN'),
+    SetupItem('Staff accounts', staff > 0 && !trying, 'settings.people',
+        why: 'Add them in RxPOS (Users & Roles); each person signs in with their own RxPOS account'),
     SetupItem('Bank and mobile money details', text('a4.bank').isNotEmpty || text('a4.momo').isNotEmpty, 'settings.receipt',
         why: 'Shown on invoices and statements'),
   ];
