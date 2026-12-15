@@ -1135,7 +1135,7 @@ class StockControl {
   int? countNeedsApproval(Session session, String countId) {
     var worst = 0;
     for (final l in lines(countId)) {
-      final loss = (l.systemQty - l.counted) * l.cost;
+      final loss = -l.diff * l.cost;
       if (loss > worst) worst = loss;
     }
     return _overLimit(session, worst);
@@ -1145,7 +1145,7 @@ class StockControl {
   int? _zeroLoss(Session session, String countId) {
     var worst = 0;
     for (final l in lines(countId)) {
-      final loss = (l.systemQty - l.counted) * l.cost;
+      final loss = -l.diff * l.cost;
       if (loss > worst) worst = loss;
     }
     for (final b in db.select('''
@@ -1381,15 +1381,27 @@ class StockControl {
   void clearLine(String countId, String batchId) =>
       db.execute('DELETE FROM stock_count_line WHERE count_id = ? AND batch_id = ?', [countId, batchId]);
 
+  /// The counted lines, each with the batch's stock now and what really moved on it after it was counted, so its
+  /// difference is worked out from the ledger as it stands (see [CountLine.diff]).
   List<CountLine> lines(String countId) => [
         for (final r in db.select('''
-          SELECT l.*, p.name, p.unit, b.batch_no, b.expiry, b.cost, b.qty AS now_qty FROM stock_count_line l
+          SELECT l.*, p.name, p.unit, b.batch_no, b.expiry, b.cost, b.qty AS now_qty,
+            (SELECT COALESCE(SUM(m.qty), 0) FROM stock_movement m WHERE m.batch_id = l.batch_id AND m.at > l.at AND $_realMove) AS moved_after
+          FROM stock_count_line l
           JOIN product p ON p.id = l.product_id JOIN batch b ON b.id = l.batch_id WHERE l.count_id = ? ORDER BY p.name, b.expiry''', [countId]))
           CountLine(r['batch_id']! as String, r['product_id']! as String, r['name']! as String, r['unit']! as String,
-              r['batch_no']! as String, r['expiry'] as String?, r['system_qty']! as int, r['counted']! as int, r['cost']! as int),
+              r['batch_no']! as String, r['expiry'] as String?, r['system_qty']! as int, r['counted']! as int, r['cost']! as int,
+              nowQty: r['now_qty']! as int, movedAfter: r['moved_after']! as int, at: r['at']! as int),
       ];
 
-  /// Posts the count once: each counted batch moves by counted minus its system figure at counting.
+  /// Movements that are stock really coming or going (sales, deliveries, returns, transfers, write-offs), as RxPOS's
+  /// src/stockcount.ts counts them: counts, and RxPOS's inventory edits, only set stock to what someone counted.
+  static const _realMove = "m.kind <> 'count' AND NOT (m.doc_type = 'rxpos' AND m.note LIKE 'Inventory edit%')";
+
+  /// Posts the count once. Each counted batch moves by what was counted, plus what really moved on it since it was
+  /// counted, minus its stock now (RxPOS's countDiff, src/stockcount.ts). So a sale made at another till before the
+  /// count but synced after it is not taken off twice, and two counts of the same batch do not both book their
+  /// difference.
   /// With [zeroUncounted], batches of the counted medicines that nobody counted are set to nought too.
   Map<String, int> post(Session session, String countId, {bool zeroUncounted = false, DateTime? now, String? approverId, String? approverPin}) {
     if (!session.can('stock_adjust')) throw StockRefused('Your role may not post a count');
@@ -1410,7 +1422,7 @@ class StockControl {
       var up = 0, down = 0, value = 0, changed = 0;
       final moves = <Map<String, Object?>>[];
       for (final l in lines(countId)) {
-        final diff = l.counted - l.systemQty;
+        final diff = l.diff;
         if (diff == 0) continue;
         final mid = newId();
         db.execute(
@@ -1424,7 +1436,8 @@ class StockControl {
           down -= diff;
         }
         value += diff * l.cost;
-        moves.add({'id': mid, 'batchId': l.batchId, 'productId': l.productId, 'qty': diff, 'systemQty': l.systemQty, 'counted': l.counted});
+        moves.add({'id': mid, 'batchId': l.batchId, 'productId': l.productId, 'qty': diff, 'systemQty': l.systemQty, 'counted': l.counted,
+          'countedAt': l.at});
       }
       final summary = {'lines': lines(countId).length, 'changed': changed, 'unitsUp': up, 'unitsDown': down, 'value': value};
       db.execute("UPDATE stock_count SET status = 'posted', ended_at = ?, ended_by = ?, summary = ?, approver_id = ? WHERE id = ?",
@@ -1560,17 +1573,35 @@ class CountRow {
 }
 
 class CountLine {
-  const CountLine(this.batchId, this.productId, this.name, this.unit, this.batchNo, this.expiry, this.systemQty, this.counted, this.cost);
+  const CountLine(this.batchId, this.productId, this.name, this.unit, this.batchNo, this.expiry, this.systemQty, this.counted, this.cost,
+      {int? nowQty, this.movedAfter = 0, this.at})
+      : nowQty = nowQty ?? systemQty;
   final String batchId;
   final String productId;
   final String name;
   final String unit;
   final String batchNo;
   final String? expiry;
+  /// The batch's figure on this till when it was counted.
   final int systemQty;
   final int counted;
   final int cost;
-  int get diff => counted - systemQty;
+
+  /// The batch's stock now.
+  final int nowQty;
+
+  /// Stock that really came or went on the batch after it was counted (a sale here after the count, say).
+  final int movedAfter;
+
+  /// When it was counted (ms).
+  final int? at;
+
+  /// What the system says the shelf held when it was counted, with everything known now: a sale made at another till
+  /// before the count that synced after it is in this figure, so it is not taken off again.
+  int get expected => nowQty - movedAfter;
+
+  /// What posting the count books: what was counted against [expected].
+  int get diff => counted - expected;
 }
 
 class ReorderRow {

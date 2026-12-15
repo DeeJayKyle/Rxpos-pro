@@ -168,7 +168,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
         db.setSetting('pay.methods', [for (final m in PayMethod.values) if (options.any((o) => o.method == m)) m.code]);
       }
       db.setSetting('stock.allow_expired', sellExpired);
-      db.setSetting('stock.allow_negative', sellBelowZero);
+      db.setSetting('stock.sell_below_zero', sellBelowZero);
       db.setSetting('till.client_capture', clientCapture);
       db.setSetting('till.client_required', clientCapture == 'required');
       db.setSetting('stock.expiry_warn_days', int.tryParse(warnDays.text.trim()) ?? const Settings().expiryWarnDays);

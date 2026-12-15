@@ -154,7 +154,7 @@ bool isTillOnlySetting(String key) =>
 /// The administrator's settings, each with its default.
 class Settings {
   const Settings({
-    this.allowNegativeStock = true,
+    this.allowNegativeStock = false,
     this.allowExpiredSales = false,
     this.expiryWarnDays = 90,
     this.quickCash = const [5000, 10000, 20000, 50000],
@@ -274,7 +274,10 @@ class Settings {
     final quick = db.setting('till.quick_cash');
     final names = readPayNames(db.setting('pay.list'));
     return Settings(
-      allowNegativeStock: pick('stock.allow_negative', d.allowNegativeStock),
+      // Off unless the owner switches it on, as RxPOS refuses a sale the shelf cannot cover. A new key: the old one
+      // (stock.allow_negative) was saved as on by every save of the settings page while on was the default, so it
+      // says nothing about what the owner wanted and is no longer read.
+      allowNegativeStock: pick('stock.sell_below_zero', d.allowNegativeStock),
       allowExpiredSales: pick('stock.allow_expired', d.allowExpiredSales),
       expiryWarnDays: pick('stock.expiry_warn_days', d.expiryWarnDays),
       quickCash: quick is List ? [for (final q in quick) if (q is int && q > 0) q] : d.quickCash,

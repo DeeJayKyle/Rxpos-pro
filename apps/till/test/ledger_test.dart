@@ -70,7 +70,11 @@ void main() {
     // Prednisolone: 15 expired last month, 40 good
     expect(stockOf('Prednisolone 5 mg'), 40);
     final cart = const Cart().add(find('Prednisolone 5 mg'), 41);
-    final saved = sales.complete(cart: cart, tender: cash(cart, 41000), session: session, settings: const Settings(), now: now);
+    // Selling below zero is off by default, so the 41st is refused rather than taken from the expired batch.
+    expect(() => sales.complete(cart: cart, tender: cash(cart, 41000), session: session, settings: const Settings(), now: now),
+        throwsA(isA<SaleRefused>()));
+    final saved = sales.complete(
+        cart: cart, tender: cash(cart, 41000), session: session, settings: const Settings(allowNegativeStock: true), now: now);
     expect(saved.short, ['Prednisolone 5 mg']);
     final expired = db.select('SELECT qty FROM batch b JOIN product p ON p.id = b.product_id '
         "WHERE p.name = 'Prednisolone 5 mg' AND b.expiry < ?", [today]).single;
@@ -166,8 +170,12 @@ void main() {
   });
 
   test('settings fall back to their defaults', () {
+    expect(Settings.read(db).allowNegativeStock, isFalse); // RxPOS refuses a sale the shelf cannot cover
+    db.setSetting('stock.allow_negative', true); // the old key, saved as on by every settings save, is not read
+    expect(Settings.read(db).allowNegativeStock, isFalse);
+    db.setSetting('stock.sell_below_zero', true);
     expect(Settings.read(db).allowNegativeStock, isTrue);
-    db.setSetting('stock.allow_negative', false);
+    db.setSetting('stock.sell_below_zero', false);
     db.setSetting('till.quick_cash', [1000, 2000]);
     final s = Settings.read(db);
     expect(s.allowNegativeStock, isFalse);
