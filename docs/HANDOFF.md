@@ -1240,6 +1240,26 @@ medicine sold or received at another till came in as "Medicine cat-N" at no pric
   The full suite is now 670 tests and takes about 8 minutes: run it with a timeout of 10 minutes or more.
   test/screens is now kept in git on main: do not delete it before a commit (older cleanup notes said to).
 
+## A newer version is out; what is new (15 Dec 2026, batch 56)
+
+Audit round 3 (docs/AUDIT_ROUND3.md) found RxPos Pro never told a pharmacy a new version was out (RxPOS src/update.ts)
+and never said what an update brought (src/whatsnew.ts).
+- lib/data/updates.dart: `checkForUpdate` asks GitHub for the newest release of DeeJayKyle/rxpos-pro (`latestReleaseUrl`,
+  with a user-agent, which GitHub requires). It never throws: no internet is "offline". `compareVersions` compares part
+  by part (1.10 is newer than 1.9). `Release.downloadFor(android:)` picks the APK on Android, else the installer, else the
+  portable zip, else the release page. Drafts and pre-releases are skipped. Nothing downloads or installs by itself.
+- lib/state/update_state.dart: `updateProvider`. No internet after a newer version was found keeps it.
+- The shell looks a minute after opening, then every six hours, only where the cloud is on (`autoSyncProvider`, as the
+  other background jobs). The top bar then shows "Update to X" (lib/ui/widgets/updates.dart `UpdateChip`), which opens a
+  box with the release's highlights ("- " lines of its notes) and the download for this computer.
+- Settings > This device & updates > App version: "Look for a newer version" (`UpdateRow`).
+- Dashboard: "New in RxPos Pro 1.3.0" (`WhatsNewCard`), once on each computer (setting `till.whats_new_seen`), only where
+  sales were made before today (a new pharmacy is told nothing). `whatsNewVersion` and `whatsNewItems` in
+  lib/data/updates.dart: change both with each release.
+- Tests: test/batch56_test.dart (tests run as Android, so the APK is picked). Screens 122 and 123.
+- Not checked for real: the download opening in the browser on Windows and Android (it uses url_launcher as the
+  WhatsApp reminders do).
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

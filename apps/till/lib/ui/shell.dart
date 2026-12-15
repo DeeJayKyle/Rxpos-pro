@@ -19,6 +19,8 @@ import '../state/app_state.dart';
 import '../data/catalog.dart' show PriceList;
 import '../state/look.dart';
 import '../state/sync_state.dart';
+import '../state/update_state.dart';
+import 'widgets/updates.dart' show UpdateChip;
 import 'money/accounts_page.dart';
 import 'money/cash_book_page.dart';
 import 'money/debts_page.dart';
@@ -174,6 +176,7 @@ class _ShellState extends ConsumerState<Shell> {
   }
 
   Timer? _idle;
+  Timer? _updates;
   Timer? _count; // the ten-second warning before an idle lock
   int? _secondsLeft;
   Timer? _sync;
@@ -200,6 +203,9 @@ class _ShellState extends ConsumerState<Shell> {
       });
       // Reorder levels from sales, once a week (Settings > Prices and ordering), in a quiet moment after opening.
       Timer(const Duration(seconds: 20), _weeklyLevels);
+      // A newer version of RxPos Pro: looked for a minute after opening, then every six hours (RxPOS's update check).
+      Timer(const Duration(minutes: 1), _lookForUpdate);
+      _updates = Timer.periodic(const Duration(hours: 6), (_) => _lookForUpdate());
       // Calls from colleagues ring here while the till is open (for people who signed in with their RxPOS password).
       ref.read(callProvider.notifier).listen();
     }
@@ -213,7 +219,12 @@ class _ShellState extends ConsumerState<Shell> {
     _sync?.cancel();
     _quick?.cancel();
     _glance?.cancel();
+    _updates?.cancel();
     super.dispose();
+  }
+
+  void _lookForUpdate() {
+    if (mounted) ref.read(updateProvider.notifier).check();
   }
 
   void _weeklyLevels() {
@@ -693,6 +704,7 @@ class TopBar extends ConsumerWidget {
           SizedBox(width: tight ? 4 : 24),
           _SavedStatus(compact: tight),
           const SizedBox(width: 8),
+          UpdateChip(compact: tight),
           const AlertBell(),
           if (!tight) const LookMenu(),
           SizedBox(width: tight ? 4 : 12),
@@ -735,6 +747,7 @@ class CompactTopBar extends ConsumerWidget {
           onPressed: () => showSearchPalette(context, ref),
         ),
         const _SavedStatus(compact: true),
+        const UpdateChip(compact: true),
         const AlertBell(),
         const _UserMenu(compact: true),
       ]),

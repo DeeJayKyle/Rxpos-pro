@@ -18,6 +18,7 @@ import '../../state/app_state.dart';
 import '../nav.dart';
 import '../screen_size.dart';
 import '../theme.dart';
+import '../widgets/updates.dart' show WhatsNewCard;
 import '../widgets/page_frame.dart';
 import '../widgets/setup_checklist.dart';
 import '../widgets/shift_card.dart';
@@ -369,6 +370,7 @@ class DashboardPage extends ConsumerWidget {
         ),
       ]),
       child: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
+        const WhatsNewCard(),
         const SetupChecklistCard(),
         const LiveShiftCard(),
         _Tiles([

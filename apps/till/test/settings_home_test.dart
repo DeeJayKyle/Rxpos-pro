@@ -75,6 +75,8 @@ void main() {
     }
     expect(find.text('App version'), findsOneWidget);
     expect(find.text('See every key'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('reset-layout')));
+    await settle();
     await tester.tap(find.byKey(const Key('reset-layout')));
     await settle();
     expect(recall('shifts.everyone', false), isFalse);

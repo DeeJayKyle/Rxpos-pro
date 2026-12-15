@@ -10,6 +10,7 @@ import '../../state/touch_state.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_display.dart';
 import '../theme.dart';
+import '../widgets/updates.dart' show UpdateRow;
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
@@ -363,10 +364,13 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
         FormSection(
           title: 'App version',
           note: onAndroid
-              ? 'A new version comes as a new APK from the pharmacy\'s releases page; install it over this one. Sales, stock and settings stay.'
-              : 'A new version comes as a new installer from the pharmacy\'s releases page. Sales, stock and settings stay.',
+              ? 'A new version comes as a new APK; install it over this one. Sales, stock and settings stay. RxPos Pro looks for one '
+                  'by itself every few hours and says so at the top.'
+              : 'A new version comes as a new installer; run it over this one. Sales, stock and settings stay. RxPos Pro looks for one '
+                  'by itself every few hours and says so at the top.',
           children: [
             FormRow(label: 'This $deviceWord runs', child: const Text('RxPos Pro $appVersion', style: TextStyle(fontSize: 16))),
+            const FormRow(label: 'Newer version', child: UpdateRow()),
           ],
         ),
         FormSection(

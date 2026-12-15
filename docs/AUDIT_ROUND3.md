@@ -9,8 +9,8 @@ docs/rxpos-parity.md) covered pages, buttons and the cloud's records; this round
 
 | RxPOS module | What RxPOS does | RxPos Pro before | Batch |
 |---|---|---|---|
-| update.ts | Tells each device a newer version is out and offers it | Nothing: a new version was found only by looking at GitHub | 56 |
-| whatsnew.ts | The highlights of the new version, once per device after an update | Nothing | 56 |
+| update.ts | Tells each device a newer version is out and offers it | Nothing: a new version was found only by looking at GitHub | 56 (done) |
+| whatsnew.ts | The highlights of the new version, once per device after an update | Nothing | 56 (done) |
 | deliverycheck.ts, deliverychecks.ts | Check a delivery by scanning each pack: counted against each line, extra packs, a summary | A tick box "I have checked every line" | 57 |
 | shiftreport.ts (editedShift) | Correct a closed shift's count with a reason, keeping the first count | A closed shift could not be corrected | 57 |
 | drugclass.ts, medgroups.tsx | Medicines grouped and sorted by pharmacological class, therapeutic area, form or shelf | A flat list | 58 |
