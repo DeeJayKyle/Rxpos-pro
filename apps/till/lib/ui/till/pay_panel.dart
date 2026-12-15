@@ -7,6 +7,11 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
 
+const _altDigits = [
+  LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4, LogicalKeyboardKey.digit5,
+  LogicalKeyboardKey.digit6, LogicalKeyboardKey.digit7, LogicalKeyboardKey.digit8, LogicalKeyboardKey.digit9,
+];
+
 /// Taking payment: cash with quick amounts and change, or mobile money, card or credit, and splits between them.
 class PayPanel extends StatefulWidget {
   const PayPanel({
@@ -22,7 +27,11 @@ class PayPanel extends StatefulWidget {
     this.pad,
     this.askPhone,
     this.clientPhone = '',
+    this.startWith = 0,
   });
+
+  /// Which of the pharmacy's payment methods to start on (Alt+1…9 at the till, as in RxPOS).
+  final int startWith;
 
   /// Asks the client's phone to approve [amount] by Mobile Money (through the RxPOS cloud, when this till is linked to
   /// it) and waits; returns the network's transaction id. Null: not offered here.
@@ -56,7 +65,7 @@ class _PayPanelState extends State<PayPanel> {
   final amount = TextEditingController();
   final reference = TextEditingController();
   late final FocusNode amountFocus = FocusNode(onKeyEvent: _onKey);
-  late PayOption option = _methods.first;
+  late PayOption option = _methods[widget.startWith.clamp(0, _methods.length - 1)];
   PayMethod get method => option.method;
   final parts = <PaymentPart>[];
   late bool print = widget.settings.printReceipt;
@@ -120,6 +129,15 @@ class _PayPanelState extends State<PayPanel> {
     if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
       _complete();
       return KeyEventResult.handled;
+    }
+    // Alt+1…9 picks the pharmacy's payment method by its place, as in RxPOS.
+    if (HardwareKeyboard.instance.isAltPressed) {
+      final n = _altDigits.indexOf(k);
+      if (n >= 0 && n < _methods.length) {
+        _choose(_methods[n]);
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
     }
     switch (e.character?.toLowerCase()) {
       case 's':

@@ -260,6 +260,8 @@ class _Keys extends StatelessWidget {
     ('F8', 'Back to the search box'),
     ('F10', 'Save as a quotation'),
     ('F9, Ctrl+Enter', 'Charge'),
+    ('Alt+1…9', 'Charge by that payment method'),
+    ('Alt+R', 'Print the last receipt again'),
     ('Esc', 'Clear the sale'),
   ];
   @override

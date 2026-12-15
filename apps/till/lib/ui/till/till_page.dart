@@ -826,8 +826,28 @@ class TillPageState extends ConsumerState<TillPage> {
     focusSearch();
   }
 
-  Future<void> openPay() async {
+  /// The payment method to start on: Alt+1…9 at the till.
+  int payWith = 0;
+
+  /// Alt+1…9: payment with the pharmacy's method in that place.
+  Future<void> openPayWith(int i) => openPay(method: i);
+
+  /// Alt+R: prints the last receipt again, as RxPOS does.
+  Future<void> reprintLast() async {
+    final db = ref.read(databaseProvider);
+    final id = lastSale?.id ??
+        db.select('SELECT id FROM sale WHERE user_id = ? ORDER BY at DESC LIMIT 1', [ref.read(sessionProvider).userId]).firstOrNull?['id'] as String?;
+    if (id == null) {
+      notify(context, 'No sale yet to print again');
+      return;
+    }
+    final outcome = await ref.read(printJobsProvider).sale(id, copy: true);
+    if (mounted) notify(context, outcome.message, problem: true);
+  }
+
+  Future<void> openPay({int method = 0}) async {
     if (cart.isEmpty) return;
+    payWith = method;
     final session = ref.read(sessionProvider);
     if (!training && ref.read(settingsProvider).shiftRequired && Shifts(ref.read(databaseProvider)).openOn(session.tillCode) == null) {
       if (!session.can('shifts')) {
@@ -1234,6 +1254,7 @@ class TillPageState extends ConsumerState<TillPage> {
                 settings: ref.watch(settingsProvider),
                 onBack: () => newSale(),
                 onComplete: complete,
+                startWith: payWith,
                 onTender: (t) => showOnDisplay(tender: t),
                 pad: ref.watch(touchModeProvider) ? padKeys : null,
                 askPhone: RxposAccount.read(ref.read(databaseProvider)).ready && !training ? askPhone : null,
@@ -1263,11 +1284,11 @@ class TillPageState extends ConsumerState<TillPage> {
       bindings: selling
           ? {
               // The RxPOS till's keys: F2 / F3 retail or wholesale, F8 back to the search, F9 or Ctrl+Enter charge,
-              // F10 proforma (quote), Alt+H hold, Alt+C client, Alt+D discount.
+              // F10 proforma (quote), Alt+H hold, Alt+C client, Alt+D discount, Alt+R the last receipt again, Alt+1…9 pay by that method.
               const SingleActivator(LogicalKeyboardKey.f8): () => searchFocus.requestFocus(),
-              const SingleActivator(LogicalKeyboardKey.f9): openPay,
-              const SingleActivator(LogicalKeyboardKey.enter, control: true): openPay,
-              const SingleActivator(LogicalKeyboardKey.f12): openPay,
+              const SingleActivator(LogicalKeyboardKey.f9): () => openPayWith(0),
+              const SingleActivator(LogicalKeyboardKey.enter, control: true): () => openPayWith(0),
+              const SingleActivator(LogicalKeyboardKey.f12): () => openPayWith(0),
               const SingleActivator(LogicalKeyboardKey.f10): saveQuote,
               const SingleActivator(LogicalKeyboardKey.keyH, alt: true): hold,
               const SingleActivator(LogicalKeyboardKey.keyC, alt: true): pickCustomer,
@@ -1275,6 +1296,8 @@ class TillPageState extends ConsumerState<TillPage> {
               const SingleActivator(LogicalKeyboardKey.keyI, alt: true): insurance,
               const SingleActivator(LogicalKeyboardKey.keyT, alt: true): openReturns,
               const SingleActivator(LogicalKeyboardKey.keyJ, control: true): () => showCommandBar(context, this),
+              const SingleActivator(LogicalKeyboardKey.keyR, alt: true): reprintLast,
+              for (var i = 0; i < 9; i++) SingleActivator(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i), alt: true): () => openPayWith(i),
             }
           : const {},
       child: Column(children: [
@@ -1310,6 +1333,7 @@ class TillPageState extends ConsumerState<TillPage> {
             'Alt+T': openReturns,
             'F10': saveQuote,
             'F9': openPay,
+            'Alt+R': reprintLast,
             'Esc': clearSale,
           }))),
         ],
@@ -1331,6 +1355,7 @@ class FKeyBar extends StatelessWidget {
     ('Alt+T', 'Returns'),
     ('F10', 'Quote'),
     ('F9', 'Charge'),
+    ('Alt+R', 'Last receipt'),
     ('Esc', 'Clear'),
   ];
 

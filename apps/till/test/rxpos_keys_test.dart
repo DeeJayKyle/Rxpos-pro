@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos_pro/core/money.dart';
+import 'package:rxpos_pro/ui/till/pay_panel.dart';
 import 'package:rxpos_pro/app.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/seed.dart';
@@ -141,5 +143,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(done, ['edit Panadol', 'delete Panadol', 'open Amoxil, 500 mg']);
     expect(clip, 'Medicine: Amoxil, 500 mg, Price: 5,500');
+  });
+
+  testWidgets('The pay screen: Alt+1…9 picks the pharmacy\'s method in that place, and the till can open it on one', (tester) async {
+    final db = AppDatabase.memory();
+    addTearDown(db.close);
+    tester.view.physicalSize = const Size(900, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    db.setSetting('pay.list', [
+      {'name': 'Cash', 'type': 'cash'},
+      {'name': 'MTN MoMo', 'type': 'mobile_money'},
+      {'name': 'Airtel Money', 'type': 'mobile_money'},
+    ]);
+    Tender? saved;
+    Widget panel(int start) => MaterialApp(
+          home: Scaffold(
+            body: PayPanel(
+              key: ValueKey(start),
+              number: 'W1-000001',
+              total: 12000,
+              hasCustomer: false,
+              settings: Settings.read(db),
+              onBack: () {},
+              startWith: start,
+              onComplete: (t, {required print, required drawer}) {
+                saved = t;
+                return null;
+              },
+            ),
+          ),
+        );
+    await tester.pumpWidget(panel(1));
+    await tester.pumpAndSettle();
+    expect(find.text('MTN MoMo amount'), findsOneWidget, reason: 'Alt+2 at the till opens payment on the second method');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Airtel Money amount'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(saved!.parts.single.label, 'Airtel Money');
   });
 }

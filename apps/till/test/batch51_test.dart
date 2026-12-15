@@ -84,4 +84,70 @@ void main() {
     expect(row['summary'], 'Price changed: Panadol 500 to 600 (at another till by Amina)');
     expect(row['user_id'], isNull);
   });
+
+  test('insurers and their schemes: a scheme left off the record is archived; deleted there is archived here', () {
+    expect(put('insurers', 'ins-x', {'name': 'Cloud Health', 'phone': '0700', 'schemes': [
+      {'id': 'sc-1', 'name': 'Gold', 'copayPct': 10, 'copayFixed': 2000, 'limit': 500000},
+      {'id': 'sc-2', 'name': 'Silver', 'copayPct': 20},
+    ]}), isTrue);
+    final sc = db.select('SELECT name, copay_bp, copay_fixed, cover_limit, archived FROM insurer_scheme WHERE insurer_id = ? ORDER BY name', ['ins-x']);
+    expect(sc.map((r) => [r['name'], r['copay_bp'], r['copay_fixed'], r['cover_limit'], r['archived']]).toList(), [
+      ['Gold', 1000, 2000, 500000, 0],
+      ['Silver', 2000, 0, 0, 0],
+    ]);
+    expect(put('insurers', 'ins-x', {'name': 'Cloud Health', 'schemes': [{'id': 'sc-1', 'name': 'Gold', 'copayPct': 15}]}, at: 3), isTrue);
+    expect(db.select("SELECT archived FROM insurer_scheme WHERE id = 'sc-2'").single['archived'], 1);
+    expect(put('insurers', 'ins-x', {}, at: 4, deleted: true), isTrue);
+    expect(db.select("SELECT archived FROM insurer WHERE id = 'ins-x'").single['archived'], 1);
+  });
+
+  test('formulations and branches', () {
+    expect(put('formulations', 'form-1', {'name': 'Pessary'}), isTrue);
+    expect(put('formulations', 'form-2', {'name': 'pessary'}), isFalse, reason: 'already listed');
+    expect((db.setting('stock.formulations')! as Map).containsKey('Pessary'), isTrue);
+    expect(put('branches', 'br-2', {'name': 'Kampala Road', 'code': 'KR'}), isTrue);
+    expect(put('branches', 'main', {'name': 'This one'}), isFalse, reason: "this till's own branch");
+    expect(db.select("SELECT name, till_code, active FROM other_branch WHERE id = 'br-2'").single.values, ['Kampala Road', 'KR', 1]);
+    expect(put('branches', 'br-2', {}, at: 2, deleted: true), isTrue);
+    expect(db.select("SELECT active FROM other_branch WHERE id = 'br-2'").single['active'], 0);
+  });
+
+  test('purchase orders from another till of this branch: forward only, deleted there is deleted here', () {
+    const supplier = 'sup-test';
+    db.execute("INSERT INTO supplier (id, name, updated_at) VALUES (?, 'Test Supplies', 0)", [supplier]);
+    final products = db.select('SELECT id FROM product LIMIT 2').map((r) => r['id']! as String).toList();
+    final items = [
+      {'productId': products[0], 'name': 'A', 'qty': 10, 'cost': 500},
+      {'productId': products[1], 'name': 'B', 'qty': 3},
+    ];
+    expect(put('purchaseOrders', 'po-x', {'number': 'PO-77', 'status': 'Requested', 'branchId': 'main', 'supplierId': supplier, 'createdBy': 'Amina', 'items': items}),
+        isTrue);
+    expect(put('purchaseOrders', 'po-y', {'number': 'PO-78', 'status': 'Draft', 'branchId': 'br-2', 'supplierId': supplier, 'items': items}), isFalse,
+        reason: 'another branch orders for itself');
+    var po = db.select("SELECT status, note FROM purchase_order WHERE id = 'po-x'").single;
+    expect(po['status'], 'requested');
+    expect(po['note'], 'Made at another till by Amina');
+    expect(db.select("SELECT qty, unit_cost FROM purchase_order_line WHERE order_id = 'po-x' ORDER BY line_no").map((r) => [r['qty'], r['unit_cost']]).toList(),
+        [[10, 500], [3, null]]);
+    expect(put('purchaseOrders', 'po-x', {'number': 'PO-77', 'status': 'Received', 'branchId': 'main', 'supplierId': supplier, 'items': items}, at: 2), isTrue);
+    po = db.select("SELECT status, note FROM purchase_order WHERE id = 'po-x'").single;
+    expect(po['status'], 'sent');
+    expect(po['note'], contains('received there'));
+    expect(put('purchaseOrders', 'po-x', {'number': 'PO-77', 'status': 'Draft', 'branchId': 'main', 'supplierId': supplier, 'items': items}, at: 3), isTrue);
+    expect(db.select("SELECT status FROM purchase_order WHERE id = 'po-x'").single['status'], 'sent', reason: 'never moves back');
+    expect(put('purchaseOrders', 'po-x', {}, at: 4, deleted: true), isTrue);
+    expect(db.select("SELECT status FROM purchase_order WHERE id = 'po-x'").single['status'], 'deleted');
+  });
+
+  test('staff and attendance', () {
+    expect(put('employees', 'emp-1', {'name': 'Grace', 'jobTitle': 'Pharmacist', 'basicSalary': 900000, 'paymentMethod': 'Mobile Money', 'startDate': '2026-01-05'}),
+        isTrue);
+    final m = db.select("SELECT job, basic, paid_by, started, active FROM staff_member WHERE id = 'emp-1'").single;
+    expect(m.values, ['Pharmacist', 900000, 'mobile_money', '2026-01-05', 1]);
+    expect(put('attendance', 'emp-1-2026-12-14', {'employeeId': 'emp-1', 'date': '2026-12-14', 'status': 'present', 'overtimeHours': 2}), isTrue);
+    expect(put('attendance', 'x', {'employeeId': 'nobody', 'date': '2026-12-14', 'status': 'present'}), isFalse);
+    expect(db.select("SELECT status, overtime_hours FROM attendance WHERE staff_id = 'emp-1'").single.values, ['present', 2.0]);
+    expect(put('employees', 'emp-1', {}, at: 2, deleted: true), isTrue);
+    expect(db.select("SELECT active FROM staff_member WHERE id = 'emp-1'").single['active'], 0);
+  });
 }

@@ -82,16 +82,19 @@ first built in `dispose()` on the Online & data path. They are now built in `ini
 checks `mounted`.
 
 ## Still to do
-1. **Row and page mouse menus everywhere (item 7)**: one shared right-click menu for pages and table rows, single click
-   opens a row, sticky table headers, "Show 100 more"; list keys (↑↓ Home End, Enter, E, Delete, N, /, Space, Ctrl+A, Esc).
-   Alt+R last receipt and Alt+1..9 payment method on the till.
-2. **Team chat (item 8)**: Pro already has a basic `team.chat` page (`TeamChat`, table `team_message`, General room).
-   Add direct messages, reactions, reply, copy, forward, pin, star, edit, info and delete, synced with RxPOS's
-   messages/chatReads/chatMarks/chatPins tables and its live socket, with the 8 s polling fallback.
-3. **Voice calls (item 9)**: needs a Flutter WebRTC package. Ask Herbert before adding the dependency.
-4. **Try it live**: only with a trial pharmacy Herbert creates in the RxPOS owner console; never a real pharmacy's data.
+1. **Row and page mouse menus (item 7)**: done on `claude/rxpos-parity-b`: right-click anywhere on a page (Back, Forward,
+   Search, Sync now, Keys) and on any list row (Open, Edit, Copy, Copy as CSV, Delete); E, Delete, Ctrl+C, Enter, arrows,
+   Home and End on lists; on the till Alt+R prints the last receipt again and Alt+1…9 charges by that payment method.
+   Lists already keep their headings in place and load rows as they scroll, so RxPOS's "Show 100 more" is not needed.
+2. **Team chat (item 8)** and **voice calls (item 9)**: done on `claude/rxpos-parity-b`, with photos, files and voice notes.
+3. **The other tills' records (batch 51)**: done on `claude/rxpos-parity-b` (lib/sync/rxpos_more.dart): storage readings,
+   calendar, customers turned away, notes, the audit log, insurers and schemes, formulations, branches, purchase orders,
+   staff and attendance. Left in "Everything in the cloud" only, because they hang on sales or money this till does not
+   hold: prescriptions, sale checks, EFRIS receipts, report emails, payroll runs and advances, transfers and stock counts.
+4. **The other tills' money (batch 50)**: in progress (parity-b).
+5. **Try it live**: only with a trial pharmacy Herbert creates in the RxPOS owner console; never a real pharmacy's data.
    Ask Herbert before signing in to rxposug.com.
-5. **Release 1.1.0**: only once Herbert says yes. Add a batch entry to `docs/HANDOFF.md` when this merges.
+6. **Release 1.1.0**: only once Herbert says yes. Add a batch entry to `docs/HANDOFF.md` when this merges.
 
 ## Rules (from docs/HANDOFF.md)
 Never change DeeJayKyle/rxpos or its cloud or live tills. No tokens, passwords or pharmacy data in this public repo. Leave
