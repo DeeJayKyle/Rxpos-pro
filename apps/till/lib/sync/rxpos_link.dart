@@ -8,6 +8,7 @@ import '../data/catalog.dart';
 import '../data/loyalty.dart' show normaliseVoucherCode;
 import '../data/notes.dart' show NoteBlock, pageCovers, pageIcons;
 import '../data/storage_log.dart' show StorageLimits, storagePlaces;
+import '../data/shifts.dart' show DaySnapshot, countedSql;
 import '../data/vat.dart';
 import '../state/cart.dart';
 import 'cloud.dart';
@@ -16,6 +17,7 @@ import 'rxpos_accounts.dart' show applyRxposUser;
 part 'rxpos_money.dart';
 part 'rxpos_more.dart';
 part 'rxpos_out.dart';
+part 'rxpos_share.dart';
 
 /// The link to the RxPOS cloud, so RxPos Pro and the RxPOS apps (Windows, Android, web) work on one pharmacy.
 ///
@@ -682,8 +684,6 @@ List<Map<String, Object?>> rxposChangesFor(AppDatabase db, String recordId, Stri
           'payee': e['payee'], 'recordedBy': e['who'], 'ref': e['number'], 'source': 'RxPos Pro',
         }, e['at']! as int);
       }
-    case 'cash_movement':
-    case 'shift':
     case 'setting':
     case 'user':
       // A user deleted on the Users page here is deleted in RxPOS too, as RxPOS's own Users page does: the RxPOS cloud
@@ -695,6 +695,8 @@ List<Map<String, Object?>> rxposChangesFor(AppDatabase db, String recordId, Stri
       // Everything else about people is made in RxPOS and comes down from it.
     default:
       void gone(String t, String id, int at) => out.add({'t': t, 'id': id, 'deleted': true, 'at': _iso(at), 'op': '$recordId:${out.length}'});
+      // Shifts, cash in and out, closed days, prescriptions, counts and transfers (rxpos_share.dart).
+      if (_rxposShare(db, entity, entityId, branch, add, movements)) break;
       // Deliveries, payments, accounts, loans, returns to suppliers, orders, insurers, staff and the rest (rxpos_out.dart).
       if (_rxposOut(db, entity, entityId, branch, add, gone, movements)) break;
       // Every other document that moves stock (counts, corrections, transfers, write-offs): its movements.
@@ -969,6 +971,7 @@ Map<String, Object?>? rxposSale(AppDatabase db, String saleId, String branch) {
       'refundedBy': s['void_by'], 'refundedAt': _iso(s['void_at']! as int), 'refundReason': s['void_reason'],
     },
     'source': 'RxPos Pro',
+    ..._rxposRegister(db, saleId),
   };
 }
 
