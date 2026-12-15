@@ -220,6 +220,13 @@ class Transfers {
     if (db.select('SELECT 1 FROM transfer_receipt WHERE transfer_id = ?', [transferId]).isNotEmpty) {
       throw StockRefused('${head.first['number']} was already received. Nothing more was added');
     }
+    // Received at another app's till of this branch already (the transfer as the shared cloud holds it): not twice.
+    final inRxpos = db.select("SELECT json_extract(rec, '\$.status') AS st, json_extract(rec, '\$.receivedBy') AS who FROM rxpos_record "
+        "WHERE t = 'transfers' AND id = ? AND deleted = 0", [transferId]).firstOrNull;
+    if (inRxpos != null && inRxpos['st'] != null && inRxpos['st'] != 'In transit') {
+      throw StockRefused('${head.first['number']} was already received at another till${inRxpos['who'] == null ? '' : ' by ${inRxpos['who']}'}. '
+          'Nothing more was added');
+    }
     final n = note.trim();
     if (n.length > 200) throw StockRefused('Keep the note to 200 characters');
     final sentLines = lines(transferId);
