@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/database.dart';
 import '../../data/docs.dart' show tillCodeOf;
 import '../../data/export_all.dart';
 
@@ -11,6 +12,9 @@ import '../../state/app_state.dart';
 import '../../state/sync_state.dart';
 import '../../sync/backup.dart';
 import '../../sync/cloud.dart';
+import '../../sync/rxpos_accounts.dart' show rxposLinked;
+import '../../sync/rxpos_link.dart' show RxposAccount;
+import '../shell.dart' show appVersion;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
@@ -47,10 +51,18 @@ class CloudPage extends ConsumerStatefulWidget {
 }
 
 class _CloudPageState extends ConsumerState<CloudPage> {
-  late CloudSetup setup = CloudSetup.read(ref.read(databaseProvider));
-  late final url = TextEditingController(text: setup.url);
-  late final pharmacy = TextEditingController(text: setup.pharmacy);
+  late CloudSetup setup;
+  late final TextEditingController url;
+  late final TextEditingController pharmacy;
   final token = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    setup = CloudSetup.read(ref.read(databaseProvider));
+    url = TextEditingController(text: setup.url);
+    pharmacy = TextEditingController(text: setup.pharmacy);
+  }
   bool dirty = false;
   bool busy = false;
   String? message;
@@ -252,6 +264,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
 
     final backupError = db.setting('backup.last_error') as String?;
     final canRestore = ref.watch(databasePathProvider) != null;
+    if (rxposLinked(db)) return _online(db, st, backups, local, at, backupError, canRestore);
     return PageFrame(
       title: 'Cloud & Backups',
       trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
@@ -386,6 +399,146 @@ class _CloudPageState extends ConsumerState<CloudPage> {
           if (!busy && message != null)
             Expanded(child: Text(message!, style: TextStyle(fontSize: 15.5, color: messageOk ? Palette.good : Palette.bad))),
         ]),
+      ]),
+    );
+  }
+  // ------------------------------------------------------------ RxPOS: Settings > Online & data
+
+  Map<String, Object?>? _config;
+  String? _configError;
+  bool _askedConfig = false;
+
+  /// What the RxPOS cloud says about Mobile Money and SMS for this pharmacy, as RxPOS's own card reads it (`/api/config`).
+  Future<void> _readConfig() async {
+    if (!mounted) return;
+    _askedConfig = true;
+    final a = RxposAccount.read(ref.read(databaseProvider));
+    final transport = ref.read(cloudTransportProvider);
+    try {
+      final r = await transport.send('GET', a.endpoint('/api/config'), headers: {'authorization': 'Bearer ${a.token}'});
+      if (!mounted) return;
+      setState(() => r.ok ? _config = r.json : _configError = r.json['error'] as String? ?? 'The cloud did not answer (${r.status})');
+    } on CloudOffline catch (e) {
+      if (mounted) setState(() => _configError = e.message);
+    }
+  }
+
+  Widget _online(AppDatabase db, SyncStatus st, Backups? backups, List<BackupFile> local, DateTime? Function(String) at, String? backupError,
+      bool canRestore) {
+    if (!_askedConfig) {
+      _askedConfig = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _readConfig();
+      });
+    }
+    final a = RxposAccount.read(db);
+    final me = ref.watch(sessionProvider);
+    final state = st.running ? 'syncing' : st.error != null ? 'error' : st.lastSync == null ? 'waiting' : 'ok';
+    Widget line(String label, String value, {Color? color, bool bold = false}) => FormRow(
+        label: label,
+        child: Text(value, style: TextStyle(fontSize: 16, color: color ?? Palette.ink, fontWeight: bold ? FontWeight.w600 : FontWeight.w400)));
+    Widget status(bool? on, String name, String? env) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Icon(on == true ? Icons.check_circle : Icons.remove_circle_outline, size: 20, color: on == true ? Palette.good : Palette.quiet),
+            const SizedBox(width: 10),
+            Text(on == true ? '$name connected${env == null || env.isEmpty ? '' : ' ($env)'}' : '$name – not set up', style: const TextStyle(fontSize: 16)),
+          ]),
+        );
+    final cfg = _config;
+    return PageFrame(
+      title: 'Online & data',
+      child: ListView(children: [
+        FormSection(
+          title: 'Online sync',
+          note: 'RxPos Pro works offline on this computer and syncs automatically: your changes go up within seconds, and other '
+              'devices\' changes come down every few seconds while the app is open.',
+          children: [
+            line('Pharmacy', a.name.isEmpty ? me.pharmacy : a.name, bold: true),
+            line('Signed in as', '${db.select('SELECT email FROM app_user WHERE id = ?', [me.userId]).firstOrNull?['email'] ?? a.email} · Windows'),
+            line('Status', state, bold: true, color: state == 'error' ? Palette.bad : state == 'ok' ? Palette.good : null),
+            if (st.lastSync != null) line('Last sync', whenText(st.lastSync)),
+            if (st.error != null) line('Problem', st.error!, color: Palette.bad),
+            FormRow(
+              label: '',
+              child: Row(children: [
+                SizedBox(width: 200, child: TillButton(label: 'Sync now', primary: true, onPressed: busy ? null : _sendNow)),
+                const SizedBox(width: 16),
+                if (busy) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                if (!busy && message != null)
+                  Expanded(child: Text(message!, style: TextStyle(fontSize: 15.5, color: messageOk ? Palette.good : Palette.bad))),
+              ]),
+            ),
+          ],
+        ),
+        FormSection(
+          title: 'Mobile Money & SMS',
+          note: 'Merchant keys are added by your provider. Until then, the till can still record Mobile Money payments with '
+              'the transaction ID, and reminders go out by WhatsApp.',
+          children: [
+            if (_configError != null)
+              Text(_configError!, style: TextStyle(fontSize: 16, color: Palette.bad))
+            else if (cfg == null)
+              Text('Checking…', style: TextStyle(fontSize: 16, color: Palette.quiet))
+            else ...[
+              status(cfg['mtn'] as bool?, 'MTN MoMo', cfg['mtnEnv'] as String?),
+              status(cfg['airtel'] as bool?, 'Airtel Money', cfg['airtelEnv'] as String?),
+              status(cfg['sms'] as bool?, 'SMS (Africa\u2019s Talking)', null),
+            ],
+          ],
+        ),
+        FormSection(
+          title: 'App version',
+          children: [line('This computer runs', 'RxPos Pro $appVersion', bold: true)],
+        ),
+        FormSection(
+          title: 'Backup',
+          note: 'All data is kept on this computer and in the cloud. RxPos Pro also keeps a copy on this computer every day, '
+              'and you can make one now to keep on a USB stick or Google Drive.',
+          children: [
+            line('Last backup', whenText(at('backup.last_local'))),
+            if (backupError != null) line('Problem', backupError, color: Palette.bad),
+            line('Folder', backups?.folder.path ?? 'Not set on this computer', color: Palette.quiet),
+            for (final b in local.take(5))
+              FormRow(
+                label: whenText(b.at),
+                child: Row(children: [
+                  Text(sizeText(b.size), style: TextStyle(fontSize: 15, color: Palette.quiet)),
+                  const Spacer(),
+                  if (canRestore) TextButton(onPressed: busy ? null : () => _restore(b), child: const Text('Go back to this')),
+                ]),
+              ),
+            FormRow(
+              label: '',
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(width: 240, child: TillButton(label: 'Download a backup', primary: true, onPressed: busy || backups == null ? null : _backupNow)),
+              ),
+            ),
+          ],
+        ),
+        FormSection(
+          title: 'Your data, as spreadsheets',
+          note: 'Every list (medicines, batches, clients, suppliers, sales and their lines, payments, returns, deliveries, stock '
+              'movements, expenses, prescriptions, shifts, staff and the audit log) as its own CSV file, to open in Excel or give '
+              'to an accountant. Passwords and PINs are never included.',
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: BusyButton(
+                icon: Icons.folder_zip_outlined,
+                label: 'Save as spreadsheets',
+                busyLabel: 'Saving…',
+                onPressed: () async {
+                  final files = allLists(ref.read(databaseProvider));
+                  final stamp = DateFormat('yyyy-MM-dd HHmm').format(ref.read(clockProvider)());
+                  final path = await ref.read(dataFolderOutputProvider)('All lists $stamp', files);
+                  if (mounted) notify(context, '${files.length} spreadsheets saved in $path');
+                },
+              ),
+            ),
+          ],
+        ),
       ]),
     );
   }

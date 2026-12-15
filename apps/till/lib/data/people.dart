@@ -171,7 +171,7 @@ class People {
 
   List<Person> all({bool activeOnly = false}) => [
         for (final r in db.select(
-            'SELECT *, COALESCE(custom_role, role) AS shown_role FROM app_user ${activeOnly ? 'WHERE active = 1' : ''} '
+            'SELECT *, COALESCE(custom_role, role) AS shown_role FROM app_user WHERE deleted = 0 ${activeOnly ? 'AND active = 1' : ''} '
             "ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'pharmacist' THEN 2 ELSE 3 END, name"))
           Person(
             id: r['id'] as String,
@@ -311,6 +311,25 @@ class People {
           now: t);
       shareUser(db, id, t);
       return id;
+    });
+  }
+
+  /// Deletes a user, as RxPOS does: they can no longer sign in on any device, and their past sales stay in the records
+  /// under their name. Nobody deletes themselves, and an owner (an RxPOS administrator) is managed by the RxPOS provider.
+  void delete(String id, {required String byUserId, DateTime? now}) {
+    if (id == byUserId) throw ArgumentError('You cannot delete yourself');
+    final r = db.select('SELECT name, role FROM app_user WHERE id = ? AND deleted = 0', [id]);
+    if (r.isEmpty) throw ArgumentError('That user is already deleted');
+    if (r.first['role'] == 'owner') throw ArgumentError('Managed by your provider');
+    final name = r.first['name'] as String;
+    final t = now ?? DateTime.now();
+    db.transaction(() {
+      db.execute(
+          'UPDATE app_user SET active = 0, deleted = 1, pin_hash = NULL, pin_salt = NULL, pass_hash = NULL, pass_salt = NULL, '
+          'updated_at = ? WHERE id = ?',
+          [t.millisecondsSinceEpoch, id]);
+      audit(db, userId: byUserId, action: 'user_deleted', summary: 'User deleted: $name', entity: 'user', entityId: id, now: t);
+      shareUser(db, id, t);
     });
   }
 

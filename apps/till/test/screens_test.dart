@@ -673,9 +673,10 @@ void main() {
     container.read(dataVersionProvider.notifier).bump();
     container.read(pageProvider.notifier).open('settings.cloud');
     await _settle(tester);
-    await tester.ensureVisible(find.text('Stop sharing'));
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, 380));
-    await _settle(tester);
+    // As RxPOS's Settings > Online & data: the online sync, Mobile Money & SMS, the version, the backup and the spreadsheets
+    expect(find.text('Online & data'), findsOneWidget);
+    expect(find.text('Sync now'), findsOneWidget);
+    expect(find.text('Mobile Money & SMS'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/100-rxpos-link.png'));
     final held = Sales(db).hold(

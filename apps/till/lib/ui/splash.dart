@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
+import 'widgets/rxpos_logo.dart';
 
 /// What shows while the pharmacy's data opens: the name, and a quiet line moving. If the data cannot be opened, it
 /// says so plainly instead, with what to try.
@@ -22,13 +23,7 @@ class SplashApp extends StatelessWidget {
             child: SizedBox(
               width: 460,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 76,
-                  height: 76,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: Palette.menuMark, borderRadius: BorderRadius.circular(20)),
-                  child: Text('Rx', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Palette.menu, letterSpacing: -1)),
-                ),
+                const RxposLogo(size: 76),
                 const SizedBox(height: 22),
                 Text('RxPos Pro', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: Palette.menuInk)),
                 const SizedBox(height: 8),

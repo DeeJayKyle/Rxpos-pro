@@ -16,6 +16,7 @@ import '../sync/cloud.dart';
 import '../sync/rxpos_accounts.dart';
 import '../sync/rxpos_link.dart';
 import 'nav.dart';
+import 'widgets/rxpos_logo.dart';
 import 'theme.dart';
 import '../core/device.dart';
 
@@ -587,21 +588,12 @@ class _Chip extends StatelessWidget {
       );
 }
 
-/// The RxPos Pro mark: a teal tile with the Rx.
+/// The RxPOS mark, as the RxPOS apps show it.
 class _Mark extends StatelessWidget {
   const _Mark({required this.size});
   final double size;
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * 0.28),
-          gradient: const LinearGradient(colors: [Color(0xFF14B8A6), Color(0xFF0E7490)]),
-        ),
-        child: Text('Rx', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.42)),
-      );
+  Widget build(BuildContext context) => RxposLogo(size: size);
 }
 
 /// One of the people who signed in on this computer: tap to sign in as them.

@@ -366,7 +366,7 @@ class _PrintersPageState extends ConsumerState<PrintersPage> {
               ? 'A new version comes as a new APK from the pharmacy\'s releases page; install it over this one. Sales, stock and settings stay.'
               : 'A new version comes as a new installer from the pharmacy\'s releases page. Sales, stock and settings stay.',
           children: [
-            FormRow(label: 'This $deviceWord runs', child: Text('RxPos Pro $appVersion · $systemName', style: const TextStyle(fontSize: 16))),
+            FormRow(label: 'This $deviceWord runs', child: Text('RxPos Pro $appVersion', style: const TextStyle(fontSize: 16))),
           ],
         ),
         FormSection(

@@ -583,7 +583,7 @@ class TillPageState extends ConsumerState<TillPage> {
       if (results.isNotEmpty) setState(() => highlight = (highlight - 1).clamp(0, results.length - 1));
       return KeyEventResult.handled;
     }
-    if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
+    if ((k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) && !HardwareKeyboard.instance.isControlPressed) {
       _enter();
       return KeyEventResult.handled;
     }
@@ -1262,14 +1262,18 @@ class TillPageState extends ConsumerState<TillPage> {
     return CallbackShortcuts(
       bindings: selling
           ? {
-              const SingleActivator(LogicalKeyboardKey.f2): hold,
-              const SingleActivator(LogicalKeyboardKey.f3): pickCustomer,
-              const SingleActivator(LogicalKeyboardKey.f4): discount,
-              const SingleActivator(LogicalKeyboardKey.f6): insurance,
-              const SingleActivator(LogicalKeyboardKey.f8): openReturns,
-              const SingleActivator(LogicalKeyboardKey.f10): saveQuote,
+              // The RxPOS till's keys: F2 / F3 retail or wholesale, F8 back to the search, F9 or Ctrl+Enter charge,
+              // F10 proforma (quote), Alt+H hold, Alt+C client, Alt+D discount.
+              const SingleActivator(LogicalKeyboardKey.f8): () => searchFocus.requestFocus(),
               const SingleActivator(LogicalKeyboardKey.f9): openPay,
+              const SingleActivator(LogicalKeyboardKey.enter, control: true): openPay,
               const SingleActivator(LogicalKeyboardKey.f12): openPay,
+              const SingleActivator(LogicalKeyboardKey.f10): saveQuote,
+              const SingleActivator(LogicalKeyboardKey.keyH, alt: true): hold,
+              const SingleActivator(LogicalKeyboardKey.keyC, alt: true): pickCustomer,
+              const SingleActivator(LogicalKeyboardKey.keyD, alt: true): discount,
+              const SingleActivator(LogicalKeyboardKey.keyI, alt: true): insurance,
+              const SingleActivator(LogicalKeyboardKey.keyT, alt: true): openReturns,
               const SingleActivator(LogicalKeyboardKey.keyJ, control: true): () => showCommandBar(context, this),
             }
           : const {},
@@ -1299,13 +1303,13 @@ class TillPageState extends ConsumerState<TillPage> {
         if (selling) ...[
           const Divider(),
           TourTarget(id: 'keys', child: Dimmable(dim: ref.watch(nightTillProvider), child: FKeyBar(trailing: TillOptions(state: this), onTap: {
-            'F2': hold,
-            'F3': pickCustomer,
-            'F4': discount,
-            'F6': insurance,
-            'F8': openReturns,
+            'Alt+H': hold,
+            'Alt+C': pickCustomer,
+            'Alt+D': discount,
+            'Alt+I': insurance,
+            'Alt+T': openReturns,
             'F10': saveQuote,
-            'F12': openPay,
+            'F9': openPay,
             'Esc': clearSale,
           }))),
         ],
@@ -1320,13 +1324,13 @@ class FKeyBar extends StatelessWidget {
   final Widget? trailing;
 
   static const _keys = [
-    ('F2', 'Hold'),
-    ('F3', 'Customer'),
-    ('F4', 'Discount'),
-    ('F6', 'Insurance'),
-    ('F8', 'Returns'),
+    ('Alt+H', 'Hold'),
+    ('Alt+C', 'Client'),
+    ('Alt+D', 'Discount'),
+    ('Alt+I', 'Insurance'),
+    ('Alt+T', 'Returns'),
     ('F10', 'Quote'),
-    ('F12', 'Pay'),
+    ('F9', 'Charge'),
     ('Esc', 'Clear'),
   ];
 

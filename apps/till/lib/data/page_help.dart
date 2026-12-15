@@ -9,12 +9,12 @@ class PageHelp {
 const pageHelp = <String, PageHelp>{
   'sell.till': PageHelp([
     'Scan a barcode, or type part of a name and press Enter to add one. Type a number and Enter to change how many.',
-    'F2 holds the sale, F3 picks a customer, F4 gives a discount, F6 bills an insurer.',
-    'F12 pays. Choose how the client pays, type what was handed over, and press Enter.',
+    'Alt+H holds the sale, Alt+C picks a client, Alt+D gives a discount, Alt+I bills an insurer.',
+    'F9 or Ctrl+Enter charges. Choose how the client pays, type what was handed over, and press Enter.',
     'Esc clears the sale after asking. Ctrl+L locks the till; the sale stays.',
   ], faqs: ['sell', 'hold', 'receipt', 'drawer', 'lock']),
   'sell.held': PageHelp([
-    'Sales held with F2 wait here, even after the app is closed.',
+    'Sales held with Alt+H wait here, even after the app is closed.',
     'Open one to carry on with it on the till, or remove it if the client left.',
   ], faqs: ['hold']),
   'sell.returns': PageHelp([
