@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../core/pricing.dart';
+import '../../data/drug_class.dart';
 import '../../data/catalog.dart';
 import '../../data/standard_catalogue.dart';
 import '../../data/formulations.dart';
@@ -49,6 +50,8 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
   final _memo = Memo();
   String _filter = 'all';
   String? _picked;
+  String _order = recall<String>('medicines.order', 'name'); // Sort by: name, or grouped by class, area, form or shelf
+  final _folded = <String>{};
 
   @override
   void initState() {
@@ -80,6 +83,15 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
     final (cost, retail, _) = _memo.of('worth', version, meds.stockValue);
     final canEdit = session.can('stock_edit');
     final seeCost = session.can('cost_view');
+    keep('medicines.order', _order);
+    final items = _order == 'name'
+        ? [for (final p in rows) _Item(p)]
+        : [
+            for (final (g, ps) in _memo.of('groups', (rows, _order), () => groupMedicines(rows, _order, _groupable))) ...[
+              _Item(null, heading: g, count: ps.length, folded: _folded.contains(g)),
+              if (!_folded.contains(g)) for (final p in ps) _Item(p),
+            ],
+          ];
     return PageFrame(
       title: 'Inventory',
       trailing: Row(children: [
@@ -89,7 +101,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ToolRow(children: [
-          Flexible(child: SearchBox(controller: _search, hint: 'Name, generic name or barcode', autofocus: true, onChanged: (_) => setState(() {}))),
+          Expanded(child: SearchBox(controller: _search, hint: 'Name, generic name or barcode', autofocus: true, onChanged: (_) => setState(() {}))),
           const SizedBox(width: 16),
           Segments(child: SegmentedButton<String>(
             segments: const [
@@ -102,7 +114,20 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _filter = s.first),
           )),
-          const Spacer(),
+          const SizedBox(width: 16),
+          Text('Sort by', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+          const SizedBox(width: 8),
+          DropdownButton<String>(
+            key: const Key('medicine-order'),
+            value: _order,
+            underline: const SizedBox(),
+            items: [for (final (k, label) in medicineOrders) DropdownMenuItem(value: k, child: Text(label))],
+            onChanged: (v) => setState(() {
+              _order = v ?? 'name';
+              _folded.clear();
+            }),
+          ),
+          const SizedBox(width: 12),
           if (canEdit && rows.isNotEmpty)
             Tooltip(
               message: 'Change prices, category, reorder level or VAT of every medicine shown',
@@ -119,7 +144,8 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
         Expanded(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
-              child: RowList<ProductRow>(
+              child: RowList<_Item>(
+                sortable: _order == 'name',
                 cols: [
                   const Col('Medicine', flex: 3),
                   const Col('Shelf', width: 70),
@@ -131,23 +157,55 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                 ],
                 total: _search.text.trim().isEmpty ? null : _memo.of('total', (version, _filter), () => meds.list(filter: _filter).length),
                 filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
-                rows: rows,
-                selected: (p) => p.id == _picked,
-                onTap: (p) => setState(() => _picked = _picked == p.id ? null : p.id),
-                menu: (p) => [
-                  RowAction('Open', (p) => setState(() => _picked = p.id), icon: Icons.open_in_new),
-                  if (canEdit) RowAction('Edit', (p) => _edit(p), icon: Icons.edit_outlined),
-                  if (session.can('stock_adjust') && p.stock > 0) RowAction('Count / adjust', (p) => showAdjust(context, ref, p.id), icon: Icons.tune),
+                rows: items,
+                selected: (i) => i.p?.id == _picked,
+                onTap: (i) => setState(() {
+                  final p = i.p;
+                  if (p == null) {
+                    _folded.contains(i.heading) ? _folded.remove(i.heading) : _folded.add(i.heading);
+                  } else {
+                    _picked = _picked == p.id ? null : p.id;
+                  }
+                }),
+                menu: (i) => i.p == null ? const [] : [
+                  RowAction('Open', (i) => setState(() => _picked = i.p!.id), icon: Icons.open_in_new),
+                  if (canEdit) RowAction('Edit', (i) => _edit(i.p), icon: Icons.edit_outlined),
+                  if (session.can('stock_adjust') && i.p!.stock > 0) RowAction('Count / adjust', (i) => showAdjust(context, ref, i.p!.id), icon: Icons.tune),
                   if (!session.modulesOff.contains('stock.labels'))
-                    RowAction('Shelf label', (p) {
-                      ref.read(labelsToPrintProvider.notifier).set([p.id]);
+                    RowAction('Shelf label', (i) {
+                      ref.read(labelsToPrintProvider.notifier).set([i.p!.id]);
                       ref.read(pageProvider.notifier).open('stock.labels');
                     }, icon: Icons.qr_code_2),
                 ],
                 emptyIcon: Icons.medication_outlined,
                 emptyAction: canEdit && _search.text.isEmpty ? OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('Add a medicine')) : null,
                 empty: _search.text.isEmpty ? 'No medicines here' : 'No medicine matches "${_search.text}"',
-                cells: (p) => [
+                cells: (i) => i.p == null ? _headingCells(i, seeCost) : _cells(i.p!, seeCost, today),
+              ),
+            ),
+            SidePanel(
+              open: picked != null,
+              width: 470,
+              child: picked == null ? const SizedBox() : _Detail(p: picked, onEdit: canEdit ? () => _edit(picked) : null, onClose: () => setState(() => _picked = null)),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  List<Widget> _headingCells(_Item i, bool seeCost) => [
+        Row(children: [
+          AnimatedRotation(turns: i.folded ? -0.25 : 0, duration: const Duration(milliseconds: 150), child: const Icon(Icons.expand_more, size: 20)),
+          const SizedBox(width: 6),
+          Flexible(child: cellText(i.heading, style: strongCell)),
+          const SizedBox(width: 6),
+          cellText('(${i.count})', style: quietCell),
+        ]),
+        for (var k = 0; k < (seeCost ? 6 : 5); k++) const SizedBox(),
+      ];
+
+  List<Widget> _cells(ProductRow p, bool seeCost, String today) => [
                   Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     cellText(p.name, style: strongCell),
                     if (p.generic.isNotEmpty || p.form.isNotEmpty)
@@ -163,20 +221,19 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                     if (p.controlled) Tag('CD', colour: Palette.bad) else if (p.rxOnly) Tag('Rx', colour: Palette.accent),
                     if (p.active && p.stock <= 0) Tag('Out', colour: Palette.bad) else if (p.low) Tag('Low', colour: Palette.amber),
                   ]),
-                ],
-              ),
-            ),
-            SidePanel(
-              open: picked != null,
-              width: 470,
-              child: picked == null ? const SizedBox() : _Detail(p: picked, onEdit: canEdit ? () => _edit(picked) : null, onClose: () => setState(() => _picked = null)),
-            ),
-          ]),
-        ),
-      ]),
-    );
-  }
+                ];
 }
+
+/// A row of the list: a medicine, or a group's heading (tap to fold).
+class _Item {
+  const _Item(this.p, {this.heading = '', this.count = 0, this.folded = false});
+  final ProductRow? p;
+  final String heading;
+  final int count;
+  final bool folded;
+}
+
+Groupable _groupable(ProductRow p) => (name: p.name, generic: p.generic, category: p.category, form: p.form, shelf: p.shelf);
 
 String _month(String day) => DateFormat('MMM yyyy').format(DateTime.parse(day));
 

@@ -11,10 +11,10 @@ docs/rxpos-parity.md) covered pages, buttons and the cloud's records; this round
 |---|---|---|---|
 | update.ts | Tells each device a newer version is out and offers it | Nothing: a new version was found only by looking at GitHub | 56 (done) |
 | whatsnew.ts | The highlights of the new version, once per device after an update | Nothing | 56 (done) |
-| deliverycheck.ts, deliverychecks.ts | Check a delivery by scanning each pack: counted against each line, extra packs, a summary | A tick box "I have checked every line" | 57 |
-| shiftreport.ts (editedShift) | Correct a closed shift's count with a reason, keeping the first count | A closed shift could not be corrected | 57 |
-| drugclass.ts, medgroups.tsx | Medicines grouped and sorted by pharmacological class, therapeutic area, form or shelf | A flat list | 58 |
-| reportSummary.ts | Each report opens with one plain line from its own figures | The figures only | 58 |
+| deliverycheck.ts, deliverychecks.ts | Check a delivery by scanning each pack: counted against each line, extra packs, a summary | Packs scanned against an order were counted per line, but nothing said what was short, over or not on the order before saving; drafts forgot the count | 57 (done) |
+| shiftreport.ts (editedShift) | Correct a closed shift's count with a reason, keeping the first count | Already there (found on reading closer): Shifts > Recount keeps the first count, the reason, who and when (`Shifts.recount`, table shift_recount) | none needed |
+| drugclass.ts, medgroups.tsx | Medicines grouped and sorted by pharmacological class, therapeutic area, form or shelf | A flat list | 58 (done) |
+| reportSummary.ts | Each report opens with one plain line from its own figures | The figures only | 58 (done, Sales and profit, Stock) |
 
 ## Found and left, with the reason
 

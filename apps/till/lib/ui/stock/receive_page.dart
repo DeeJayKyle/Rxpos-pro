@@ -6,6 +6,7 @@ import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../core/gs1.dart';
 import '../../core/pricing.dart';
+import '../../data/delivery_check.dart';
 import '../../data/orders.dart';
 import '../../data/delivery_drafts.dart';
 import '../../data/stock.dart';
@@ -153,7 +154,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
           for (final l in _lines)
             {
               'productId': l.p.id, 'name': l.p.name, 'packs': l.packs.text, 'size': l.size.text, 'total': l.total.text,
-              'batch': l.batch.text, 'expiry': l.expiry.text, 'price': l.price.text, 'ordered': l.ordered,
+              'batch': l.batch.text, 'expiry': l.expiry.text, 'price': l.price.text, 'ordered': l.ordered, 'scanned': l.scanned,
             },
         ],
       };
@@ -185,6 +186,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
       line.batch.text = l['batch'] as String? ?? '';
       line.expiry.text = l['expiry'] as String? ?? '';
       line.price.text = l['price'] as String? ?? '';
+      line.scanned = l['scanned'] as int? ?? 0;
       _lines.add(line);
     }
     _draftId = d.id;
@@ -321,7 +323,14 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final d = _delivery();
     final now = ref.read(clockProvider)();
     final buying = Purchasing(ref.read(databaseProvider));
-    final warn = _lines.isEmpty ? <String>[] : buying.warnings(d, now: now);
+    final warn = [
+      if (_orderId != null)
+        ...scanCheck([
+          for (final l in _lines)
+            ScannedLine(name: l.p.name, onOrder: l.ordered != null, packs: int.tryParse(l.packs.text) ?? 0, scanned: l.scanned),
+        ]),
+      if (_lines.isNotEmpty) ...buying.warnings(d, now: now),
+    ];
     if (warn.isNotEmpty) {
       final go = await showGlass<bool>(
         context: context,

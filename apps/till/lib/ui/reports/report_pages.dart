@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
+import '../../data/report_summary.dart';
 import '../../data/analysis.dart';
 import '../../data/backoffice.dart';
 import '../../data/losses.dart' show LossReport;
@@ -692,6 +693,8 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
         ),
       ]),
       child: FillColumn(children: [
+        ReportLine('${salesSummary(sales: t.salesValue, prevSales: b.salesValue, receipts: t.sales, topProduct: reports.byItem(from: from, to: to).fold<ItemLine?>(null, (m, i) => m == null || i.net > m.net ? i : m)?.name)} '
+            '${profitSummary(sales: t.salesValue, profit: t.profit, margin: t.netWithoutVat == 0 ? null : t.marginPct.round(), prevProfit: b.sales == 0 ? null : b.profit)}'),
         FigureRow([
           Figure('Sales', 'UGX ${shillings(t.salesValue)}', note: counted(t.sales, 'receipt'), change: (t.salesValue, b.salesValue)),
           Figure('Average sale', 'UGX ${shillings(average)}'),
@@ -905,6 +908,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
         ),
       ]),
       child: ListView(children: [
+        ReportLine(stockSummary(stockValue: worth.cost, expiredValue: worth.expired)),
         FigureRow([
           Figure('Stock at cost', 'UGX ${shillings(worth.cost)}', note: '${counted(worth.medicines, 'medicine')} · expired not included'),
           Figure('Stock at retail', 'UGX ${shillings(worth.retail)}', note: 'unexpired stock at today\'s prices'),
@@ -1242,4 +1246,15 @@ class _Tiles extends StatelessWidget {
     final half = (tiles.length + 1) ~/ 2;
     return Column(children: [across(tiles.take(half)), SizedBox(height: gap), across(tiles.skip(half))]);
   }
+}
+
+/// The plain line a report opens with: what it shows, in words.
+class ReportLine extends StatelessWidget {
+  const ReportLine(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(text, key: const Key('report-line'), style: TextStyle(fontSize: 16, color: Palette.ink)),
+      );
 }
