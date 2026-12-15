@@ -72,12 +72,27 @@ abstract class CloudTransport {
 }
 
 class HttpCloudTransport implements CloudTransport {
-  HttpCloudTransport({this.timeout = const Duration(seconds: 30)});
+  HttpCloudTransport({this.timeout = const Duration(seconds: 45)});
+  /// How long each step of a request may take. 45 seconds, as the RxPOS apps give a sync request (src/sync.ts): a
+  /// page of records on a slow line takes longer than a sign-in.
   final Duration timeout;
+  HttpClient? _client;
+
+  /// One connection kept open between requests (as a browser does for the RxPOS apps), so a sync every few seconds
+  /// doesn't make a new secure connection each time. It closes by itself after a quiet while.
+  HttpClient get _http => _client ??= HttpClient()
+    ..connectionTimeout = const Duration(seconds: 10)
+    ..idleTimeout = const Duration(seconds: 30);
+
+  /// After a failure the next request starts on a fresh connection (a request still under way on the old one finishes).
+  void _drop() {
+    _client?.close();
+    _client = null;
+  }
 
   @override
   Future<CloudReply> send(String method, Uri url, {Map<String, String> headers = const {}, List<int>? body}) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    final client = _http;
     try {
       final req = await client.openUrl(method, url).timeout(timeout);
       headers.forEach(req.headers.set);
@@ -89,15 +104,17 @@ class HttpCloudTransport implements CloudTransport {
       final bytes = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b)).timeout(timeout);
       return CloudReply(res.statusCode, bytes);
     } on SocketException {
+      _drop();
       throw CloudOffline('No internet connection');
     } on TimeoutException {
+      _drop();
       throw CloudOffline('The cloud did not answer in time');
     } on HandshakeException {
+      _drop();
       throw CloudOffline('The secure connection to the cloud failed');
     } on HttpException catch (e) {
+      _drop();
       throw CloudOffline(e.message);
-    } finally {
-      client.close(force: true);
     }
   }
 }

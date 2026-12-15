@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:sqlite3/sqlite3.dart' show SqliteException;
-
 import '../core/clock.dart';
 import '../core/money.dart' show shillings, PayMethod;
 import '../data/database.dart';
@@ -31,6 +29,11 @@ part 'rxpos_out.dart';
 /// The address the RxPOS apps use for their cloud.
 const rxposLiveAddress = 'https://rxposug.com';
 
+/// The RxPOS cloud server itself. The website addresses only forward /api requests to it, so the sync talks to the
+/// server directly, as the RxPOS apps' sync does (RxPOS src/sync.ts apiBase): one hop less on every round.
+const rxposServerAddress = 'https://api.rxposug.com';
+const _rxposWebsites = {'https://rxposug.com', 'https://www.rxposug.com'};
+
 class RxposAccount {
   const RxposAccount({this.url = '', this.pharmacy = '', this.email = '', this.token = '', this.name = '', this.branch = 'main'});
   final String url;
@@ -45,6 +48,12 @@ class RxposAccount {
   Uri endpoint(String path) {
     final base = Uri.parse(url.endsWith('/') ? url.substring(0, url.length - 1) : url);
     return base.replace(path: '${base.path}$path');
+  }
+
+  /// Where the sync goes: the RxPOS cloud server directly when the link is to the RxPOS website, else [endpoint].
+  Uri syncEndpoint(String path) {
+    final site = url.trim().toLowerCase().replaceFirst(RegExp(r'/+$'), '');
+    return _rxposWebsites.contains(site) ? Uri.parse('$rxposServerAddress$path') : endpoint(path);
   }
 
   static RxposAccount read(AppDatabase db) {
@@ -65,7 +74,7 @@ class RxposAccount {
   /// Forgets the link. What was sent stays in RxPOS; what came down stays here.
   static void forget(AppDatabase db) {
     for (final k in ['rxpos.url', 'rxpos.pharmacy', 'rxpos.email', 'rxpos.token', 'rxpos.name', 'rxpos.cursor', 'rxpos.sent_seq',
-      'rxpos.last_error', 'rxpos.last_sync', 'rxpos.kept_all', 'rxpos.refetch_cursor']) {
+      'rxpos.last_error', 'rxpos.last_sync', 'rxpos.kept_all', 'rxpos.refetch_cursor', 'rxpos.epoch', 'rxpos.view']) {
       db.setSetting(k, null);
     }
   }
@@ -183,7 +192,21 @@ class RxposSync {
   final AppDatabase db;
   final CloudTransport transport;
   static const maxChanges = 400; // the RxPOS apps send at most 400 in one request (the cloud takes 500)
+  /// Records asked for in one reply, as the RxPOS apps ask (src/sync.ts PULL_LIMIT). Without it the cloud sends 2,500.
+  static const pullLimit = 10000;
   bool _running = false;
+  int _failures = 0; // rounds in a row that failed, for the wait before the next quick round
+  DateTime? _retryAt;
+  bool _restart = false; // the cloud asked for everything again (restored from a backup, or more tables for this pass)
+
+  /// Whether a quick automatic round may go now. After a failure it waits 2 s, 4 s, 8 s ... up to a minute, give or
+  /// take half, so the tills of a pharmacy don't all retry at the same moment (as the RxPOS apps do: src/sync.ts backoff).
+  bool due(DateTime now) => _retryAt == null || !now.isBefore(_retryAt!);
+
+  void _failed(DateTime now) {
+    _failures++;
+    _retryAt = now.add(Duration(milliseconds: rxposBackoff(_failures)));
+  }
 
   int get _sentSeq => (db.setting('rxpos.sent_seq') as int?) ?? 0;
   int get waiting =>
@@ -208,7 +231,24 @@ class RxposSync {
     return id;
   }
 
+  Future<RxposResult>? _going;
+
+  /// One round. When a round is already going (the quick one every few seconds), this waits for it to end and then
+  /// does its own, so linking, signing in or a press of sync never comes back with "already sending".
   Future<RxposResult> run({DateTime Function() now = DateTime.now}) async {
+    while (_going != null) {
+      await _going;
+    }
+    final round = _round(now);
+    _going = round;
+    try {
+      return await round;
+    } finally {
+      if (identical(_going, round)) _going = null;
+    }
+  }
+
+  Future<RxposResult> _round(DateTime Function() now) async {
     final account = RxposAccount.read(db);
     if (!account.ready) return const RxposResult(error: 'This till is not linked to the cloud yet');
     if (_running) return const RxposResult(error: 'Already sending');
@@ -224,12 +264,16 @@ class RxposSync {
           db.setSetting('rxpos.seed_upto', db.select('SELECT COALESCE(MAX(seq), 0) AS s FROM change_record').first['s']! as int);
         }
         final items = _everything();
+        // After the cloud was restored from a backup, everything goes up once more under new op ids (the restored
+        // cloud may remember the first round's ids, while it lost what came after them).
+        final round = (db.setting('rxpos.seed_round') as int?) ?? 0;
+        final seed = round == 0 ? 'seed' : 'seed$round';
         var i = 0;
         while (i < items.length) {
           final changes = <Map<String, Object?>>[];
           while (i < items.length) {
             final (entity, id) = items[i];
-            final more = rxposChangesFor(db, 'seed-$entity-$id', entity, id, account.branch);
+            final more = rxposChangesFor(db, '$seed-$entity-$id', entity, id, account.branch);
             if (changes.isNotEmpty && changes.length + more.length > maxChanges) break;
             changes.addAll(more);
             i++;
@@ -240,8 +284,11 @@ class RxposSync {
           refused += _keepRefused(reply);
           sent += changes.length;
         }
-        db.setSetting('rxpos.sent_seq', db.setting('rxpos.seed_upto'));
-        db.setSetting('rxpos.started', true);
+        // (unless the cloud was restored meanwhile: then everything goes up again next round)
+        if (((db.setting('rxpos.seed_round') as int?) ?? 0) == round) {
+          db.setSetting('rxpos.sent_seq', db.setting('rxpos.seed_upto'));
+          db.setSetting('rxpos.started', true);
+        }
       }
       // Once: everything the RxPOS cloud holds is downloaded again from the start and kept (rxpos_record), so the kinds
       // RxPos Pro did not keep before (shifts, banks, payroll and the rest) and the older records come too. Only kept:
@@ -267,7 +314,10 @@ class RxposSync {
         refused += _keepRefused(reply);
         sent += changes.length;
         db.setSetting('rxpos.sent_seq', lastSeq);
-        if (rows.isEmpty && reply['more'] != true) break;
+        // The cloud asked for everything again: the download starts over from the beginning now, not next round.
+        final again = _restart;
+        _restart = false;
+        if (rows.isEmpty && reply['more'] != true && !again) break;
       }
       // The team chat: messages written, edited or deleted here, then reactions, stars, pins and read marks.
       final waitingChat = db.select('SELECT * FROM team_message WHERE sent_at IS NULL ORDER BY updated_at LIMIT ?', [maxChanges]);
@@ -325,10 +375,20 @@ class RxposSync {
       }
       db.setSetting('rxpos.last_sync', now().millisecondsSinceEpoch);
       db.setSetting('rxpos.last_error', null);
+      _failures = 0;
+      _retryAt = null;
       return RxposResult(sent: sent, received: received, applied: applied, refused: refused);
     } on CloudOffline catch (e) {
       db.setSetting('rxpos.last_error', e.message);
+      _failed(now());
       return RxposResult(sent: sent, received: received, applied: applied, refused: refused, error: e.message);
+    } on Object catch (e) {
+      // Anything else (a reply this till could not read) is shown too, instead of the sync stopping without a word.
+      // What already arrived is saved with its place, so the next round carries on after it.
+      final why = 'The sync stopped part-way: $e';
+      db.setSetting('rxpos.last_error', why.length > 300 ? why.substring(0, 300) : why);
+      _failed(now());
+      return RxposResult(sent: sent, received: received, applied: applied, refused: refused, error: why);
     } finally {
       _running = false;
     }
@@ -343,7 +403,7 @@ class RxposSync {
       final changes = (reply['changes'] as List<Object?>? ?? const []).cast<Map<String, Object?>>();
       db.transaction(() {
         for (final c in changes) {
-          keepRxposRecord(db, c);
+          _keepOne(c);
         }
         if (reply['cursor'] case final int c) {
           since = c;
@@ -360,9 +420,9 @@ class RxposSync {
 
   Future<Map<String, Object?>> _post(RxposAccount account, List<Map<String, Object?>> changes, {int? since}) async {
     since ??= (db.setting('rxpos.cursor') as int?) ?? 0;
-    final reply = await transport.send('POST', account.endpoint('/api/sync'),
+    final reply = await transport.send('POST', account.syncEndpoint('/api/sync'),
         headers: {'authorization': 'Bearer ${account.token}', 'content-type': 'application/json'},
-        body: utf8.encode(jsonEncode({'v': 2, 'deviceId': deviceId, 'since': since, 'changes': changes})));
+        body: utf8.encode(jsonEncode({'v': 2, 'deviceId': deviceId, 'since': since, 'changes': changes, 'limit': pullLimit})));
     if (reply.status == 401) {
       db.setSetting('rxpos.token_bad', true); // the next person to sign in online renews the link's pass
       throw CloudOffline('The cloud asks for a new sign-in: lock the till and sign in again');
@@ -384,20 +444,67 @@ class RxposSync {
       final sorted = [...changes]..sort((a, b) => (order[a['t']] ?? 9).compareTo(order[b['t']] ?? 9));
       // Every record is kept first, so a payment can count against a sale that came in the same batch.
       for (final c in sorted) {
-        keepRxposRecord(db, c);
+        if (!_keepOne(c)) skipped++;
       }
+      // One record this till can't take is counted and passed over (as before for a database refusal), whatever went
+      // wrong with it: it no longer holds back the whole page, and with it every record after it, round after round.
       for (final c in sorted) {
         try {
           db.transaction(() => applyRxposChange(db, c, branch: account.branch));
-        } on SqliteException {
+        } on Object {
           skipped++;
         }
       }
       final cursor = reply['cursor'];
-      if (cursor is int) db.setSetting('rxpos.cursor', cursor);
+      final restart = _watchCloud(reply);
+      if (restart) {
+        db.setSetting('rxpos.cursor', 0);
+        _restart = true;
+      } else if (cursor is int) {
+        db.setSetting('rxpos.cursor', cursor);
+      }
     });
     if (skipped > 0) db.setSetting('rxpos.skipped', ((db.setting('rxpos.skipped') as int?) ?? 0) + skipped);
     return changes.length;
+  }
+
+  /// Keeps one record as it came; false when it could not be kept (it is passed over, not the whole page).
+  bool _keepOne(Map<String, Object?> c) {
+    try {
+      db.transaction(() => keepRxposRecord(db, c));
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// What the reply says about the cloud as a whole, as the RxPOS apps read it (src/sync.ts). Returns true when the
+  /// download must start again from the beginning:
+  /// - the cloud was restored from a backup (its `epoch` changed): restored records keep their old places, below this
+  ///   till's, and the cloud lost what this till sent after the backup, so everything goes up once more too;
+  /// - the pass the link uses now receives tables it did not before (`view`: a manager's or administrator's pass after a
+  ///   cashier's): the records of those tables are behind this till's place.
+  /// Records are taken as before, newest copy wins, so downloading again changes nothing that is already here.
+  bool _watchCloud(Map<String, Object?> reply) {
+    var restart = false;
+    final epoch = reply['epoch'];
+    if (epoch is String && epoch.isNotEmpty) {
+      final had = db.setting('rxpos.epoch') as String?;
+      if (had != null && had != epoch) {
+        restart = true;
+        db.setSetting('rxpos.seed_round', ((db.setting('rxpos.seed_round') as int?) ?? 0) + 1);
+        db.setSetting('rxpos.seed_upto', null);
+        db.setSetting('rxpos.started', null); // the next round sends everything this till holds
+      }
+      db.setSetting('rxpos.epoch', epoch);
+    }
+    final view = reply['view'];
+    if (view is String && view.isNotEmpty) {
+      final had = db.setting('rxpos.view') as String?;
+      if (had != null && rxposWidened(had, view)) restart = true;
+      db.setSetting('rxpos.view', view);
+    }
+    return restart;
   }
 
   /// Refused changes are kept for someone to look at, as the RxPOS apps do; the rest went up. Returns how many.
@@ -428,6 +535,19 @@ class RxposSync {
         for (final r in db.select("SELECT id FROM expense WHERE number NOT LIKE 'RXPOS-%' AND number NOT LIKE 'CLOUD-%' ORDER BY at")) ('expense', r['id']! as String),
         ..._everythingMore(db),
       ];
+}
+
+/// The wait before quick round [n] (1, 2, ...) after failures: 2 s, 4 s, 8 s ... up to a minute, give or take half,
+/// as the RxPOS apps wait (src/sync.ts backoff). [rand] gives 0 to 1 (tests fix it).
+int rxposBackoff(int n, [double Function()? rand]) =>
+    (min(60000, 1000 * pow(2, min(n, 16)).toInt()) * (0.5 + (rand ?? Random().nextDouble)())).round();
+
+/// Does the view [next] show any table [before] hid? Views are the codes of the hidden groups, 'all' when none is
+/// hidden (RxPOS src/sync.ts widened).
+bool rxposWidened(String before, String next) {
+  String hid(String v) => v == 'all' ? '' : v;
+  final now = hid(next);
+  return hid(before).split('').any((c) => !now.contains(c));
 }
 
 // ---------------------------------------------------------------- RxPos Pro → RxPOS

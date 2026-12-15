@@ -177,6 +177,7 @@ class _ShellState extends ConsumerState<Shell> {
   Timer? _count; // the ten-second warning before an idle lock
   int? _secondsLeft;
   Timer? _sync;
+  Timer? _quick;
   Timer? _glance;
 
   @override
@@ -192,6 +193,8 @@ class _ShellState extends ConsumerState<Shell> {
     if (ref.read(autoSyncProvider)) {
       // Send to the cloud and make the day's backup every half minute; the first round soon after opening.
       _sync = Timer.periodic(const Duration(seconds: 30), (_) => ref.read(syncProvider.notifier).tick());
+      // With the RxPOS link, a quick round every few seconds, so sales and stock from the other tills show soon after.
+      _quick = Timer.periodic(SyncNotifier.quickEvery, (_) => ref.read(syncProvider.notifier).quick());
       Timer(const Duration(seconds: 3), () {
         if (mounted) ref.read(syncProvider.notifier).tick();
       });
@@ -208,6 +211,7 @@ class _ShellState extends ConsumerState<Shell> {
     _idle?.cancel();
     _count?.cancel();
     _sync?.cancel();
+    _quick?.cancel();
     _glance?.cancel();
     super.dispose();
   }

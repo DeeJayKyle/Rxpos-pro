@@ -63,10 +63,36 @@ final syncStatusProvider = Provider<SyncStatus>((ref) {
 });
 
 /// Runs the rounds of sending and backing up, never two at once. Its state is whether a round is going now.
-/// The shell starts a 30-second timer that calls [tick] when [autoSyncProvider] is on.
+/// The shell starts a 30-second timer that calls [tick], and a 5-second one that calls [quick], when [autoSyncProvider]
+/// is on.
 class SyncNotifier extends Notifier<bool> {
   @override
   bool build() => false;
+
+  /// How often the quick round goes: every 5 seconds while the till is in use, every minute while it is locked. The
+  /// RxPOS apps check this often when they have no live connection (src/sync.ts ACTIVE and BACKGROUND).
+  static const quickEvery = Duration(seconds: 5);
+  static const lockedEvery = Duration(minutes: 1);
+  DateTime? _lastQuick;
+
+  /// The quick round for the RxPOS link: what this till did goes up and what the other tills and the RxPOS apps did
+  /// comes down, a few seconds after it happens, as in the RxPOS apps. Only the link (the backup and RxPos Pro's own
+  /// cloud stay on [tick]). After a failure it waits longer each time, up to a minute ([RxposSync.due]). The top bar
+  /// is not turned to "syncing" for it, so it doesn't flicker every few seconds.
+  Future<void> quick() async {
+    if (state) return;
+    final db = ref.read(databaseProvider);
+    if (!RxposAccount.read(db).ready) return;
+    final now = ref.read(clockProvider);
+    final at = now();
+    final last = _lastQuick;
+    if (ref.read(lockedProvider) && last != null && at.difference(last) < lockedEvery) return;
+    final link = ref.read(rxposSyncProvider);
+    if (!link.due(at)) return;
+    _lastQuick = at;
+    final r = await link.run(now: now);
+    if (r.received > 0) ref.read(dataVersionProvider.notifier).bump();
+  }
 
   /// One round: send and receive, then the day's backup when it is due. Does nothing while a round is already going.
   Future<SyncResult?> tick() async {
