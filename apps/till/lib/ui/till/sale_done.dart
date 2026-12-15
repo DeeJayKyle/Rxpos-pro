@@ -11,6 +11,8 @@ import '../../print/receipt.dart';
 import '../../print/receipt_pdf.dart';
 import '../widgets/a4_out.dart';
 import '../../state/app_state.dart';
+import '../../state/sync_state.dart';
+import '../../sync/rxpos_efris.dart';
 import '../sales/prescriptions_page.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -77,6 +79,8 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
     if (busy) return;
     setState(() => busy = true);
     final jobs = ref.read(printJobsProvider);
+    if (!_practice && print && !asCopy) await _waitForFiscal();
+    if (!mounted) return;
     final r = _practice
         ? (print ? await jobs.practice(widget.practice!, copy: asCopy) : const PrintOutcome.skipped('Receipt not printed'))
         : await jobs.sale(widget.sale.id, print: print, drawer: drawer, copy: asCopy);
@@ -86,6 +90,33 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
       outcome = r;
       copy = asCopy;
     });
+  }
+
+  /// URA EFRIS: the receipt printed after a sale waits at most 15 seconds for the fiscal number, as the RxPOS tills
+  /// do, so it carries the FDN and QR code. Offline it prints at once and says the fiscal receipt is pending; a reprint
+  /// from Sales History carries it once it comes.
+  Future<void> _waitForFiscal() async {
+    final db = ref.read(databaseProvider);
+    final queue = EfrisQueue(db, ref.read(cloudTransportProvider));
+    if (!queue.on || fiscalOf(db, widget.sale.id) != null) return;
+    final until = DateTime.now().add(const Duration(seconds: 15));
+    Future<void> tries() async {
+      while (mounted && DateTime.now().isBefore(until)) {
+        await ref.read(syncProvider.notifier).tick(); // the sale reaches the cloud first
+        try {
+          if (await queue.sale(widget.sale.id) != null) return;
+        } on NotSyncedYet {
+          // not there yet: once more in a moment
+        }
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+    }
+
+    try {
+      await tries().timeout(const Duration(seconds: 15));
+    } catch (_) {
+      // Offline, too slow, or URA refused it: the receipt says pending, and the queue keeps trying.
+    }
   }
 
   void _reprint() => _print(print: true, drawer: false, asCopy: true);
