@@ -919,6 +919,30 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
 - Not checked on real hardware (no Android SDK or device here): the APK on a tablet, Bluetooth printing and the drawer,
   the second-display client screen, sounds, sharing files. The launcher icon is the Windows app icon.
 
+## VAT by category, shared with RxPOS (15 Dec 2026, batch 43)
+
+- Round 2 of the RxPOS match ("a thorough, deep, exact match ... to the least bit of data analysis") read every word
+  on every RxPOS page and the data behind each figure: docs/RXPOS_AUDIT.md "Round 2" has the method, the list and
+  which batch builds each line (44 reports, 45 dashboard, 46 settings and reorder, 47 kits, customers, inventory).
+- It found VAT lost between the apps (RxPOS medicines carry a category, not a rate). Now as in RxPOS:
+  - Migration 032: `product.tax_category` (standard, zero, exempt; NULL = not classified) and `sale_line.tax_category`.
+    Medicines with VAT became standard, without it exempt; the most used rate became `vat.standard_bp`. No price or
+    rate changed.
+  - `lib/data/vat.dart`: `TaxCategory`, `Vat` (standard rate, default for unclassified medicines, `refresh()` keeps
+    each medicine's `vat_rate_bp` in line). `vat_rate_bp` is still what the till and receipts read.
+  - Medicine form: "VAT category" (Standard rate (18%), Zero-rated, Exempt, Not classified). Inventory's VAT column
+    shows the category. Change many at once sets the category.
+  - Settings > Receipts & payments > VAT: standard rate and the category of unclassified medicines; read-only when
+    linked to RxPOS (the RxPOS apps' settings record sets them; Pro never sends it back).
+  - RxPOS link: medicines go with `taxCategory`, come back with it (a record without one keeps Pro's); sales go with
+    line categories, `taxRate` and `taxBreakdown` (net before VAT, VAT); RxPOS's settings bring the rate and default.
+    Pro-to-Pro: a `vat.*` setting from another till refreshes the medicines.
+  - Reports: Sales and profit has a "VAT by category" tab (and PDF table); the Income statement shows VAT by category.
+    Old sales show as "Not classified (before VAT categories)", as in RxPOS.
+- Open for Herbert: RxPOS adds VAT on top of the price; Pro's prices include it. Kept as it is.
+- Tests: test/vat_test.dart (migration, save, bulk, sale lines, report after a return, RxPOS out and in, settings in,
+  Pro-to-Pro).
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

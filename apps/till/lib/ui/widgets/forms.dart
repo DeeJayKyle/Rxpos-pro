@@ -196,15 +196,18 @@ class FormText extends StatelessWidget {
     this.digitsOnly = false,
     this.maxLines = 1,
     this.onChanged,
+    this.enabled = true,
   });
   final TextEditingController controller;
   final String? hint;
   final bool digitsOnly;
+  final bool enabled;
   final int maxLines;
   final ValueChanged<String>? onChanged;
   @override
   Widget build(BuildContext context) => TextField(
         controller: controller,
+        enabled: enabled,
         maxLines: maxLines,
         minLines: 1,
         onChanged: onChanged,

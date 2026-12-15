@@ -44,3 +44,50 @@ by), Prescriptions (refills, directions, notes), Proformas, Purchases (delivery 
 
 The labels script and the page map are kept in the session notes, not in this repository; run again by taking every
 `<button>`, `label:`, `confirmText:` and heading out of the RxPOS pages and looking for each in the matching Pro page.
+
+# Round 2: every word on every RxPOS page, and the data behind it (15 Dec 2026)
+
+How it was done: a script read every RxPOS page and what it imports (TypeScript syntax tree, not text search) and
+took out every word a person sees: labels, headings, table columns, figures, notes, help, toasts, confirmations
+(3,876 strings). 1,660 were found as they are in RxPos Pro. Each of the rest was read by hand with the page it is on,
+and the data behind each figure and table (src/reports.ts, src/tax.ts, src/stock.ts) was compared with what RxPos Pro
+works out. Most are the same thing in other words, or RxPOS cloud features already listed as left out. What is left
+is below; each line names the batch that builds it.
+
+## Data the two apps did not share correctly (fixed in batch 43)
+
+- VAT. RxPOS classifies each medicine (taxCategory: standard, zero-rated, exempt; EFRIS 01, 02, 03), keeps one
+  standard rate for the pharmacy (settings.taxRate) and a default for medicines not classified yet
+  (settings.defaultTaxCategory, "standard" unless chosen). Each sale keeps its lines' categories, the rate, and VAT by
+  category (taxBreakdown). RxPos Pro sent each medicine a rate (taxRate) that RxPOS never reads, and read a rate that
+  RxPOS medicines do not have, so every medicine edited in RxPOS came back with 0% VAT. Batch 43 gives RxPos Pro the
+  same categories, settings and sale breakdown, both ways.
+
+## Still different, on purpose or for Herbert to decide
+
+- VAT on top or inside: RxPOS adds VAT to the price at the till (total = subtotal − discount + VAT); RxPos Pro's
+  prices already include VAT and the receipt shows the VAT inside. Changing it would change every till price, so it
+  waits for Herbert. The categories and the reports are the same either way.
+- Sales made in the RxPOS apps are not in RxPos Pro's sales reports (their stock moves and points are taken). To be
+  weighed in batch 46: take them in read-only, as sales from another RxPos Pro till are.
+
+## To build (batches 44 to 47)
+
+| Where | What RxPOS has | Batch |
+|---|---|---|
+| Reports, Sales | Average sale, Discounts given, Refunds figures; daily sales chart; by payment with share; by staff with commission; retail vs wholesale; VAT by category | 43 (VAT), 44 |
+| Reports, Profit & margins | Gross profit and margin against the target; profit by medicine and by category, discounts shared off, CSV | 44 |
+| Reports, Consumption (ABC) | value used at cost; Used, Per day, Share, In stock, Days left; Class A count and value; Running out; Not sold; Fast movers; In stock but not sold | 44 |
+| Reports, Stock valuation | Potential profit; Expired stock at cost; retail value of unexpired stock only | 44 |
+| Reports, Losses | Cost of sales figure; Approved by | 44 |
+| Reports, Income statement | Total operating expenses; VAT by category | 43 (VAT), 44 |
+| Dashboard | period picker; sales, gross profit, expenses, transactions against the period before; top medicines by qty, amount or profit; latest sales; busy hours; stock health; sell these first; stock controls card | 45 |
+| Settings | payment methods by name and type; till sells in units or packs; reorder levels set from sales every week; staff commission %; no-delivery reminder; restore every setting; client details off, optional or required | 46 |
+| Reorder, Stock count | set reorder levels from sales with a review; Need reordering and order value figures; count a shelf, a formulation or a spot check; scan and count | 46, 47 |
+| Kits | can make now; last 30 days sold, takings, profit; earliest expiry; kit sales | 47 |
+| Customers | date of birth; type (Retail, Wholesale, Clinic / Hospital, Insurance); Type, Allergies, Total bought columns | 47 |
+| Inventory, Purchases | bulk price as an amount; suggested price from cost and markup with Use; last bought from | 47 |
+| Till | GS1 2D pack codes; camera scanning on tablets | 47 |
+
+Left out (RxPOS cloud, secrets or hardware): EFRIS sending, AI invoice and prescription reading, SMS, report emails,
+calls, the Google Sheet link, the online sync page, Owner Console, Learn and Welcome.

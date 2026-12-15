@@ -11,6 +11,7 @@ import 'docs.dart';
 import 'orders.dart';
 import 'people.dart';
 import 'sales.dart';
+import 'vat.dart';
 
 class StockRefused implements Exception {
   StockRefused(this.message);
@@ -67,7 +68,9 @@ class ProductRow {
     this.sellAs,
     this.aliases = const [],
     this.refillDays,
+    this.taxCategory,
   });
+  final String? taxCategory; // standard, zero or exempt; null: not classified, the pharmacy's default applies
   final bool loose;
   final int? sellAs;
   final List<String> aliases; // other names the medicine is known by
@@ -140,7 +143,11 @@ class ProductInput {
     this.refillDays,
     this.cost,
     this.opening,
+    this.taxCategory,
   });
+  /// standard, zero or exempt; '' for not classified (the pharmacy's default applies); null: worked out from
+  /// [vatRateBp] (VAT means standard-rated, none exempt), for callers from before VAT categories.
+  final String? taxCategory;
   final int? cost; // of one unit; null keeps what the last delivery set
   final OpeningStock? opening; // a new medicine only
   final List<String> aliases;
@@ -169,7 +176,7 @@ class ProductInput {
         id: p.id, name: p.name, generic: p.generic, form: p.form, pack: p.pack, unit: p.unit, barcode: p.barcode,
         retailPrice: p.retailPrice, wholesalePrice: p.wholesalePrice, vatRateBp: p.vatRateBp, reorderLevel: p.reorderLevel,
         shelf: p.shelf, category: p.category, rxOnly: p.rxOnly, controlled: p.controlled, active: p.active,
-        loose: p.loose, sellAs: p.sellAs, aliases: p.aliases, refillDays: p.refillDays, cost: p.cost,
+        loose: p.loose, sellAs: p.sellAs, aliases: p.aliases, refillDays: p.refillDays, cost: p.cost, taxCategory: p.taxCategory ?? '',
       );
 
   /// The same medicine with other names in place of these.
@@ -177,7 +184,7 @@ class ProductInput {
         id: id, name: name, generic: generic, form: form, pack: pack, unit: unit, barcode: barcode, retailPrice: retailPrice,
         wholesalePrice: wholesalePrice, vatRateBp: vatRateBp, reorderLevel: reorderLevel, shelf: shelf, category: category,
         rxOnly: rxOnly, controlled: controlled, active: active, packs: packs, loose: loose, sellAs: sellAs, aliases: names,
-        refillDays: refillDays, cost: cost,
+        refillDays: refillDays, cost: cost, taxCategory: taxCategory,
       );
 }
 
@@ -225,6 +232,7 @@ class Medicines {
         sellAs: r['sell_as'] as int?,
         aliases: splitAliases(r['aliases'] as String? ?? ''),
         refillDays: r['refill_days'] as int?,
+        taxCategory: r['tax_category'] as String?,
         stock: r['stock']! as int,
         value: r['value']! as int,
         nextExpiry: r['next_expiry'] as String?,
@@ -284,6 +292,9 @@ class Medicines {
     if (p.retailPrice < 0 || (p.wholesalePrice ?? 0) < 0) throw StockRefused('Prices cannot be less than zero');
     if (p.wholesalePrice != null && p.wholesalePrice! > p.retailPrice) throw StockRefused('The wholesale price cannot be more than the retail price');
     if (p.vatRateBp < 0 || p.vatRateBp > 10000) throw StockRefused('VAT must be between 0% and 100%');
+    if (p.taxCategory != null && p.taxCategory!.isNotEmpty && TaxCategory.of(p.taxCategory) == null) throw StockRefused('Choose the VAT category');
+    final taxCategory = p.taxCategory == null ? Vat.fromRate(p.vatRateBp).code : (p.taxCategory!.isEmpty ? null : p.taxCategory);
+    final vatBp = Vat(db).rateBp(taxCategory);
     if (p.reorderLevel < 0) throw StockRefused('The reorder level cannot be less than zero');
     final unit = p.unit.trim().isEmpty ? 'pc' : p.unit.trim();
     final packs = [for (final k in p.packs) Pack(k.name.trim().replaceAll(RegExp(r'\s+'), ' '), k.size, retailPrice: k.retailPrice, wholesalePrice: k.wholesalePrice)]
@@ -329,15 +340,15 @@ class Medicines {
       }
       final at = t.millisecondsSinceEpoch;
       final values = [name, p.generic.trim(), p.form.trim(), p.pack.trim(), unit, barcode, p.retailPrice, p.wholesalePrice,
-        p.vatRateBp, p.reorderLevel, p.shelf.trim(), p.category.trim(), p.rxOnly ? 1 : 0, p.controlled ? 1 : 0, p.active ? 1 : 0,
-        p.loose ? 1 : 0, p.sellAs, aliases, p.refillDays, at];
+        vatBp, p.reorderLevel, p.shelf.trim(), p.category.trim(), p.rxOnly ? 1 : 0, p.controlled ? 1 : 0, p.active ? 1 : 0,
+        p.loose ? 1 : 0, p.sellAs, aliases, p.refillDays, at, taxCategory];
       String id;
       if (p.id == null) {
         id = newId();
         db.execute(
             'INSERT INTO product (name, generic, form, pack, unit, barcode, retail_price, wholesale_price, vat_rate_bp, reorder_level, '
-            'shelf, category, rx_only, controlled, active, loose, sell_as, aliases, refill_days, updated_at, id) '
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'shelf, category, rx_only, controlled, active, loose, sell_as, aliases, refill_days, updated_at, tax_category, id) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [...values, id]);
         audit(db, userId: session.userId, action: 'product_add', summary: 'Medicine added: $name at UGX ${shillings(p.retailPrice)}',
             entity: 'product', entityId: id, now: t);
@@ -356,7 +367,7 @@ class Medicines {
         db.execute(
             'UPDATE product SET name = ?, generic = ?, form = ?, pack = ?, unit = ?, barcode = ?, retail_price = ?, wholesale_price = ?, '
             'vat_rate_bp = ?, reorder_level = ?, shelf = ?, category = ?, rx_only = ?, controlled = ?, active = ?, loose = ?, sell_as = ?, '
-            'aliases = ?, refill_days = ?, updated_at = ? WHERE id = ?',
+            'aliases = ?, refill_days = ?, updated_at = ?, tax_category = ? WHERE id = ?',
             [...values, id]);
         if (old['retail_price'] != p.retailPrice) {
           audit(db, userId: session.userId, action: 'price_change',
@@ -423,7 +434,9 @@ class Medicines {
   /// and pack prices too), and/or the same [category], [reorderLevel] or [vatRateBp] for all. Each price change is
   /// written to the audit log like a single one. Returns how many medicines changed.
   int bulkChange(Session session, Iterable<String> ids,
-      {int? pricePct, int roundTo = 1, String? category, int? reorderLevel, int? vatRateBp, DateTime? now}) {
+      {int? pricePct, int roundTo = 1, String? category, int? reorderLevel, int? vatRateBp, TaxCategory? taxCategory, DateTime? now}) {
+    // a rate from before VAT categories: VAT means standard-rated, none exempt
+    final vatCat = taxCategory ?? (vatRateBp == null ? null : Vat.fromRate(vatRateBp));
     if (!session.can('stock_edit')) throw StockRefused('Your role may not change medicines');
     if (pricePct != null && !session.can('price_set')) throw StockRefused('Your role may not change prices');
     if (pricePct != null && (pricePct < -90 || pricePct > 500 || pricePct == 0)) throw StockRefused('Change prices by -90% to +500%');
@@ -431,7 +444,7 @@ class Medicines {
     if (vatRateBp != null && (vatRateBp < 0 || vatRateBp > 10000)) throw StockRefused('VAT must be between 0% and 100%');
     final cat = category?.trim();
     if (cat != null && cat.length > 60) throw StockRefused('Keep the category to 60 characters');
-    if (pricePct == null && cat == null && reorderLevel == null && vatRateBp == null) throw StockRefused('Choose something to change');
+    if (pricePct == null && cat == null && reorderLevel == null && vatCat == null) throw StockRefused('Choose something to change');
     final list = ids.toSet().toList();
     if (list.isEmpty) throw StockRefused('Tick the medicines to change');
     if (list.length > 2000) throw StockRefused('Change at most 2,000 medicines at once');
@@ -441,7 +454,7 @@ class Medicines {
     var n = 0;
     db.transaction(() {
       for (final id in list) {
-        final rows = db.select('SELECT name, retail_price, wholesale_price, vat_rate_bp, reorder_level, category, is_kit FROM product '
+        final rows = db.select('SELECT name, retail_price, wholesale_price, vat_rate_bp, tax_category, reorder_level, category, is_kit FROM product '
             'WHERE id = ? AND merged_into IS NULL', [id]);
         if (rows.isEmpty) continue;
         final r = rows.first;
@@ -450,16 +463,17 @@ class Medicines {
         final whole = r['wholesale_price'] as int?;
         final newRetail = pricePct == null ? retail : moved(retail);
         final newWhole = pricePct == null || whole == null ? whole : moved(whole).clamp(0, newRetail);
-        final newVat = vatRateBp ?? r['vat_rate_bp']! as int;
+        final newTax = vatCat?.code ?? r['tax_category'] as String?;
+        final newVat = vatCat == null ? r['vat_rate_bp']! as int : Vat(db).rateBp(newTax);
         final newLevel = reorderLevel ?? r['reorder_level']! as int;
         final newCat = cat ?? r['category']! as String;
         final packsChange = pricePct != null && (packsOf(db, [id])[id] ?? const <Pack>[]).any((k) => k.retailPrice != null || k.wholesalePrice != null);
-        if (newRetail == retail && newWhole == whole && newVat == r['vat_rate_bp'] && newLevel == r['reorder_level'] &&
+        if (newRetail == retail && newWhole == whole && newVat == r['vat_rate_bp'] && newTax == r['tax_category'] && newLevel == r['reorder_level'] &&
             newCat == r['category'] && !packsChange) {
           continue;
         }
-        db.execute('UPDATE product SET retail_price = ?, wholesale_price = ?, vat_rate_bp = ?, reorder_level = ?, category = ?, updated_at = ? '
-            'WHERE id = ?', [newRetail, newWhole, newVat, newLevel, newCat, t.millisecondsSinceEpoch, id]);
+        db.execute('UPDATE product SET retail_price = ?, wholesale_price = ?, vat_rate_bp = ?, tax_category = ?, reorder_level = ?, category = ?, '
+            'updated_at = ? WHERE id = ?', [newRetail, newWhole, newVat, newTax, newLevel, newCat, t.millisecondsSinceEpoch, id]);
         if (packsChange) {
           final packs = [
             for (final k in packsOf(db, [id])[id]!)
@@ -481,7 +495,7 @@ class Medicines {
         if (pricePct != null) 'prices ${pricePct > 0 ? '+' : ''}$pricePct%',
         if (cat != null) 'category to ${cat.isEmpty ? 'none' : cat}',
         if (reorderLevel != null) 'reorder level to $reorderLevel',
-        if (vatRateBp != null) 'VAT to ${vatRateBp / 100}%',
+        if (vatCat != null) 'VAT to ${Vat(db).label(vatCat)}',
       ];
       audit(db, userId: session.userId, action: 'bulk_change', summary: 'Changed $n medicines at once: ${what.join(', ')}', now: t);
     });

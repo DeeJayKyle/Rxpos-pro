@@ -9,6 +9,7 @@ import '../../data/catalog.dart';
 import '../../data/standard_catalogue.dart';
 import '../../data/formulations.dart';
 import '../../data/stock.dart';
+import '../../data/vat.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/memo.dart';
@@ -287,7 +288,6 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
   final barcode = TextEditingController(text: p?.barcode ?? '');
   final price = TextEditingController(text: p == null ? '' : '${p.retailPrice}');
   final wholesale = TextEditingController(text: p?.wholesalePrice == null ? '' : '${p!.wholesalePrice}');
-  final vat = TextEditingController(text: p == null ? '0' : (p.vatRateBp / 100).toStringAsFixed(p.vatRateBp % 100 == 0 ? 0 : 2));
   final reorder = TextEditingController(text: p == null ? '10' : '${p.reorderLevel}');
   final shelf = TextEditingController(text: p?.shelf ?? '');
   final category = TextEditingController(text: p?.category ?? '');
@@ -304,6 +304,9 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
   var loose = p?.loose ?? true;
   int? sellAs = p?.sellAs;
   final db = ref.read(databaseProvider);
+  // Its VAT category, as in the RxPOS apps: '' is not classified yet (the pharmacy's default applies).
+  final vatRules = Vat(db);
+  var taxCat = TaxCategory.of(p?.taxCategory)?.code ?? '';
   final forms = Formulations(db).names();
   final packRows = <_PackRow>[
     for (final k in (p == null ? const <Pack>[] : packsOf(db, [p.id])[p.id] ?? const <Pack>[])) _PackRow.of(k),
@@ -320,8 +323,6 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
           if (retail == null) return 'Enter the price';
           final ws = wholesale.text.trim().isEmpty ? null : amountOf(wholesale.text);
           if (wholesale.text.trim().isNotEmpty && ws == null) return 'The wholesale price is not a number';
-          final v = double.tryParse(vat.text.trim().isEmpty ? '0' : vat.text.trim());
-          if (v == null) return 'VAT is not a number';
           final level = int.tryParse(reorder.text.trim().isEmpty ? '0' : reorder.text.trim());
           if (level == null) return 'The reorder level is not a number';
           final every = refill.text.trim().isEmpty ? null : int.tryParse(refill.text.trim());
@@ -353,7 +354,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
                 ref.read(sessionProvider),
                 ProductInput(
                     id: p?.id, name: name.text, generic: generic.text, form: form, pack: pack.text, unit: unit.text,
-                    barcode: barcode.text, retailPrice: retail, wholesalePrice: ws, vatRateBp: (v * 100).round(), reorderLevel: level,
+                    barcode: barcode.text, retailPrice: retail, wholesalePrice: ws, taxCategory: taxCat, reorderLevel: level,
                     shelf: shelf.text, category: category.text, rxOnly: rxOnly || controlled, controlled: controlled, active: active,
                     packs: packs, loose: loose, sellAs: sellAs, aliases: [aliases.text], refillDays: every, cost: unitCost,
                     opening: opening),
@@ -447,8 +448,22 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             const SizedBox(width: 12),
             Expanded(child: Field('Wholesale price, UGX', wholesale, digits: true, hint: 'Leave empty for none')),
             const SizedBox(width: 12),
-            SizedBox(width: 110, child: Field('VAT %', vat, digits: true)),
           ]),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: taxCat,
+              decoration: InputDecoration(
+                  labelText: 'VAT category', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  helperText: 'VAT is inside the price at the till. Exempt and zero-rated medicines carry none.'),
+              items: [
+                for (final c in TaxCategory.values) DropdownMenuItem(value: c.code, child: Text(vatRules.label(c))),
+                DropdownMenuItem(value: '', child: Text('Not classified (${vatRules.label(vatRules.unclassified).toLowerCase()} for now)')),
+              ],
+              onChanged: (v) => set(() => taxCat = v ?? taxCat),
+            ),
+          ),
           Row(children: [
             SizedBox(width: 130, child: Field('Reorder at', reorder, digits: true)),
             const SizedBox(width: 12),
@@ -532,7 +547,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
       ),
     ),
   );
-  for (final t in [name, generic, aliases, pack, unit, barcode, price, wholesale, vat, reorder, shelf, category, refill, cost, openQty,
+  for (final t in [name, generic, aliases, pack, unit, barcode, price, wholesale, reorder, shelf, category, refill, cost, openQty,
     openBatch, openExpiry]) {
     disposeLater(t.dispose);
   }

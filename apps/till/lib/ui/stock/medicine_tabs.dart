@@ -9,6 +9,7 @@ import '../../data/formulations.dart';
 import '../../data/labels.dart';
 import '../../data/money.dart' show csvCell;
 import '../../data/stock.dart';
+import '../../data/vat.dart';
 import '../../state/app_state.dart';
 import '../nav.dart' show mayOpen;
 import '../theme.dart';
@@ -41,6 +42,14 @@ void openStockCard(WidgetRef ref, String productId) {
 }
 
 String vatLabel(int bp) => bp == 0 ? 'No VAT' : '${(bp / 100).toStringAsFixed(bp % 100 == 0 ? 0 : 2)}%';
+
+/// A medicine's VAT as the list shows it: its category, and the rate it carries now.
+String taxLabel(ProductRow p) => switch (TaxCategory.of(p.taxCategory)) {
+      TaxCategory.standard => 'Standard ${Vat.pct(p.vatRateBp)}',
+      TaxCategory.zero => 'Zero-rated',
+      TaxCategory.exempt => 'Exempt',
+      null => p.vatRateBp > 0 ? '${Vat.pct(p.vatRateBp)} (default)' : 'Not classified',
+    };
 
 /// What on a medicine's record wants a look: RxPOS's "Needs review".
 List<String> recordIssues(ProductRow p) => [
@@ -115,7 +124,7 @@ class _MedicineListPageState extends ConsumerState<MedicineListPage> {
               const Col('Medicine', flex: 3),
               const Col('Formulation', width: 120),
               const Col('Category / class', flex: 2),
-              const Col('VAT', width: 80),
+              const Col('VAT', width: 110),
               const Col('Sold as', flex: 2),
               if (seeCost) const Col('Cost', width: 90, right: true),
               const Col('Wholesale', width: 100, right: true),
@@ -142,7 +151,7 @@ class _MedicineListPageState extends ConsumerState<MedicineListPage> {
               ]),
               cellText(p.form),
               cellText(p.category.isEmpty ? '—' : p.category, style: p.category.isEmpty ? quietCell : cellStyle),
-              cellText(vatLabel(p.vatRateBp)),
+              cellText(taxLabel(p)),
               cellText([
                 p.unit + (p.loose ? '' : ' (not loose)'),
                 for (final k in packs[p.id] ?? const <Pack>[]) '${k.name} of ${k.size}',

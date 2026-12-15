@@ -2,18 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/stock.dart';
+import '../../data/vat.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
 import '../widgets/table.dart' show Field, SaveDialog;
 
-/// Changes the medicines on the list now, all at once: prices by a percent, the category, reorder level or VAT.
+/// Changes the medicines on the list now, all at once: prices by a percent, the category, reorder level or VAT category.
 /// Empty boxes are left as they are.
 Future<void> showBulkChange(BuildContext context, WidgetRef ref, List<ProductRow> rows) {
   final session = ref.read(sessionProvider);
   final mayPrice = session.can('price_set');
-  final pct = TextEditingController(), category = TextEditingController(), reorder = TextEditingController(), vat = TextEditingController();
+  final pct = TextEditingController(), category = TextEditingController(), reorder = TextEditingController();
+  final vatRules = Vat(ref.read(databaseProvider));
+  TaxCategory? taxCat;
   final rules = ref.read(settingsProvider);
   return showGlass<void>(
     context: context,
@@ -36,16 +39,24 @@ Future<void> showBulkChange(BuildContext context, WidgetRef ref, List<ProductRow
           Expanded(child: Field('Category', category)),
           const SizedBox(width: 12),
           Expanded(child: Field('Reorder level', reorder, digits: true)),
-          const SizedBox(width: 12),
-          Expanded(child: Field('VAT %', vat, hint: '0 or 18')),
         ]),
+        StatefulBuilder(
+          builder: (c, set) => DropdownButtonFormField<TaxCategory?>(
+            isExpanded: true,
+            initialValue: taxCat,
+            decoration: InputDecoration(labelText: 'VAT category', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+            items: [
+              const DropdownMenuItem<TaxCategory?>(value: null, child: Text('Keep what each has')),
+              for (final c in TaxCategory.values) DropdownMenuItem<TaxCategory?>(value: c, child: Text(vatRules.label(c))),
+            ],
+            onChanged: (v) => set(() => taxCat = v),
+          ),
+        ),
       ]),
       onSave: () {
         int? whole(TextEditingController c) => c.text.trim().isEmpty ? null : int.tryParse(c.text.trim().replaceAll('%', '').replaceAll('+', ''));
         if (pct.text.trim().isNotEmpty && whole(pct) == null) return 'Prices: type a whole number, such as 10 or -5';
         if (reorder.text.trim().isNotEmpty && whole(reorder) == null) return 'The reorder level is not a number';
-        final vatPct = vat.text.trim().isEmpty ? null : double.tryParse(vat.text.trim().replaceAll('%', ''));
-        if (vat.text.trim().isNotEmpty && vatPct == null) return 'VAT is not a number';
         try {
           final n = Medicines(ref.read(databaseProvider)).bulkChange(
             session,
@@ -54,7 +65,7 @@ Future<void> showBulkChange(BuildContext context, WidgetRef ref, List<ProductRow
             roundTo: rules.priceRoundTo,
             category: category.text.trim().isEmpty ? null : category.text,
             reorderLevel: whole(reorder),
-            vatRateBp: vatPct == null ? null : (vatPct * 100).round(),
+            taxCategory: taxCat,
             now: ref.read(clockProvider)(),
           );
           ref.read(dataVersionProvider.notifier).bump();
@@ -66,7 +77,7 @@ Future<void> showBulkChange(BuildContext context, WidgetRef ref, List<ProductRow
       },
     ),
   ).whenComplete(() {
-    for (final c in [pct, category, reorder, vat]) {
+    for (final c in [pct, category, reorder]) {
       c.dispose();
     }
   });

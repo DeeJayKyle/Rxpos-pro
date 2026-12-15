@@ -487,6 +487,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
     final b = reports.totals(from: bFrom, to: bTo);
     final byDay = reports.byDay(from: from, to: to);
     final methods = reports.byMethod(from: from, to: to);
+    final vatRows = reports.vatByCategory(from: from, to: to);
     return PageFrame(
       title: widget.title,
       trailing: Row(children: [
@@ -532,6 +533,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
                   right: const {1},
                   rows: [for (final e in methods.entries) [upFirst(methodWords(e.key)), _ugx(e.value)]],
                 ),
+                vatTable(vatRows),
               ]),
         ),
       ]),
@@ -555,6 +557,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
               ButtonSegment(value: 'person', label: Text('By person')),
               ButtonSegment(value: 'payment', label: Text('By payment')),
               ButtonSegment(value: 'hour', label: Text('By hour')),
+              ButtonSegment(value: 'vat', label: Text('VAT by category')),
             ],
             selected: {_view},
             showSelectedIcon: false,
@@ -593,6 +596,19 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
                 rows: methods.entries.toList(),
                 empty: 'No sales in this time',
                 cells: (e) => [cellText(upFirst(methodWords(e.key)), style: strongCell), cellText(_ugx(e.value), right: true)],
+              ),
+            'vat' => RowList<VatRow>(
+                cols: const [Col('VAT category', flex: 3), Col('EFRIS', width: 80), Col('Sales before VAT', width: 170, right: true),
+                  Col('VAT', width: 130, right: true), Col('With VAT', width: 150, right: true)],
+                rows: vatRows,
+                empty: 'No sales in this time',
+                cells: (r) => [
+                  cellText(r.label, style: strongCell),
+                  cellText(r.efris.isEmpty ? '—' : r.efris, style: quietCell),
+                  cellText(_ugx(r.net), right: true),
+                  cellText(_ugx(r.tax), right: true, style: strongCell),
+                  cellText(_ugx(r.gross), right: true, style: quietCell),
+                ],
               ),
             'hour' => Builder(builder: (context) {
                 final hours = reports.byHour(from: from, to: to);
@@ -799,3 +815,12 @@ Color _apart(Color c, Color other) {
   final r = d(c.r, other.r), g = d(c.g, other.g), b = d(c.b, other.b);
   return r * r + g * g + b * b < 100 * 100 ? Palette.amber : c;
 }
+
+/// VAT by category for a report's PDF, as RxPOS shows it, after returns.
+ReportTable vatTable(List<VatRow> rows) => ReportTable(
+      heading: 'VAT by category',
+      columns: const ['VAT category', 'EFRIS', 'Sales before VAT', 'VAT', 'With VAT'],
+      right: const {2, 3, 4},
+      rows: [for (final r in rows) [r.label, r.efris, _ugx(r.net), _ugx(r.tax), _ugx(r.gross)]],
+      totals: ['Total', '', _ugx(rows.fold(0, (a, r) => a + r.net)), _ugx(rows.fold(0, (a, r) => a + r.tax)), _ugx(rows.fold(0, (a, r) => a + r.gross))],
+    );

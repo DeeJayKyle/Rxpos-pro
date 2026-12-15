@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/directions.dart';
 import '../../core/money.dart';
 import '../../data/database.dart';
+import '../../data/vat.dart';
+import '../../sync/rxpos_accounts.dart' show rxposLinked;
 import '../../print/a4.dart';
 import '../../print/logo.dart';
 import '../../print/receipt.dart';
@@ -54,13 +56,17 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late bool wholePacks = ref.read(settingsProvider).orderWholePacks;
   late final dailyLoss = TextEditingController(text: '${ref.read(settingsProvider).dailyLossLimit}');
   late int orderDay = ref.read(settingsProvider).orderDay;
+  late final Vat _vat = Vat(ref.read(databaseProvider));
+  late final bool vatFromRxpos = rxposLinked(ref.read(databaseProvider));
+  late final vatRate = TextEditingController(text: Vat.pct(_vat.standardBp).replaceAll('%', ''));
+  late TaxCategory vatDefault = _vat.unclassified;
   final _unsaved = <String>{}; // the sections with changes not saved yet
   bool get dirty => _unsaved.isNotEmpty;
 
   @override
   void dispose() {
     for (final c in [address, phone, tin, footer, hours, bank, momo, terms, warnDays, lossLimit, refundAbove, retailMarkup, wholesaleMarkup,
-      roundTo, targetMargin, leadDays, coverDays, dailyLoss]) {
+      roundTo, targetMargin, leadDays, coverDays, dailyLoss, vatRate]) {
       c.dispose();
     }
     super.dispose();
@@ -90,7 +96,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   }
 
   static const _onReceipt = 'On every receipt', _client = 'Client screen', _payments = 'Payments the till takes', _a4 = 'On A4 papers',
-      _rules = 'Stock and safety rules', _pricing = 'Prices and ordering';
+      _rules = 'Stock and safety rules', _pricing = 'Prices and ordering', _vatTitle = 'VAT';
 
   void _touch([String section = _onReceipt]) => setState(() => _unsaved.add(section));
 
@@ -109,7 +115,15 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
 
   void _save() {
     final db = ref.read(databaseProvider);
+    final rate = double.tryParse(vatRate.text.trim().replaceAll('%', ''));
+    if (!vatFromRxpos && (rate == null || rate < 0 || rate > 100)) {
+      notify(context, 'VAT standard rate: type a percent from 0 to 100, such as 18', problem: true);
+      return;
+    }
     db.transaction(() {
+      if (!vatFromRxpos && ((rate! * 100).round() != _vat.standardBp || vatDefault != _vat.unclassified)) {
+        _vat.set(standardBp: (rate * 100).round(), unclassified: vatDefault);
+      }
       saveReceiptStyle(db, _style);
       db.setSetting('display.hours', hours.text.trim());
       db.setSetting('display.shop_window', shopWindow);
@@ -461,11 +475,38 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 ),
               ],
             ),
-            const FormSection(
-              title: 'VAT',
-              note: 'Each medicine carries its own VAT rate (most medicines are exempt). Prices already include VAT; '
-                  'the receipt shows how much of the total is VAT.',
-              children: [],
+            FormSection(
+              title: _vatTitle,
+              note: vatFromRxpos
+                  ? 'Set in the RxPOS apps (Settings, VAT): they send it here. Each medicine has a VAT category; prices here already '
+                      'include VAT and the receipt shows how much of the total is VAT.'
+                  : 'Each medicine has a VAT category, as in the RxPOS apps: standard rate, zero-rated or exempt (most medicines are '
+                      'exempt). Prices already include VAT; the receipt shows how much of the total is VAT.',
+              unsaved: _unsaved.contains(_vatTitle),
+              children: [
+                FormRow(
+                  label: 'VAT standard rate, %',
+                  help: '0 if the pharmacy is not VAT-registered',
+                  controlWidth: 140,
+                  child: FormText(controller: vatRate, enabled: !vatFromRxpos, onChanged: (_) => _touch(_vatTitle)),
+                ),
+                FormRow(
+                  label: 'Medicines not classified yet',
+                  help: 'The VAT category of a medicine until one is chosen for it',
+                  controlWidth: 260,
+                  child: DropdownButton<TaxCategory>(
+                    isExpanded: true,
+                    value: vatDefault,
+                    items: [for (final c in TaxCategory.values) DropdownMenuItem(value: c, child: Text(_vat.label(c)))],
+                    onChanged: vatFromRxpos
+                        ? null
+                        : (v) {
+                            setState(() => vatDefault = v ?? vatDefault);
+                            _touch(_vatTitle);
+                          },
+                  ),
+                ),
+              ],
             ),
           ]),
         ),

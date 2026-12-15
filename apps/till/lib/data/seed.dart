@@ -101,6 +101,7 @@ class SampleData {
           [pid, p.$1, p.$2, p.$3, p.$4, p.$5, _barcodes[p.$1], p.$6, p.$7, p.$8, 10, p.$9, (p.$6 * 0.7).round(), at],
         );
         if (_aliases[p.$1] case final a?) db.execute('UPDATE product SET aliases = ? WHERE id = ?', [a, pid]);
+        db.execute('UPDATE product SET tax_category = ? WHERE id = ?', [p.$8 > 0 ? 'standard' : 'exempt', pid]);
         for (final (months, qty) in p.$10) {
           final bid = newId();
           final e = DateTime(t.year, t.month + months, 1);

@@ -8,6 +8,7 @@ import '../core/money.dart' show shillings;
 import '../data/database.dart';
 import '../data/catalog.dart';
 import '../data/loyalty.dart' show normaliseVoucherCode;
+import '../data/vat.dart';
 import '../state/cart.dart';
 import 'cloud.dart';
 import 'rxpos_accounts.dart' show applyRxposUser;
@@ -514,7 +515,8 @@ Map<String, Object?>? rxposProduct(AppDatabase db, String id) {
     if ((p['rx_only'] as int? ?? 0) == 1) 'rxOnly': true,
     if ((p['controlled'] as int? ?? 0) == 1) 'controlled': true,
     if ((p['active'] as int? ?? 1) == 0) 'inactive': true,
-    'taxRate': (p['vat_rate_bp'] as int? ?? 0) / 100,
+    // Its VAT category, as RxPOS keeps it; none means the pharmacy's default for medicines not classified yet.
+    if (TaxCategory.of(p['tax_category']) case final c?) 'taxCategory': c.code,
     'updatedAt': _iso(at), '_at': at,
   };
 }
@@ -664,7 +666,20 @@ Map<String, Object?>? rxposSale(AppDatabase db, String saleId, String branch) {
       {
         'id': l['product_id'], 'name': l['name'], 'price': l['unit_price'], 'qty': l['qty'],
         'cost': _lineCost(db, l['id']! as String, l['qty']! as int), 'alloc': _alloc(db, l['id']! as String, 'sale'),
+        if (TaxCategory.of(l['tax_category']) case final c?) 'taxCategory': c.code,
       },
+  ];
+  // VAT by category as the RxPOS apps keep it on a sale (net is the value before VAT; here VAT is inside the price).
+  // Sales from before categories have none, and RxPOS shows their VAT as one "not classified" row.
+  final vatRows = db.select(
+      'SELECT tax_category AS c, MAX(vat_rate_bp) AS bp, SUM(total - vat) AS net, SUM(vat) AS tax FROM sale_line '
+      'WHERE sale_id = ? AND tax_category IS NOT NULL GROUP BY tax_category',
+      [saleId]);
+  final breakdown = [
+    for (final c in TaxCategory.values)
+      for (final r in vatRows)
+        if (r['c'] == c.code)
+          {'category': c.code, 'efris': c.efris, 'rate': c == TaxCategory.standard ? (r['bp']! as int) / 100 : 0, 'net': r['net'], 'tax': r['tax']},
   ];
   final pays = db.select('SELECT * FROM payment WHERE sale_id = ? ORDER BY rowid', [saleId]);
   final ins = db.select('SELECT * FROM sale_insurance WHERE sale_id = ?', [saleId]);
@@ -686,6 +701,7 @@ Map<String, Object?>? rxposSale(AppDatabase db, String saleId, String branch) {
   return {
     'id': saleId, 'number': s['number'], 'date': _iso(s['at']! as int), 'type': s['price_list'], 'branchId': branch,
     'items': items, 'subtotal': s['subtotal'], 'discount': (s['discount']! as int) - rewardOff, 'tax': s['vat'], 'total': s['total'],
+    if (breakdown.isNotEmpty) ...{'taxRate': Vat(db).standardBp / 100, 'taxBreakdown': breakdown},
     if (rewards.isNotEmpty)
       'rewards': {
         if (rewards['points'] case final p?) ...{'points': p['points'], 'pointsValue': p['amount']},
@@ -817,6 +833,8 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
       return true;
     case 'products':
       return _product(db, id, rec, at);
+    case 'settings':
+      return _settings(db, rec);
     case 'vouchers':
       return _voucher(db, id, rec, at);
     case 'drafts':
@@ -1041,17 +1059,35 @@ bool _product(AppDatabase db, String id, Map<String, Object?> rec, int at) {
   if (barcode.isNotEmpty && db.select('SELECT 1 FROM product WHERE barcode = ? AND id <> ?', [barcode, id]).isNotEmpty) barcode = '';
   final price = _int(rec['price']).clamp(0, 1 << 40);
   final wholesale = rec['wholesale'] == null ? null : _int(rec['wholesale']).clamp(0, 1 << 40);
-  final vat = ((rec['taxRate'] is num ? rec['taxRate']! as num : 0) * 100).round().clamp(0, 10000);
+  // The VAT category: RxPOS merges a medicine field by field, so a record without one leaves the category here as it
+  // is (a new medicine is then not classified yet). The rate follows from the category and the pharmacy's VAT.
+  final had = db.select('SELECT tax_category FROM product WHERE id = ?', [id]).firstOrNull;
+  final category = rec.containsKey('taxCategory') ? TaxCategory.of(rec['taxCategory'])?.code : had?['tax_category'] as String?;
+  final vat = Vat(db).rateBp(category);
   db.execute(
       'INSERT INTO product (id, name, generic, form, unit, barcode, retail_price, wholesale_price, cost, reorder_level, category, shelf, '
-      'rx_only, controlled, vat_rate_bp, active, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'rx_only, controlled, vat_rate_bp, active, updated_at, tax_category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
       'ON CONFLICT (id) DO UPDATE SET name = excluded.name, generic = excluded.generic, form = excluded.form, unit = excluded.unit, '
       'barcode = excluded.barcode, retail_price = excluded.retail_price, wholesale_price = excluded.wholesale_price, cost = excluded.cost, '
       'reorder_level = excluded.reorder_level, category = excluded.category, shelf = excluded.shelf, rx_only = excluded.rx_only, '
-      'controlled = excluded.controlled, vat_rate_bp = excluded.vat_rate_bp, active = excluded.active, updated_at = excluded.updated_at',
+      'controlled = excluded.controlled, vat_rate_bp = excluded.vat_rate_bp, active = excluded.active, updated_at = excluded.updated_at, '
+      'tax_category = excluded.tax_category',
       [id, name, _str(rec['generic']), _str(rec['form']), _str(rec['unit']).isEmpty ? 'pc' : _str(rec['unit']),
         barcode.isEmpty ? null : barcode, price, wholesale, _int(rec['cost']).clamp(0, 1 << 40), _int(rec['reorder']),
         _str(rec['category']), _str(rec['shelf']), rec['rxOnly'] == true ? 1 : 0, rec['controlled'] == true ? 1 : 0, vat,
-        rec['inactive'] == true ? 0 : 1, at]);
+        rec['inactive'] == true ? 0 : 1, at, category]);
+  return true;
+}
+
+/// The pharmacy settings the RxPOS apps share. Only the VAT is taken: its standard rate, and the category of medicines
+/// not classified yet (standard in the RxPOS apps unless the pharmacy chose otherwise). The rest of RxPOS's settings
+/// stay there, and RxPos Pro never sends this record back.
+bool _settings(AppDatabase db, Map<String, Object?> rec) {
+  final vat = Vat(db);
+  final rate = rec['taxRate'];
+  final bp = ((rate is num ? rate : num.tryParse('${rate ?? ''}') ?? 0) * 100).round().clamp(0, 10000);
+  final category = TaxCategory.of(rec['defaultTaxCategory']) ?? TaxCategory.standard;
+  if (vat.standardBp == bp && db.setting('vat.default_category') == category.code) return false;
+  vat.set(standardBp: bp, unclassified: category);
   return true;
 }

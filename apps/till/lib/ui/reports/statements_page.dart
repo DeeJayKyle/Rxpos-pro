@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
 import '../widgets/table.dart';
+import 'report_pages.dart' show vatTable;
 
 /// Reports > Statements: the income statement, what the pharmacy owns and owes on a day, where the cash came from and went,
 /// and what was bought from each supplier.
@@ -102,7 +103,7 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
             title: 'Income statement',
             subtitle: '${dayShown(from)} to ${dayShown(to)}',
             figures: [('Gross profit', 'UGX ${shillings(i.gross)}'), ('Net profit', 'UGX ${shillings(i.net)}'), ('VAT collected', 'UGX ${shillings(i.vat)}')],
-            tables: [_table('Income statement', _incomeLines(i), i.net)]);
+            tables: [_table('Income statement', _incomeLines(i), i.net), vatTable(reports.vatByCategory(from: from, to: to))]);
       } else {
         final p = reports.purchasesBySupplier(from: from, to: to);
         exportReportPdf(context, ref,
@@ -176,7 +177,41 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
       ]),
       const SizedBox(height: 16),
       _block('Income statement, ${dayShown(from)} to ${dayShown(to)}', _incomeLines(i), i.net, totalLabel: 'Net profit'),
+      const SizedBox(height: 16),
+      _vatBlock(reports.vatByCategory(from: from, to: to)),
     ]);
+  }
+
+  /// The VAT collected, by category (standard, zero-rated, exempt), as RxPOS shows it beside its income statement.
+  Widget _vatBlock(List<VatRow> rows) {
+    Widget cell(String t, {bool right = true, bool strong = false}) => Text(t,
+        textAlign: right ? TextAlign.right : TextAlign.left,
+        style: TextStyle(fontSize: 14.5, fontWeight: strong ? FontWeight.w600 : FontWeight.normal));
+    Widget line(String a, String b, String c, String d, {bool strong = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Expanded(child: cell(a, right: false, strong: strong)),
+            SizedBox(width: 160, child: cell(b, strong: strong)),
+            SizedBox(width: 120, child: cell(c, strong: strong)),
+            SizedBox(width: 140, child: cell(d, strong: strong)),
+          ]),
+        );
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: Palette.softBox(radius: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('VAT by category', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Palette.ink)),
+        const SizedBox(height: 10),
+        if (rows.isEmpty) Text('No sales in this time', style: TextStyle(color: Palette.quiet))
+        else ...[
+          line('', 'Sales before VAT', 'VAT', 'With VAT', strong: true),
+          for (final r in rows) line(r.label, shillings(r.net), shillings(r.tax), shillings(r.gross)),
+          const Divider(height: 18),
+          line('Total', shillings(rows.fold(0, (a, r) => a + r.net)), shillings(rows.fold(0, (a, r) => a + r.tax)),
+              shillings(rows.fold(0, (a, r) => a + r.gross)), strong: true),
+        ],
+      ]),
+    );
   }
 
   Widget _purchases(Reports reports, DateTime now) {

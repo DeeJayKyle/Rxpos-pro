@@ -1,4 +1,5 @@
 import 'database.dart';
+import 'vat.dart';
 
 /// Sales, returns, cost and profit for a stretch of days. Prices include VAT, so profit is worked out on the figures
 /// without VAT; cost comes from the batches the stock actually left, not from today's cost.
@@ -299,6 +300,47 @@ class PurchaseLine {
   final int total;
   final int paidOnDelivery;
   int get onCredit => total - paidOnDelivery;
+}
+
+/// One row of VAT by category: what was sold in it, before VAT (net), and the VAT in it. [category] null is sales from
+/// before VAT categories, which RxPOS shows as "Not classified" too.
+class VatRow {
+  const VatRow(this.category, this.minBp, this.maxBp, this.net, this.tax);
+  final TaxCategory? category;
+  final int minBp, maxBp;
+  final int net, tax;
+  int get gross => net + tax;
+
+  /// "VAT 18% (standard)", "Zero-rated", "Exempt", "Not classified (before VAT categories)", as RxPOS words them.
+  String get label => switch (category) {
+        TaxCategory.standard => minBp == maxBp ? 'VAT ${Vat.pct(maxBp)} (standard)' : 'VAT ${Vat.pct(minBp)} to ${Vat.pct(maxBp)} (standard)',
+        TaxCategory.zero => 'Zero-rated',
+        TaxCategory.exempt => 'Exempt',
+        null => 'Not classified (before VAT categories)',
+      };
+  String get efris => category?.efris ?? '';
+}
+
+extension VatReport on Reports {
+  /// Sales by VAT category for days [from] to [to], less what came back on credit notes, in RxPOS's order: standard,
+  /// zero-rated, exempt, then sales from before categories. Prices here include VAT, so net is the price less its VAT.
+  List<VatRow> vatByCategory({required String from, required String to}) {
+    final rows = db.select('''
+      WITH x AS (
+        SELECT l.tax_category AS c, l.vat_rate_bp AS bp, l.total - l.vat AS net, l.vat AS tax
+        FROM sale_line l JOIN sale s ON s.id = l.sale_id WHERE s.day >= ?1 AND s.day <= ?2
+        UNION ALL
+        SELECT l.tax_category, l.vat_rate_bp, -(rl.amount - rl.vat), -rl.vat
+        FROM return_line rl JOIN sale_return r ON r.id = rl.return_id JOIN sale_line l ON l.id = rl.sale_line_id
+        WHERE r.day >= ?1 AND r.day <= ?2)
+      SELECT c, MIN(CASE WHEN bp > 0 THEN bp END) AS lo, MAX(bp) AS hi, SUM(net) AS net, SUM(tax) AS tax FROM x GROUP BY c''', [from, to]);
+    final by = {for (final r in rows) r['c'] as String?: r};
+    return [
+      for (final c in [...TaxCategory.values.map((c) => c.code), null])
+        if (by[c] case final r?)
+          VatRow(TaxCategory.of(c), (r['lo'] as int?) ?? 0, (r['hi'] as int?) ?? 0, r['net']! as int, r['tax']! as int),
+    ];
+  }
 }
 
 extension Statements on Reports {

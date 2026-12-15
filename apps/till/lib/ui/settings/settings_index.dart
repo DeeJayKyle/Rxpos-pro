@@ -49,6 +49,8 @@ const settingsIndex = <SettingEntry>[
   SettingEntry('Opening hours', 'settings.receipt', 'Receipts & payments · Client screen', 'customer display open close time'),
   SettingEntry('Payments the till takes', 'settings.receipt', 'Receipts & payments', 'mobile money card credit cheque methods'),
   SettingEntry('VAT', 'settings.receipt', 'Receipts & payments', 'tax'),
+  SettingEntry('VAT standard rate, %', 'settings.receipt', 'Receipts & payments · VAT', 'tax rate 18 registered'),
+  SettingEntry('Medicines not classified yet', 'settings.receipt', 'Receipts & payments · VAT', 'tax category exempt zero rated standard default'),
   // Cloud & Backups
   SettingEntry('Cloud address', 'settings.cloud', 'Cloud & Backups', 'sync server'),
   SettingEntry('Backups', 'settings.cloud', 'Cloud & Backups', 'backup copy restore'),

@@ -14,6 +14,7 @@ import 'people.dart' as people show roleLabel;
 import 'people.dart' show permissionsOf;
 import 'rx.dart';
 import 'till_checks.dart';
+import 'vat.dart';
 
 const _uuid = Uuid();
 String newId() => _uuid.v7();
@@ -281,6 +282,7 @@ class Sales {
           figures.subtotal, figures.discount, figures.vat, figures.total, shiftId],
       );
       final lineJson = <Map<String, Object?>>[];
+      final vat = Vat(db);
       final movementJson = <Map<String, Object?>>[];
       final short = <String>[];
       final soldExpired = <String>[];
@@ -289,14 +291,20 @@ class Sales {
         final f = figures.lines[i];
         final lineId = newId();
         final price = l.price(cart.priceList);
+        // the VAT category it is sold under: the medicine's own, else the pharmacy's default; a line whose rate does
+        // not fit that (the medicine changed while the sale was open) goes by its rate
+        final taxCat = () {
+          final c = vat.effective(db.select('SELECT tax_category FROM product WHERE id = ?', [l.productId]).firstOrNull?['tax_category'] as String?);
+          return (c == TaxCategory.standard) == (l.vatRateBp > 0) ? c : Vat.fromRate(l.vatRateBp);
+        }();
         db.execute(
-          'INSERT INTO sale_line (id, sale_id, line_no, product_id, name, unit, qty, unit_price, discount, vat_rate_bp, vat, total, pack_size) '
-          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [lineId, id, i + 1, l.productId, l.name, l.unit, l.qty, price, f.discount, l.vatRateBp, f.vat, f.total, l.packSize],
+          'INSERT INTO sale_line (id, sale_id, line_no, product_id, name, unit, qty, unit_price, discount, vat_rate_bp, vat, total, pack_size, tax_category) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [lineId, id, i + 1, l.productId, l.name, l.unit, l.qty, price, f.discount, l.vatRateBp, f.vat, f.total, l.packSize, taxCat.code],
         );
         lineJson.add({'id': lineId, 'lineNo': i + 1, 'productId': l.productId, 'name': l.name, 'unit': l.unit,
           'qty': l.qty, 'packSize': l.packSize, 'unitPrice': price, 'discount': f.discount, 'vatRateBp': l.vatRateBp, 'vat': f.vat,
-          'total': f.total});
+          'total': f.total, 'taxCategory': taxCat.code});
         if (l.kit == null && l.directions != null) {
           final (d, problem) = l.directions!.tidy();
           if (problem != null) throw SaleRefused('${l.name}: $problem');

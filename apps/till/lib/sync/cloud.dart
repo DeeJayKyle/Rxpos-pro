@@ -6,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../data/catalog.dart';
 import '../data/database.dart';
+import '../data/vat.dart';
 
 /// The cloud must be reached over https, except a local copy of it on this same computer (for trying it out).
 bool safeAddress(String url) {
@@ -233,6 +234,7 @@ bool applyShared(AppDatabase db, Map<String, Object?> record) {
         'ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
         [key, jsonEncode(data['value']), at],
       );
+      if (key.startsWith('vat.')) Vat(db).refresh();
       return true;
     case 'product':
       if (!_upsert(db, 'product', data, skip: const {})) return false;
