@@ -12,7 +12,7 @@ import '../data/shifts.dart' show DaySnapshot, countedSql;
 import '../data/vat.dart';
 import '../state/cart.dart';
 import 'cloud.dart';
-import 'rxpos_accounts.dart' show applyRxposUser;
+import 'rxpos_accounts.dart' show applyRxposUser, refreshRxposRole;
 
 part 'rxpos_money.dart';
 part 'rxpos_more.dart';
@@ -1221,6 +1221,10 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
   switch (t) {
     case 'users':
       applyRxposUser(db, id, rec, at: at);
+      return true;
+    case 'roles':
+      // A role made or changed in RxPOS: its people's rights here follow (rxpos_accounts.dart).
+      refreshRxposRole(db, id);
       return true;
     case 'products':
       return _product(db, id, rec, at);

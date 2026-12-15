@@ -4,7 +4,7 @@ import 'dart:math';
 import '../core/pin.dart';
 import '../data/audit.dart';
 import '../data/database.dart';
-import '../data/people.dart' show extraRoles;
+import '../data/people.dart' show ExtraRole, Permission, extraRoles;
 import 'cloud.dart';
 import 'rxpos_link.dart';
 
@@ -101,16 +101,108 @@ Future<RxposLogin> rxposLogin(CloudTransport transport,
 }
 
 /// An RxPOS role as RxPos Pro holds it: the base role the database knows, the named role over it, and the most a new
-/// person may take off a sale. An RxPOS administrator can do everything, so here they are an owner.
+/// person may take off a sale. An RxPOS administrator can do everything, so here they are an owner. Every other role,
+/// RxPOS's own or one the pharmacy made, becomes a role here with the same name and the rights its RxPOS switches give
+/// (see [rxposRoleRights]), so what someone may do is the same in both apps.
 ({String role, String? custom, int maxDiscount}) proRoleFor(AppDatabase db, String rxposRole) {
-  bool known(String code) => extraRoles(db).any((r) => r.code == code);
-  return switch (rxposRole) {
-    'admin' || 'owner' => (role: 'owner', custom: null, maxDiscount: 100),
-    'manager' => (role: 'admin', custom: known('manager') ? 'manager' : null, maxDiscount: 100),
-    'pharmacist' => (role: 'pharmacist', custom: null, maxDiscount: 10),
-    'dispenser' => (role: 'pharmacist', custom: known('dispenser') ? 'dispenser' : null, maxDiscount: 0),
-    _ => (role: 'cashier', custom: null, maxDiscount: 0),
-  };
+  if (rxposRole == 'admin' || rxposRole == 'owner') return (role: 'owner', custom: null, maxDiscount: 100);
+  final role = rxposRoleOf(db, rxposRole);
+  if (role == null) return (role: 'cashier', custom: null, maxDiscount: 0);
+  final rights = rxposRoleRights(role.permissions);
+  final base = rights.contains('settings') || rights.contains('money') || rights.contains('sales_edit')
+      ? 'admin'
+      : rights.contains('prescriptions') || rights.contains('stock_edit') || rights.contains('refund')
+          ? 'pharmacist'
+          : 'cashier';
+  // Manager and Dispenser are roles here already, the same as RxPOS's; the others get a role of their own, so the four
+  // roles the database knows keep their rights for people made here.
+  final code = rxposRole == 'manager' || rxposRole == 'dispenser' ? rxposRole : 'rx-$rxposRole';
+  final extras = [for (final r in extraRoles(db)) if (r.code != code) r];
+  final mine = ExtraRole(code, role.name, base);
+  if (!extraRoles(db).any((r) => r.code == code && r.name == mine.name && r.base == base)) {
+    db.setSetting('roles.extra', [for (final r in extras) r.toJson(), mine.toJson()]);
+  }
+  final codes = [for (final p in Permission.values) if (rights.contains(p.code)) p.code, '+split'];
+  final had = db.setting('roles.$code');
+  if (had is! List || had.join(',') != codes.join(',')) db.setSetting('roles.$code', codes);
+  // RxPOS: no limit unless the role sets one.
+  return (role: base, custom: code, maxDiscount: role.maxDiscount ?? 100);
+}
+
+/// An RxPOS role: the pharmacy's own record of it as RxPOS keeps it, or RxPOS's built-in one.
+({String name, Set<String> permissions, int? maxDiscount})? rxposRoleOf(AppDatabase db, String id) {
+  final kept = db.select("SELECT rec FROM rxpos_record WHERE t = 'roles' AND id = ? AND deleted = 0", [id]).firstOrNull;
+  final builtIn = rxposBuiltInRoles[id];
+  if (kept == null && builtIn == null) return null;
+  final rec = kept == null ? const <String, Object?>{} : (jsonDecode(kept['rec']! as String) as Map).cast<String, Object?>();
+  final perms = rec['permissions'] is List ? {for (final p in rec['permissions']! as List) '$p'} : builtIn!.$2;
+  final max = rec['maxDiscount'];
+  return (
+    name: '${rec['name'] ?? builtIn?.$1 ?? id}'.trim().isEmpty ? id : '${rec['name'] ?? builtIn?.$1 ?? id}'.trim(),
+    permissions: perms,
+    maxDiscount: max is num ? max.round().clamp(0, 100) : null,
+  );
+}
+
+/// RxPOS's built-in roles (RxPOS src/access.ts DEFAULT_ROLES), for a pharmacy that never changed them.
+const rxposBuiltInRoles = <String, (String, Set<String>)>{
+  'manager': ('Manager', {
+    'pos.sell', 'pos.wholesale', 'pos.discount', 'pos.price_edit', 'sales.view', 'sales.refund', 'sales.edit', 'proformas', 'shifts',
+    'shifts.expected', 'shifts.all', 'shifts.edit', 'prescriptions', 'customers', 'suppliers', 'reminders', 'vouchers', 'chat',
+    'inventory.view', 'medicines.manage', 'prices.edit', 'costs.edit', 'stock.receive', 'purchases.edit', 'inventory.edit', 'stock.count',
+    'stock.adjust', 'transfers', 'dashboard', 'dashboard.sales', 'approve', 'finance', 'payroll', 'reports', 'reports.lines', 'branches.view',
+    'audit', 'day.close', 'users.manage',
+  }),
+  'pharmacist': ('Pharmacist', {
+    'pos.sell', 'pos.wholesale', 'pos.discount', 'sales.view', 'sales.refund', 'proformas', 'shifts', 'shifts.edit', 'prescriptions',
+    'customers', 'suppliers', 'reminders', 'chat', 'inventory.view', 'medicines.manage', 'prices.edit', 'stock.receive', 'stock.count',
+    'transfers', 'reports', 'dashboard', 'dashboard.sales',
+  }),
+  'dispenser': ('Dispenser', {'pos.sell', 'shifts', 'prescriptions', 'customers', 'chat', 'inventory.view', 'stock.count', 'dashboard'}),
+  'cashier': ('Cashier', {'pos.sell', 'shifts', 'customers', 'chat', 'reports.lines'}),
+};
+
+/// The rights here that RxPOS switches give. RxPOS's own switches with no match here (chat, reminders, the dashboard)
+/// change nothing.
+Set<String> rxposRoleRights(Set<String> rxpos) => {
+      for (final e in _rightsFor.entries)
+        if (e.value.any(rxpos.contains)) e.key,
+    };
+
+const _rightsFor = <String, List<String>>{
+  'sell': ['pos.sell'],
+  'wholesale': ['pos.wholesale'],
+  'discount': ['pos.discount'],
+  'price_edit': ['pos.price_edit'],
+  'quotes': ['proformas'],
+  'refund': ['sales.refund', 'sales.edit'],
+  'approve': ['approve'],
+  'sales_view': ['sales.view', 'reports.lines'],
+  'sales_edit': ['sales.edit'],
+  'customers': ['customers'],
+  'prescriptions': ['prescriptions'],
+  'stock_view': ['inventory.view'],
+  'stock_edit': ['medicines.manage', 'inventory.edit'],
+  'price_set': ['prices.edit'],
+  'cost_view': ['costs.edit', 'stock.receive', 'reports'],
+  'receive': ['stock.receive', 'transfers'],
+  'count': ['stock.count', 'stock.adjust'],
+  'stock_adjust': ['stock.adjust', 'inventory.edit'],
+  'shifts': ['shifts'],
+  'day_close': ['day.close'],
+  'money': ['finance'],
+  'payroll': ['payroll'],
+  'reports': ['reports'],
+  'audit': ['audit'],
+  'vouchers': ['vouchers'],
+  'settings': ['settings.manage', 'users.manage'],
+};
+
+/// A role changed in RxPOS: everyone who has it gets its rights here too.
+void refreshRxposRole(AppDatabase db, String rxposRole) {
+  final r = proRoleFor(db, rxposRole);
+  db.execute('UPDATE app_user SET role = ?, custom_role = ? WHERE rxpos_role = ? AND (role IS NOT ? OR custom_role IS NOT ?)',
+      [r.role, r.custom, rxposRole, r.role, r.custom]);
 }
 
 /// How much an RxPOS role may do, to choose whose sign-in pass the link keeps.
