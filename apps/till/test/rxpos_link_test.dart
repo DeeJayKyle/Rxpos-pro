@@ -12,6 +12,7 @@ import 'package:rxpos_pro/data/returns.dart';
 import 'package:rxpos_pro/data/rxpos_records.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/setup.dart';
+import 'package:rxpos_pro/data/standard_catalogue.dart';
 import 'package:rxpos_pro/data/stock.dart';
 import 'package:rxpos_pro/data/team_chat.dart';
 import 'package:rxpos_pro/state/cart.dart';
@@ -584,6 +585,54 @@ void main() {
     expect(records.item('events', 'k-ev')!.title, 'NDA inspection moved');
     expect(records.item('employees', 'k-emp')!.deleted, isTrue);
     expect(records.item('employees', 'k-emp')!.title, 'Moses Dispenser');
+    db.close();
+  }, skip: ready ? false : 'No RxPOS checkout with its packages here', timeout: const Timeout(Duration(minutes: 3)));
+
+  test('Standard medicines: one sold at another till comes in from the list; untouched ones never go up; one added here does', () async {
+    final list = await StandardCatalogue.load();
+    final made = await post('/api/owner/tenants',
+        {'name': 'List Pharmacy', 'admin': {'name': 'Lia Admin', 'email': 'lia@list.rx', 'password': 'lia-pass-12345'}}, token: ownerKey);
+    final slug = (made['tenant']! as Map)['slug']! as String;
+    final rx = (await post('/api/login', {'email': 'lia@list.rx', 'password': 'lia-pass-12345', 'tenant': slug}))['token']! as String;
+    final at = DateTime.now().toUtc().toIso8601String();
+    final e3 = list.byId('cat-3')!;
+    // Another till receives and sells a standard medicine it never changed: the cloud gets its movements and the sale.
+    await post('/api/sync', {'v': 2, 'deviceId': 'other-till-1', 'since': 0, 'changes': [
+      {'t': 'movements', 'id': 'l-m1', 'op': 'op-l-m1', 'at': at,
+        'rec': {'id': 'l-m1', 'productId': 'cat-3', 'qty': 10, 'type': 'Purchase', 'ref': 'GRN-1', 'branchId': 'main', 'date': at}},
+      {'t': 'sales', 'id': 'l-s1', 'op': 'op-l-s1', 'at': at,
+        'rec': {'id': 'l-s1', 'number': 'R1', 'date': at, 'type': 'retail', 'branchId': 'main', 'total': e3.price * 2, 'tax': 0, 'discount': 0,
+          'payment': 'Cash', 'paid': e3.price * 2, 'customerId': 'walk-in', 'cashier': 'Lia Admin', 'status': 'completed',
+          'items': [{'id': 'cat-3', 'name': e3.name, 'price': e3.price, 'qty': 2, 'cost': e3.cost}], 'updatedAt': at}},
+      {'t': 'movements', 'id': 'l-m2', 'op': 'op-l-m2', 'at': at,
+        'rec': {'id': 'l-m2', 'productId': 'cat-3', 'qty': -2, 'type': 'Sale', 'ref': 'R1', 'branchId': 'main', 'date': at}},
+    ]}, token: rx);
+
+    final db = AppDatabase.memory();
+    startPharmacy(db, const SetupDetails(pharmacy: 'List Pharmacy', branch: 'Main', ownerName: 'Herbert', ownerPin: '2580'), now: DateTime.now());
+    final owner = Session.forUser(db, db.select("SELECT id FROM app_user WHERE role = 'owner'").first['id']! as String);
+    final transport = HttpCloudTransport(timeout: const Duration(seconds: 30));
+    (await rxposSignIn(transport, url: base.toString(), pharmacy: slug, email: 'lia@list.rx', password: 'lia-pass-12345')).save(db);
+    final link = RxposSync(db, transport);
+    expect((await link.run()).ok, isTrue);
+    final p = db.select("SELECT * FROM product WHERE id = 'cat-3'").single;
+    expect(p['name'], e3.name);
+    expect(p['retail_price'], e3.price);
+    expect(p['cost'], e3.cost);
+    expect(db.select("SELECT SUM(qty) AS q FROM stock_movement WHERE product_id = 'cat-3'").single['q'], 8);
+
+    // Added here from the list: it goes up under the list's id; the untouched one never went up.
+    final e10 = list.byId('cat-10')!;
+    Medicines(db).save(owner, ProductInput(name: e10.name, form: e10.form, retailPrice: e10.price, standardId: e10.id), now: DateTime.now());
+    expect((await link.run()).ok, isTrue);
+    final cloud = await post('/api/sync', {'v': 2, 'deviceId': 'other-till-2', 'since': 0, 'changes': <Object>[]}, token: rx);
+    final products = {
+      for (final c in (cloud['changes']! as List).cast<Map<String, Object?>>())
+        if (c['t'] == 'products') c['id']: c['rec'],
+    };
+    expect(products.keys, contains('cat-10'));
+    expect((products['cat-10']! as Map)['name'], e10.name);
+    expect(products.keys, isNot(contains('cat-3')), reason: 'an untouched standard medicine stays off the cloud');
     db.close();
   }, skip: ready ? false : 'No RxPOS checkout with its packages here', timeout: const Timeout(Duration(minutes: 3)));
 }

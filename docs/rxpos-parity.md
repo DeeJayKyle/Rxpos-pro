@@ -105,7 +105,8 @@ checks `mounted`.
    Ask Herbert before signing in to rxposug.com.
 6. **Release 1.1.0**: published 15 Dec 2026 (on the v1.0.0 tag).
 7. **Other tills' sales (batch 54)**: client and insurer balances, Sales History, the dashboard, the cash book and
-   account balances now count them. Still to do: the standard medicines list under the pharmacy's own, and proformas,
+   account balances now count them. Standard medicines from other tills: done in batch 55 (from the list, by id).
+   Still to do: laying the whole list under the pharmacy's own (Herbert to decide), and proformas,
    prescriptions, stock counts, transfers, shifts, closed days and payroll from other tills.
 
 ## Rules (from docs/HANDOFF.md)

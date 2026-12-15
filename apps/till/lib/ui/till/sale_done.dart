@@ -288,7 +288,7 @@ class _SaleDonePanelState extends ConsumerState<SaleDonePanel> {
                       child: Text('Prescription needed: $rxItems. Record it now or later.',
                           style: const TextStyle(fontSize: 16.5)),
                     ),
-                    TextButton(onPressed: _recordRx, child: Text(keyless('Record it (F9)'), style: TextStyle(fontSize: 16))),
+                    TextButton(onPressed: _recordRx, child: Text(keyless('Record it (F9)'), style: const TextStyle(fontSize: 16))),
                   ]),
                 ),
               ],

@@ -10,6 +10,7 @@ import '../../data/standard_catalogue.dart';
 import '../../data/formulations.dart';
 import '../../data/stock.dart';
 import '../../data/vat.dart';
+import '../../sync/rxpos_accounts.dart' show rxposLinked;
 import '../../state/app_state.dart';
 import '../screen_size.dart';
 import '../theme.dart';
@@ -305,6 +306,9 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
   var loose = p?.loose ?? true;
   int? sellAs = p?.sellAs;
   final db = ref.read(databaseProvider);
+  // On a till that shares through the cloud, a medicine taken from the standard list is the one the other tills have.
+  final shared = rxposLinked(db);
+  CatalogueEntry? fromList;
   // Its VAT category, as in the RxPOS apps: '' is not classified yet (the pharmacy's default applies).
   final vatRules = Vat(db);
   var taxCat = TaxCategory.of(p?.taxCategory)?.code ?? '';
@@ -354,7 +358,8 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
             id = Medicines(ref.read(databaseProvider)).save(
                 ref.read(sessionProvider),
                 ProductInput(
-                    id: p?.id, name: name.text, generic: generic.text, form: form, pack: pack.text, unit: unit.text,
+                    id: p?.id, standardId: shared && fromList != null && name.text.trim() == fromList!.name ? fromList!.id : null,
+                    name: name.text, generic: generic.text, form: form, pack: pack.text, unit: unit.text,
                     barcode: barcode.text, retailPrice: retail, wholesalePrice: ws, taxCategory: taxCat, reorderLevel: level,
                     shelf: shelf.text, category: category.text, rxOnly: rxOnly || controlled, controlled: controlled, active: active,
                     packs: packs, loose: loose, sellAs: sellAs, aliases: [aliases.text], refillDays: every, cost: unitCost,
@@ -394,6 +399,14 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
                             if (e.generic.isNotEmpty) generic.text = e.generic;
                             form = e.form;
                             if (e.unit.isNotEmpty) unit.text = e.unit;
+                            // Shared through the cloud: the list's prices and barcode, as the other tills show it.
+                            if (shared) {
+                              fromList = e;
+                              if (price.text.trim().isEmpty && e.price > 0) price.text = '${e.price}';
+                              if (wholesale.text.trim().isEmpty && e.wholesalePrice > 0) wholesale.text = '${e.wholesalePrice}';
+                              if (cost.text.trim().isEmpty && e.cost > 0) cost.text = '${e.cost}';
+                              if (barcode.text.trim().isEmpty) barcode.text = e.barcode;
+                            }
                           }),
                         ),
                     ]),

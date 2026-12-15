@@ -116,7 +116,7 @@ bool _missedSale(AppDatabase db, String id, Map<String, Object?> rec, int at, St
   if ((_str(rec['branchId']).isEmpty ? 'main' : _str(rec['branchId'])) != branch || rec['deleted'] == true) return false;
   if (db.select('SELECT 1 FROM missed_sale WHERE id = ?', [id]).isNotEmpty) return false;
   final pid = _str(rec['productId']);
-  final known = pid.isNotEmpty ? db.select('SELECT name FROM product WHERE id = ?', [pid]).toList() : const [];
+  final known = pid.isNotEmpty ? db.select('SELECT name FROM product WHERE id = ?', [pid]).toList() : const <Map<String, Object?>>[];
   final name = _cut((_str(rec['name']).trim().isNotEmpty ? _str(rec['name']).trim() : known.isEmpty ? '' : known.first['name']! as String), 120);
   if (name.isEmpty) return false;
   final qty = _int(rec['qty']) < 1 ? 1 : _int(rec['qty']);

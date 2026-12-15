@@ -48,7 +48,7 @@ class SetupChecklistCard extends ConsumerWidget {
           hide,
         ]), narrow: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // A small phone: the bar goes under the title.
-          Row(children: [icon, const SizedBox(width: 10), Expanded(child: title), hide]),
+          Row(children: [icon, const SizedBox(width: 10), const Expanded(child: title), hide]),
           Row(children: [count, const SizedBox(width: 12), Expanded(child: bar), const SizedBox(width: 8)]),
         ])),
         const SizedBox(height: 8),

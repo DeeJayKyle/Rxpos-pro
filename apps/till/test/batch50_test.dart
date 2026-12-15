@@ -34,7 +34,7 @@ void main() {
     expect(put('bankTx', 'tx-1', {'date': iso(0), 'type': 'Deposit', 'bankId': 'bank-stanbic', 'amount': 999}, at: 5), isFalse,
         reason: 'money records are never changed');
     expect(put('bankTx', 'tx-2', {'date': iso(1), 'type': 'Transfer', 'fromId': 'bank-stanbic', 'toId': 'cash-drawer', 'amount': 50000}), isTrue);
-    expect(db.select("SELECT kind, from_account, to_account, amount, note FROM bank_move ORDER BY at").map((r) => r.values).toList(), [
+    expect(db.select('SELECT kind, from_account, to_account, amount, note FROM bank_move ORDER BY at').map((r) => r.values).toList(), [
       ['deposit', 'acct-cash', 'bank-stanbic', 200000, 'At another till by Amina'],
       ['transfer', 'bank-stanbic', 'acct-cash', 50000, 'At another till'],
     ]);

@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:math';
 
@@ -9,6 +10,7 @@ import '../data/loyalty.dart' show normaliseVoucherCode;
 import '../data/notes.dart' show NoteBlock, pageCovers, pageIcons;
 import '../data/storage_log.dart' show StorageLimits, storagePlaces;
 import '../data/shifts.dart' show DaySnapshot, countedSql;
+import '../data/standard_catalogue.dart';
 import '../data/vat.dart';
 import '../state/cart.dart';
 import 'cloud.dart';
@@ -260,6 +262,13 @@ class RxposSync {
     _running = true;
     var sent = 0, received = 0, applied = 0, refused = 0;
     try {
+      // The standard list, to know the standard medicines the other tills sell (cat-N) by their ids. A round never waits
+      // for it: until it is loaded such a medicine comes in under its id, and is filled in on the round after.
+      if (StandardCatalogue.loaded case final list?) {
+        fillStandardMedicines(db, list);
+      } else {
+        unawaited(StandardCatalogue.load().then((_) {}, onError: (Object _) {}));
+      }
       // A new link downloads everything from the start, so it keeps everything already.
       if (db.setting('rxpos.kept_all') == null && ((db.setting('rxpos.cursor') as int?) ?? 0) == 0) db.setSetting('rxpos.kept_all', true);
       // The first time, everything this till already holds goes up (medicines, clients and suppliers first), then
@@ -526,7 +535,9 @@ class RxposSync {
   /// What this till holds, as (entity, id), for the first send: medicines, clients, suppliers, then every stock
   /// document, sale, return and void in the order they happened.
   List<(String, String)> _everything() => [
-        for (final r in db.select('SELECT id FROM product ORDER BY rowid')) ('product', r['id']! as String),
+        // A standard medicine nobody changed stays off the cloud, as at the other tills (each lays the list itself).
+        for (final r in db.select("SELECT id FROM product WHERE NOT (id GLOB 'cat-[0-9]*' AND updated_at = 0) ORDER BY rowid"))
+          ('product', r['id']! as String),
         for (final r in db.select('SELECT id FROM customer ORDER BY rowid')) ('customer', r['id']! as String),
         for (final r in db.select('SELECT id FROM supplier ORDER BY rowid')) ('supplier', r['id']! as String),
         for (final r in db.select("SELECT id FROM voucher WHERE created_by <> 'rxpos-link' ORDER BY created_at")) ('voucher', r['id']! as String),
@@ -1021,7 +1032,7 @@ Map<String, Object?>? rxposCreditNote(AppDatabase db, String returnId, String br
   };
 }
 
-/// A team chat message as the RxPOS apps keep one: General ("team") or a private chat ("dm:<id>:<id>"). A message that
+/// A team chat message as the RxPOS apps keep one: General ("team") or a private chat (`dm:<id>:<id>`). A message that
 /// came from RxPOS keeps the rest of its record (attachments, calls), so editing or deleting it here takes nothing away.
 Map<String, Object?> rxposMessage(Map<String, Object?> m, String branch) {
   final id = m['id']! as String;
@@ -1462,6 +1473,8 @@ bool _newer(AppDatabase db, String table, String id, int at) {
 /// A medicine RxPOS refers to but never sent (one of its built-in catalogue, say): made here from what is known.
 bool _hasProduct(AppDatabase db, String pid, Map<String, Object?> rec) {
   if (db.select('SELECT 1 FROM product WHERE id = ?', [pid]).isNotEmpty) return true;
+  // A standard medicine (cat-N) the other tills lay under the pharmacy's own and never send while it is unchanged.
+  if (StandardCatalogue.loaded?.byId(pid) case final e?) return _product(db, pid, standardMedicineRecord(e), 0);
   final name = _str(rec['productName']).isNotEmpty ? _str(rec['productName']) : 'Medicine $pid';
   return _product(db, pid, {'name': name, 'price': 0}, 0);
 }
@@ -1492,6 +1505,26 @@ bool _product(AppDatabase db, String id, Map<String, Object?> rec, int at) {
         _str(rec['category']), _str(rec['shelf']), rec['rxOnly'] == true ? 1 : 0, rec['controlled'] == true ? 1 : 0, vat,
         rec['inactive'] == true ? 0 : 1, at, category]);
   return true;
+}
+
+/// A standard medicine as the other tills lay it: the list's name, generic name, form, unit, prices, cost and barcode.
+Map<String, Object?> standardMedicineRecord(CatalogueEntry e) => {
+      'name': e.name, 'generic': e.generic, 'form': e.form, 'unit': e.unit, 'price': e.price, 'wholesale': e.wholesalePrice,
+      'cost': e.cost, 'barcode': e.barcode,
+    };
+
+/// Standard medicines that came in before the list was known here (under their id, "Medicine cat-12", or a sale line's
+/// name, with no price) get their name, form, prices and the rest from the list. Only those never changed anywhere
+/// (still at time 0); one changed at a till came with its own record and is left as it is. Returns how many.
+int fillStandardMedicines(AppDatabase db, StandardCatalogue list) {
+  var n = 0;
+  final rows = db.select("SELECT id, name, retail_price FROM product WHERE id GLOB 'cat-[0-9]*' AND updated_at = 0");
+  for (final r in rows) {
+    final e = list.byId(r['id']! as String);
+    if (e == null || (r['name'] == e.name && r['retail_price'] == e.price)) continue;
+    if (_product(db, r['id']! as String, standardMedicineRecord(e), 0)) n++;
+  }
+  return n;
 }
 
 /// The pharmacy settings the RxPOS apps share. Only the VAT is taken: its standard rate, and the category of medicines

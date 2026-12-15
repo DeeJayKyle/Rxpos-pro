@@ -97,7 +97,7 @@ class ChatConversation {
 }
 
 /// The team chat shared with the RxPOS apps: their General conversation ("team") and private chats between two people
-/// ("dm:<id>:<id>"), with replies, forwards, reactions, stars, pins and read ticks. Everything goes up and comes down
+/// (`dm:<id>:<id>`), with replies, forwards, reactions, stars, pins and read ticks. Everything goes up and comes down
 /// with the RxPOS link; without the link it stays on this PC.
 class TeamChat {
   TeamChat(this.db);

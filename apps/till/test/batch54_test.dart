@@ -65,7 +65,7 @@ void main() {
     pull('sales', 's-0', sale('S-0100', total: 8000, payment: 'Credit', paid: 0));
     expect(owed(), 0);
     // At this till the check still holds: nobody pays back more than they owe.
-    expect(() => db.execute("INSERT INTO customer_payment (id, number, customer_id, amount, method, reference, at, day, user_id) "
+    expect(() => db.execute('INSERT INTO customer_payment (id, number, customer_id, amount, method, reference, at, day, user_id) '
         "SELECT 'here-1', 'W1-CP1', 'cust-1', 1, 'cash', '', 0, ?, id FROM app_user WHERE id <> 'rxpos-link' LIMIT 1", [today]),
         throwsA(anything));
   });

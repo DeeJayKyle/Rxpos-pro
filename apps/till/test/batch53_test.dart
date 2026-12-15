@@ -49,9 +49,9 @@ void main() {
   test('a delivery goes up with its movements, lines, packs and what was paid, and comes into another till', () {
     here.execute('INSERT INTO purchase (id, number, supplier_id, invoice_no, invoice_date, at, day, user_id, total, paid, paid_with, note) '
         "VALUES ('grn-1', 'W1-GRN000001', 'sup-1', 'INV 9', ?, ?, ?, ?, 60000, 20000, 'mobile_money', 'Monday van')", [day, at, day, owner]);
-    here.execute("INSERT INTO purchase_line (id, purchase_id, line_no, product_id, batch_id, packs, pack_size, qty, total, unit_cost) "
+    here.execute('INSERT INTO purchase_line (id, purchase_id, line_no, product_id, batch_id, packs, pack_size, qty, total, unit_cost) '
         "VALUES ('grn-1-1', 'grn-1', 1, ?, ?, 6, 10, 60, 60000, 1000)", [product, batch]);
-    here.execute("INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, user_id) "
+    here.execute('INSERT INTO stock_movement (id, at, day, batch_id, product_id, qty, kind, doc_type, doc_id, user_id) '
         "VALUES ('mv-1', ?, ?, ?, ?, 60, 'receive', 'purchase', 'grn-1', ?)", [at, day, batch, product, owner]);
     final changes = out('purchase', 'grn-1');
     expect(changes.map((c) => c['t']), ['batches', 'movements', 'purchases']);
@@ -73,7 +73,7 @@ void main() {
     expect(there.select("SELECT name, kind, number, opening FROM money_account WHERE id = 'acc-stanbic'").single.values, ['Stanbic', 'bank', '9030', 500000]);
 
     void move(String id, String kind, String from, String to) => here.execute(
-        "INSERT INTO bank_move (id, number, kind, from_account, to_account, amount, at, day, user_id) VALUES (?, ?, ?, ?, ?, 100000, ?, ?, ?)",
+        'INSERT INTO bank_move (id, number, kind, from_account, to_account, amount, at, day, user_id) VALUES (?, ?, ?, ?, ?, 100000, ?, ?, ?)',
         [id, 'W1-BM-$id', kind, from, to, at, day, owner]);
     move('bm-1', 'deposit', 'acct-cash', 'acc-stanbic');
     move('bm-2', 'withdrawal', 'acc-stanbic', 'acct-cash');
@@ -88,7 +88,7 @@ void main() {
       ['transfer', 'acc-stanbic', 'acct-momo'],
     ]);
 
-    here.execute("INSERT INTO loan (id, number, lender, amount, interest_bp, due_day, account_id, purpose, at, day, user_id) "
+    here.execute('INSERT INTO loan (id, number, lender, amount, interest_bp, due_day, account_id, purpose, at, day, user_id) '
         "VALUES ('loan-1', 'W1-LN1', 'Centenary Bank', 1000000, 1250, '2027-06-30', 'acc-stanbic', 'Stock', ?, ?, ?)", [at, day, owner]);
     expect(rec('loan', 'loan-1', 'loans')['interestRate'], 12.5);
     expect(send('loan', 'loan-1'), [isTrue]);
@@ -102,9 +102,9 @@ void main() {
     // A supplier is paid only what the other till owes it, so the delivery goes first.
     here.execute("INSERT INTO purchase (id, number, supplier_id, invoice_date, at, day, user_id, total, paid) VALUES ('grn-2', 'W1-GRN2', 'sup-1', ?, ?, ?, ?, 30000, 0)",
         [day, at, day, owner]);
-    here.execute("INSERT INTO purchase_line (id, purchase_id, line_no, product_id, batch_id, packs, pack_size, qty, total, unit_cost) "
+    here.execute('INSERT INTO purchase_line (id, purchase_id, line_no, product_id, batch_id, packs, pack_size, qty, total, unit_cost) '
         "VALUES ('grn-2-1', 'grn-2', 1, ?, ?, 30, 1, 30, 30000, 1000)", [product, batch]);
-    here.execute("INSERT INTO supplier_payment (id, number, supplier_id, amount, method, at, day, user_id, account_id) "
+    here.execute('INSERT INTO supplier_payment (id, number, supplier_id, amount, method, at, day, user_id, account_id) '
         "VALUES ('sp-1', 'W1-SP1', 'sup-1', 30000, 'bank', ?, ?, ?, 'acc-stanbic')", [at + 2, day, owner]);
     expect(rec('supplier_payment', 'sp-1', 'payments'), containsPair('kind', 'supplier'));
     expect(send('purchase', 'grn-2').last, isTrue);
@@ -119,9 +119,9 @@ void main() {
   });
 
   test('a return to a supplier, a purchase order, an insurer, staff and attendance', () {
-    here.execute("INSERT INTO supplier_return (id, number, supplier_id, at, day, user_id, settled, credit_note_no, total) "
+    here.execute('INSERT INTO supplier_return (id, number, supplier_id, at, day, user_id, settled, credit_note_no, total) '
         "VALUES ('rt-1', 'W1-RT1', 'sup-1', ?, ?, ?, 'credit', 'CN 4', 2000)", [at, day, owner]);
-    here.execute("INSERT INTO supplier_return_line (id, return_id, line_no, product_id, batch_id, qty, unit_credit, total, reason) "
+    here.execute('INSERT INTO supplier_return_line (id, return_id, line_no, product_id, batch_id, qty, unit_credit, total, reason) '
         "VALUES ('rt-1-1', 'rt-1', 1, ?, ?, 2, 1000, 2000, 'Damaged')", [product, batch]);
     final r = rec('supplier_return', 'rt-1', 'supplierReturns');
     expect([r['settle'], r['creditNote'], r['total'], ((r['items']! as List).single as Map)['reason']], ['credit', 'CN 4', 2000, 'Damaged']);

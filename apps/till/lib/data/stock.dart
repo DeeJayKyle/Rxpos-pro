@@ -122,6 +122,7 @@ class OpeningStock {
 class ProductInput {
   const ProductInput({
     this.id,
+    this.standardId,
     required this.name,
     this.generic = '',
     this.form = '',
@@ -157,6 +158,9 @@ class ProductInput {
   final bool loose; // may be sold one unit at a time
   final int? sellAs; // pack size a new till line starts on
   final String? id;
+  /// A new medicine taken from the standard list on a till that shares through the cloud: its id there (cat-N), so
+  /// every till has one medicine, not two. Ignored when that id is taken here already.
+  final String? standardId;
   final String name;
   final String generic;
   final String form;
@@ -345,7 +349,10 @@ class Medicines {
         p.loose ? 1 : 0, p.sellAs, aliases, p.refillDays, at, taxCategory];
       String id;
       if (p.id == null) {
-        id = newId();
+        final std = p.standardId;
+        id = std != null && RegExp(r'^cat-\d+$').hasMatch(std) && db.select('SELECT 1 FROM product WHERE id = ?', [std]).isEmpty
+            ? std
+            : newId();
         db.execute(
             'INSERT INTO product (name, generic, form, pack, unit, barcode, retail_price, wholesale_price, vat_rate_bp, reorder_level, '
             'shelf, category, rx_only, controlled, active, loose, sell_as, aliases, refill_days, updated_at, tax_category, id) '

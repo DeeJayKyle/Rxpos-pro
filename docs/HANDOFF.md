@@ -1215,6 +1215,31 @@ medicine (a medicine of that list the cloud refers to but never sent comes in as
 prescriptions, stock counts, transfers, shifts, closed days and payroll from other tills are still only in "Everything in
 the cloud".
 
+## The standard medicines list, as the other tills lay it (15 Dec 2026, batch 55)
+
+The other tills lay the 9,710 standard medicines under each pharmacy's own, as `cat-1` … `cat-9710` (RxPOS
+src/store.tsx `withCatalog`, `baseProduct`), and never send one nobody changed. Pro knew only the names, so a standard
+medicine sold or received at another till came in as "Medicine cat-N" at no price (batch 54's note).
+- assets/catalogue.json now holds, per row (row N is cat-N, the same order as the cloud's list): name, generic name,
+  form, unit (Pro's own forms), and the list's retail price, wholesale price, cost and barcode.
+- lib/data/standard_catalogue.dart: `CatalogueEntry` knows its `id` (cat-N) and is laid as the cloud lays it
+  (wholesale = the list's or the retail price; cost = the list's or 80% of wholesale; barcode = the list's or "2" and
+  the number in 11 digits). `StandardCatalogue.byId`, `loaded`; `load()` falls back to the file outside the app.
+- The link (lib/sync/rxpos_link.dart) loads the list before each round. A cat-N the cloud refers to (movements, batches,
+  deliveries, purchase orders) is made from the list (`standardMedicineRecord`), unchanged (time 0).
+  `fillStandardMedicines` fixes those that came in earlier (unchanged ones only). The first send leaves out standard
+  medicines nobody changed (`id GLOB 'cat-[0-9]*' AND updated_at = 0`), as the other tills do.
+- Medicines > New, on a till that shares through the cloud: a name picked from the standard list also fills its prices,
+  cost and barcode, and the medicine takes the list's id (`ProductInput.standardId`), so every till has one medicine.
+  Not shared: as before, only the name, generic name, form and unit are filled.
+- Not done: laying all 9,710 under the pharmacy's own medicines in Inventory and at the till before anyone uses one
+  (as the other tills show them). It would put thousands of medicines with no stock on every list, count and figure;
+  left for Herbert to decide. Hidden catalogue medicines (`catalogHidden`) only matter once that is done.
+- Also: the 18 analyzer notices left on main were fixed (quotes, const, doc comments, one typed list).
+- Tests: test/batch55_test.dart; test/rxpos_link_test.dart's fourth test against the local copy of the cloud.
+  The full suite is now 670 tests and takes about 8 minutes: run it with a timeout of 10 minutes or more.
+  test/screens is now kept in git on main: do not delete it before a commit (older cleanup notes said to).
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).
