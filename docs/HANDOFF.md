@@ -1010,6 +1010,37 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
   and mobile money lines, VAT, the menu, looks, roles and this till's printer, cloud, RxPOS link and backups.
 - Tests: test/settings_reorder_test.dart (screens 114 and 115).
 
+## Customers, kits, Add Stock, counts and pack codes as in RxPOS (15 Dec 2026, batch 47)
+
+- Round 2's last lines (docs/RXPOS_AUDIT.md).
+- Customers: RxPOS's Type (Retail, Wholesale, Clinic / Hospital, Insurance; migration 035 adds `customer.client_type`,
+  kept apart from the kind: person, business, clinic) in the form; the list shows Customer, Phone, Type, Allergies (in
+  red), Total bought (after returns) and Owes. The RxPOS link now sends and takes `type`, `dob` and `insuranceNo`
+  (the policy number), and `insurance` is the usual insurer's name, as RxPOS keeps them; a record without a field
+  keeps what is here.
+- Kits: a Kits / Kit sales switch; Kit sales for the last 7, 30, 90 or 365 days with Kits sold, Takings, Profit and
+  a table. The kit's detail shows the earliest expiry of its medicines in stock (`Kits.earliestExpiry`).
+- Add Stock: under each line's new price, "Use UGX x" (the line's unit cost + the retail markup in Settings, rounded
+  as set) fills the price; nothing changes by itself. Under the unit cost, another supplier who last charged less:
+  "Supplier: cost", with the date in the hint.
+- Medicines > Change at once: "Or one price for all, UGX" (`bulkChange(priceAmount:)`; wholesale kept at or under it;
+  kits are left alone; audited as "one price for all").
+- Stock count scope (migration 036: `stock_count.scope`, `scope_label`, table `stock_count_item`): Full stock take,
+  One shelf, One formulation, Expiring stock (within the expiry warning), Highest value items (N), Random spot check
+  (N), Scan as you go. Shelf by shelf shows only the medicines covered (and anything already counted); "zero
+  uncounted" still only touches medicines that were counted.
+- GS1 pack codes: `lib/core/gs1.dart` (the RxPOS apps' rules) with the shared cases in
+  packages/test-cases/gs1-cases.json. A scanned 2D code finds the medicine by its product number in any length (till,
+  searches); at Add Stock it also fills the batch and expiry. Not done: the till selling that very batch first (the cart
+  has no chosen batch yet), and camera scanning (needs a scanner package and a real tablet).
+- Tests: test/batch47_test.dart (screens 116 and 117).
+- Status (for a session taking over): code done and committed. `flutter analyze` is clean; batch47_test (19) and
+  screens_test pass. The kit detail now scrolls (it overflowed by 12 px in screens_test with the earliest-expiry line).
+  The full suite was last run before that fix (556 passed, the 1 failure was that overflow); run it again once:
+  `cd apps/till && flutter test`. Then send screens 116 and 117 and close task "build the gaps found in round 2".
+  After that, round 2's table is done; what is left is for Herbert (open questions below, the Android signing key,
+  rebuilding release 1.0.0 on github.com).
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

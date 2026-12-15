@@ -372,6 +372,9 @@ class RxposSync {
 String _iso(int ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).toIso8601String();
 
 const _moneyName = {'cash': 'Cash', 'mobile_money': 'Mobile Money', 'card': 'Card', 'bank': 'Bank Transfer'};
+/// RxPOS's client types by the words it keeps.
+const _clientTypeName = {'retail': 'Retail', 'wholesale': 'Wholesale', 'clinic': 'Clinic / Hospital', 'insurance': 'Insurance'};
+
 const _methodName = {'cash': 'Cash', 'mobile_money': 'Mobile Money', 'card': 'Card', 'credit': 'Credit'};
 const _methodType = {'cash': 'cash', 'mobile_money': 'momo', 'card': 'other', 'credit': 'credit'};
 
@@ -411,12 +414,14 @@ List<Map<String, Object?>> rxposChangesFor(AppDatabase db, String recordId, Stri
       p?.remove('_at');
       if (entity == 'product') movements('m.doc_id = ? AND m.doc_type <> ?', [entityId, 'rxpos']);
     case 'customer':
-      final c = db.select('SELECT * FROM customer WHERE id = ?', [entityId]);
+      final c = db.select('SELECT c.*, i.name AS insurer FROM customer c LEFT JOIN insurer i ON i.id = c.insurer_id WHERE c.id = ?', [entityId]);
       if (c.isNotEmpty) {
         final r = c.first;
+        // RxPOS: insurance is the insurer's name ("Insurance / HMO"), insuranceNo the policy number.
         add('customers', entityId, {
           'id': entityId, 'name': r['name'], 'phone': r['phone'], 'email': r['email'] ?? '', 'address': r['address'] ?? '',
-          'creditLimit': r['credit_limit'] ?? 0, 'allergies': r['allergies'] ?? '', 'insurance': r['insurance_no'] ?? '',
+          'creditLimit': r['credit_limit'] ?? 0, 'allergies': r['allergies'] ?? '', 'insurance': r['insurer'] ?? '',
+          'insuranceNo': r['insurance_no'] ?? '', 'dob': r['birth_date'] ?? '', 'type': _clientTypeName[r['client_type']] ?? '',
           'notes': r['note'] ?? '', if ((r['active'] as int? ?? 1) == 0) 'inactive': true,
           'updatedAt': _iso(r['updated_at']! as int),
         }, r['updated_at']! as int);
@@ -886,14 +891,24 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
       return true;
     case 'customers':
       if (_newer(db, 'customer', id, at)) {
+        // The policy number is insuranceNo (RxPOS's insurance is the insurer's name); a date of birth only when it reads as one.
+        // A record without the field (an older RxPOS) keeps what is here.
+        final had = db.select('SELECT birth_date, client_type, insurance_no FROM customer WHERE id = ?', [id]).firstOrNull;
+        final dob = rec.containsKey('dob') ? _str(rec['dob']) : (had?['birth_date'] as String? ?? '');
+        final type = rec.containsKey('type')
+            ? _clientTypeName.entries.where((e) => e.value == _str(rec['type'])).firstOrNull?.key ?? ''
+            : (had?['client_type'] as String? ?? '');
         db.execute(
-            'INSERT INTO customer (id, name, phone, email, address, credit_limit, allergies, insurance_no, note, active, updated_at) '
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, phone = excluded.phone, '
+            'INSERT INTO customer (id, name, phone, email, address, credit_limit, allergies, insurance_no, note, active, birth_date, '
+            'client_type, updated_at) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, phone = excluded.phone, '
             'email = excluded.email, address = excluded.address, credit_limit = excluded.credit_limit, allergies = excluded.allergies, '
-            'insurance_no = excluded.insurance_no, note = excluded.note, active = excluded.active, updated_at = excluded.updated_at',
+            'insurance_no = excluded.insurance_no, note = excluded.note, active = excluded.active, birth_date = excluded.birth_date, '
+            'client_type = excluded.client_type, updated_at = excluded.updated_at',
             [id, _str(rec['name']).isEmpty ? 'Client' : _str(rec['name']), _str(rec['phone']), _str(rec['email']), _str(rec['address']),
-              _int(rec['creditLimit']).clamp(0, 1 << 40), _str(rec['allergies']), _str(rec['insurance']), _str(rec['notes']),
-              rec['inactive'] == true ? 0 : 1, at]);
+              _int(rec['creditLimit']).clamp(0, 1 << 40), _str(rec['allergies']),
+              rec.containsKey('insuranceNo') ? _str(rec['insuranceNo']) : (had?['insurance_no'] as String? ?? ''), _str(rec['notes']),
+              rec['inactive'] == true ? 0 : 1, RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(dob) ? dob : null, type, at]);
         return true;
       }
       return false;

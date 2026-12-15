@@ -27,6 +27,8 @@ class _KitsPageState extends ConsumerState<KitsPage> {
   final _search = TextEditingController();
   final _memo = Memo(); // the whole-list count, kept while a search is typed
   String? _picked = recall<String?>('kits.picked', null);
+  bool _salesView = recall<bool>('kits.sales', false);
+  int _days = recall<int>('kits.days', 30);
 
   @override
   void dispose() {
@@ -246,9 +248,27 @@ class _KitsPageState extends ConsumerState<KitsPage> {
         if (mayChange) FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New kit')),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SearchBox(controller: _search, hint: 'Kit name or barcode', autofocus: true, onChanged: (_) => setState(() {})),
+        Row(children: [
+          SegmentedButton<bool>(
+            key: const Key('kits-view'),
+            segments: const [ButtonSegment(value: false, label: Text('Kits')), ButtonSegment(value: true, label: Text('Kit sales'))],
+            selected: {_salesView},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => setState(() => _salesView = keep('kits.sales', v.first)),
+          ),
+          const SizedBox(width: 16),
+          if (_salesView)
+            DropdownButton<int>(
+              key: const Key('kits-days'),
+              value: _days,
+              items: [for (final n in const [7, 30, 90, 365]) DropdownMenuItem(value: n, child: Text('Last $n days'))],
+              onChanged: (v) => setState(() => _days = keep('kits.days', v ?? _days)),
+            )
+          else
+            Expanded(child: SearchBox(controller: _search, hint: 'Kit name or barcode', autofocus: true, onChanged: (_) => setState(() {}))),
+        ]),
         const SizedBox(height: 12),
-        Expanded(
+        if (_salesView) Expanded(child: _KitSales(days: _days, today: today)) else Expanded(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
               child: RowList<KitRow>(
@@ -333,7 +353,7 @@ class _Detail extends ConsumerWidget {
     final from = dayOf(DateTime.parse(today).subtract(const Duration(days: 29)));
     final sold = ref.watch(kitsProvider).sales(from: from, to: today).where((s) => s.kitId == k.id).firstOrNull;
     final catalog = ref.watch(catalogProvider);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Expanded(child: Text(k.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
         IconButton(tooltip: 'Close', onPressed: onClose, icon: const Icon(Icons.close)),
@@ -368,11 +388,58 @@ class _Detail extends ConsumerWidget {
       const SizedBox(height: 14),
       Text('Last 30 days: ${sold == null ? 'none sold' : '${sold.units} sold, UGX ${shillings(sold.takings)} before VAT, profit UGX ${shillings(sold.profit)}'}',
           style: const TextStyle(fontSize: 15)),
+      if (ref.watch(kitsProvider).earliestExpiry(k.id) case final e?)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('Earliest expiry ${expiryLabel(e)}', key: const Key('kit-expiry'), style: TextStyle(fontSize: 15, color: Palette.quiet)),
+        ),
       const SizedBox(height: 14),
       if (mayChange) Align(alignment: Alignment.centerLeft, child: OutlinedButton(onPressed: onEdit, child: const Text('Edit'))),
-    ]);
+    ]));
   }
 }
 
 /// "48 in stock, enough for 24": a part's stock and how many kits it alone could make.
 String _stockWords(int stock, int qty) => stock <= 0 ? 'None in stock' : '$stock in stock, enough for ${stock ~/ qty}';
+
+/// RxPOS's Kit sales: each kit sold in the days, with takings and profit, and the totals.
+class _KitSales extends ConsumerWidget {
+  const _KitSales({required this.days, required this.today});
+  final int days;
+  final String today;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(dataVersionProvider);
+    final from = dayOf(DateTime.parse(today).subtract(Duration(days: days - 1)));
+    final rows = ref.watch(kitsProvider).sales(from: from, to: today);
+    final n = rows.fold(0, (a, r) => a + r.units);
+    final takings = rows.fold(0, (a, r) => a + r.takings);
+    final profit = rows.fold(0, (a, r) => a + r.profit);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      FigureRow([
+        Figure('Kits sold', '$n', note: 'last $days days, less returns', hero: true),
+        Figure('Takings', 'UGX ${shillings(takings)}', note: 'before VAT'),
+        Figure('Profit', 'UGX ${shillings(profit)}', note: takings <= 0 ? null : '${(profit * 100 / takings).round()}% of takings',
+            tone: profit < 0 ? Palette.bad : null),
+      ]),
+      const SizedBox(height: 12),
+      Expanded(
+        child: RowList<KitSalesLine>(
+          cols: const [Col('Kit', flex: 3), Col('Sold', width: 90, right: true), Col('Takings', width: 140, right: true),
+            Col('Profit', width: 140, right: true)],
+          rows: rows,
+          empty: 'No kits sold in this period',
+          emptyIcon: Icons.medical_services_outlined,
+          cells: (r) => [
+            cellText(r.name, style: strongCell),
+            cellText('${r.units}', right: true),
+            cellText(shillings(r.takings), right: true),
+            cellText(shillings(r.profit), right: true, style: r.profit < 0 ? strongCell.copyWith(color: Palette.bad) : cellStyle),
+          ],
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text('Profit is the kit\'s price before VAT less what its medicines cost when it was sold.', style: quietCell),
+    ]);
+  }
+}

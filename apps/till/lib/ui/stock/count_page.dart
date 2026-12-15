@@ -28,12 +28,16 @@ class CountPage extends ConsumerStatefulWidget {
 class _CountPageState extends ConsumerState<CountPage> {
   final _search = TextEditingController();
   final _name = TextEditingController();
+  final _size = TextEditingController(text: '20');
   bool _blind = true;
+  String _scope = 'all';
+  String? _pick; // the shelf or formulation
 
   @override
   void dispose() {
     _search.dispose();
     _name.dispose();
+    _size.dispose();
     super.dispose();
   }
 
@@ -43,7 +47,10 @@ class _CountPageState extends ConsumerState<CountPage> {
 
   void _start() {
     try {
-      _control.startCount(ref.read(sessionProvider), name: _name.text, blind: _blind, now: ref.read(clockProvider)());
+      final choices = _control.countChoices();
+      final pick = _pick ?? (_scope == 'shelf' ? choices.shelves.firstOrNull : _scope == 'form' ? choices.forms.firstOrNull : null);
+      _control.startCount(ref.read(sessionProvider), name: _name.text, blind: _blind, now: ref.read(clockProvider)(),
+          scope: CountScope(_scope, pick: pick, size: int.tryParse(_size.text.trim()) ?? 20));
       _name.clear();
       _done();
     } on StockRefused catch (e) {
@@ -137,6 +144,53 @@ class _CountPageState extends ConsumerState<CountPage> {
         attempt: (id, pin) => post(approverId: id, pin: pin));
   }
 
+  /// RxPOS's choice of what to count: everything, a shelf, a formulation, expiring stock, the highest value items, a
+  /// random spot check, or scan as you go.
+  Widget _scopePicker() {
+    final choices = _control.countChoices();
+    const words = {
+      'all': 'Full stock take', 'shelf': 'One shelf', 'form': 'One formulation', 'expiring': 'Expiring stock',
+      'value': 'Highest value items', 'random': 'Random spot check', 'empty': 'Scan as you go',
+    };
+    final list = _scope == 'shelf' ? choices.shelves : choices.forms;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      DropdownButton<String>(
+        key: const Key('count-scope'),
+        value: _scope,
+        items: [
+          for (final k in CountScope.kinds)
+            if ((k != 'shelf' || choices.shelves.isNotEmpty) && (k != 'form' || choices.forms.isNotEmpty))
+              DropdownMenuItem(value: k, child: Text(words[k]!)),
+        ],
+        onChanged: (v) => setState(() {
+          _scope = v ?? _scope;
+          _pick = null;
+        }),
+      ),
+      if (_scope == 'shelf' || _scope == 'form') ...[
+        const SizedBox(width: 8),
+        DropdownButton<String>(
+          key: const Key('count-pick'),
+          value: list.contains(_pick) ? _pick : list.firstOrNull,
+          items: [for (final x in list) DropdownMenuItem(value: x, child: Text(x))],
+          onChanged: (v) => setState(() => _pick = v),
+        ),
+      ],
+      if (_scope == 'value' || _scope == 'random') ...[
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 64,
+          child: TextField(
+            key: const Key('count-size'),
+            controller: _size,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(isDense: true, labelText: 'How many'),
+          ),
+        ),
+      ],
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
@@ -146,8 +200,10 @@ class _CountPageState extends ConsumerState<CountPage> {
       title: 'Stock Count',
       trailing: open == null
           ? Row(children: [
-              SizedBox(width: 280, child: Field('Name', _name, hint: 'e.g. Shelf A or Antibiotics')),
-              const SizedBox(width: 14),
+              SizedBox(width: 220, child: Field('Name', _name, hint: 'e.g. Shelf A or Antibiotics')),
+              const SizedBox(width: 12),
+              Padding(padding: const EdgeInsets.only(bottom: 12), child: _scopePicker()),
+              const SizedBox(width: 12),
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Tooltip(
@@ -163,7 +219,7 @@ class _CountPageState extends ConsumerState<CountPage> {
               Padding(padding: const EdgeInsets.only(bottom: 12), child: FilledButton(onPressed: _start, child: const Text('Start a count'))),
             ])
           : Row(children: [
-              Text('${open.number} · ${open.name}', style: const TextStyle(fontSize: 16.5)),
+              Text('${open.number} · ${open.name}${open.scopeLabel.isEmpty ? '' : ' · ${open.scopeLabel}'}', style: const TextStyle(fontSize: 16.5)),
               const SizedBox(width: 16),
               TextButton(
                 style: dangerText(),
@@ -205,7 +261,7 @@ class _Counting extends ConsumerStatefulWidget {
 }
 
 class _CountingState extends ConsumerState<_Counting> {
-  bool _byShelf = true;
+  late bool _byShelf = widget.count.scope != 'empty'; // scan as you go starts on Find
   String? _shelf; // shelf key; null: the first not yet done
 
   CountRow get count => widget.count;

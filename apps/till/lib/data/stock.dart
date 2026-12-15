@@ -11,6 +11,7 @@ import 'docs.dart';
 import 'orders.dart';
 import 'people.dart';
 import 'sales.dart';
+import 'shelves.dart' show shelfKey;
 import 'vat.dart';
 
 class StockRefused implements Exception {
@@ -434,17 +435,22 @@ class Medicines {
   /// and pack prices too), and/or the same [category], [reorderLevel] or [vatRateBp] for all. Each price change is
   /// written to the audit log like a single one. Returns how many medicines changed.
   int bulkChange(Session session, Iterable<String> ids,
-      {int? pricePct, int roundTo = 1, String? category, int? reorderLevel, int? vatRateBp, TaxCategory? taxCategory, DateTime? now}) {
+      {int? pricePct, int? priceAmount, int roundTo = 1, String? category, int? reorderLevel, int? vatRateBp, TaxCategory? taxCategory,
+      DateTime? now}) {
     // a rate from before VAT categories: VAT means standard-rated, none exempt
     final vatCat = taxCategory ?? (vatRateBp == null ? null : Vat.fromRate(vatRateBp));
     if (!session.can('stock_edit')) throw StockRefused('Your role may not change medicines');
-    if (pricePct != null && !session.can('price_set')) throw StockRefused('Your role may not change prices');
+    if ((pricePct != null || priceAmount != null) && !session.can('price_set')) throw StockRefused('Your role may not change prices');
+    if (pricePct != null && priceAmount != null) throw StockRefused('Change prices by a percent or to one amount, not both');
+    if (priceAmount != null && (priceAmount < 1 || priceAmount > 100000000)) throw StockRefused('Type a price from UGX 1 upwards');
     if (pricePct != null && (pricePct < -90 || pricePct > 500 || pricePct == 0)) throw StockRefused('Change prices by -90% to +500%');
     if (reorderLevel != null && reorderLevel < 0) throw StockRefused('The reorder level cannot be less than zero');
     if (vatRateBp != null && (vatRateBp < 0 || vatRateBp > 10000)) throw StockRefused('VAT must be between 0% and 100%');
     final cat = category?.trim();
     if (cat != null && cat.length > 60) throw StockRefused('Keep the category to 60 characters');
-    if (pricePct == null && cat == null && reorderLevel == null && vatCat == null) throw StockRefused('Choose something to change');
+    if (pricePct == null && priceAmount == null && cat == null && reorderLevel == null && vatCat == null) {
+      throw StockRefused('Choose something to change');
+    }
     final list = ids.toSet().toList();
     if (list.isEmpty) throw StockRefused('Tick the medicines to change');
     if (list.length > 2000) throw StockRefused('Change at most 2,000 medicines at once');
@@ -461,8 +467,11 @@ class Medicines {
         final name = r['name']! as String;
         final retail = r['retail_price']! as int;
         final whole = r['wholesale_price'] as int?;
-        final newRetail = pricePct == null ? retail : moved(retail);
-        final newWhole = pricePct == null || whole == null ? whole : moved(whole).clamp(0, newRetail);
+        if (priceAmount != null && r['is_kit'] == 1) continue; // a kit's price is its own (Kits)
+        final newRetail = priceAmount ?? (pricePct == null ? retail : moved(retail));
+        final newWhole = priceAmount != null
+            ? whole?.clamp(0, newRetail)
+            : pricePct == null || whole == null ? whole : moved(whole).clamp(0, newRetail);
         final newTax = vatCat?.code ?? r['tax_category'] as String?;
         final newVat = vatCat == null ? r['vat_rate_bp']! as int : Vat(db).rateBp(newTax);
         final newLevel = reorderLevel ?? r['reorder_level']! as int;
@@ -485,7 +494,8 @@ class Medicines {
         }
         if (newRetail != retail) {
           audit(db, userId: session.userId, action: 'price_change',
-              summary: 'Price of $name changed from UGX ${shillings(retail)} to UGX ${shillings(newRetail)} (all at once, ${pricePct! > 0 ? '+' : ''}$pricePct%)',
+              summary: 'Price of $name changed from UGX ${shillings(retail)} to UGX ${shillings(newRetail)} '
+                  '(all at once, ${priceAmount != null ? 'one price for all' : '${pricePct! > 0 ? '+' : ''}$pricePct%'})',
               entity: 'product', entityId: id, now: t);
         }
         recordChange(db, t, session.tillCode, 'product', id, productRecord(db, id));
@@ -493,6 +503,7 @@ class Medicines {
       }
       final what = [
         if (pricePct != null) 'prices ${pricePct > 0 ? '+' : ''}$pricePct%',
+        if (priceAmount != null) 'price to UGX ${shillings(priceAmount)}',
         if (cat != null) 'category to ${cat.isEmpty ? 'none' : cat}',
         if (reorderLevel != null) 'reorder level to $reorderLevel',
         if (vatCat != null) 'VAT to ${Vat(db).label(vatCat)}',
@@ -1260,7 +1271,7 @@ class StockControl {
           FROM stock_count c JOIN app_user u ON u.id = c.started_by ORDER BY c.started_at DESC LIMIT ?''', [limit]))
           CountRow(r['id']! as String, r['number']! as String, r['name']! as String, r['blind'] == 1, r['status']! as String,
               DateTime.fromMillisecondsSinceEpoch(r['started_at']! as int), r['user_name']! as String, r['n']! as int,
-              r['summary']! as String),
+              r['summary']! as String, scope: r['scope']! as String, scopeLabel: r['scope_label']! as String),
       ];
 
   CountRow? openCount() {
@@ -1268,7 +1279,7 @@ class StockControl {
     return c.isEmpty ? null : c.first;
   }
 
-  String startCount(Session session, {required String name, bool blind = true, DateTime? now}) {
+  String startCount(Session session, {required String name, bool blind = true, DateTime? now, CountScope scope = const CountScope.all()}) {
     if (!session.can('count') && !session.can('stock_edit')) throw StockRefused('Your role may not start a stock count');
     final n = name.trim().isEmpty ? 'Stock count' : name.trim();
     final t = now ?? DateTime.now();
@@ -1276,11 +1287,62 @@ class StockControl {
       if (openCount() != null) throw StockRefused('Finish the open count first');
       final id = newId();
       final number = takeNumber(db, 'count', session.tillCode, 'SC');
-      db.execute('INSERT INTO stock_count (id, number, name, blind, started_at, started_by) VALUES (?, ?, ?, ?, ?, ?)',
-          [id, number, n, blind ? 1 : 0, t.millisecondsSinceEpoch, session.userId]);
-      audit(db, userId: session.userId, action: 'count_start', summary: 'Stock count $number started: $n', entity: 'stock_count', entityId: id, now: t);
+      final ids = scope.kind == 'all' || scope.kind == 'empty' ? const <String>[] : countScopeIds(scope, today: dayOf(t));
+      if (scope.kind != 'all' && scope.kind != 'empty' && ids.isEmpty) throw StockRefused('Nothing to count in that choice');
+      final label = scope.label(db);
+      db.execute('INSERT INTO stock_count (id, number, name, blind, started_at, started_by, scope, scope_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, number, n, blind ? 1 : 0, t.millisecondsSinceEpoch, session.userId, scope.kind, label]);
+      for (final pid in ids) {
+        db.execute('INSERT OR IGNORE INTO stock_count_item (count_id, product_id) VALUES (?, ?)', [id, pid]);
+      }
+      audit(db, userId: session.userId, action: 'count_start',
+          summary: 'Stock count $number started: $n ($label${ids.isEmpty ? '' : ', ${ids.length} items'})', entity: 'stock_count', entityId: id, now: t);
       return id;
     });
+  }
+
+  /// The medicines in stock that [scope] covers, as RxPOS picks them.
+  List<String> countScopeIds(CountScope scope, {required String today}) {
+    final stocked = db.select('''
+      SELECT p.id, p.shelf, p.form,
+        COALESCE((SELECT SUM(CASE WHEN b.qty > 0 THEN b.qty * COALESCE(NULLIF(b.cost, 0), p.cost) ELSE 0 END) FROM batch b WHERE b.product_id = p.id), 0) AS value
+      FROM product p WHERE p.is_kit = 0 AND p.merged_into IS NULL AND p.active = 1
+        AND COALESCE((SELECT SUM(qty) FROM batch WHERE product_id = p.id), 0) > 0
+      ORDER BY p.name COLLATE NOCASE''');
+    final size = scope.size < 1 ? 1 : scope.size;
+    switch (scope.kind) {
+      case 'shelf':
+        final want = (scope.pick ?? '').trim().toUpperCase();
+        return [for (final r in stocked) if (shelfKey(r['shelf']! as String) == want) r['id']! as String];
+      case 'form':
+        return [for (final r in stocked) if ((r['form']! as String).trim().toLowerCase() == (scope.pick ?? '').trim().toLowerCase()) r['id']! as String];
+      case 'expiring':
+        final until = dayOf(DateTime.parse(today).add(Duration(days: Settings.read(db).expiryWarnDays)));
+        final soon = {for (final r in db.select("SELECT DISTINCT product_id FROM batch WHERE qty > 0 AND expiry IS NOT NULL AND expiry <> '' AND expiry <= ?", [until])) r['product_id']! as String};
+        return [for (final r in stocked) if (soon.contains(r['id'])) r['id']! as String];
+      case 'value':
+        final byValue = stocked.toList()..sort((a, b) => (b['value']! as num).compareTo(a['value']! as num));
+        return [for (final r in byValue.take(size)) r['id']! as String];
+      case 'random':
+        final all = [for (final r in stocked) r['id']! as String]..shuffle(scope.random ?? Random());
+        return all.take(size).toList();
+      default:
+        return [for (final r in stocked) r['id']! as String];
+    }
+  }
+
+  /// The shelves and formulations of the medicines in stock, for choosing a count's scope.
+  ({List<String> shelves, List<String> forms}) countChoices() {
+    final shelves = <String>{}, forms = <String>{};
+    for (final r in db.select('''
+      SELECT p.shelf, p.form FROM product p WHERE p.is_kit = 0 AND p.merged_into IS NULL AND p.active = 1
+        AND COALESCE((SELECT SUM(qty) FROM batch WHERE product_id = p.id), 0) > 0''')) {
+      final code = shelfKey(r['shelf']! as String);
+      if (code.isNotEmpty) shelves.add(code);
+      final f = (r['form']! as String).trim();
+      if (f.isNotEmpty) forms.add(f);
+    }
+    return (shelves: shelves.toList()..sort(), forms: forms.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())));
   }
 
   /// Saves what was counted for one batch, with the system figure at this moment. Counting again replaces it.
@@ -1458,8 +1520,34 @@ class ExpiryRow {
   int get value => qty * cost;
 }
 
+/// What a stock count covers (RxPOS's "New stock count"): all, shelf (pick: the shelf), form (pick: the formulation),
+/// expiring, value (the [size] highest), random (a spot check of [size]) or empty (scan as you go).
+class CountScope {
+  const CountScope(this.kind, {this.pick, this.size = 20, this.random});
+  const CountScope.all() : this('all');
+  final String kind;
+  final String? pick;
+  final int size;
+  final Random? random; // tests pass a seeded one
+
+  static const kinds = ['all', 'shelf', 'form', 'expiring', 'value', 'random', 'empty'];
+
+  String label(AppDatabase db) => switch (kind) {
+        'shelf' => 'Shelf ${pick ?? ''}',
+        'form' => pick ?? 'One formulation',
+        'expiring' => 'Expiring within ${Settings.read(db).expiryWarnDays} days',
+        'value' => 'Top $size by value',
+        'random' => 'Spot check of $size',
+        'empty' => 'Scan as you go',
+        _ => 'All medicines in stock',
+      };
+}
+
 class CountRow {
-  const CountRow(this.id, this.number, this.name, this.blind, this.status, this.startedAt, this.startedBy, this.lines, this.summary);
+  const CountRow(this.id, this.number, this.name, this.blind, this.status, this.startedAt, this.startedBy, this.lines, this.summary,
+      {this.scope = 'all', this.scopeLabel = ''});
+  final String scope;
+  final String scopeLabel;
   final String id;
   final String number;
   final String name;

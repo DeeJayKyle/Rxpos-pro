@@ -85,11 +85,11 @@ is below; each line names the batch that builds it.
 | Reports, Income statement | Total operating expenses; VAT by category | 43, 44 (done) |
 | Dashboard | period picker; sales, gross profit, expenses, transactions against the period before; top medicines by qty, amount or profit; latest sales; busy hours; stock health; sell these first; stock controls card | 45 (done) |
 | Settings | payment methods by name and type; till sells in units or packs; reorder levels set from sales every week; staff commission % (44, done); no-delivery reminder (45, done); restore every setting; client details off, optional or required | 46 (done) |
-| Reorder, Stock count | set reorder levels from sales with a review; Need reordering and order value figures (46, done); count a shelf, a formulation or a spot check; scan and count | 47 |
-| Kits | can make now; last 30 days sold, takings, profit; earliest expiry; kit sales | 47 |
-| Customers | date of birth; type (Retail, Wholesale, Clinic / Hospital, Insurance); Type, Allergies, Total bought columns | 47 |
-| Inventory, Purchases | bulk price as an amount; suggested price from cost and markup with Use; last bought from | 47 |
-| Till | GS1 2D pack codes; camera scanning on tablets | 47 |
+| Reorder, Stock count | set reorder levels from sales with a review; Need reordering and order value figures (46, done); count a shelf, a formulation, expiring, highest value or a spot check; scan as you go | 46, 47 (done) |
+| Kits | can make now; last 30 days sold, takings, profit; earliest expiry; kit sales | 47 (done) |
+| Customers | date of birth; type (Retail, Wholesale, Clinic / Hospital, Insurance); Type, Allergies, Total bought columns | 47 (done) |
+| Inventory, Purchases | bulk price as an amount; suggested price from cost and markup with Use; last bought from | 47 (done) |
+| Till | GS1 2D pack codes (47, done: the till and searches find the medicine, Add Stock fills batch and expiry; the till does not yet sell that very batch first); camera scanning on tablets (not built: needs a scanner package and a real tablet to check) | 47 |
 
 Left out (RxPOS cloud, secrets or hardware): EFRIS sending, AI invoice and prescription reading, SMS, report emails,
 calls, the Google Sheet link, the online sync page, Owner Console, Learn and Welcome.

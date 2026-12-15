@@ -246,6 +246,11 @@ class Kits {
     });
   }
 
+  /// The earliest expiry among the batches in stock of the kit's medicines (YYYY-MM-DD), null when none has a date.
+  String? earliestExpiry(String kitId) => db.select('''
+      SELECT MIN(b.expiry) AS e FROM batch b JOIN kit_item i ON i.product_id = b.product_id
+      WHERE i.kit_id = ? AND b.qty > 0 AND b.expiry IS NOT NULL AND length(b.expiry) > 0''', [kitId]).first['e'] as String?;
+
   /// Kits sold between two days: units, takings without VAT after returns, and the cost of the medicines that left.
   List<KitSalesLine> sales({required String from, required String to}) => [
         for (final r in db.select('''

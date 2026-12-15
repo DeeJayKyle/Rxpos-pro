@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
+import '../../core/gs1.dart';
+import '../../core/pricing.dart';
 import '../../data/orders.dart';
 import '../../data/delivery_drafts.dart';
 import '../../data/stock.dart';
@@ -223,6 +225,28 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
   }
 
   /// A medicine picked or scanned. Against an order, a medicine already on it is checked off one pack at a time.
+  /// A pack's GS1 2D code: the medicine with its product number, with the batch and expiry the code carries.
+  void _scanned(String text) {
+    final g = parseGs1(text);
+    if (g == null) return;
+    final forms = gtinForms(g.gtin);
+    final db = ref.read(databaseProvider);
+    final hit = db.select('SELECT id FROM product WHERE barcode IN (${List.filled(forms.length, '?').join(', ')}) AND merged_into IS NULL', forms);
+    final p = hit.isEmpty ? null : Medicines(db).byId(hit.first['id']! as String);
+    if (p == null) {
+      notify(context, 'No medicine has the product number ${g.gtin}. Add it to the list with that barcode first.', problem: true);
+      setState(() => _addKey++);
+      return;
+    }
+    _pick(p);
+    final line = _lines.lastWhere((l) => l.p.id == p.id);
+    setState(() {
+      if (g.batch.isNotEmpty) line.batch.text = g.batch;
+      if (g.expiry.isNotEmpty) line.expiry.text = g.expiry;
+    });
+    notify(context, '${p.name}${g.batch.isEmpty ? '' : ', batch ${g.batch}'}${g.expiry.isEmpty ? '' : ', expires ${g.expiry}'}: from the pack\'s code');
+  }
+
   void _pick(ProductRow p) {
     setState(() {
       _addKey++;
@@ -411,7 +435,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
               ]),
               const SizedBox(height: 6),
               Row(children: [
-                _AddMedicine(key: ValueKey(_addKey), onPick: _pick),
+                _AddMedicine(key: ValueKey(_addKey), onPick: _pick, onCode: _scanned),
                 if (ref.watch(sessionProvider).can('stock_edit')) ...[
                   const SizedBox(width: 8),
                   TextButton.icon(
@@ -453,6 +477,10 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                         itemBuilder: (_, i) => _LineRow(
                           key: ObjectKey(_lines[i]),
                           line: _lines[i],
+                          markupPct: ref.read(settingsProvider).retailMarkupPct,
+                          roundTo: ref.read(settingsProvider).priceRoundTo,
+                          others: PurchaseOrders(ref.read(databaseProvider)).pricesFor(_lines[i].p.id)
+                              .where((x) => x.supplierId != _supplier).toList(),
                           onChanged: () => setState(() {}),
                           onRemove: () => setState(() => _lines.removeAt(i).dispose()),
                         ),
@@ -534,8 +562,12 @@ class _Head extends StatelessWidget {
 }
 
 class _LineRow extends StatelessWidget {
-  const _LineRow({super.key, required this.line, required this.onChanged, required this.onRemove});
+  const _LineRow({super.key, required this.line, required this.onChanged, required this.onRemove, this.markupPct = 0, this.roundTo = 1,
+      this.others = const []});
   final _Line line;
+  final int markupPct; // Settings: the retail markup the "Use" price is worked out with
+  final int roundTo;
+  final List<SupplierPrice> others; // what other suppliers last charged, cheapest first
   final VoidCallback onChanged;
   final VoidCallback onRemove;
 
@@ -557,6 +589,8 @@ class _LineRow extends StatelessWidget {
     final qty = line.qty;
     final unitCost = qty == 0 ? 0 : (line.money / qty).round();
     final exp = readExpiry(line.expiry.text);
+    final suggested = unitCost > 0 ? priceFromCost(unitCost, markupPct, roundTo: roundTo) : 0;
+    final cheaper = others.where((o) => unitCost > 0 && o.unitCost < unitCost).firstOrNull;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
@@ -582,11 +616,35 @@ class _LineRow extends StatelessWidget {
         _box(line.total, _w.total, digits: true, hint: 'UGX'),
         _box(line.batch, _w.batch),
         _box(line.expiry, _w.expiry, hint: 'MM/YYYY'),
-        _box(line.price, _w.price, digits: true, hint: 'Same'),
+        SizedBox(
+          width: _w.price,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _box(line.price, _w.price, digits: true, hint: 'Same'),
+            // RxPOS: cost + markup is offered, never applied by itself
+            if (suggested > 0 && suggested != (amountOf(line.price.text) ?? line.p.retailPrice))
+              Tooltip(
+                message: 'Cost ${shillings(unitCost)} + $markupPct% markup (Settings)',
+                child: InkWell(
+                  key: ValueKey('use-price-${line.p.id}'),
+                  onTap: () {
+                    line.price.text = '$suggested';
+                    onChanged();
+                  },
+                  child: Text('Use ${shillings(suggested)}', style: TextStyle(fontSize: 13.5, color: Palette.accent, fontWeight: FontWeight.w600)),
+                ),
+              ),
+          ]),
+        ),
         SizedBox(
           width: _w.unit,
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(qty == 0 ? '–' : shillings(unitCost), style: TextStyle(fontSize: 15.5, color: unitCost > line.p.retailPrice ? Palette.bad : Palette.ink)),
+            if (cheaper != null)
+              Tooltip(
+                message: 'Last bought from ${cheaper.supplier} on ${DateFormat('d MMM yy').format(cheaper.at)}',
+                child: Text('${cheaper.supplier}: ${shillings(cheaper.unitCost)}',
+                    key: ValueKey('cheaper-${line.p.id}'), overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Palette.amber)),
+              ),
             if (exp != null) Text(DateFormat('d MMM yy').format(DateTime.parse(exp)), style: quietCell),
           ]),
         ),
@@ -648,21 +706,22 @@ class _OrderPicker extends ConsumerWidget {
 
 /// A search box that finds a medicine and adds it as a line.
 class _AddMedicine extends ConsumerWidget {
-  const _AddMedicine({super.key, required this.onPick});
+  const _AddMedicine({super.key, required this.onPick, this.onCode});
   final ValueChanged<ProductRow> onPick;
+  final ValueChanged<String>? onCode; // a pack's GS1 code, read in place of a search
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final meds = Medicines(ref.watch(databaseProvider));
     return Autocomplete<ProductRow>(
       displayStringForOption: (p) => p.name,
-      optionsBuilder: (v) => v.text.trim().length < 2 ? const <ProductRow>[] : meds.list(query: v.text).take(8),
+      optionsBuilder: (v) => v.text.trim().length < 2 || parseGs1(v.text) != null ? const <ProductRow>[] : meds.list(query: v.text).take(8),
       onSelected: onPick,
       fieldViewBuilder: (context, controller, focus, submit) => SizedBox(
         width: 520,
         child: TextField(
           controller: controller,
           focusNode: focus,
-          onSubmitted: (_) => submit(),
+          onSubmitted: (t) => onCode != null && parseGs1(t) != null ? onCode!(t) : submit(),
           decoration: InputDecoration(
             isDense: true,
             hintText: 'Add a medicine: type its name or scan its barcode',

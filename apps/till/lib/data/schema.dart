@@ -2026,7 +2026,28 @@ ALTER TABLE stock_count ADD COLUMN approver_id TEXT REFERENCES app_user (id);
 -- methods by name and type. method stays the type (cash, mobile_money, card, credit); '' means the type's own name.
 ALTER TABLE payment ADD COLUMN label TEXT NOT NULL DEFAULT '';
 ''',
+  // 035-client-type.sql
+  r'''
+-- A client's type as RxPOS keeps it (Customers > Type): retail, wholesale, clinic (Clinic / Hospital) or insurance;
+-- '' when none is set. The kind (a person, a business, a clinic) stays as it was.
+ALTER TABLE customer ADD COLUMN client_type TEXT NOT NULL DEFAULT ''
+  CHECK (client_type IN ('', 'retail', 'wholesale', 'clinic', 'insurance'));
+''',
+  // 036-count-scope.sql
+  r'''
+-- What a stock count covers, as RxPOS's "New stock count" offers: everything in stock, one shelf, one formulation,
+-- expiring stock, the highest value items, a random spot check, or scan as you go. The medicines it covers are listed
+-- when it starts; a full count lists none and covers all.
+ALTER TABLE stock_count ADD COLUMN scope TEXT NOT NULL DEFAULT 'all'
+  CHECK (scope IN ('all', 'shelf', 'form', 'expiring', 'value', 'random', 'empty'));
+ALTER TABLE stock_count ADD COLUMN scope_label TEXT NOT NULL DEFAULT '';
+CREATE TABLE stock_count_item (
+  count_id   TEXT NOT NULL REFERENCES stock_count (id),
+  product_id TEXT NOT NULL REFERENCES product (id),
+  PRIMARY KEY (count_id, product_id)
+);
+''',
 ];
 
 /// The data version a database is at after every step (PRAGMA user_version).
-const schemaVersion = 34;
+const schemaVersion = 36;

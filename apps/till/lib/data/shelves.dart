@@ -189,14 +189,18 @@ class CountShelf {
   bool get done => counted >= batches;
 }
 
-/// Every batch to count in [countId] (those with stock, and any already counted), by shelf: grid shelves row by row
+/// Every batch to count in [countId] (those with stock, and any already counted; for a count of a shelf, a formulation
+/// or a spot check only its medicines), by shelf: grid shelves row by row
 /// (A1, A2 … B1 …), then named places (Counter, Fridge) by name, then medicines with no shelf. Within a shelf, by name.
 List<CountShelf> countByShelf(AppDatabase db, String countId) {
   final counted = {for (final r in db.select('SELECT batch_id FROM stock_count_line WHERE count_id = ?', [countId])) r['batch_id']! as String};
   final byShelf = <String, (String, Map<String, (String, String, List<CountBatch>)>)>{};
   for (final r in db.select('''
       SELECT b.id, b.batch_no, b.expiry, b.qty, p.id AS pid, p.name, p.unit, p.shelf FROM batch b JOIN product p ON p.id = b.product_id
-      WHERE p.is_kit = 0 AND p.merged_into IS NULL AND (b.qty <> 0 OR b.id IN (SELECT batch_id FROM stock_count_line WHERE count_id = ?))
+      WHERE p.is_kit = 0 AND p.merged_into IS NULL AND (b.qty <> 0 OR b.id IN (SELECT batch_id FROM stock_count_line WHERE count_id = ?1))
+        AND (COALESCE((SELECT scope FROM stock_count WHERE id = ?1), 'all') = 'all'
+          OR p.id IN (SELECT product_id FROM stock_count_item WHERE count_id = ?1)
+          OR b.id IN (SELECT batch_id FROM stock_count_line WHERE count_id = ?1))
       ORDER BY p.name COLLATE NOCASE, b.expiry IS NULL, b.expiry, b.created_at''', [countId])) {
     final spot = shelfSpot(r['shelf']! as String);
     final key = spot?.code.toUpperCase() ?? '';

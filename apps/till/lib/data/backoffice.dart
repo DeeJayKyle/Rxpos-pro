@@ -104,7 +104,9 @@ class Expenses {
 class CustomerRow {
   const CustomerRow(this.id, this.name, this.phone, this.creditLimit, this.note, this.active, this.owed, this.lastSale,
       {this.insuranceNo = '', this.allergies = '', this.email = '', this.address = '', this.birthDate, this.kind = 'person',
-      this.insurerId, this.insurer, this.bought = 0});
+      this.insurerId, this.insurer, this.bought = 0, this.clientType = ''});
+  final String clientType; // retail, wholesale, clinic, insurance or '' (RxPOS's Type)
+  String get typeLabel => clientTypes[clientType] ?? '';
   final String email;
   final String address;
   final String? birthDate; // YYYY-MM-DD
@@ -173,6 +175,9 @@ const ageingLabels = ['Up to 30 days', '31 to 60 days', '61 to 90 days', 'Over 9
 
 const customerKinds = {'person': 'Person', 'business': 'Business', 'facility': 'Clinic or hospital'};
 
+/// RxPOS's client types, with the words it shows.
+const clientTypes = {'retail': 'Retail', 'wholesale': 'Wholesale', 'clinic': 'Clinic / Hospital', 'insurance': 'Insurance'};
+
 class Customers {
   Customers(this.db);
   final AppDatabase db;
@@ -192,7 +197,8 @@ class Customers {
             r['active'] == 1, r['owed']! as int, r['last'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['last']! as int),
             insuranceNo: r['insurance_no']! as String, allergies: r['allergies']! as String, email: r['email']! as String,
             address: r['address']! as String, birthDate: r['birth_date'] as String?, kind: r['kind']! as String,
-            insurerId: r['insurer_id'] as String?, insurer: r['insurer'] as String?, bought: r['bought']! as int),
+            insurerId: r['insurer_id'] as String?, insurer: r['insurer'] as String?, bought: r['bought']! as int,
+            clientType: r['client_type']! as String),
     ];
   }
 
@@ -202,7 +208,7 @@ class Customers {
 
   String save(Session session, {String? id, required String name, String phone = '', int creditLimit = 0, String note = '',
       bool active = true, String insuranceNo = '', String allergies = '', String email = '', String address = '', String? birthDate,
-      String kind = 'person', String? insurerId, DateTime? now}) {
+      String kind = 'person', String? insurerId, String clientType = '', DateTime? now}) {
     if (!session.can('customers')) throw BackOfficeRefused('Your role may not change customers');
     final n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (n.length < 2) throw BackOfficeRefused('Give the customer a name');
@@ -212,6 +218,7 @@ class Customers {
     final mail = email.trim();
     if (mail.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(mail)) throw BackOfficeRefused('That email address does not look right');
     if (!customerKinds.containsKey(kind)) throw BackOfficeRefused('Say what kind of client this is');
+    if (clientType.isNotEmpty && !clientTypes.containsKey(clientType)) throw BackOfficeRefused('Pick the client\'s type from the list');
     final t = now ?? DateTime.now();
     final born = birthDate == null || birthDate.trim().isEmpty ? null : birthDate.trim();
     if (born != null && (DateTime.tryParse(born) == null || born.compareTo(dayOf(t)) > 0)) {
@@ -226,13 +233,13 @@ class Customers {
       final before = id == null ? null : db.select('SELECT credit_limit FROM customer WHERE id = ?', [id]);
       db.execute(
           'INSERT INTO customer (id, name, phone, credit_limit, note, active, insurance_no, allergies, email, address, birth_date, kind, '
-          'insurer_id, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+          'insurer_id, client_type, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
           'ON CONFLICT (id) DO UPDATE SET name = excluded.name, phone = excluded.phone, credit_limit = excluded.credit_limit, '
           'note = excluded.note, active = excluded.active, insurance_no = excluded.insurance_no, allergies = excluded.allergies, '
           'email = excluded.email, address = excluded.address, birth_date = excluded.birth_date, kind = excluded.kind, '
-          'insurer_id = excluded.insurer_id, updated_at = excluded.updated_at',
+          'insurer_id = excluded.insurer_id, client_type = excluded.client_type, updated_at = excluded.updated_at',
           [cid, n, ph, creditLimit, note.trim(), active ? 1 : 0, insuranceNo.trim(), allergies.trim(), mail, address.trim(), born, kind,
-            insurerId, t.millisecondsSinceEpoch]);
+            insurerId, clientType, t.millisecondsSinceEpoch]);
       if (id == null) {
         audit(db, userId: session.userId, action: 'customer_add', summary: 'Customer added: $n', entity: 'customer', entityId: cid, now: t);
       } else if (before != null && before.isNotEmpty && before.first['credit_limit'] != creditLimit) {

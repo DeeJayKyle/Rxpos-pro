@@ -7,14 +7,14 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
-import '../widgets/table.dart' show Field, SaveDialog;
+import '../widgets/table.dart' show Field, SaveDialog, amountOf;
 
 /// Changes the medicines on the list now, all at once: prices by a percent, the category, reorder level or VAT category.
 /// Empty boxes are left as they are.
 Future<void> showBulkChange(BuildContext context, WidgetRef ref, List<ProductRow> rows) {
   final session = ref.read(sessionProvider);
   final mayPrice = session.can('price_set');
-  final pct = TextEditingController(), category = TextEditingController(), reorder = TextEditingController();
+  final pct = TextEditingController(), amount = TextEditingController(), category = TextEditingController(), reorder = TextEditingController();
   final vatRules = Vat(ref.read(databaseProvider));
   TaxCategory? taxCat;
   final rules = ref.read(settingsProvider);
@@ -29,7 +29,11 @@ Future<void> showBulkChange(BuildContext context, WidgetRef ref, List<ProductRow
             style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
         const SizedBox(height: 12),
         if (mayPrice)
-          Field('Prices up or down, %', pct, hint: '10 for 10% more, -5 for 5% less'),
+          Row(children: [
+            Expanded(child: Field('Prices up or down, %', pct, hint: '10 for 10% more, -5 for 5% less')),
+            const SizedBox(width: 12),
+            Expanded(child: Field('Or one price for all, UGX', amount, digits: true, hint: 'Such as 1500')),
+          ]),
         if (mayPrice) const SizedBox(height: 4),
         if (mayPrice)
           Text('Wholesale and pack prices move too, rounded to ${rules.priceRoundTo} shilling${rules.priceRoundTo == 1 ? '' : 's'}.',
@@ -57,11 +61,14 @@ Future<void> showBulkChange(BuildContext context, WidgetRef ref, List<ProductRow
         int? whole(TextEditingController c) => c.text.trim().isEmpty ? null : int.tryParse(c.text.trim().replaceAll('%', '').replaceAll('+', ''));
         if (pct.text.trim().isNotEmpty && whole(pct) == null) return 'Prices: type a whole number, such as 10 or -5';
         if (reorder.text.trim().isNotEmpty && whole(reorder) == null) return 'The reorder level is not a number';
+        final one = amount.text.trim().isEmpty ? null : amountOf(amount.text);
+        if (amount.text.trim().isNotEmpty && one == null) return 'The one price is not an amount';
         try {
           final n = Medicines(ref.read(databaseProvider)).bulkChange(
             session,
             [for (final r in rows) r.id],
             pricePct: whole(pct),
+            priceAmount: one,
             roundTo: rules.priceRoundTo,
             category: category.text.trim().isEmpty ? null : category.text,
             reorderLevel: whole(reorder),
@@ -77,7 +84,7 @@ Future<void> showBulkChange(BuildContext context, WidgetRef ref, List<ProductRow
       },
     ),
   ).whenComplete(() {
-    for (final c in [pct, category, reorder]) {
+    for (final c in [pct, amount, category, reorder]) {
       c.dispose();
     }
   });

@@ -53,6 +53,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     final address = TextEditingController(text: c?.address ?? '');
     String? born = c?.birthDate;
     var kind = c?.kind ?? 'person';
+    var type = c?.clientType ?? '';
     String? insurerId = c?.insurerId;
     final insurers = Insurers(ref.read(databaseProvider)).list(withArchived: false);
     var active = c?.active ?? true;
@@ -68,7 +69,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             try {
               id = Customers(ref.read(databaseProvider)).save(ref.read(sessionProvider),
                   id: c?.id, name: name.text, phone: phone.text, creditLimit: l, note: note.text, active: active, insuranceNo: insNo.text,
-                  allergies: allergies.text, email: email.text, address: address.text, birthDate: born, kind: kind, insurerId: insurerId,
+                  allergies: allergies.text, email: email.text, address: address.text, birthDate: born, kind: kind, insurerId: insurerId, clientType: type,
                   now: ref.read(clockProvider)());
               ref.read(dataVersionProvider.notifier).bump();
               return null;
@@ -113,7 +114,25 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                 ),
               ),
             ]),
-            Field('Credit limit, UGX', limit, digits: true, hint: 'Leave empty for no limit'),
+            Row(children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: DropdownButtonFormField<String>(
+                    key: const Key('client-type'),
+                    initialValue: type,
+                    decoration: const InputDecoration(labelText: 'Type', isDense: true, border: OutlineInputBorder()),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('No type set')),
+                      for (final e in clientTypes.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
+                    ],
+                    onChanged: (v) => set(() => type = v ?? type),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Field('Credit limit, UGX', limit, digits: true, hint: 'Leave empty for no limit')),
+            ]),
             Row(children: [
               Expanded(
                 child: Padding(
@@ -201,7 +220,6 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     final customers = Customers(ref.watch(databaseProvider));
     final rows = customers.list(query: _search.text, owing: _owing, withInactive: true);
     final picked = rows.where((c) => c.id == _picked).firstOrNull;
-    final date = dayFormat();
     return PageFrame(
       title: 'Customers',
       trailing: Row(children: [
@@ -225,8 +243,8 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
               child: RowList<CustomerRow>(
-                cols: const [Col('Customer', flex: 2), Col('Phone', width: 150), Col('Last sale', width: 130),
-                  Col('Limit', width: 110, right: true), Col('Owes', width: 120, right: true)],
+                cols: const [Col('Customer', flex: 2), Col('Phone', width: 140), Col('Type', width: 130), Col('Allergies', flex: 1),
+                  Col('Total bought', width: 130, right: true), Col('Owes', width: 110, right: true)],
                 total: _search.text.trim().isEmpty ? null : _memo.of('total', (version, _owing), () => customers.list(owing: _owing, withInactive: true).length),
                 filters: [if (_search.text.trim().isNotEmpty) ListFilter('Search: ${_search.text.trim()}', () => setState(_search.clear))],
                 rows: rows,
@@ -243,8 +261,10 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                 cells: (c) => [
                   cellText(c.active ? c.name : '${c.name} (closed)', style: c.active ? strongCell : quietCell),
                   cellText(c.phone.isEmpty ? '–' : c.phone, style: c.phone.isEmpty ? quietCell : cellStyle),
-                  cellText(c.lastSale == null ? '–' : date.format(c.lastSale!)),
-                  cellText(c.creditLimit == 0 ? '–' : shillings(c.creditLimit), right: true, style: quietCell),
+                  cellText(c.typeLabel.isEmpty ? '–' : c.typeLabel, style: c.typeLabel.isEmpty ? quietCell : cellStyle),
+                  cellText(c.allergies.isEmpty ? '–' : c.allergies,
+                      style: c.allergies.isEmpty ? quietCell : TextStyle(fontSize: 15.5, color: Palette.bad)),
+                  cellText(c.bought == 0 ? '–' : shillings(c.bought), right: true),
                   cellText(c.owed == 0 ? '–' : shillings(c.owed), right: true,
                       style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600,
                           color: c.creditLimit > 0 && c.owed > c.creditLimit ? Palette.bad : Palette.ink)),
@@ -285,6 +305,7 @@ class _Detail extends ConsumerWidget {
       Text(
           [
             if (c.kind != 'person') c.kindLabel,
+            c.typeLabel,
             c.phone,
             c.email,
             c.address,

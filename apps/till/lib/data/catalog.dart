@@ -1,4 +1,5 @@
 import '../core/allocate.dart';
+import '../core/gs1.dart';
 import 'database.dart';
 
 enum PriceList { retail, wholesale }
@@ -320,6 +321,13 @@ class Catalog {
   List<ProductHit> search(String typed, String today, {int limit = 30}) {
     final t = typed.trim();
     if (t.isEmpty) return const [];
+    // A pack's GS1 2D code: its product number finds the medicine, whichever length of it the medicine carries.
+    if (parseGs1(t) case final g?) {
+      final forms = gtinForms(g.gtin);
+      final exact = db.select('SELECT $_columns FROM product p WHERE p.barcode IN (${List.filled(forms.length, '?').join(', ')}) AND p.active = 1',
+          [today, ...forms]);
+      return exact.isEmpty ? const [] : _withPacks([_hit(exact.first)], today);
+    }
     // A barcode (six digits or more) finds its medicine or nothing: the till never guesses from a scan.
     if (isBarcode(t)) {
       final exact = db.select('SELECT $_columns FROM product p WHERE p.barcode = ?2 AND p.active = 1', [today, t]);
