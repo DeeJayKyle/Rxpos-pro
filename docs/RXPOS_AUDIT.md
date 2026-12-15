@@ -75,12 +75,12 @@ is below; each line names the batch that builds it.
 
 | Where | What RxPOS has | Batch |
 |---|---|---|
-| Reports, Sales | Average sale, Discounts given, Refunds figures; daily sales chart; by payment with share; by staff with commission; retail vs wholesale; VAT by category | 43 (VAT), 44 |
-| Reports, Profit & margins | Gross profit and margin against the target; profit by medicine and by category, discounts shared off, CSV | 44 |
-| Reports, Consumption (ABC) | value used at cost; Used, Per day, Share, In stock, Days left; Class A count and value; Running out; Not sold; Fast movers; In stock but not sold | 44 |
-| Reports, Stock valuation | Potential profit; Expired stock at cost; retail value of unexpired stock only | 44 |
-| Reports, Losses | Cost of sales figure; Approved by | 44 |
-| Reports, Income statement | Total operating expenses; VAT by category | 43 (VAT), 44 |
+| Reports, Sales | Average sale, Discounts given, Refunds figures; daily sales chart; by payment with share; by staff with commission; retail vs wholesale; VAT by category | 43, 44 (done) |
+| Reports, Profit & margins | Gross profit and margin against the target; profit by medicine and by category, discounts shared off, CSV | 44 (done) |
+| Reports, Consumption (ABC) | value used at cost; Used, Per day, Share, In stock, Days left; Class A count and value; Running out; Not sold; Fast movers; In stock but not sold | 44 (done) |
+| Reports, Stock valuation | Potential profit; Expired stock at cost; retail value of unexpired stock only | 44 (done) |
+| Reports, Losses | Cost of sales figure; Approved by | 44 (done) |
+| Reports, Income statement | Total operating expenses; VAT by category | 43, 44 (done) |
 | Dashboard | period picker; sales, gross profit, expenses, transactions against the period before; top medicines by qty, amount or profit; latest sales; busy hours; stock health; sell these first; stock controls card | 45 |
 | Settings | payment methods by name and type; till sells in units or packs; reorder levels set from sales every week; staff commission %; no-delivery reminder; restore every setting; client details off, optional or required | 46 |
 | Reorder, Stock count | set reorder levels from sales with a review; Need reordering and order value figures; count a shelf, a formulation or a spot check; scan and count | 46, 47 |

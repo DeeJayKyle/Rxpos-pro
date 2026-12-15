@@ -190,7 +190,11 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [Expanded(child: cellText(c.key)), cellText(shillings(c.value), style: strongCell)]),
+                  Row(children: [
+                    Expanded(child: cellText(c.key)),
+                    cellText(shillings(c.value), style: strongCell),
+                    SizedBox(width: 48, child: cellText(total == 0 ? '0%' : '${(c.value * 100 / total).round()}%', right: true, style: quietCell)),
+                  ]),
                   const SizedBox(height: 4),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(3),

@@ -92,6 +92,7 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
         for (final (c, a) in i.expenses) StatementLine('Expense: $c', -a),
         if (i.expired != 0) StatementLine('Expired stock written off', -i.expired),
         if (i.otherLoss != 0) StatementLine(i.otherLoss > 0 ? 'Other stock lost' : 'Stock found over losses', -i.otherLoss),
+        StatementLine('Total operating expenses', -i.operatingExpenses),
       ];
 
   void _pdf(Money money, Reports reports, String day, DateTime now) {

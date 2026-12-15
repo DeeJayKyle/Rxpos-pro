@@ -56,6 +56,8 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late bool wholePacks = ref.read(settingsProvider).orderWholePacks;
   late final dailyLoss = TextEditingController(text: '${ref.read(settingsProvider).dailyLossLimit}');
   late int orderDay = ref.read(settingsProvider).orderDay;
+  late final commission = TextEditingController(text: _pctText(ref.read(settingsProvider).commissionPct));
+  static String _pctText(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
   late final Vat _vat = Vat(ref.read(databaseProvider));
   late final bool vatFromRxpos = rxposLinked(ref.read(databaseProvider));
   late final vatRate = TextEditingController(text: Vat.pct(_vat.standardBp).replaceAll('%', ''));
@@ -66,7 +68,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   @override
   void dispose() {
     for (final c in [address, phone, tin, footer, hours, bank, momo, terms, warnDays, lossLimit, refundAbove, retailMarkup, wholesaleMarkup,
-      roundTo, targetMargin, leadDays, coverDays, dailyLoss, vatRate]) {
+      roundTo, targetMargin, leadDays, coverDays, dailyLoss, vatRate, commission]) {
       c.dispose();
     }
     super.dispose();
@@ -116,6 +118,11 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   void _save() {
     final db = ref.read(databaseProvider);
     final rate = double.tryParse(vatRate.text.trim().replaceAll('%', ''));
+    final comm = commission.text.trim().isEmpty ? 0.0 : double.tryParse(commission.text.trim().replaceAll('%', ''));
+    if (comm == null || comm < 0 || comm > 100) {
+      notify(context, 'Staff commission: type a percent from 0 to 100, or 0 for none', problem: true);
+      return;
+    }
     if (!vatFromRxpos && (rate == null || rate < 0 || rate > 100)) {
       notify(context, 'VAT standard rate: type a percent from 0 to 100, such as 18', problem: true);
       return;
@@ -145,6 +152,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
       db.setSetting('order.window_days', windowDays);
       db.setSetting('order.whole_packs', wholePacks);
       db.setSetting('order.day', orderDay);
+      db.setSetting('staff.commission_pct', comm == comm.roundToDouble() ? comm.round() : comm);
       db.setSetting('stock.daily_loss_limit', int.tryParse(dailyLoss.text.trim()) ?? d.dailyLossLimit);
     });
     ref.read(dataVersionProvider.notifier).bump();
@@ -400,6 +408,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 windowDays = d.orderWindowDays;
                 wholePacks = d.orderWholePacks;
                 orderDay = d.orderDay;
+                commission.text = _pctText(d.commissionPct);
                 _touch(_pricing);
               },
               children: [
@@ -463,6 +472,12 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                       _touch(_pricing);
                     },
                   ),
+                ),
+                FormRow(
+                  label: 'Staff commission on sales, %',
+                  help: 'Shown beside each person in Reports > Sales, By person. 0 for none',
+                  controlWidth: 140,
+                  child: FormText(controller: commission, onChanged: (_) => _touch(_pricing)),
                 ),
                 FormSwitch(
                   label: 'Order whole packs',

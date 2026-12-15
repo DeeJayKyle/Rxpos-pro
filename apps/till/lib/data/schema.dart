@@ -2013,7 +2013,14 @@ INSERT OR IGNORE INTO setting (key, value, updated_at)
 UPDATE product SET vat_rate_bp = COALESCE((SELECT CAST(value AS INTEGER) FROM setting WHERE key = 'vat.standard_bp'), 1800)
   WHERE tax_category = 'standard';
 ''',
+  // 033-loss-approver.sql
+  r'''
+-- Who approved a stock loss over the limit with their PIN (Reports > Stock losses, "Approved by", as in RxPOS).
+-- Before this step it was only written in the audit log.
+ALTER TABLE stock_adjust ADD COLUMN approver_id TEXT REFERENCES app_user (id);
+ALTER TABLE stock_count ADD COLUMN approver_id TEXT REFERENCES app_user (id);
+''',
 ];
 
 /// The data version a database is at after every step (PRAGMA user_version).
-const schemaVersion = 32;
+const schemaVersion = 33;

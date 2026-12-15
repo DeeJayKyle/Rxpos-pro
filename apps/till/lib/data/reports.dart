@@ -289,6 +289,9 @@ class IncomeStatement {
   final int vat; // collected, after returns
   int get gross => sales - costOfSales;
   int get totalExpenses => expenses.fold(0, (a, e) => a + e.$2);
+
+  /// Expenses and stock written off or lost, as RxPOS's "Total operating expenses".
+  int get operatingExpenses => totalExpenses + expired + otherLoss;
   int get net => gross - totalExpenses - expired - otherLoss;
 }
 

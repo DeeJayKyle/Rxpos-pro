@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/money.dart';
+import '../../data/analysis.dart';
 import '../../data/backoffice.dart';
 import '../../data/people.dart';
 import '../../data/reports.dart';
@@ -22,6 +23,26 @@ import '../widgets/count_up.dart';
 import '../widgets/table.dart';
 
 String _ugx(int v) => shillings(v); // a true minus sign for losses, as in every other figure
+String _pctWords(double v) => '${v == v.roundToDouble() ? v.round() : v}%';
+
+/// A share drawn as a short bar with its percent beside it, as RxPOS shows payment shares.
+class ShareBar extends StatelessWidget {
+  const ShareBar(this.fraction, this.words, {super.key});
+  final double fraction;
+  final String words;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+                value: fraction.clamp(0.0, 1.0), minHeight: 8, backgroundColor: Palette.line, color: Palette.accent, semanticsLabel: words),
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(width: 44, child: Text(words, textAlign: TextAlign.right, style: TextStyle(fontSize: 14, color: Palette.quiet))),
+      ]);
+}
 
 /// Bars for a short series, drawn plainly: the tallest bar fills the height.
 class Bars extends StatelessWidget {
@@ -488,6 +509,14 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
     final byDay = reports.byDay(from: from, to: to);
     final methods = reports.byMethod(from: from, to: to);
     final vatRows = reports.vatByCategory(from: from, to: to);
+    final average = reports.averageSale(from: from, to: to);
+    final lists = reports.byPriceList(from: from, to: to);
+    final daily = reports.dailySales(from: from, to: to);
+    final commission = ref.watch(settingsProvider).commissionPct;
+    final people = reports.byPerson(from: from, to: to);
+    final paidAll = methods.values.fold(0, (a, v) => a + v);
+    String share(int v) => paidAll <= 0 ? '0%' : '${(v * 100 / paidAll).round()}%';
+    int commissionOf(int v) => (v * commission / 100).round();
     return PageFrame(
       title: widget.title,
       trailing: Row(children: [
@@ -499,7 +528,9 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
               subtitle: '${dayShown(from)} to ${dayShown(to)}',
               figures: [
                 ('Sales', 'UGX ${shillings(t.salesValue)}'),
-                ('Returns', 'UGX ${shillings(t.returnsValue)}'),
+                ('Average sale', 'UGX ${shillings(average)}'),
+                ('Discounts given', 'UGX ${shillings(t.discounts)}'),
+                ('Refunds', 'UGX ${shillings(t.returnsValue)}'),
                 ('Without VAT', 'UGX ${shillings(t.netWithoutVat)}'),
                 ('Cost of goods', 'UGX ${shillings(t.cost)}'),
                 ('Profit', 'UGX ${_ugx(t.profit)}'),
@@ -523,15 +554,24 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
                 ),
                 ReportTable(
                   heading: 'By person',
-                  columns: const ['Person', 'Sales', 'Discounts given', 'Takings'],
-                  right: const {1, 2, 3},
-                  rows: [for (final p in reports.byPerson(from: from, to: to)) [p.name, '${p.sales}', shillings(p.discounts), shillings(p.net)]],
+                  columns: ['Person', 'Sales', 'Discounts given', 'Takings', if (commission > 0) 'Commission ${_pctWords(commission)}'],
+                  right: const {1, 2, 3, 4},
+                  rows: [
+                    for (final p in people)
+                      [p.name, '${p.sales}', shillings(p.discounts), shillings(p.net), if (commission > 0) shillings(commissionOf(p.net))],
+                  ],
                 ),
                 ReportTable(
                   heading: 'By payment',
-                  columns: const ['Paid by', 'Less refunds'],
+                  columns: const ['Paid by', 'Share', 'Less refunds'],
+                  right: const {1, 2},
+                  rows: [for (final e in methods.entries) [upFirst(methodWords(e.key)), share(e.value), _ugx(e.value)]],
+                ),
+                ReportTable(
+                  heading: 'Retail vs wholesale',
+                  columns: const ['Price list', 'Less refunds'],
                   right: const {1},
-                  rows: [for (final e in methods.entries) [upFirst(methodWords(e.key)), _ugx(e.value)]],
+                  rows: [for (final (k, v) in lists) [upFirst(k), _ugx(v)]],
                 ),
                 vatTable(vatRows),
               ]),
@@ -539,23 +579,24 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FigureRow([
-          Figure('Sales', 'UGX ${shillings(t.salesValue)}',
-              note: t.discounts == 0 ? counted(t.sales, 'sale') : '${counted(t.sales, 'sale')} · ${shillings(t.discounts)} off',
-              change: (t.salesValue, b.salesValue)),
-          Figure('Returns', 'UGX ${shillings(t.returnsValue)}', note: counted(t.returns, 'credit note'), change: (t.returnsValue, b.returnsValue), upIsGood: false),
+          Figure('Sales', 'UGX ${shillings(t.salesValue)}', note: counted(t.sales, 'receipt'), change: (t.salesValue, b.salesValue)),
+          Figure('Average sale', 'UGX ${shillings(average)}'),
+          Figure('Discounts given', 'UGX ${shillings(t.discounts)}', note: 'rewards not counted'),
+          Figure('Refunds', 'UGX ${shillings(t.returnsValue)}', note: counted(t.returns, 'credit note'), change: (t.returnsValue, b.returnsValue), upIsGood: false),
           Figure('Without VAT', 'UGX ${shillings(t.netWithoutVat)}', note: 'VAT ${shillings(t.salesVat - t.returnsVat)}'),
-          Figure('Cost of goods', 'UGX ${shillings(t.cost)}', note: 'from the batches sold'),
           Figure('Profit', 'UGX ${_ugx(t.profit)}',
-              note: '${t.marginPct.toStringAsFixed(1)}% margin', tone: t.profit < 0 ? Palette.bad : Palette.good, change: (t.profit, b.profit)),
+              note: '${t.marginPct.toStringAsFixed(1)}% margin · cost ${shillings(t.cost)}', tone: t.profit < 0 ? Palette.bad : Palette.good,
+              change: (t.profit, b.profit)),
         ]),
         const SizedBox(height: 14),
-        Row(children: [
+        SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
           SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'medicine', label: Text('By medicine')),
               ButtonSegment(value: 'day', label: Text('By day')),
               ButtonSegment(value: 'person', label: Text('By person')),
               ButtonSegment(value: 'payment', label: Text('By payment')),
+              ButtonSegment(value: 'type', label: Text('Retail vs wholesale')),
               ButtonSegment(value: 'hour', label: Text('By hour')),
               ButtonSegment(value: 'vat', label: Text('VAT by category')),
             ],
@@ -563,11 +604,25 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _view = s.first),
           ),
-        ]),
+        ])),
         const SizedBox(height: 10),
         Expanded(
           child: switch (_view) {
-            'day' => RowList<DayLine>(
+            'day' => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (daily.length > 1 && daily.any((d) => d.$2 > 0))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Daily sales, with VAT', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                      const SizedBox(height: 6),
+                      Bars(
+                          values: [for (final d in daily) d.$2],
+                          labels: [for (final d in daily) DateFormat('d MMM').format(DateTime.parse(d.$1))],
+                          height: 90,
+                          highlightLast: false),
+                    ]),
+                  ),
+                Expanded(child: RowList<DayLine>(
                 cols: const [Col('Day', flex: 2), Col('Sales', width: 100, right: true), Col('After returns, no VAT', width: 200, right: true),
                   Col('Profit', width: 140, right: true)],
                 rows: byDay.reversed.toList(),
@@ -578,24 +633,43 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
                   cellText(_ugx(d.net), right: true),
                   cellText(_ugx(d.profit), right: true, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: d.profit < 0 ? Palette.bad : Palette.ink)),
                 ],
-              ),
+              )),
+              ]),
             'person' => RowList<PersonLine>(
-                cols: const [Col('Person', flex: 2), Col('Sales', width: 100, right: true), Col('Discounts given', width: 160, right: true),
-                  Col('Takings', width: 140, right: true)],
-                rows: reports.byPerson(from: from, to: to),
+                cols: [const Col('Person', flex: 2), const Col('Sales', width: 100, right: true), const Col('Discounts given', width: 160, right: true),
+                  const Col('Takings', width: 140, right: true), if (commission > 0) Col('Commission ${_pctWords(commission)}', width: 160, right: true)],
+                rows: people,
                 empty: 'No sales in this time',
                 cells: (p) => [
                   cellText(p.name, style: strongCell),
                   cellText('${p.sales}', right: true),
                   cellText(shillings(p.discounts), right: true),
                   cellText(shillings(p.net), right: true, style: strongCell),
+                  if (commission > 0) cellText(shillings(commissionOf(p.net)), right: true),
                 ],
               ),
             'payment' => RowList<MapEntry<String, int>>(
-                cols: const [Col('Paid by', flex: 2), Col('Less refunds', width: 160, right: true)],
+                cols: const [Col('Paid by', flex: 2), Col('Share', width: 220), Col('Less refunds', width: 160, right: true)],
                 rows: methods.entries.toList(),
                 empty: 'No sales in this time',
-                cells: (e) => [cellText(upFirst(methodWords(e.key)), style: strongCell), cellText(_ugx(e.value), right: true)],
+                cells: (e) => [
+                  cellText(upFirst(methodWords(e.key)), style: strongCell),
+                  ShareBar(paidAll <= 0 ? 0 : e.value / paidAll, share(e.value)),
+                  cellText(_ugx(e.value), right: true),
+                ],
+              ),
+            'type' => RowList<(String, int)>(
+                cols: const [Col('Price list', flex: 2), Col('Share', width: 220), Col('Less refunds', width: 160, right: true)],
+                rows: lists,
+                empty: 'No sales in this time',
+                cells: (e) {
+                  final all = lists.fold(0, (a, l) => a + l.$2);
+                  return [
+                    cellText(upFirst(e.$1), style: strongCell),
+                    ShareBar(all <= 0 ? 0 : e.$2 / all, all <= 0 ? '0%' : '${(e.$2 * 100 / all).round()}%'),
+                    cellText(_ugx(e.$2), right: true),
+                  ];
+                },
               ),
             'vat' => RowList<VatRow>(
                 cols: const [Col('VAT category', flex: 3), Col('EFRIS', width: 80), Col('Sales before VAT', width: 170, right: true),
@@ -662,6 +736,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
     final now = ref.watch(clockProvider)();
     final (from, to) = _period.range(now);
     final (cost, retail, lines) = Medicines(db).stockValue();
+    final worth = reports.stockWorth(today: dayOf(now));
     final opening = reports.stockValueOn(dayOf(DateTime.parse(from).subtract(const Duration(days: 1))));
     final closing = reports.stockValueOn(to);
     final moves = reports.movements(from: from, to: to);
@@ -679,8 +754,10 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
               title: 'Stock value and movements',
               subtitle: '${dayShown(from)} to ${dayShown(to)}',
               figures: [
-                ('Worth now at cost', 'UGX ${shillings(cost)}'),
-                ('Worth now at price', 'UGX ${shillings(retail)}'),
+                ('Stock at cost', 'UGX ${shillings(worth.cost)}'),
+                ('Stock at retail', 'UGX ${shillings(worth.retail)}'),
+                ('Potential profit', 'UGX ${shillings(worth.potentialProfit)}'),
+                ('Expired stock (cost)', 'UGX ${shillings(worth.expired)}'),
                 ('At the start', 'UGX ${shillings(opening)}'),
                 ('At the end', 'UGX ${shillings(closing)}'),
               ],
@@ -715,8 +792,16 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
       ]),
       child: ListView(children: [
         FigureRow([
-          Figure('Worth now at cost', 'UGX ${shillings(cost)}', note: '${counted(lines, 'medicine')} in stock'),
-          Figure('Worth now at price', 'UGX ${shillings(retail)}', note: 'UGX ${shillings(retail - cost)} above cost'),
+          Figure('Stock at cost', 'UGX ${shillings(worth.cost)}', note: '${counted(worth.medicines, 'medicine')} · expired not included'),
+          Figure('Stock at retail', 'UGX ${shillings(worth.retail)}', note: 'unexpired stock at today\'s prices'),
+          Figure('Potential profit', 'UGX ${shillings(worth.potentialProfit)}', note: 'retail less cost, unexpired stock'),
+          Figure('Expired stock (cost)', 'UGX ${shillings(worth.expired)}', note: 'expired batches still in stock',
+              tone: worth.expired > 0 ? Palette.bad : null),
+        ]),
+        const SizedBox(height: 14),
+        FigureRow([
+          Figure('All stock at cost', 'UGX ${shillings(cost)}', note: 'expired included · ${counted(lines, 'medicine')}'),
+          Figure('All stock at price', 'UGX ${shillings(retail)}', note: 'UGX ${shillings(retail - cost)} above cost'),
           Figure('At the start', 'UGX ${shillings(opening)}', note: DateFormat('d MMM').format(DateTime.parse(from))),
           Figure('At the end', 'UGX ${shillings(closing)}', note: DateFormat('d MMM').format(DateTime.parse(to))),
         ]),

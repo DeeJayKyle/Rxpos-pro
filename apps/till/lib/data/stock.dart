@@ -1194,8 +1194,8 @@ class StockControl {
     return db.transaction(() {
       final id = newId();
       final number = takeNumber(db, 'adjust', session.tillCode, 'ADJ');
-      db.execute('INSERT INTO stock_adjust (id, number, at, day, user_id, reason, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [id, number, at, dayOf(t), session.userId, reason, n]);
+      db.execute('INSERT INTO stock_adjust (id, number, at, day, user_id, reason, note, approver_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, number, at, dayOf(t), session.userId, reason, n, approver]);
       final moves = <Map<String, Object?>>[];
       var value = 0;
       for (final l in real) {
@@ -1213,6 +1213,7 @@ class StockControl {
       }
       recordChange(db, t, session.tillCode, 'stock_adjust', id, {
         'id': id, 'number': number, 'at': at, 'day': dayOf(t), 'userId': session.userId, 'reason': reason, 'note': n, 'movements': moves,
+        'approverId': ?approver,
       });
       audit(db, userId: session.userId, action: 'stock_adjust',
           summary: 'Stock adjusted ($reason) on $number: ${real.length} batches, ${value < 0 ? 'UGX ${shillings(-value)} off' : 'UGX ${shillings(value)} back'} at cost${_byWhom(approver)}',
@@ -1364,8 +1365,8 @@ class StockControl {
         moves.add({'id': mid, 'batchId': l.batchId, 'productId': l.productId, 'qty': diff, 'systemQty': l.systemQty, 'counted': l.counted});
       }
       final summary = {'lines': lines(countId).length, 'changed': changed, 'unitsUp': up, 'unitsDown': down, 'value': value};
-      db.execute("UPDATE stock_count SET status = 'posted', ended_at = ?, ended_by = ?, summary = ? WHERE id = ?",
-          [at, session.userId, jsonEncode(summary), countId]);
+      db.execute("UPDATE stock_count SET status = 'posted', ended_at = ?, ended_by = ?, summary = ?, approver_id = ? WHERE id = ?",
+          [at, session.userId, jsonEncode(summary), approver, countId]);
       recordChange(db, t, session.tillCode, 'stock_count', countId, {
         'id': countId, 'number': c.first['number'], 'postedAt': at, 'postedBy': session.userId, 'summary': summary, 'movements': moves,
       });

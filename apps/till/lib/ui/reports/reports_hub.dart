@@ -9,6 +9,7 @@ import '../money/expenses_page.dart';
 import '../widgets/forms.dart' show Choice;
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart' show keep, recall;
+import 'analysis_pages.dart';
 import 'insights_pages.dart';
 import 'losses_page.dart';
 import 'report_pages.dart';
@@ -36,7 +37,7 @@ final reportGroups = <(String, List<ReportView>)>[
     ReportView('sales', 'Sales Report', 'reports', () => const SalesReportPage(key: ValueKey('r-sales'), view: 'day')),
     ReportView('lines', 'Sales lines', 'reports', () => const SalesLinesPage(key: ValueKey('r-lines'))),
     ReportView('products', 'Sales by Product', 'reports', () => const SalesReportPage(key: ValueKey('r-products'))),
-    ReportView('consumption', 'Consumption (ABC)', 'reports', () => const StockHealthPage(key: ValueKey('r-abc'), only: 'abc')),
+    ReportView('consumption', 'Consumption (ABC)', 'reports', () => const ConsumptionPage(key: ValueKey('r-abc'))),
     // RxPos Pro's own, kept beside RxPOS's
     ReportView('returns', 'Returns & refunds', 'refund', () => const ReturnsPage(key: ValueKey('r-returns')), page: 'sell.returns'),
     ReportView('busy', 'Busy hours', 'reports', () => const BusyHoursPage(key: ValueKey('r-busy')), page: 'reports.busy'),
@@ -45,7 +46,7 @@ final reportGroups = <(String, List<ReportView>)>[
   ('Money', [
     ReportView('purchases', 'Purchase Report', 'reports', () => const StatementsPage(key: ValueKey('r-purchases'), only: 3)),
     ReportView('expenses', 'Expenses Report', 'money', () => const ExpensesPage(key: ValueKey('r-expenses'))),
-    ReportView('profit', 'Profit & margins', 'reports', () => const StockHealthPage(key: ValueKey('r-profit'), only: 'margin')),
+    ReportView('profit', 'Profit & margins', 'reports', () => const ProfitPage(key: ValueKey('r-profit'))),
     ReportView('income', 'Income Statement', 'reports', () => const StatementsPage(key: ValueKey('r-income'), only: 2)),
     ReportView('balance', 'Balance sheet', 'reports', () => const StatementsPage(key: ValueKey('r-balance'), only: 0)),
     ReportView('cashflow', 'Cash flow', 'reports', () => const StatementsPage(key: ValueKey('r-cashflow'), only: 1)),

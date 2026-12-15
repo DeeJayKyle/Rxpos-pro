@@ -65,6 +65,7 @@ class _LossesPageState extends ConsumerState<LossesPage> {
         FigureRow([
           Figure('Taken off', 'UGX ${shillings(r.takenOff)}', note: 'at cost', hero: true),
           Figure('Found', 'UGX ${shillings(r.found)}', note: 'counted over the system'),
+          Figure('Cost of sales', 'UGX ${shillings(r.costOfSales)}', note: 'stock sold, at cost'),
           Figure('Shrinkage', pct == null ? '–' : '${pct.toStringAsFixed(1)}%',
               note: 'of the cost of sales; aim under ${LossReport.benchmarkPct.toStringAsFixed(0)}%',
               tone: pct == null ? null : (pct > LossReport.benchmarkPct ? Palette.bad : Palette.good)),
@@ -80,6 +81,7 @@ class _LossesPageState extends ConsumerState<LossesPage> {
                   Col('Medicine', flex: 2),
                   Col('Reason'),
                   Col('By', width: 110),
+                  Col('Approved by', width: 120),
                   Col('Qty', width: 70, right: true),
                   Col('UGX', width: 100, right: true),
                 ],
@@ -91,6 +93,7 @@ class _LossesPageState extends ConsumerState<LossesPage> {
                   cellText(l.name, style: strongCell),
                   cellText(l.reason),
                   cellText(l.user, style: quietCell),
+                  cellText(l.approvedBy, style: quietCell),
                   cellText(l.qty > 0 ? '+${l.qty}' : '${l.qty}', right: true),
                   cellText(shillings(l.value.abs()), right: true,
                       style: TextStyle(fontSize: 15.5, color: l.value < 0 ? Palette.bad : Palette.good)),

@@ -48,7 +48,7 @@ void main() {
       expect(r.net, 2 * b.cost);
       expect(r.byReason.first.$1, 'Damaged');
       expect(r.byPerson.single.$1, owner.userName);
-      expect(r.csv(), startsWith('Day,Medicine,Reason,By,Quantity,Value at cost UGX,Document\n'));
+      expect(r.csv(), startsWith('Day,Medicine,Reason,By,Approved by,Quantity,Value at cost UGX,Document\n'));
       expect(r.csv().split('\n').where((l) => l.isNotEmpty), hasLength(3));
       expect(r.shrinkagePct, isNull, reason: 'nothing sold yet');
     });

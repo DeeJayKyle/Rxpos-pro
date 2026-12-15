@@ -180,7 +180,11 @@ class Settings {
     this.orderWholePacks = true,
     this.dailyLossLimit = 100000,
     this.orderDay = 0,
+    this.commissionPct = 0,
   });
+
+  /// Staff commission on what each person sells, as a percent of their takings (Reports > Sales, By person). 0: none.
+  final double commissionPct;
 
   /// The loss watch speaks up when a day's stock lost (net, at cost) passes this. 0 turns it off.
   final int dailyLossLimit;
@@ -278,6 +282,7 @@ class Settings {
       orderWholePacks: pick('order.whole_packs', d.orderWholePacks),
       dailyLossLimit: _zeroUp(db.setting('stock.daily_loss_limit'), d.dailyLossLimit),
       orderDay: switch (db.setting('order.day')) { final int v when v >= 0 && v <= 7 => v, _ => d.orderDay },
+      commissionPct: switch (db.setting('staff.commission_pct')) { final num v when v >= 0 && v <= 100 => v.toDouble(), _ => d.commissionPct },
     );
   }
 }

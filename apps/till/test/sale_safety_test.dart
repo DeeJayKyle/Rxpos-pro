@@ -4,6 +4,7 @@ import 'package:rxpos_pro/core/clock.dart';
 import 'package:rxpos_pro/core/money.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
+import 'package:rxpos_pro/data/losses.dart';
 import 'package:rxpos_pro/data/safety.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/seed.dart';
@@ -157,6 +158,8 @@ void main() {
       final n = control.adjust(clerk, reason: 'Damaged', lines: big, now: now, approverId: owner.userId, approverPin: SampleData.samplePins['Owner']);
       expect(n, isNotEmpty);
       expect(db.select("SELECT summary FROM audit_log WHERE action = 'stock_adjust'").single['summary'], contains('approved by Owner'));
+      // Reports > Stock losses names who approved it, as RxPOS does.
+      expect(stockLosses(db, from: dayOf(now), to: dayOf(now)).lines.single.approvedBy, 'Owner');
       db.setSetting('stock.loss_limit', 0);
       expect(control.adjustNeedsApproval(clerk, 'Damaged', big), isNull, reason: '0 turns the check off');
     });

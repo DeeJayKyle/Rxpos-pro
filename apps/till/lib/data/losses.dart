@@ -5,7 +5,7 @@ import 'database.dart';
 /// Stock that left or came back other than by selling, buying, returns to suppliers and transfers: hand adjustments,
 /// stock counts and expired stock written off. Values are at the cost of the batch.
 class LossLine {
-  const LossLine(this.day, this.name, this.reason, this.user, this.qty, this.value, this.document);
+  const LossLine(this.day, this.name, this.reason, this.user, this.qty, this.value, this.document, {this.approvedBy = ''});
   final String day;
   final String name;
   final String reason;
@@ -13,6 +13,9 @@ class LossLine {
   final int qty; // negative: taken off; positive: found
   final int value; // qty at batch cost, with the same sign
   final String document;
+
+  /// Who approved it with their PIN when it was over the loss limit; empty when no approval was needed.
+  final String approvedBy;
 }
 
 class LossReport {
@@ -51,9 +54,9 @@ class LossReport {
 
   String csv() {
     String q(String s) => s.contains(RegExp(r'[",\n]')) ? '"${s.replaceAll('"', '""')}"' : s;
-    final b = StringBuffer('Day,Medicine,Reason,By,Quantity,Value at cost UGX,Document\n');
+    final b = StringBuffer('Day,Medicine,Reason,By,Approved by,Quantity,Value at cost UGX,Document\n');
     for (final l in lines) {
-      b.writeln([l.day, q(l.name), q(l.reason), q(l.user), l.qty, l.value, l.document].join(','));
+      b.writeln([l.day, q(l.name), q(l.reason), q(l.user), q(l.approvedBy), l.qty, l.value, l.document].join(','));
     }
     return b.toString();
   }
@@ -69,11 +72,12 @@ LossReport stockLosses(AppDatabase db, {required String from, required String to
   final rows = db.select('''
     SELECT m.day, p.name, m.qty, m.qty * b.cost AS value, m.kind, u.name AS user_name,
       COALESCE(a.reason, CASE m.kind WHEN 'count' THEN 'Stock count' WHEN 'expire' THEN 'Expired' ELSE 'Adjusted' END) AS reason,
-      COALESCE(a.number, c.number, '') AS doc
+      COALESCE(a.number, c.number, '') AS doc, COALESCE(ap.name, cp.name, '') AS approver
     FROM stock_movement m JOIN batch b ON b.id = m.batch_id JOIN product p ON p.id = m.product_id
     JOIN app_user u ON u.id = m.user_id
     LEFT JOIN stock_adjust a ON m.doc_type = 'adjust' AND a.id = m.doc_id
     LEFT JOIN stock_count c ON m.doc_type = 'count' AND c.id = m.doc_id
+    LEFT JOIN app_user ap ON ap.id = a.approver_id LEFT JOIN app_user cp ON cp.id = c.approver_id
     WHERE $_lossWhere AND m.day >= ? AND m.day <= ?
     ORDER BY m.at DESC, m.rowid DESC''', [from, to]);
   final cost = db.select('''
@@ -84,7 +88,7 @@ LossReport stockLosses(AppDatabase db, {required String from, required String to
     lines: [
       for (final r in rows)
         LossLine(r['day']! as String, r['name']! as String, r['reason']! as String, r['user_name']! as String, r['qty']! as int,
-            r['value']! as int, r['doc']! as String),
+            r['value']! as int, r['doc']! as String, approvedBy: r['approver']! as String),
     ],
   );
 }

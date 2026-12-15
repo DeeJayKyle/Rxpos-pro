@@ -943,6 +943,29 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
 - Tests: test/vat_test.dart (migration, save, bulk, sale lines, report after a return, RxPOS out and in, settings in,
   Pro-to-Pro).
 
+## Report figures and tables as in RxPOS (15 Dec 2026, batch 44)
+
+- Round 2's report lines (docs/RXPOS_AUDIT.md): the data analysis RxPOS's reports show, from RxPos Pro's own records.
+  New `lib/data/analysis.dart` (`Analysis` on `Reports`), pages in `lib/ui/reports/analysis_pages.dart`.
+- Sales report: figures Sales (receipts), Average sale, Discounts given, Refunds, Without VAT, Profit. By day has a
+  daily sales chart (quiet days as 0); By payment shows each method's share; By person adds "Commission x%" when
+  Settings > Prices and ordering > "Staff commission on sales, %" is set (`staff.commission_pct`, 0 = none); new
+  Retail vs wholesale tab (less returns). The PDF carries all of them.
+- Profit & margins is its own page now (`ProfitPage`): Gross profit, Gross margin against the target, Priced below
+  cost, Below target; Profit by medicine and by category (sales without VAT after discounts and returns, cost of the
+  batches sold), CSV; Price check (today's prices under the target margin). Stock Health's margin view stays.
+- Consumption (ABC) works as RxPOS's (`ConsumptionPage`): units used (stock that left by sale less returns, kits'
+  medicines one by one) × today's cost; A = value starting in the first 80%, B 95%, C rest. Columns Used, Per day,
+  Value, Share, In stock, Days left; figures Consumption at cost, Class A, Running out (<14 days), Not sold (tied up);
+  Fast movers and In stock but not sold tabs; CSV. (Stock Health's ABC by sales value stays there.)
+- Stock Value: Stock at cost and at retail count unexpired batches only, plus Potential profit and Expired stock
+  (cost); the all-stock figures, start and end stay on a second row.
+- Stock losses: Cost of sales figure and an Approved by column (and in the CSV). Migration 033 stores the approver
+  on `stock_adjust` and `stock_count` (before, only the audit log had it).
+- Income statement: Total operating expenses (expenses, write-offs, other losses). Expenses: each category's share.
+- Tests: test/analysis_test.dart (figures, profit sums equal the totals, ABC classes, stock worth, commission, every
+  new tab opens); sale_safety (approved by), losses_reports (CSV columns).
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

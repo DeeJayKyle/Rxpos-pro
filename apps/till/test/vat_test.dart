@@ -3,7 +3,6 @@ import 'package:rxpos_pro/core/clock.dart';
 import 'package:rxpos_pro/core/money.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
-import 'package:rxpos_pro/data/people.dart';
 import 'package:rxpos_pro/data/reports.dart';
 import 'package:rxpos_pro/data/returns.dart';
 import 'package:rxpos_pro/data/sales.dart';
