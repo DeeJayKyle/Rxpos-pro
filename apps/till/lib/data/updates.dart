@@ -85,7 +85,7 @@ const whatsNewVersion = '1.3.0';
 const whatsNewItems = <(String, String)>[
   ('Tells you when a newer version of RxPos Pro is out, with the right download for this computer', 'settings.tills'),
   ('Check a delivery by scanning each pack: what is short, over or not on the invoice', 'stock.receive'),
-  ('Correct a closed shift\'s cash count, with the reason, keeping the first count', 'money.shifts'),
+  ('A medicine picked from the standard list comes with its prices, cost and barcode, the same at every till', 'stock.medicines'),
   ('Medicines grouped by drug class, therapeutic area, form or shelf', 'stock.medicines'),
   ('Each report opens with a plain line saying what it shows', 'reports.sales'),
 ];

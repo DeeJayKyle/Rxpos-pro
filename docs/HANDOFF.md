@@ -1260,6 +1260,37 @@ and never said what an update brought (src/whatsnew.ts).
 - Not checked for real: the download opening in the browser on Windows and Android (it uses url_launcher as the
   WhatsApp reminders do).
 
+## The delivery scan check; medicines grouped by class; the report line (15 Dec 2026, batches 57 and 58)
+
+Batch 57 (RxPOS src/deliverycheck.ts `checkSummary`):
+- lib/data/delivery_check.dart `scanCheck`: on a delivery that fills a purchase order and where at least one pack was
+  scanned, the lines short of what was typed, over it, and not on the order. Add Stock shows them in "Look at these
+  before saving" with the other warnings; nothing is refused. A delivery checked by eye (no scan) gets no line.
+- Delivery drafts now keep the packs scanned (`scanned` in the draft's lines).
+- Correcting a closed shift's count was already there (Shifts > Recount, `Shifts.recount`): the audit doc is corrected.
+- Tests: test/batch57_test.dart. Screen 124.
+
+Batch 58 (RxPOS src/drugclass.ts, src/medgroups.tsx, src/reportSummary.ts):
+- lib/data/drug_class_rules.dart holds RxPOS's 71 class rules, 20 category-word rules and 21 therapeutic areas,
+  generated from drugclass.ts (keep them the same if RxPOS changes them). lib/data/drug_class.dart: `drugClassOf`
+  (the medicine's own category wins, else its generic name and name), `groupOf`, `groupMedicines`.
+- Medicines > Inventory: "Sort by" Name, Pharmacological class, Therapeutic area, Dosage form or Shelf (kept on this
+  computer, `medicines.order`). Grouped lists show a heading per group with its count; tap it to fold. Column sorting
+  is off while grouped.
+- lib/data/report_summary.dart: `salesSummary`, `profitSummary`, `stockSummary`. Sales and profit and the Stock report
+  open with that line (`ReportLine`). The other reports still open with their figures.
+- Not done: grouping in Stock Count and Shelves (RxPOS has it there too).
+- Tests: test/batch58_test.dart. Screen 125.
+
+## Version 1.3.0 (15 Dec 2026)
+
+Batches 55 to 58. The version is 1.3.0 in apps/till/pubspec.yaml (1.3.0+5), windows/installer/rxpos.iss, both
+workflows and the `APP_VERSION` defaults in lib/ui/shell.dart and lib/data/crash_log.dart. Notes:
+docs/releases/v1.3.0.md. Published by pushing the tag v1.3.0; the Till workflow builds and attaches the installer, the
+portable zip and the APK. For the next release, also change `whatsNewVersion` and `whatsNewItems` in
+lib/data/updates.dart, and the widget test in test/batch56_test.dart offers a version above the app's own.
+The full suite now takes more than 10 minutes in this container: run it in two halves (the file list split in two).
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

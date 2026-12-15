@@ -128,7 +128,7 @@ void main() {
     expect(db.setting('till.whats_new_seen'), whatsNewVersion);
   });
 
-  testWidgets('the top bar says Update to 1.3.0; the box opens the download; Settings looks again; What\'s new closes',
+  testWidgets('the top bar says Update to 1.4.0; the box opens the download; Settings looks again; What\'s new closes',
       (tester) async {
     await loadFonts();
     await tester.binding.setSurfaceSize(const Size(1440, 900));
@@ -138,7 +138,7 @@ void main() {
     final cart = const Cart().add(hit, 2);
     Sales(db).complete(cart: cart, tender: Tender(cart.figures.total, [PaymentPart(PayMethod.cash, cart.figures.total)]),
         session: owner, settings: const Settings(), now: now.subtract(const Duration(days: 1)));
-    final t = _Releases(_release('v1.3.0'));
+    final t = _Releases(_release('v1.4.0'));
     final opened = <Uri>[];
     await tester.pumpWidget(ProviderScope(overrides: [
       databaseProvider.overrideWithValue(db),
@@ -162,7 +162,7 @@ void main() {
     expect(find.text('New in RxPos Pro $whatsNewVersion'), findsOneWidget);
     await tester.runAsync(() => c.read(updateProvider.notifier).check());
     await settle();
-    expect(find.text('Update to 1.3.0'), findsOneWidget);
+    expect(find.text('Update to 1.4.0'), findsOneWidget);
     expect(tester.takeException(), isNull);
     autoUpdateGoldenFiles = true;
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/122-whats-new-and-update.png'));
@@ -170,7 +170,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('update-chip')));
     await settle();
-    expect(find.text('RxPos Pro 1.3.0 is out'), findsOneWidget);
+    expect(find.text('RxPos Pro 1.4.0 is out'), findsOneWidget);
     expect(find.text('Check a delivery by scanning each pack'), findsOneWidget);
     autoUpdateGoldenFiles = true;
     await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/123-update-box.png'));
@@ -189,7 +189,7 @@ void main() {
     final row = find.byKey(const Key('update-open'));
     await tester.scrollUntilVisible(row, 250, scrollable: find.descendant(of: find.byType(PrintersPage), matching: find.byType(Scrollable)).first);
     await settle();
-    expect(find.textContaining('1.3.0 is out'), findsOneWidget);
+    expect(find.textContaining('1.4.0 is out'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
