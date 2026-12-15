@@ -125,6 +125,52 @@ class _ShellState extends ConsumerState<Shell> {
     ref.read(pageProvider.notifier).open(_history[to]);
     return true;
   }
+  /// RxPOS's right-click menu for a page: Back, Forward, Search, Sync now and the keyboard keys.
+  Future<void> _pageMenu(Offset at) async {
+    if (_paletteOpen || ref.read(lockedProvider)) return;
+    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    PopupMenuItem<String> item(String v, IconData icon, String label, String keys, {bool on = true}) => PopupMenuItem(
+          value: v,
+          enabled: on,
+          height: 40,
+          child: Row(children: [
+            Icon(icon, size: 18, color: Palette.quiet),
+            const SizedBox(width: 12),
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
+            const SizedBox(width: 18),
+            Text(keys, style: TextStyle(fontSize: 13, color: Palette.quiet)),
+          ]),
+        );
+    final v = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & overlay.size),
+      items: [
+        item('back', Icons.arrow_back, 'Back', 'Alt+←', on: _at > 0),
+        item('forward', Icons.arrow_forward, 'Forward', 'Alt+→', on: _at < _history.length - 1),
+        const PopupMenuDivider(),
+        item('search', Icons.search, 'Search', 'Ctrl+K'),
+        item('sync', Icons.sync, 'Sync now', 'F5'),
+        item('keys', Icons.keyboard_outlined, 'Keyboard keys', '?'),
+      ],
+    );
+    if (!mounted || v == null) return;
+    switch (v) {
+      case 'back':
+        _step(-1);
+      case 'forward':
+        _step(1);
+      case 'search':
+        _paletteOpen = true;
+        showSearchPalette(context, ref).whenComplete(() => _paletteOpen = false);
+      case 'sync':
+        ref.read(syncProvider.notifier).tick();
+        notify(context, 'Syncing…');
+      case 'keys':
+        _paletteOpen = true;
+        showKeySheet(context, ref.read(sessionProvider)).whenComplete(() => _paletteOpen = false);
+    }
+  }
+
   Timer? _idle;
   Timer? _count; // the ten-second warning before an idle lock
   int? _secondsLeft;
@@ -485,7 +531,15 @@ class _ShellState extends ConsumerState<Shell> {
                               child: child,
                             ),
                           ),
-                          child: KeyedSubtree(key: ValueKey(page), child: RoomyPage(child: _pageFor(page))),
+                          child: KeyedSubtree(
+                            key: ValueKey(page),
+                            // RxPOS's page menu on a right click anywhere a row, box or button doesn't offer its own.
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.translucent,
+                              onSecondaryTapUp: (d) => _pageMenu(d.globalPosition),
+                              child: RoomyPage(child: _pageFor(page)),
+                            ),
+                          ),
                         ),
                           ),
                         ]),

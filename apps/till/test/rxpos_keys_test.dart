@@ -1,18 +1,18 @@
 // RxPOS's keys (its keymap.ts) work the same in RxPos Pro: F2 and F3 open the retail and wholesale tills, F4 Add Stock,
 // F6 Sales History, F7 Inventory, "G then a letter" the other pages, and Alt+Left and Alt+Right step back and forward.
 
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos_pro/app.dart';
-import 'package:rxpos_pro/core/clock.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/state/app_state.dart';
-import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/ui/shell.dart';
+import 'package:rxpos_pro/ui/widgets/table.dart';
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
@@ -81,5 +81,65 @@ void main() {
     await press(LogicalKeyboardKey.arrowRight);
     expect(page(), 'money.expenses', reason: 'Alt+Right goes forward');
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+
+    // A right click on a page's empty space offers RxPOS's page menu.
+    await tester.tapAt(const Offset(1300, 740), buttons: kSecondaryButton);
+    await _settle(tester);
+    for (final l in ['Back', 'Forward', 'Search', 'Sync now', 'Keyboard keys']) {
+      expect(find.text(l), findsWidgets, reason: l);
+    }
+    await tester.tap(find.text('Back').last);
+    await _settle(tester);
+    expect(page(), 'stock.medicines');
+  });
+
+  testWidgets('right-click on a row: Open, Edit (E), Copy (Ctrl+C), Copy as CSV, Delete (Del) last in red', (tester) async {
+    final done = <String>[];
+    String? clip;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') clip = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 900,
+          height: 500,
+          child: RowList<String>(
+            cols: const [Col('Medicine'), Col('Price', right: true)],
+            rows: const ['Panadol', 'Amoxil, 500 mg'],
+            cells: (r) => [cellText(r), cellText(r == 'Panadol' ? '2,000' : '5,500', right: true)],
+            onTap: (r) => done.add('open $r'),
+            menu: (r) => [
+              RowAction('Edit', (r) => done.add('edit $r'), icon: Icons.edit_outlined),
+              RowAction('Delete', (r) => done.add('delete $r'), icon: Icons.delete_outline, danger: true),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.tapAt(tester.getCenter(find.text('Panadol')), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    final labels = ['Open', 'Edit', 'Copy', 'Copy as CSV', 'Delete'];
+    final ys = [for (final l in labels) tester.getCenter(find.text(l).last).dy];
+    expect(ys, [...ys]..sort(), reason: 'in RxPOS order, Delete last');
+    expect(find.text('Del'), findsOneWidget);
+    expect(find.text('E'), findsOneWidget);
+    await tester.tap(find.text('Copy as CSV'));
+    await tester.pumpAndSettle();
+    expect(clip, 'Medicine,Price\nPanadol,"2,000"');
+
+    // The row the right click was on keeps the cursor: E edits it, Delete deletes it, Ctrl+C copies it.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(done, ['edit Panadol', 'delete Panadol', 'open Amoxil, 500 mg']);
+    expect(clip, 'Medicine: Amoxil, 500 mg, Price: 5,500');
   });
 }

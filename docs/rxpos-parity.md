@@ -56,6 +56,13 @@ POS – Retail and POS – Wholesale pages that main now has, G then P opens Pur
 version line on This Device & Updates drops "Windows" too. Test: `test/rxpos_keys_test.dart`.
 Items 8 and 9 (team chat, calls, files) are done on the same branch; see docs/rxpos-parity-b.md.
 
+Item 7 (mouse), 15 Dec: a right click on a page's empty space opens RxPOS's page menu (Back, Forward, Search, Sync now,
+Keyboard keys). Every list (the shared `RowList`, about 76 lists) now has RxPOS's row menu on a right click: Open, the
+page's own actions, Copy, Copy as CSV, then Delete in red last, with the keys shown; the row keeps the cursor, and E edits,
+Delete deletes, Ctrl+C copies, Enter opens. Lists already scroll inside their card with a fixed header, and draw only the
+rows on screen, so RxPOS's "Show 100 more" is not needed. Not done: Pin page and Print this page in the page menu, Space to
+tick and Ctrl+A in lists (Pro's lists have no tick boxes), N for new.
+
 ### As first built on 14 Dec
 - `lib/ui/widgets/rxpos_logo.dart`: the RxPOS mark, used in the top bar, splash and sign-in; version line is `RxPos Pro $appVersion`.
 - `lib/ui/shell.dart`: `RoomyPage` wraps every page in a scroll view when the window is under 640 px tall; page keys

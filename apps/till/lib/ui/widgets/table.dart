@@ -9,6 +9,7 @@ import '../../state/touch_state.dart' show touchExtra;
 import '../theme.dart';
 import 'count_up.dart';
 import 'day_picker.dart';
+import 'common.dart' show notify;
 import 'glass.dart';
 import 'record_link.dart';
 
@@ -206,6 +207,31 @@ class _RowListState<T> extends State<RowList<T>> {
       widget.onTap?.call(shown[_cursor!].row);
       return KeyEventResult.handled;
     }
+    // RxPOS's row keys: E edits, Delete deletes, Ctrl+C copies the row.
+    if (_cursor == null || _cursor! >= shown.length) return KeyEventResult.ignored;
+    final row = shown[_cursor!].row;
+    final ctrl = HardwareKeyboard.instance.isControlPressed;
+    final actions = widget.menu?.call(row) ?? const [];
+    RowAction<T>? find(bool Function(RowAction<T>) test) {
+      for (final a in actions) {
+        if (test(a)) return a;
+      }
+      return null;
+    }
+
+    final act = switch (k) {
+      LogicalKeyboardKey.keyE when !ctrl => find((a) => a.label.startsWith('Edit')),
+      LogicalKeyboardKey.delete => find((a) => a.danger),
+      _ => null,
+    };
+    if (act != null) {
+      act.onPressed(row);
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyC) {
+      _copy(row, csv: false);
+      return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
   }
 
@@ -225,9 +251,39 @@ class _RowListState<T> extends State<RowList<T>> {
     }
   }
 
+  /// The row's words, one a column: "Name: Panadol, Price: 2,000" to read, or a CSV line with the headings above it.
+  void _copy(T row, {required bool csv}) {
+    final cs = widget.cells(row);
+    final words = [for (var j = 0; j < widget.cols.length; j++) (j < cs.length ? cellWords(cs[j]) : null)?.trim() ?? ''];
+    String quote(String v) => v.contains(RegExp('[",\n]')) ? '"${v.replaceAll('"', '""')}"' : v;
+    final heads = [for (final c in widget.cols) c.label.trim()];
+    final text = csv
+        ? '${[for (var j = 0; j < heads.length; j++) if (heads[j].isNotEmpty) quote(heads[j])].join(',')}\n'
+            '${[for (var j = 0; j < heads.length; j++) if (heads[j].isNotEmpty) quote(words[j])].join(',')}'
+        : [for (var j = 0; j < heads.length; j++) if (words[j].isNotEmpty) heads[j].isEmpty ? words[j] : '${heads[j]}: ${words[j]}'].join(', ');
+    Clipboard.setData(ClipboardData(text: text));
+    if (mounted) notify(context, csv ? 'Row copied as CSV' : 'Row copied');
+  }
+
+  /// RxPOS's row menu: Open, the page's own actions (Edit (E) … Delete (Del) in red, last), Copy and Copy as CSV.
   Future<void> _openMenu(T row, Offset at) async {
-    final actions = widget.menu!(row);
-    if (actions.isEmpty) return;
+    final own = widget.menu?.call(row) ?? <RowAction<T>>[];
+    final actions = <RowAction<T>>[
+      if (widget.onTap != null) RowAction<T>('Open', (r) => widget.onTap!(r), icon: Icons.open_in_new),
+      ...own.where((a) => !a.danger),
+      RowAction<T>('Copy', (r) => _copy(r, csv: false), icon: Icons.copy_outlined),
+      RowAction<T>('Copy as CSV', (r) => _copy(r, csv: true), icon: Icons.table_rows_outlined),
+      ...own.where((a) => a.danger),
+    ];
+    String keys(RowAction<T> a) => a.label == 'Open'
+        ? 'Enter'
+        : a.label == 'Copy'
+            ? 'Ctrl+C'
+            : a.danger && identical(a, own.where((x) => x.danger).firstOrNull)
+                ? 'Del'
+                : a.label.startsWith('Edit') && identical(a, own.where((x) => x.label.startsWith('Edit')).firstOrNull)
+                    ? 'E'
+                    : '';
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final picked = await showMenu<int>(
       context: context,
@@ -242,7 +298,11 @@ class _RowListState<T> extends State<RowList<T>> {
                 Icon(actions[i].icon, size: 18, color: actions[i].danger ? Palette.bad : Palette.quiet),
                 const SizedBox(width: 12),
               ],
-              Text(actions[i].label, style: TextStyle(fontSize: 15, color: actions[i].danger ? Palette.bad : null)),
+              Expanded(child: Text(actions[i].label, style: TextStyle(fontSize: 15, color: actions[i].danger ? Palette.bad : null))),
+              if (keys(actions[i]).isNotEmpty) ...[
+                const SizedBox(width: 18),
+                Text(keys(actions[i]), style: TextStyle(fontSize: 13, color: Palette.quiet)),
+              ],
             ]),
           ),
       ],
@@ -399,9 +459,13 @@ class _RowListState<T> extends State<RowList<T>> {
         child: row,
       );
     }
-    if (widget.menu != null) {
-      row = GestureDetector(onSecondaryTapDown: (d) => _openMenu(r, d.globalPosition), child: row);
-    }
+    row = GestureDetector(
+        onSecondaryTapDown: (d) {
+          _focus.requestFocus();
+          setState(() => _cursor = i);
+          _openMenu(r, d.globalPosition);
+        },
+        child: row);
     // Narrator reads a row as one sentence: each heading with what is under it. A list whose columns all have
     // headings holds only words, so the row stands for its cells; one with an unheaded column (its buttons) keeps them.
     final spoken = [
