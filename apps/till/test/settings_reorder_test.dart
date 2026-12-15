@@ -189,7 +189,7 @@ void main() {
     db.setSetting('receipt.footer', 'Get well soon');
     db.setSetting('price.retail_markup', 55);
     db.setSetting('pay.list', [{'name': 'MTN MoMo', 'type': 'mobile_money'}]);
-    db.setSetting('stock.allow_negative', false);
+    db.setSetting('stock.sell_below_zero', false);
     db.setSetting('printer.width', 58);
     db.setSetting('vat.standard_bp', 1800);
     final n = restoreDefaultSettings(db, userId: owner.userId, now: now);

@@ -132,8 +132,10 @@ void main() {
     expect(() => sell(cart, using: const Settings(allowNegativeStock: false)), throwsA(isA<SaleRefused>()));
     expect(db.select('SELECT COUNT(*) AS n FROM sale').first['n'], 0);
     expect(sales.recheckStock(), isEmpty);
-    // With it on (the default), the sale goes through and names what went short.
-    expect(sell(cart).short, contains('Paracetamol 500 mg'));
+    // Off is the default, as in RxPOS.
+    expect(() => sell(cart), throwsA(isA<SaleRefused>()));
+    // With it switched on, the sale goes through and names what went short.
+    expect(sell(cart, using: const Settings(allowNegativeStock: true)).short, contains('Paracetamol 500 mg'));
   });
 
   test('a part swapped at the till is what leaves the shelf, and the receipt says so', () {

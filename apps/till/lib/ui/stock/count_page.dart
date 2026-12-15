@@ -88,7 +88,7 @@ class _CountPageState extends ConsumerState<CountPage> {
                           child: Row(children: [
                             Expanded(child: Text('${l.name}${l.batchNo.isEmpty ? '' : ' · ${l.batchNo}'}', overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 14.5))),
-                            SizedBox(width: 150, child: Text('counted ${l.counted}, system ${l.systemQty}', textAlign: TextAlign.right,
+                            SizedBox(width: 150, child: Text('counted ${l.counted}, system ${l.expected}', textAlign: TextAlign.right,
                                 style: TextStyle(fontSize: 14, color: Palette.quiet))),
                             SizedBox(width: 60, child: Text(l.diff > 0 ? '+${l.diff}' : '${l.diff}', textAlign: TextAlign.right,
                                 style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: l.diff < 0 ? Palette.bad : Palette.good))),
@@ -468,7 +468,7 @@ class _CountingState extends ConsumerState<_Counting> {
                 cellText(l.name, style: strongCell),
                 cellText(l.batchNo.isEmpty ? '–' : l.batchNo),
                 cellText('${l.counted}', right: true, style: strongCell),
-                cellText(count.blind ? '?' : '${l.systemQty}', right: true, style: quietCell),
+                cellText(count.blind ? '?' : '${l.expected}', right: true, style: quietCell),
                 cellText(count.blind ? '' : (l.diff > 0 ? '+${l.diff}' : '${l.diff}'), right: true,
                     style: TextStyle(fontSize: 15.5, color: l.diff < 0 ? Palette.bad : (l.diff > 0 ? Palette.good : Palette.quiet))),
                 IconButton(

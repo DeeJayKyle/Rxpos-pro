@@ -99,7 +99,7 @@ void main() {
   testWidgets('expired stock asks to be sold with a reason; the safe answer is first', (tester) async {
     final (db, c) = await open(tester, (db) {
       db.setSetting('stock.allow_expired', true);
-      db.setSetting('stock.allow_negative', false);
+      db.setSetting('stock.sell_below_zero', false);
     });
     // Prednisolone has an expired batch of 15 besides 40 in date
     c.read(cartProvider.notifier).set(const Cart().add(hit(db, 'Prednisolone 5 mg'), 42));
