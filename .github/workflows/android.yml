@@ -43,7 +43,7 @@ jobs:
           channel: stable
           cache: true
       - name: Version
-        run: echo "APP_VERSION=1.1.1" >> $GITHUB_ENV
+        run: echo "APP_VERSION=1.2.0" >> $GITHUB_ENV
       - name: Flutter packages
         run: flutter pub get
       - name: Build the APK (test build, signed with the debug key)
