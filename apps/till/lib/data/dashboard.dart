@@ -1,6 +1,8 @@
 import '../core/clock.dart';
 import 'database.dart';
 import 'losses.dart';
+import 'reports.dart' show Reports;
+import 'sales.dart' show Sales;
 
 /// The RxPOS apps' dashboard, worked out from RxPos Pro's records: the period's figures against the period before,
 /// stock health, the batches to sell first, the latest sales and the stock controls card.
@@ -59,7 +61,8 @@ class PeriodSums {
 /// % change against the period before, or null when there is nothing to compare with.
 double? changePct(int now, int before) => before > 0 ? (now - before) * 100 / before : null;
 
-PeriodSums periodSums(AppDatabase db, {required String from, required String to}) {
+/// With [allTills], the sales at the pharmacy's other tills count too, as in the reports.
+PeriodSums periodSums(AppDatabase db, {required String from, required String to, bool allTills = false}) {
   int one(String sql) => (db.select(sql, [from, to]).first.values.first as int?) ?? 0;
   final receipts = one('SELECT COUNT(*) FROM sale WHERE day >= ? AND day <= ?');
   final sold = one('SELECT COALESCE(SUM(total), 0) FROM sale WHERE day >= ? AND day <= ?');
@@ -69,7 +72,13 @@ PeriodSums periodSums(AppDatabase db, {required String from, required String to}
   final cost = one('''SELECT COALESCE(SUM(-m.qty * b.cost), 0) FROM stock_movement m JOIN batch b ON b.id = m.batch_id
       WHERE m.kind IN ('sale', 'sale_return') AND m.day >= ? AND m.day <= ?''');
   final spent = one('SELECT COALESCE(SUM(amount), 0) FROM expense WHERE day >= ? AND day <= ?');
-  return PeriodSums(receipts, sold - back, spent, (sold - soldVat) - (back - backVat) - cost);
+  var (n, net, profit) = (receipts, sold - back, (sold - soldVat) - (back - backVat) - cost);
+  for (final o in Reports(db, allTills: allTills).otherSales(from: from, to: to)) {
+    if (!o.isReturn) n++;
+    net += o.total;
+    profit += o.profit;
+  }
+  return PeriodSums(n, net, spent, profit);
 }
 
 /// Stock health, 0 to 100, as RxPOS scores it: the share of the stock's value not expired or expiring within [warnDays],
@@ -169,14 +178,29 @@ List<SellFirst> sellFirst(AppDatabase db, {required String today, int warnDays =
 
 /// One of the latest sales, with RxPOS's Paid / Owing / Refunded.
 class RecentSale {
-  const RecentSale(this.id, this.number, this.client, this.at, this.total, this.status);
+  const RecentSale(this.id, this.number, this.client, this.at, this.total, this.status, {this.elsewhere = false});
+  final bool elsewhere; // made at another of the pharmacy's tills
   final String id, number, client;
   final DateTime at;
   final int total;
   final String status; // Paid, Owing, Refunded
 }
 
-List<RecentSale> latestSales(AppDatabase db, {int limit = 5}) => [
+/// With [allTills], the latest at the pharmacy's other tills too (marked [RecentSale.elsewhere]).
+List<RecentSale> latestSales(AppDatabase db, {int limit = 5, bool allTills = false}) {
+  final here = _latestHere(db, limit);
+  if (!allTills) return here;
+  final others = [
+    for (final o in Sales(db).otherTills().take(limit))
+      RecentSale(o.id, o.number, o.customer ?? 'Walk-in', o.at, o.total,
+          o.voided ? 'Refunded' : (_owedOn(db, o.id) > 0 ? 'Owing' : 'Paid'), elsewhere: true),
+  ];
+  return ([...here, ...others]..sort((a, b) => b.at.compareTo(a.at))).take(limit).toList();
+}
+
+int _owedOn(AppDatabase db, String id) => db.select('SELECT client FROM rxpos_owed WHERE id = ?', [id]).firstOrNull?['client'] as int? ?? 0;
+
+List<RecentSale> _latestHere(AppDatabase db, int limit) => [
       for (final r in db.select('''
         SELECT s.id, s.number, s.at, s.total, COALESCE(c.name, 'Walk-in') AS client,
           EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id) AS voided,

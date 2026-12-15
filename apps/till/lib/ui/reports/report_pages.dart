@@ -233,7 +233,8 @@ class DashboardPage extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     final now = ref.watch(clockProvider)();
     final today = dayOf(now);
-    final reports = Reports(db);
+    final allTills = ref.watch(allTillsProvider);
+    final reports = Reports(db, allTills: allTills);
     final t = reports.totals(from: today, to: today);
     final spentToday = Expenses(db).list(from: today, to: today).fold(0, (a, e) => a + e.amount);
     final from30 = dayOf(now.subtract(const Duration(days: 29)));
@@ -247,17 +248,17 @@ class DashboardPage extends ConsumerWidget {
     final period = ref.watch(dashboardPeriodProvider);
     final (pFrom, pTo, prevFrom, prevTo) = period.range(now);
     final seesMoney = session.can('reports');
-    final cur = periodSums(db, from: pFrom, to: pTo), prev = periodSums(db, from: prevFrom, to: prevTo);
+    final cur = periodSums(db, from: pFrom, to: pTo, allTills: allTills), prev = periodSums(db, from: prevFrom, to: prevTo, allTills: allTills);
     // the top medicines of the period (today's are few: this month's then), as in RxPOS
     final (topFrom, topWords) = period == DashPeriod.today ? ('${today.substring(0, 7)}-01', 'this month') : (pFrom, period.words);
     final top = (reports.byItem(from: topFrom, to: pTo)..sort((a, b) => measure(b).compareTo(measure(a)))).take(10).toList();
     final warnDays = ref.watch(settingsProvider).expiryWarnDays;
     final health = stockHealth(db, today: today, warnDays: warnDays);
     final first = sellFirst(db, today: today, warnDays: warnDays);
-    final recent = latestSales(db);
+    final recent = latestSales(db, allTills: allTills);
     final controls = stockControls(db, now: now, orderDay: ref.watch(settingsProvider).orderDay);
     final busyFrom = period == DashPeriod.today ? dayOf(now.subtract(const Duration(days: 6))) : pFrom;
-    final busy = busyHours(db, from: busyFrom, to: pTo);
+    final busy = busyHours(db, from: busyFrom, to: pTo, allTills: allTills);
     final byHour = [for (var h = 0; h < 24; h++) busy.cells.fold(0, (a, d) => a + d[h].amount)];
     String? ring(int a, int b) => b > 0 ? '${(a * 100 / b).round()}%' : null;
     final meds = Medicines(db);
@@ -357,6 +358,7 @@ class DashboardPage extends ConsumerWidget {
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(DateFormat('EEEE d MMMM').format(now), style: TextStyle(fontSize: 16, color: Palette.quiet)),
         const SizedBox(width: 14),
+        const TillsSwitch(),
         SegmentedButton<DashPeriod>(
           key: const Key('dash-period'),
           style: const ButtonStyle(visualDensity: VisualDensity.compact),

@@ -294,7 +294,11 @@ class RxposSale {
       } else {
         final paid = total < 0 ? total : n(r['paid']).clamp(0, total);
         pays[name] = paid;
-        if (total - paid != 0) pays['Credit'] = total - paid;
+        // An insurer's share is billed to it, not owed by the client (src/insurance.ts insurerShare).
+        final ins = r['insurance'] is Map ? r['insurance']! as Map : null;
+        final share = ins == null || r['status'] == 'refunded' ? 0 : n(ins['share']);
+        if (share != 0) pays[s(ins!['insurer']).isEmpty ? 'Insurance' : s(ins['insurer'])] = share;
+        if (total - paid - share != 0) pays['Credit'] = total - paid - share;
       }
     }
     pays.removeWhere((_, v) => v == 0);

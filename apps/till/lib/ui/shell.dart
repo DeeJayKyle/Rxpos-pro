@@ -101,7 +101,7 @@ import 'widgets/common.dart';
 import 'widgets/dimmable.dart';
 import 'widgets/tour.dart';
 
-const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.1.0');
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.1.1');
 
 /// The window: top bar, the menu on the left and the page on show.
 class Shell extends ConsumerStatefulWidget {

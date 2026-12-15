@@ -36,12 +36,15 @@ String? openShiftId(AppDatabase db, String tillCode) {
   return r.isEmpty ? null : r.first['id']! as String;
 }
 
-/// SQL for what customer `c` owes: credit sales, less credit cancelled by returns, less payments.
+/// SQL for what customer `c` owes: credit sales, less credit cancelled by returns, less payments, plus what they owe on
+/// the sales made at the pharmacy's other tills (rxpos_owed), so the balance and the credit limit agree with every till.
 const owedSql = '''
   ((SELECT COALESCE(SUM(p.amount), 0) FROM payment p JOIN sale s ON s.id = p.sale_id WHERE s.customer_id = c.id AND p.method = 'credit')
    - (SELECT COALESCE(SUM(rp.amount), 0) FROM refund_payment rp JOIN sale_return r ON r.id = rp.return_id JOIN sale s ON s.id = r.sale_id
         WHERE s.customer_id = c.id AND rp.method = 'credit')
-   - (SELECT COALESCE(SUM(amount), 0) FROM customer_payment WHERE customer_id = c.id))''';
+   - (SELECT COALESCE(SUM(amount), 0) FROM customer_payment WHERE customer_id = c.id)
+   + (SELECT COALESCE(SUM(o.client), 0) FROM rxpos_owed o WHERE o.customer_id = c.id
+        AND NOT EXISTS (SELECT 1 FROM sale WHERE id = o.id) AND NOT EXISTS (SELECT 1 FROM sale_return WHERE id = o.id)))''';
 
 /// This till's code, from its branch record.
 String tillCodeOf(AppDatabase db) {

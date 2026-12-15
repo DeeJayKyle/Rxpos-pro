@@ -1195,6 +1195,26 @@ Shared code changed for Android (Windows behaviour is the same):
 Needs a real device to check: Bluetooth printing, the cash drawer kick, the client screen on a second display, beeps,
 the barcode scanner (a USB or Bluetooth scanner types like a keyboard), and staff calls and voice notes.
 
+## Other tills' sales in balances, Sales History, the dashboard and the cash book (15 Dec 2026, batch 54)
+Herbert signed 1.1.0 in to his pharmacy and found it did not show all of the cloud. Read-only look at rxposug.com: the
+pharmacy's sales came from an RxPOS till, so Pro only knew them through rxpos_record. Fixed:
+- **What clients and insurers owe** (migration 041, `rxpos_owed`): one row per cloud sale, as RxPOS counts clientOwes and
+  insurerShare; `owedSql` and `insurerOwedSql` add the rows that are not this till's own sale or return. Kept up to date by
+  `keepRxposOwed` in lib/sync/rxpos_link.dart. The client payment check (trigger) counts them too, and payments the cloud
+  brings (user `rxpos-link`) are always taken: before, a payment for another till's credit sale was refused and skipped.
+- The pull now keeps every record before applying any, so a payment can count against a sale in the same batch.
+- **Insurers' payments** taken at another till come in (`_otherPayment` kind insurer).
+- **Sales History** and the **dashboard** list and count other tills' sales when "All tills" is picked (`Sales.otherTills`,
+  `latestSales`, `periodSums`); they open read-only (`showOtherTillSale`), and receipts print only this till's sales.
+- **Cash book and account balances** (migration 042, view `rxpos_takings`): each tender of another till's sale into its
+  account, credit notes and whole refunds paid back, as RxPOS's ledger (src/finance.ts, src/tenders.ts). Imported history
+  is left out.
+Tests: test/batch54_test.dart.
+Not done yet: RxPOS lays its 9,710 standard medicines under every pharmacy's own; Pro offers them only when adding a
+medicine (a medicine of that list the cloud refers to but never sent comes in as "Medicine cat-N"). Proformas,
+prescriptions, stock counts, transfers, shifts, closed days and payroll from other tills are still only in "Everything in
+the cloud".
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

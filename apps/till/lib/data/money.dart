@@ -300,6 +300,7 @@ class Money {
 
   // -------------------------------------------------------------------------------------------------------------------
   // The ledger: every shilling into or out of an account, from the records that moved it
+  // (and the takings of the pharmacy's other tills, from the cloud: migration 042)
 
   static final _ledgerSql = '''
     SELECT s.day, s.at, 'Sale ' || s.number || COALESCE(' · ' || c.name, '') AS what, 'Sales' AS kind, p.amount AS i, 0 AS o,
@@ -308,6 +309,9 @@ class Money {
     UNION ALL
     SELECT r.day, r.at, 'Return ' || r.number || ' of ' || s.number, 'Refunds', 0, rp.amount, ${_acct('rp.method')}
       FROM refund_payment rp JOIN sale_return r ON r.id = rp.return_id JOIN sale s ON s.id = r.sale_id WHERE rp.method <> 'credit'
+    UNION ALL
+    SELECT x.day, x.at, x.what, x.kind, x.i, x.o, x.account FROM rxpos_takings x
+      WHERE NOT EXISTS (SELECT 1 FROM sale WHERE id = x.sale_id) AND NOT EXISTS (SELECT 1 FROM sale_return WHERE id = x.sale_id)
     UNION ALL
     SELECT x.day, x.at, 'Payment from ' || c.name || ' (' || x.number || ')', 'Customers paid', x.amount, 0, ${_acct('x.method', 'x.account_id')}
       FROM customer_payment x JOIN customer c ON c.id = x.customer_id

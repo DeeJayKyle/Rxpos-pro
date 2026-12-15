@@ -19,10 +19,10 @@ bool? _applyRxposMoney(AppDatabase db, String t, String id, Map<String, Object?>
       _ => null,
     };
 
-/// A payment of a kind other than a client's: to a supplier, or a loan repayment. Null: neither.
+/// A payment of a kind other than a client's: to a supplier, from an insurer, or a loan repayment. Null: none of them.
 bool? _otherPayment(AppDatabase db, String id, Map<String, Object?> rec, int at) {
   final kind = _str(rec['kind']);
-  if (kind != 'supplier' && kind != 'loan') return null;
+  if (kind != 'supplier' && kind != 'loan' && kind != 'insurer') return null;
   final amount = _int(rec['amount']);
   final when = _ms(rec['date'], at);
   final day = dayOf(DateTime.fromMillisecondsSinceEpoch(when));
@@ -41,6 +41,18 @@ bool? _otherPayment(AppDatabase db, String id, Map<String, Object?> rec, int at)
         'INSERT INTO supplier_payment (id, number, supplier_id, amount, method, reference, at, day, user_id, note, account_id) '
         'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [id, number, party, amount, _kindOf(db, account), _cut(_str(rec['ref']), 60), when, day, rxposUserId, note, account]);
+    return true;
+  }
+  if (kind == 'insurer') {
+    // An insurer paying what it owes, taken at another till.
+    if (db.select('SELECT 1 FROM insurer_payment WHERE id = ?', [id]).isNotEmpty) return false;
+    if (db.select('SELECT 1 FROM insurer WHERE id = ?', [party]).isEmpty) return false;
+    final method = _kindOf(db, account);
+    db.execute(
+        'INSERT INTO insurer_payment (id, number, insurer_id, amount, method, reference, at, day, user_id, note, account_id) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, number, party, amount, const {'cash', 'mobile_money', 'card', 'bank'}.contains(method) ? method : 'bank',
+          _cut(_str(rec['ref']), 60), when, day, rxposUserId, note, account]);
     return true;
   }
   if (db.select('SELECT 1 FROM loan_payment WHERE id = ?', [id]).isNotEmpty) return false;

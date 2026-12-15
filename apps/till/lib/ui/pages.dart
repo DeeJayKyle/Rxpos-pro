@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import 'nav.dart';
 import 'sales/return_sheet.dart';
 import 'sales/sale_detail.dart';
+import 'widgets/tills_switch.dart';
 import 'screen_size.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -169,8 +170,16 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
   String _status = 'all';
   final _ticked = <String>{}; // sale ids ticked for Print receipts or Export, as in RxPOS
 
-  /// Prints a copy of each sale's receipt, one after another; says how many printed.
+  /// Prints a copy of each sale's receipt, one after another; says how many printed. Sales made at another till print there.
   Future<void> _printReceipts(List<String> ids) async {
+    final elsewhere = ref.read(databaseProvider).select('SELECT id FROM sale WHERE id IN (${List.filled(ids.length, '?').join(', ')})', ids);
+    final here = {for (final r in elsewhere) r['id']! as String};
+    final skipped = ids.length - here.length;
+    ids = [for (final id in ids) if (here.contains(id)) id];
+    if (ids.isEmpty) {
+      notify(context, 'Sales made at another till are printed at that till.', problem: true);
+      return;
+    }
     var done = 0;
     String? problem;
     for (final id in ids) {
@@ -181,7 +190,8 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
         problem ??= o.message;
       }
     }
-    if (mounted) notify(context, problem == null ? '${counted(done, 'receipt')} printed' : '$done printed. $problem', problem: problem != null);
+    final also = skipped == 0 ? '' : ' ${counted(skipped, 'sale')} from another till left out.';
+    if (mounted) notify(context, problem == null ? '${counted(done, 'receipt')} printed.$also' : '$done printed. $problem$also', problem: problem != null);
   }
 
   @override
@@ -244,8 +254,10 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
           userId: everyone ? _userId : session.userId,
           method: _method,
           status: _status,
+          allTills: everyone && ref.watch(allTillsProvider),
         );
     final total = sales.fold(0, (a, s) => a + s.counts);
+    void open(SaleSummary s) => s.elsewhere ? showOtherTillSale(context, s.id) : showSaleDetail(context, s.id);
     final time = DateFormat(from == to ? 'HH:mm' : 'd MMM HH:mm');
     final canEdit = session.can('sales_edit') && session.can('refund');
     Widget pickBox<T>(String hint, T value, List<(T, String)> options, ValueChanged<T> onChanged, {double width = 170}) => SizedBox(
@@ -263,6 +275,7 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
       title: 'Sales History',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (everyone) ...[
+          const TillsSwitch(),
           PdfButton(
             onPressed: () => exportReportPdf(context, ref,
                     title: 'Sales history',
@@ -342,12 +355,14 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
             rows: sales,
             emptyIcon: Icons.receipt_long_outlined,
             empty: 'No sales match',
-            onTap: (s) => showSaleDetail(context, s.id),
+            onTap: open,
             menu: (s) => [
-              RowAction('Open', (s) => showSaleDetail(context, s.id), icon: Icons.open_in_new),
-              RowAction('Print receipt', (s) => _printReceipts([s.id]), icon: Icons.print_outlined),
-              if (session.can('refund')) RowAction('Return items', (s) => showReturnSheet(context, s.id), icon: Icons.undo),
-              if (canEdit && !s.voided && !s.corrected && s.returned == 0) RowAction('Correct the sale', _correct, icon: Icons.edit_note),
+              RowAction('Open', open, icon: Icons.open_in_new),
+              if (!s.elsewhere) ...[
+                RowAction('Print receipt', (s) => _printReceipts([s.id]), icon: Icons.print_outlined),
+                if (session.can('refund')) RowAction('Return items', (s) => showReturnSheet(context, s.id), icon: Icons.undo),
+                if (canEdit && !s.voided && !s.corrected && s.returned == 0) RowAction('Correct the sale', _correct, icon: Icons.edit_note),
+              ],
             ],
             cells: (s) => [
               Checkbox(
@@ -361,7 +376,7 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
               cellText(s.methods),
               s.status == 'Sold' ? cellText('Completed', style: quietCell) : Tag(s.status, colour: Palette.bad),
               s.customer == null ? cellText('Walk-in', style: quietCell) : RecordLink(s.customer!, onTap: () => openCustomerNamed(ref, s.customer!)),
-              cellText(s.userName),
+              cellText(s.elsewhere ? '${s.userName} · another till' : s.userName),
               cellText(shillings(s.total),
                   right: true,
                   style: s.voided || s.corrected ? strongCell.copyWith(color: Palette.faint, decoration: TextDecoration.lineThrough) : strongCell),

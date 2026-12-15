@@ -9,12 +9,15 @@ import 'docs.dart';
 import 'sales.dart';
 import 'stock.dart' show methodWords;
 
-/// What an insurer owes: its shares of sales, less what returns took off, less what it has paid.
+/// What an insurer owes: its shares of sales, less what returns took off, less what it has paid, plus its shares of the
+/// sales made at the pharmacy's other tills (rxpos_owed).
 const insurerOwedSql = '''
   ((SELECT COALESCE(SUM(share), 0) FROM sale_insurance WHERE insurer_id = i.id)
    - (SELECT COALESCE(SUM(ri.amount), 0) FROM return_insurance ri JOIN sale_return r ON r.id = ri.return_id
         JOIN sale_insurance si ON si.sale_id = r.sale_id WHERE si.insurer_id = i.id)
-   - (SELECT COALESCE(SUM(amount), 0) FROM insurer_payment WHERE insurer_id = i.id))''';
+   - (SELECT COALESCE(SUM(amount), 0) FROM insurer_payment WHERE insurer_id = i.id)
+   + (SELECT COALESCE(SUM(o.insurer), 0) FROM rxpos_owed o WHERE o.insurer_id = i.id
+        AND NOT EXISTS (SELECT 1 FROM sale WHERE id = o.id) AND NOT EXISTS (SELECT 1 FROM sale_return WHERE id = o.id)))''';
 
 /// "10% co-pay", "UGX 5,000 or 10% co-pay", "no co-pay", with the cover limit when there is one.
 String schemeTerms(int copayBp, int copayFixed, int limit) {

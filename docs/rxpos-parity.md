@@ -103,7 +103,10 @@ checks `mounted`.
    runs and advances, the audit log.
 5. **Try it live**: only with a trial pharmacy Herbert creates in the RxPOS owner console; never a real pharmacy's data.
    Ask Herbert before signing in to rxposug.com.
-6. **Release 1.1.0**: only once Herbert says yes. Add a batch entry to `docs/HANDOFF.md` when this merges.
+6. **Release 1.1.0**: published 15 Dec 2026 (on the v1.0.0 tag).
+7. **Other tills' sales (batch 54)**: client and insurer balances, Sales History, the dashboard, the cash book and
+   account balances now count them. Still to do: the standard medicines list under the pharmacy's own, and proformas,
+   prescriptions, stock counts, transfers, shifts, closed days and payroll from other tills.
 
 ## Rules (from docs/HANDOFF.md)
 Never change DeeJayKyle/rxpos or its cloud or live tills. No tokens, passwords or pharmacy data in this public repo. Leave

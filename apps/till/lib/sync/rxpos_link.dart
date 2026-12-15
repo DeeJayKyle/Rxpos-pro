@@ -382,8 +382,11 @@ class RxposSync {
         'batches': 2, 'movements': 3, 'loans': 3, 'purchases': 3, 'supplierReturns': 3, 'purchaseOrders': 3, 'payments': 4, 'expenses': 4,
         'bankTx': 4, 'attendance': 4, 'vouchers': 4, 'sales': 5, 'drafts': 5, 'messages': 6, 'chatMarks': 7, 'chatPins': 7, 'chatReads': 7};
       final sorted = [...changes]..sort((a, b) => (order[a['t']] ?? 9).compareTo(order[b['t']] ?? 9));
+      // Every record is kept first, so a payment can count against a sale that came in the same batch.
       for (final c in sorted) {
         keepRxposRecord(db, c);
+      }
+      for (final c in sorted) {
         try {
           db.transaction(() => applyRxposChange(db, c, branch: account.branch));
         } on SqliteException {
@@ -994,6 +997,31 @@ void keepRxposRecord(AppDatabase db, Map<String, Object?> c) {
       'ON CONFLICT (t, id) DO UPDATE SET rec = CASE WHEN excluded.deleted = 1 THEN rxpos_record.rec ELSE excluded.rec END, '
       'at = excluded.at, deleted = excluded.deleted WHERE excluded.at >= rxpos_record.at',
       [t, id, rec is Map ? jsonEncode(_withoutSecrets(rec)) : '{}', at, deleted ? 1 : 0]);
+  if (t == 'sales') keepRxposOwed(db, id);
+}
+
+/// What the client and the insurer owe on one sale kept from the cloud, as the RxPOS apps count it (src/insurance.ts
+/// clientOwes and insurerShare), from its newest copy in rxpos_record. The same as migration 041.
+void keepRxposOwed(AppDatabase db, String id) {
+  db.execute('DELETE FROM rxpos_owed WHERE id = ?', [id]);
+  db.execute('''
+    INSERT INTO rxpos_owed (id, customer_id, client, insurer_id, insurer)
+    SELECT id, customer_id,
+      CASE WHEN refunded THEN 0 ELSE CAST(ROUND(total - paid - share) AS INTEGER) END,
+      insurer_id,
+      CASE WHEN refunded THEN 0 ELSE CAST(ROUND(share) AS INTEGER) END
+    FROM (
+      SELECT id,
+        NULLIF(NULLIF(json_extract(rec, '\$.customerId'), 'walk-in'), '') AS customer_id,
+        COALESCE(json_extract(rec, '\$.status') = 'refunded', 0) AS refunded,
+        COALESCE(CAST(json_extract(rec, '\$.total') AS REAL), 0) AS total,
+        COALESCE(CAST(json_extract(rec, '\$.paid') AS REAL), CAST(json_extract(rec, '\$.total') AS REAL), 0) AS paid,
+        CASE WHEN json_type(rec, '\$.insurance') = 'object' THEN json_extract(rec, '\$.insurance.insurerId') END AS insurer_id,
+        CASE WHEN json_type(rec, '\$.insurance') <> 'object' OR json_type(rec, '\$.insurance') IS NULL THEN 0
+          WHEN json_extract(rec, '\$.returnOf') IS NOT NULL THEN MIN(0, COALESCE(CAST(json_extract(rec, '\$.insurance.share') AS REAL), 0))
+          ELSE MAX(0, COALESCE(CAST(json_extract(rec, '\$.insurance.share') AS REAL), 0)) END AS share
+      FROM rxpos_record WHERE t = 'sales' AND deleted = 0 AND id = ?
+    )''', [id]);
 }
 
 /// Applies one change from the RxPOS cloud. Returns true when it changed something here.

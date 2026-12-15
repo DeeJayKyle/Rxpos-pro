@@ -13,6 +13,7 @@ import 'loyalty.dart';
 import 'people.dart' as people show roleLabel;
 import 'people.dart' show permissionsOf;
 import 'rx.dart';
+import 'rxpos_records.dart' show RxposRecords, RxposSale;
 import 'till_checks.dart';
 import 'vat.dart';
 
@@ -110,12 +111,14 @@ class SavedSale {
 
 class SaleSummary {
   const SaleSummary(this.id, this.number, this.at, this.total, this.methods, this.lines, this.userName, this.voided,
-      {this.returned = 0, this.customer, this.corrected = false});
+      {this.returned = 0, this.customer, this.corrected = false, this.elsewhere = false});
   final bool corrected; // replaced by a correction: taken back in full and saved again
   final int returned; // value taken back on credit notes so far
+  /// Made at another of the pharmacy's tills (kept from the cloud): seen here, returned and corrected there.
+  final bool elsewhere;
 
   String get status => voided
-      ? 'Voided'
+      ? (elsewhere ? 'Refunded' : 'Voided')
       : corrected
           ? 'Corrected'
           : returned >= total && total > 0
@@ -553,9 +556,16 @@ class Sales {
     String? method,
     String status = 'all',
     int limit = 1000,
+    bool allTills = false,
   }) {
     final q = query.trim();
     final med = medicine.trim();
+    if (allTills) {
+      final here = find(from: from, to: to, query: query, medicine: medicine, userId: userId, method: method, status: status, limit: limit);
+      final all = [...here, ...otherTills(from: from, to: to, query: query, medicine: medicine, userId: userId, method: method, status: status)]
+        ..sort((a, b) => b.at.compareTo(a.at));
+      return all.length > limit ? all.sublist(0, limit) : all;
+    }
     final rows = db.select('''
       SELECT s.id, s.number, s.at, s.total, u.name AS user_name, c.name AS customer,
         (SELECT COUNT(*) FROM sale_line l WHERE l.sale_id = s.id) AS lines,
@@ -595,6 +605,50 @@ class Sales {
       'corrected' => [for (final x in all) if (x.corrected) x],
       _ => all,
     };
+  }
+
+  /// The sales made at the pharmacy's other tills and devices (kept from the cloud), as Sales History lists them: what
+  /// their credit notes took back is shown as returned, and a sale refunded whole there counts for nothing.
+  List<SaleSummary> otherTills({String? from, String? to, String query = '', String medicine = '', String? userId, String? method,
+      String status = 'all'}) {
+    final records = RxposRecords(db);
+    final every = records.sales(from: '0000-00-00', to: '9999-99-99');
+    final back = <String, int>{};
+    for (final o in every) {
+      if (o.returnOf != null && !o.refunded) back[o.returnOf!] = (back[o.returnOf!] ?? 0) - o.total;
+    }
+    final q = query.trim().toLowerCase();
+    final med = medicine.trim().toLowerCase();
+    final who = userId == null ? null : db.select('SELECT name FROM app_user WHERE id = ?', [userId]).firstOrNull?['name'] as String?;
+    final out = <SaleSummary>[];
+    for (final o in every) {
+      if (o.returnOf != null) continue;
+      if (from != null && o.day.compareTo(from) < 0 || to != null && o.day.compareTo(to) > 0) continue;
+      if (q.isNotEmpty && !o.number.toLowerCase().contains(q) && !(o.customerId.isNotEmpty && o.client.toLowerCase().contains(q))) continue;
+      if (med.isNotEmpty && !o.lines.any((l) => l.name.toLowerCase().contains(med))) continue;
+      if (userId != null && (who == null || o.cashier.toLowerCase() != who.toLowerCase())) continue;
+      if (method != null && !o.payments.keys.any((m) => otherTillMethod(m) == method)) continue;
+      final returned = back[o.id] ?? 0;
+      final summary = SaleSummary(o.id, o.number.isEmpty ? 'Another till' : o.number, o.at, o.total, o.payments.keys.join(' + '),
+          o.lines.length, o.cashier, o.refunded, returned: returned, customer: o.customerId.isEmpty ? null : o.client, elsewhere: true);
+      final keep = switch (status) {
+        'kept' => !o.refunded,
+        'voided' => o.refunded,
+        'returned' => !o.refunded && returned > 0,
+        'corrected' => false,
+        _ => true,
+      };
+      if (keep) out.add(summary);
+    }
+    return out;
+  }
+
+  /// One sale made at another of the pharmacy's tills, as the cloud keeps it, with its credit notes (null: not kept).
+  (RxposSale, List<RxposSale>)? otherTillSale(String id) {
+    final every = RxposRecords(db).sales(from: '0000-00-00', to: '9999-99-99');
+    final sale = every.where((o) => o.id == id).firstOrNull;
+    if (sale == null) return null;
+    return (sale, [for (final o in every) if (o.returnOf == id) o]);
   }
 
   /// The listed sales as CSV, one line a sale.
@@ -671,4 +725,13 @@ class Sales {
           WHERE b.qty <> COALESCE((SELECT SUM(m.qty) FROM stock_movement m WHERE m.batch_id = b.id), 0)'''))
           r['id']! as String,
       ];
+}
+
+/// The payment method code (cash, mobile_money, card, credit) of a method another till names in its own words.
+String otherTillMethod(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('credit')) return 'credit';
+  if (n.contains('cash')) return 'cash';
+  if (n.contains('momo') || n.contains('mobile') || n.contains('mtn') || n.contains('airtel')) return 'mobile_money';
+  return 'card';
 }

@@ -179,3 +179,77 @@ class _Tag extends StatelessWidget {
         child: Text(text, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: bad ? Palette.bad : Palette.ink)),
       );
 }
+
+/// A sale made at another of the pharmacy's tills, as the cloud keeps it: seen here, returned or corrected at that till.
+Future<void> showOtherTillSale(BuildContext context, String saleId) =>
+    showGlass<void>(context: context, builder: (_) => OtherTillSale(saleId: saleId));
+
+class OtherTillSale extends ConsumerWidget {
+  const OtherTillSale({super.key, required this.saleId});
+  final String saleId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(dataVersionProvider);
+    final found = ref.watch(salesProvider).otherTillSale(saleId);
+    if (found == null) return const AlertDialog(content: Text('That sale was not found'));
+    final (o, notes) = found;
+    final quiet = TextStyle(fontSize: 15, color: Palette.quiet);
+    final back = notes.where((n) => !n.refunded).fold(0, (a, n) => a - n.total);
+    return AlertDialog(
+      title: Row(children: [
+        Text('Sale ${o.number}', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600)),
+        const SizedBox(width: 14),
+        if (o.refunded) const _Tag('Refunded', bad: true) else if (back >= o.total && o.total > 0) const _Tag('All returned', bad: true)
+        else if (back > 0) const _Tag('Part returned'),
+        const Spacer(),
+        Text(DateFormat('EEE d MMM yyyy, HH:mm').format(o.at), style: quiet),
+      ]),
+      content: SizedBox(
+        width: 720,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Sold by ${o.cashier} at another till · ${o.customerId.isEmpty ? 'Walk-in customer' : o.client}', style: quiet),
+          const SizedBox(height: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 280),
+            child: ListView(shrinkWrap: true, children: [
+              for (final l in o.lines)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(children: [
+                    Expanded(child: Text(l.name, style: const TextStyle(fontSize: 16))),
+                    SizedBox(width: 150, child: Text('${l.qty} × ${shillings(l.price)}', style: quiet)),
+                    SizedBox(width: 110, child: Text(shillings(l.qty * l.price), textAlign: TextAlign.right, style: const TextStyle(fontSize: 16))),
+                  ]),
+                ),
+            ]),
+          ),
+          const Divider(height: 20),
+          if (o.discount > 0) Text('Discount: ${shillings(o.discount)}', style: quiet),
+          Row(children: [
+            const Expanded(child: Text('Total', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
+            Text('UGX ${shillings(o.total)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 6),
+          for (final p in o.payments.entries) Text('${p.key}: ${shillings(p.value)}', style: quiet),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('Returns', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+            for (final n in notes)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: [
+                  Expanded(child: Text('${n.number} · ${DateFormat('d MMM, HH:mm').format(n.at)} · ${n.cashier}', style: quiet)),
+                  Text('−${shillings(-n.total)}', style: TextStyle(fontSize: 15.5, color: Palette.bad)),
+                ]),
+              ),
+          ],
+          const SizedBox(height: 12),
+          Text('This sale was made at another till. Its returns, refunds and corrections are made there.',
+              style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+        ]),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+    );
+  }
+}
