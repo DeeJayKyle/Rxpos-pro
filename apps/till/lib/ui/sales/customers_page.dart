@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/device.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -10,6 +11,7 @@ import '../../data/insurers.dart';
 import '../money/money_widgets.dart' show DayField;
 import '../../data/stock.dart' show StockRefused;
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/memo.dart';
 import '../widgets/page_frame.dart';
@@ -79,7 +81,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             }
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+            FieldRow(children: [
               Expanded(flex: 3, child: Field('Name', name, required: true, autofocus: c == null)),
               const SizedBox(width: 12),
               Expanded(
@@ -115,7 +117,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                 ),
               ),
             ]),
-            Row(children: [
+            FieldRow(children: [
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -134,7 +136,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
               const SizedBox(width: 12),
               Expanded(child: Field('Credit limit, UGX', limit, digits: true, hint: 'Leave empty for no limit')),
             ]),
-            Row(children: [
+            FieldRow(children: [
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -193,7 +195,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             Text('Owes now: UGX ${shillings(c.owed)}', style: const TextStyle(fontSize: 16)),
             const SizedBox(height: 12),
             Field('Amount, UGX', amount, required: true, digits: true, autofocus: true),
-            SegmentedButton<String>(
+            Segments(child: SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'cash', label: Text('Cash')),
                 ButtonSegment(value: 'mobile_money', label: Text('Mobile money')),
@@ -203,7 +205,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
               selected: {method},
               showSelectedIcon: false,
               onSelectionChanged: (v) => set(() => method = v.first),
-            ),
+            )),
             const SizedBox(height: 12),
             Field('Reference', reference),
           ]),
@@ -231,15 +233,15 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New customer')),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
+        ToolRow(children: [
           SearchBox(controller: _search, hint: 'Name or phone', autofocus: true, onChanged: (_) => setState(() {})),
           const SizedBox(width: 16),
-          SegmentedButton<bool>(
+          Segments(child: SegmentedButton<bool>(
             segments: const [ButtonSegment(value: false, label: Text('Everyone')), ButtonSegment(value: true, label: Text('Owing'))],
             selected: {_owing},
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _owing = keep('customers.owing', s.first)),
-          ),
+          )),
         ]),
         const SizedBox(height: 12),
         Expanded(
@@ -368,7 +370,7 @@ class _DetailState extends ConsumerState<_Detail> {
         child: _purchases
             ? _Purchases(Customers(ref.watch(databaseProvider)).purchases(c.id, allTills: ref.watch(allTillsProvider)))
             : lines.isEmpty
-            ? Text('Nothing on credit yet. Pick the customer on the till (F3) and pay by Credit.', style: quietCell)
+            ? Text(keyless('Nothing on credit yet. Pick the customer on the till (F3) and pay by Credit.'), style: quietCell)
             : ListView(children: [
                 for (final l in lines)
                   Container(

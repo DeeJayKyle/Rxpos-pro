@@ -7,6 +7,7 @@ import '../../data/storage_log.dart';
 import '../../data/weather.dart';
 import '../../state/app_state.dart';
 import '../money/money_widgets.dart' show pickField;
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
@@ -255,8 +256,8 @@ class _StoragePageState extends ConsumerState<StoragePage> {
         const SizedBox(width: 4),
         FilledButton.icon(onPressed: _record, icon: const Icon(Icons.thermostat), label: const Text('Record')),
       ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: FillColumn(children: [
+        SideBySide(children: [
           Expanded(
             flex: 3,
             child: Column(children: [ // two by two, so each card has room for its note beside the weather
@@ -275,17 +276,17 @@ class _StoragePageState extends ConsumerState<StoragePage> {
         ]),
         const SizedBox(height: 14),
         SizedBox(
-          height: 170,
+          height: context.isCompact ? 230 : 170,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+            ToolRow(children: [
               const Text('Last 30 readings', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               const Spacer(),
-              SegmentedButton<String>(
+              Segments(child: SegmentedButton<String>(
                 segments: [for (final p in ['fridge', 'room', 'store']) ButtonSegment(value: p, label: Text(placeName(p)))],
                 selected: {_chart},
                 showSelectedIcon: false,
                 onSelectionChanged: (s) => setState(() => _chart = s.first),
-              ),
+              )),
             ]),
             const SizedBox(height: 6),
             Expanded(child: _Trend(readings: log.trend(_chart), band: limits.band(_chart))),

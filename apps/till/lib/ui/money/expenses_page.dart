@@ -9,6 +9,7 @@ import '../../data/money.dart';
 import '../../data/stock.dart' show StockRefused, methodWords;
 import '../../data/device_prefs.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
@@ -77,7 +78,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               const SizedBox(width: 12),
               Expanded(child: Field('Paid to', payee, suggestions: namesUsed(db, 'expense', 'payee'))),
             ]),
-            SegmentedButton<String>(
+            Segments(child: SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'cash', label: Text('Cash from drawer')),
                 ButtonSegment(value: 'mobile_money', label: Text('Mobile money')),
@@ -89,7 +90,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 method = v.first;
                 account = null;
               }),
-            ),
+            )),
             const SizedBox(height: 12),
             if (method != 'cash' && accounts.where((a) => a.kind == method).length > 1) ...[
               DropdownButtonFormField<String>(
@@ -150,7 +151,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
         const SizedBox(width: 8),
         FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: const Text('New expense')),
       ]),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Panes(labels: const ['Expenses', 'By what for'], children: [
         Expanded(
           child: RowList<ExpenseRow>(
             cols: const [Col('Expense', width: 125), Col('When', width: 130), Col('What for, and to whom', flex: 3),

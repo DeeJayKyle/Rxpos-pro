@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../screen_size.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/setup.dart';
@@ -16,33 +17,40 @@ class SetupChecklistCard extends ConsumerWidget {
     final items = setupChecklist(db);
     final done = items.where((i) => i.done).length;
     if (done == items.length) return const SizedBox.shrink();
+    final icon = Icon(Icons.rocket_launch_outlined, color: Palette.accent);
+    const title = Text('Getting set up', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600));
+    final count = Text('$done of ${items.length} done', style: TextStyle(fontSize: 14.5, color: Palette.quiet));
+    final bar = ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: LinearProgressIndicator(value: done / items.length, minHeight: 6, backgroundColor: Palette.line, color: Palette.good),
+    );
+    final hide = TextButton(
+      onPressed: () {
+        hideSetupChecklist(db);
+        ref.read(dataVersionProvider.notifier).bump();
+      },
+      child: const Text('Hide'),
+    );
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.fromLTRB(20, 16, 12, 14),
       decoration: Palette.softBox(radius: 14, fill: Palette.card),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(Icons.rocket_launch_outlined, color: Palette.accent),
+        ByWidth(least: 520, wide: () => Row(children: [
+          icon,
           const SizedBox(width: 10),
-          const Text('Getting set up', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          title,
           const SizedBox(width: 12),
-          Text('$done of ${items.length} done', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+          count,
           const SizedBox(width: 12),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(value: done / items.length, minHeight: 6, backgroundColor: Palette.line, color: Palette.good),
-            ),
-          ),
+          Expanded(child: bar),
           const SizedBox(width: 8),
-          TextButton(
-            onPressed: () {
-              hideSetupChecklist(db);
-              ref.read(dataVersionProvider.notifier).bump();
-            },
-            child: const Text('Hide'),
-          ),
-        ]),
+          hide,
+        ]), narrow: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // A small phone: the bar goes under the title.
+          Row(children: [icon, const SizedBox(width: 10), Expanded(child: title), hide]),
+          Row(children: [count, const SizedBox(width: 12), Expanded(child: bar), const SizedBox(width: 8)]),
+        ])),
         const SizedBox(height: 8),
         Wrap(spacing: 10, runSpacing: 8, children: [
           for (final i in items)

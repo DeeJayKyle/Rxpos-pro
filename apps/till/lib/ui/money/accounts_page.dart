@@ -13,6 +13,7 @@ import 'money_widgets.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
+import '../screen_size.dart';
 
 /// Money > Banks & Cash > Banks: where the money sits and what each account holds now, the deposits, withdrawals and
 /// transfers between them, and loans with what is left to repay.
@@ -108,7 +109,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
             }
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SegmentedButton<String>(
+            Segments(child: SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'deposit', label: Text('Deposit')),
                 ButtonSegment(value: 'withdrawal', label: Text('Withdrawal')),
@@ -121,7 +122,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                 from = kind == 'deposit' ? cashAccount : accounts.firstWhere((x) => x.id != cashAccount).id;
                 to = kind == 'withdrawal' ? cashAccount : accounts.firstWhere((x) => x.kind == 'bank').id;
               }),
-            ),
+            )),
             const SizedBox(height: 14),
             if (kind == 'deposit')
               pickField('Into', to, list((x) => x.id != cashAccount), (v) => set(() => to = v), key: const ValueKey('dep'))

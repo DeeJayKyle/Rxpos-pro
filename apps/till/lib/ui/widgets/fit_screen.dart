@@ -3,15 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/device.dart';
 
 /// The smallest screen the pages are laid out for: a little under the Windows app's 1366 x 768 window.
 const fitWidth = 1280.0;
 const fitHeight = 720.0;
 
-/// Whether a screen smaller than [fitWidth] x [fitHeight] draws the pages at that size and shrinks them to fit. On for
-/// Android, where 7-inch tablets and phones are smaller than any Windows window; tests turn it on to check them.
-final fitSmallScreensProvider = Provider<bool>((ref) => onAndroid);
+/// Whether a screen smaller than [fitWidth] x [fitHeight] draws the pages at that size and shrinks them to fit. Off:
+/// the pages lay themselves out for phones and tablets (lib/ui/screen_size.dart), so words stay a readable size.
+/// Kept for a till whose screen a page still does not fit; tests turn it on to check it.
+final fitSmallScreensProvider = Provider<bool>((ref) => false);
 
 /// Draws [child] at least [fitWidth] x [fitHeight] and scales it down to the screen, so a small tablet shows the same
 /// page as Windows, only smaller, instead of cutting it off. Taps land where they are drawn.

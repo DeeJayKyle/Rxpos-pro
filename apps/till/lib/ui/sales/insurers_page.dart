@@ -8,6 +8,7 @@ import '../../core/money.dart';
 import '../../data/insurers.dart';
 import '../../data/stock.dart' show StockRefused;
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/memo.dart';
 import '../widgets/page_frame.dart';
@@ -174,7 +175,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
             Text('Owes now: UGX ${shillings(i.owed)}', style: const TextStyle(fontSize: 16)),
             const SizedBox(height: 12),
             Field('Amount, UGX', amount, required: true, digits: true, autofocus: true),
-            SegmentedButton<String>(
+            Segments(child: SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'bank', label: Text('Bank')),
                 ButtonSegment(value: 'mobile_money', label: Text('Mobile money')),
@@ -184,7 +185,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
               selected: {method},
               showSelectedIcon: false,
               onSelectionChanged: (v) => set(() => method = v.first),
-            ),
+            )),
             const SizedBox(height: 12),
             Field('Reference', reference, hint: 'Cheque or transfer number'),
           ]),
@@ -243,7 +244,7 @@ class _InsurersPageState extends ConsumerState<InsurersPage> {
                 onTap: (r) => setState(() => _picked = _picked == r.id ? null : r.id),
                 emptyIcon: Icons.health_and_safety_outlined,
                 emptyAction: mayChange ? OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New insurer')) : null,
-                empty: 'No insurers yet. Add one to bill part of a sale to it at the till (F6).',
+                empty: keyless('No insurers yet. Add one to bill part of a sale to it at the till (F6).'),
                 cells: (r) => [
                   cellText(r.archived ? '${r.name} (archived)' : r.name, style: r.archived ? quietCell : strongCell),
                   if (picked == null) cellText(r.activeSchemes.map((s) => '${s.name}: ${s.terms}').join('; '), style: quietCell),
@@ -330,7 +331,7 @@ class _DetailState extends ConsumerState<_Detail> {
         if (widget.mayChange) OutlinedButton(onPressed: widget.onEdit, child: const Text('Edit')),
       ]),
       const SizedBox(height: 16),
-      SegmentedButton<bool>(
+      Segments(child: SegmentedButton<bool>(
         segments: [
           ButtonSegment(value: false, label: Text('Sales billed (${billed.length})')),
           ButtonSegment(value: true, label: Text('Payments (${payments.length})')),
@@ -338,7 +339,7 @@ class _DetailState extends ConsumerState<_Detail> {
         selected: {_payments},
         showSelectedIcon: false,
         onSelectionChanged: (v) => setState(() => _payments = v.first),
-      ),
+      )),
       const SizedBox(height: 8),
       Expanded(
         child: _payments
@@ -353,7 +354,7 @@ class _DetailState extends ConsumerState<_Detail> {
                       ]),
                   ]))
             : (billed.isEmpty
-                ? Text('Nothing billed yet. On the till, pick the client (F3), then the insurance (F6).', style: quietCell)
+                ? Text(keyless('Nothing billed yet. On the till, pick the client (F3), then the insurance (F6).'), style: quietCell)
                 : ListView(children: [
                     for (final b in billed)
                       _line([

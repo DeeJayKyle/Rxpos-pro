@@ -14,6 +14,7 @@ import 'reminders_page.dart' show linkOpenerProvider;
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
+import '../screen_size.dart';
 
 Color kindColour(CalendarKind k) => switch (k) {
       // lighter tones on a dark look, so small event text stays readable
@@ -163,7 +164,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
         const SizedBox(width: 4),
         FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Add an event')),
       ]),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Panes(labels: const ['Month', 'Day'], crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: Column(children: [
             Row(children: [

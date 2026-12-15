@@ -12,6 +12,7 @@ import '../widgets/manager_pin.dart';
 import '../../data/database.dart' show Settings;
 import '../../core/money.dart';
 import '../widgets/common.dart';
+import '../screen_size.dart';
 
 /// Counts, adds or removes stock for the batches of one medicine, as RxPOS's Count / adjust does.
 /// Physical count takes what is on the shelf and saves the difference as a correction.
@@ -83,7 +84,7 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
           return save();
         },
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SegmentedButton<String>(
+          Segments(child: SegmentedButton<String>(
             key: const Key('adjust-mode'),
             segments: const [
               ButtonSegment(value: 'count', label: Text('Physical count')),
@@ -97,7 +98,7 @@ Future<void> showAdjust(BuildContext context, WidgetRef ref, String productId) a
               reason = mode == 'add' ? 'Found' : mode == 'remove' ? 'Damaged' : reason;
               fillFor(mode);
             }),
-          ),
+          )),
           const SizedBox(height: 14),
           for (final b in batches)
             Padding(

@@ -11,6 +11,7 @@ import '../widgets/forms.dart' show Choice;
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/tills_switch.dart';
+import '../screen_size.dart';
 
 const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 String _hour(int h) => '${h.toString().padLeft(2, '0')}:00';
@@ -194,7 +195,7 @@ class _StockHealthPageState extends ConsumerState<StockHealthPage> {
 
   Widget _bar(String words, Widget choice) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Row(children: [
+        child: ToolRow(children: [
           Expanded(child: Text(words, style: TextStyle(fontSize: 14, color: Palette.quiet))),
           const SizedBox(width: 16),
           choice,

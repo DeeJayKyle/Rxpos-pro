@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/report_export.dart';
 import '../widgets/table.dart';
+import '../screen_size.dart';
 import 'report_pages.dart' show vatTable;
 
 /// Reports > Statements: the income statement, what the pharmacy owns and owes on a day, where the cash came from and went,
@@ -43,7 +44,7 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
       // The switch and its day or period sit above the page: the long title leaves the header room only for the PDF.
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          if (widget.only == null) SegmentedButton<int>(
+          if (widget.only == null) Segments(child: SegmentedButton<int>(
             segments: const [
               ButtonSegment(value: 2, label: Text('Income statement')),
               ButtonSegment(value: 0, label: Text('Balance sheet')),
@@ -53,7 +54,7 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
             selected: {_tab},
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _tab = s.first),
-          ),
+          )),
           if (_tab == 0)
             SizedBox(width: 200, child: DayField(label: 'On', value: day, last: now, onChanged: (v) => setState(() => _day = v)))
           else

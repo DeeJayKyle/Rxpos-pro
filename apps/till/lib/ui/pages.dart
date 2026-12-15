@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import 'nav.dart';
 import 'sales/return_sheet.dart';
 import 'sales/sale_detail.dart';
+import 'screen_size.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/glass.dart';
@@ -309,7 +310,7 @@ class _SalesHistoryPageState extends ConsumerState<SalesHistoryPage> {
                 (v) => _status = v, width: 140),
           ]),
         const SizedBox(height: 6),
-        Row(children: [
+        ToolRow(children: [
           SearchBox(
             controller: _search,
             hint: 'Sale number or customer',

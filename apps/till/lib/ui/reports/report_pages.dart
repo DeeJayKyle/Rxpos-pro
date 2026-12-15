@@ -16,6 +16,7 @@ import '../../data/reports.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../nav.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/setup_checklist.dart';
@@ -291,7 +292,7 @@ class DashboardPage extends ConsumerWidget {
           ),
         );
 
-    Widget pair(Widget a, Widget b) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Widget pair(Widget a, Widget b) => SideBySide(least: 760, children: [
           Expanded(child: a),
           const SizedBox(width: 16),
           Expanded(child: b),
@@ -368,8 +369,7 @@ class DashboardPage extends ConsumerWidget {
       child: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
         const SetupChecklistCard(),
         const LiveShiftCard(),
-        Row(children: [
-          for (final (i, tile) in [
+        _Tiles([
             _Tile(value: 'UGX ${shillings(t.net)}', label: t.sales == 0 ? "Today's sales" : "Today's sales (${t.sales})", fill: core[0],
                 icon: Icons.point_of_sale, onTap: link('reports.sales')),
             _Tile(value: 'UGX ${shillings(spentToday)}', label: "Today's expenses", fill: core[1],
@@ -378,10 +378,6 @@ class DashboardPage extends ConsumerWidget {
                 fill: Palette.bad, icon: Icons.event_busy, onTap: link('stock.expiry')),
             _Tile(value: '${low + out}', label: out == 0 ? 'Low on stock' : 'Low or out of stock', fill: core[2],
                 icon: Icons.inventory_2, onTap: link('stock.reorder')),
-          ].indexed) ...[
-            if (i > 0) const SizedBox(width: 16),
-            Expanded(child: tile),
-          ],
         ]),
         const SizedBox(height: 16),
         // the period's figures against the period before, as on RxPOS's dashboard
@@ -691,7 +687,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
               ]),
         ),
       ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: FillColumn(children: [
         FigureRow([
           Figure('Sales', 'UGX ${shillings(t.salesValue)}', note: counted(t.sales, 'receipt'), change: (t.salesValue, b.salesValue)),
           Figure('Average sale', 'UGX ${shillings(average)}'),
@@ -920,7 +916,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
           Figure('At the end', 'UGX ${shillings(closing)}', note: DateFormat('d MMM').format(DateTime.parse(to))),
         ]),
         const SizedBox(height: 16),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SideBySide(least: 760, children: [
           Expanded(
             child: _Box(
               title: 'How the stock moved',
@@ -988,7 +984,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
           title: 'Not sold in 90 days',
           child: slow.isEmpty
               ? Text('Everything in stock has sold in the last 90 days', style: quietCell)
-              : Column(children: [
+              : Sideways(width: 560, child: Column(children: [
                   _heads(const [('Medicine', null), ('In stock', 90.0), ('Last sold', 170.0), ('At cost, UGX', 130.0)]),
                   for (final (name, qty, value, last) in slow.take(15))
                     Padding(
@@ -1001,7 +997,7 @@ class _StockReportPageState extends ConsumerState<StockReportPage> {
                         SizedBox(width: 130, child: cellText(shillings(value), right: true, style: strongCell)),
                       ]),
                     ),
-                ]),
+                ])),
         ),
       ]),
     );
@@ -1223,5 +1219,23 @@ class _StockControlsCard extends StatelessWidget {
         ]),
       ]),
     );
+  }
+}
+/// The dashboard's tiles: four across, or two by two on a phone.
+class _Tiles extends StatelessWidget {
+  const _Tiles(this.tiles);
+  final List<Widget> tiles;
+  @override
+  Widget build(BuildContext context) {
+    final gap = context.isCompact ? 12.0 : 16.0;
+    Widget across(Iterable<Widget> some) => Row(children: [
+          for (final (i, tile) in some.indexed) ...[
+            if (i > 0) SizedBox(width: gap),
+            Expanded(child: tile),
+          ],
+        ]);
+    if (!context.isCompact) return across(tiles);
+    final half = (tiles.length + 1) ~/ 2;
+    return Column(children: [across(tiles.take(half)), SizedBox(height: gap), across(tiles.skip(half))]);
   }
 }

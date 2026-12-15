@@ -16,6 +16,7 @@ import '../widgets/medicine_finder.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/glass.dart';
+import '../screen_size.dart';
 
 final _when = DateFormat('d MMM yyyy, HH:mm');
 
@@ -40,7 +41,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     return PageFrame(
       title: 'Stock Transfers',
       trailing: Row(children: [
-        SegmentedButton<bool>(
+        Segments(child: SegmentedButton<bool>(
           segments: [
             ButtonSegment(value: false, label: Text(waiting == 0 ? 'Incoming' : 'Incoming ($waiting)')),
             const ButtonSegment(value: true, label: Text('Sent')),
@@ -48,7 +49,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
           selected: {_sent},
           showSelectedIcon: false,
           onSelectionChanged: (s) => setState(() => _sent = s.first),
-        ),
+        )),
         const SizedBox(width: 12),
         if (canMove)
           Tooltip(

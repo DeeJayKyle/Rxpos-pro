@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/device.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -192,7 +193,7 @@ Future<Cart?> showDiscountDialog(BuildContext context, Cart cart, int maxPct) {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            FilledButton(onPressed: apply, child: const Text('Apply (Enter)')),
+            FilledButton(onPressed: apply, child: Text(keyless('Apply (Enter)'))),
           ],
         );
       });
@@ -241,7 +242,7 @@ Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart
           return;
         }
         if (cart.customer == null) {
-          setState(() => error = 'Choose the insured client for this sale first (Alt+C)');
+          setState(() => error = keyless('Choose the insured client for this sale first (Alt+C)'));
           return;
         }
         if (member.text.trim().isEmpty) {
@@ -286,7 +287,7 @@ Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart
               const SizedBox(height: 12),
               Text(
                 cart.customer == null
-                    ? 'Choose the client (Alt+C) before billing an insurer.'
+                    ? keyless('Choose the client (Alt+C) before billing an insurer.')
                     : 'For ${cart.customer!.name}: ${choice.insurerName} pays UGX ${shillings(split!.insurer)}, '
                         'the client pays UGX ${shillings(split.client)}.',
                 style: TextStyle(fontSize: 15, color: cart.customer == null ? Palette.amber : Palette.quiet),
@@ -331,7 +332,7 @@ Future<String?> showHoldNameDialog(BuildContext context, String suggested) {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: keep, child: const Text('Hold (Enter)')),
+          FilledButton(onPressed: keep, child: Text(keyless('Hold (Enter)'))),
         ],
       );
     },

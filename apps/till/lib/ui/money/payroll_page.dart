@@ -15,6 +15,7 @@ import 'money_widgets.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
+import '../screen_size.dart';
 
 /// Money > Expenses & Payroll > Payroll & HR: the people on the payroll, who came in each day, salary advances, and each month's pay with
 /// PAYE and NSSF worked out. A paid month is locked.
@@ -274,7 +275,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
     ref.watch(dataVersionProvider);
     final payroll = Payroll(ref.watch(databaseProvider));
     final now = ref.watch(clockProvider)();
-    final tabs = SegmentedButton<int>(
+    final tabs = Segments(child: SegmentedButton<int>(
       segments: const [
         ButtonSegment(value: 0, label: Text('Staff')),
         ButtonSegment(value: 1, label: Text('Attendance')),
@@ -284,7 +285,7 @@ class _PayrollPageState extends ConsumerState<PayrollPage> {
       selected: {_tab},
       showSelectedIcon: false,
       onSelectionChanged: (s) => setState(() => _tab = s.first),
-    );
+    ));
     final day = _day ?? dayOf(now);
     final month = _month ?? dayOf(now).substring(0, 7);
     return PageFrame(

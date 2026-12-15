@@ -12,6 +12,7 @@ import '../../print/a4.dart';
 import '../../print/logo.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
@@ -227,7 +228,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     return PageFrame(
       title: 'Receipts & payments',
       trailing: SizedBox(width: 160, child: TillButton(label: dirty ? 'Save changes' : 'Saved', primary: dirty, onPressed: dirty ? _save : null)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Panes(labels: const ['Settings', 'Preview'], least: 900, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: ListView(children: [
             FormSection(
@@ -270,7 +271,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 FormRow(
                   label: 'Logo',
                   help: 'Printed in black and white at the top. A simple dark logo on white prints best.',
-                  child: Row(children: [
+                  child: Wrap(spacing: 0, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     OutlinedButton.icon(
                       onPressed: _pickLogo,
                       icon: const Icon(Icons.image_outlined, size: 18),

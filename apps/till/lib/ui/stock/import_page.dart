@@ -16,6 +16,7 @@ import '../theme.dart';
 import '../widgets/forms.dart' show Choice;
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../screen_size.dart';
 
 /// Opens a spreadsheet saved as CSV: its name and text, or null when nothing was chosen. Tests swap in their own.
 final importFileProvider = Provider<Future<(String, String)?> Function()>((ref) => () async {
@@ -160,7 +161,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
           Row(children: [
             const Text('Medicines already on the list:', style: TextStyle(fontSize: 14)),
             const SizedBox(width: 8),
-            SegmentedButton<ImportMode>(
+            Segments(child: SegmentedButton<ImportMode>(
               segments: const [
                 ButtonSegment(value: ImportMode.update, label: Text('Update them')),
                 ButtonSegment(value: ImportMode.skip, label: Text('Leave them as they are')),
@@ -168,7 +169,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
               selected: {_mode},
               showSelectedIcon: false,
               onSelectionChanged: (s) => setState(() => _mode = s.first),
-            ),
+            )),
             const Spacer(),
             if (plan != null && plan.expiredRows > 0)
               Row(children: [

@@ -7,6 +7,7 @@ import '../../core/money.dart';
 import '../../data/backoffice.dart';
 import '../../data/loyalty.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
@@ -109,12 +110,12 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
             }
           },
           body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+            FieldRow(children: [
               Expanded(child: Field('Worth, UGX', worth, digits: true, autofocus: true)),
               const SizedBox(width: 12),
               SizedBox(width: 150, child: Field('How many (1 to 50)', count, digits: true)),
             ]),
-            Row(children: [
+            Wrap(spacing: 0, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               const Text('Valid until', style: TextStyle(fontSize: 15.5)),
               const SizedBox(width: 12),
               OutlinedButton.icon(
@@ -214,7 +215,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
     return PageFrame(
       title: 'Loyalty & Vouchers',
       trailing: canIssue ? FilledButton.icon(onPressed: _issue, icon: const Icon(Icons.add), label: const Text('Issue vouchers')) : null,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Panes(labels: const ['Points', 'Vouchers'], children: [
         SizedBox(
           width: 380,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -11,6 +11,7 @@ import '../../data/delivery_drafts.dart';
 import '../../data/stock.dart';
 import '../../data/device_prefs.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/record_link.dart';
@@ -364,7 +365,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final total = _lines.fold(0, (a, l) => a + l.money);
     return PageFrame(
       title: widget.history ? 'Purchase History' : 'Add Stock',
-      trailing: widget.history
+      trailing: Segments(child: widget.history
           ? SegmentedButton<int>(
               segments: [
                 const ButtonSegment(value: 1, label: Text('Deliveries')),
@@ -382,15 +383,15 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
         selected: {_tab},
         showSelectedIcon: false,
         onSelectionChanged: (s) => setState(() => _tab = s.first),
-      ),
+      )),
       child: _tab == 3
           ? const DeliveryDraftsList()
           : _tab == 1
           ? const DeliveriesList()
           : _tab == 2
           ? const SupplierPricesView()
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
+          : FillColumn(children: [
+              ToolRow(children: [
                 SizedBox(
                   width: 280,
                   child: DropdownButtonFormField<String>(
@@ -434,7 +435,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 ),
               ]),
               const SizedBox(height: 6),
-              Row(children: [
+              ToolRow(children: [
                 _AddMedicine(key: ValueKey(_addKey), onPick: _pick, onCode: _scanned),
                 if (ref.watch(sessionProvider).can('stock_edit')) ...[
                   const SizedBox(width: 8),
@@ -466,8 +467,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 )),
               ]),
               const SizedBox(height: 10),
-              const _Head(),
-              Expanded(
+              Expanded(child: Sideways(width: 1000, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const _Head(), Expanded(
                 child: _lines.isEmpty
                     ? Center(
                         child: Text('Find each medicine on the invoice above, then type the quantity, cost, batch and expiry.',
@@ -485,9 +485,9 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                           onRemove: () => setState(() => _lines.removeAt(i).dispose()),
                         ),
                       ),
-              ),
+              )]))),
               const Divider(),
-              Row(children: [
+              ToolRow(children: [
                 Expanded(
                   child: Text.rich(
                     TextSpan(children: [

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../screen_size.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
@@ -72,7 +73,7 @@ class _CashBookPageState extends ConsumerState<CashBookPage> {
         const SizedBox(width: 8),
         BusyButton(onPressed: () => _save(money, book), icon: Icons.download_outlined, label: 'CSV', busyLabel: 'Saving…'),
       ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: FillColumn(children: [
         // The account sits above its figures: the header has room only for the period and the exports.
         Align(
           alignment: Alignment.centerLeft,

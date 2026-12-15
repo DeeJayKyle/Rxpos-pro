@@ -1146,6 +1146,55 @@ every function the cloud does. Done on branch `claude/rxpos-parity-b` (docs/rxpo
 - The cloud's list keys on every page (lib/ui/list_keys.dart): N presses the page's own New or Add button, / goes to the
   page's search box, Esc lets go of a row. Not at the till. Tests: test/list_keys_test.dart.
 
+## Android version (merged into main 15 Dec 2026, from branch `claude/android`)
+
+Herbert asked for an Android version that does everything the Windows till does. It is the same Flutter app in
+`apps/till`, built for Android too. On 15 Dec 2026 he asked to finish Windows first, then make Android match it and
+release both at once. The layout work from `claude/android` was merged on `claude/android-up` on top of the finished
+Windows code. Where the two Android starts overlapped, main's native side was kept:
+
+- `apps/till/android/`: app id `com.rxpospro.till`, Kotlin in `kotlin/com/rxpospro/till/MainActivity.kt` (batch 42):
+  channels `rxpos/printer` (list, print to paired Bluetooth and network printers, drawer through the printer),
+  `rxpos/files` (open, share, shareMany through FileProvider), `rxpos/app` (restart, tone) and `rxpos/display`. The
+  branch's `com.rxpos.rxpos_pro` Kotlin (USB printers, `rxpos/device`) was not taken; USB receipt printers on Android
+  are still to do. Test builds are signed with the debug key; a real release key needs Herbert (a secret, never in this
+  public repo). The manifest also asks for the microphone (staff calls and voice notes).
+- `lib/core/device.dart`: main's `savedFolder`, `openSaved`, `openSavedFolder`, `restartApp`, `deviceWord`, plus from
+  the branch `DeviceKind`/`debugDeviceKind` (tests draw the Android version), `thisDevice`, `shareSavedFiles` and
+  `keyless()` (drops "(F9)" style key hints from words on touch devices).
+- `lib/ui/widgets/fit_screen.dart`: the batch-42 "shrink the Windows page to fit" is now off by default
+  (`fitSmallScreensProvider` false); pages lay themselves out for phones and tablets instead. It is kept, and tested.
+- `lib/ui/screen_size.dart`: phone (under 640 wide), small tablet (under 1000) and wide layouts, and the helpers below.
+- `.github/workflows/android.yml`: builds the APK (1.1.0), runs `test/android` and starts the app on an emulator. The
+  Till workflow's own Android job builds the APK that goes in a release.
+
+Shared code changed for Android (Windows behaviour is the same):
+- Layout: `shell.dart` (phone top bar `CompactTopBar` and menu drawer, folded menu on small tablets; the RxPos Pro
+  logo on the wide top bar), `page_frame.dart` (phone header), `table.dart` `FigureRow` (two to a line when very
+  narrow), `till_page.dart` (phone till with a sale bar; full-width payment under 1000 wide, with mobile-money
+  prompts as on Windows; the key bar slides sideways).
+- `touch_state.dart`: touch mode starts on for Android (an explicit setting still wins). `KeyCap` draws nothing on
+  Android.
+- Fitting any phone or tablet: pages decide by the room they actually have, not only by the screen. Helpers in
+  `screen_size.dart`: `ToolRow` (a row of controls that wraps under 1000 px wide, on Windows too when the window is
+  small), `Panes` (side panels become tabs on a phone, or under `least` px), `SideBySide` (boxes stack on a phone, or
+  under `least` px), `Sideways` (a hand-made table keeps its width and scrolls sideways), `FillColumn` (a page with
+  boxes above a list scrolls as a whole on a phone or a screen under 700 px tall), `Segments` (segment buttons scroll
+  sideways under 1000 px), `ByWidth` (one layout or another by the room it gets) and `FieldRow` (form fields side by
+  side, one under another when the form is narrow; not inside an `AlertDialog`, which measures its content first).
+  `RowList` scrolls sideways when too narrow; `PeriodPicker` becomes one button with a list when its row won't fit;
+  `ChartKey` stays on one line. The top bar shrinks search, the saved mark and the person to icons under 1250 px.
+- Pages with their own narrow layout: sign-in (PIN pad under the people), till search results (two lines a medicine
+  under 560 px), returns (two lines a sale under 900 px), people (two lines a person under 680 px), dashboard (tiles
+  two by two), receipt settings (tabs under 900 px), the set-up card (bar under the title on a small phone), Quick Edit
+  (the grid slides sideways), team chat (main's own phone layout).
+- Checks (`test/android`, run by the Android workflow and the Till workflow): every page at five sizes (phone
+  412x915, tablet 1280x800, small phone 360x740, upright tablet 800x1280, small tablet 1024x600), the first screen
+  (signing in with the cloud account) at the same sizes, and 17 main pop-ups on a phone. Any layout problem fails.
+
+Needs a real device to check: Bluetooth printing, the cash drawer kick, the client screen on a second display, beeps,
+the barcode scanner (a USB or Bluetooth scanner types like a keyboard), and staff calls and voice notes.
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

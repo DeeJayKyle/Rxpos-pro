@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clinical.dart';
 import '../../core/clock.dart';
+import '../../core/device.dart';
 import '../../core/money.dart';
 import '../../data/catalog.dart';
 import '../../data/clinical_check.dart';
@@ -30,6 +31,7 @@ import '../../state/cart.dart';
 import '../../state/customer_display.dart';
 import '../money/shift_dialogs.dart';
 import '../stock/drug_info_page.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/memo.dart';
 import '../widgets/common.dart';
@@ -70,6 +72,9 @@ class TillPageState extends ConsumerState<TillPage> {
   Map<int, String> insteadOf = const {};
   int highlight = 0;
   TillMode mode = TillMode.selling;
+
+  /// On a phone: the sale is showing in place of the search.
+  bool _saleOpen = false;
   SavedSale? lastSale;
   ReceiptData? lastPractice; // set when the last sale was a practice sale
   Cart? _checkedCart;
@@ -1155,29 +1160,28 @@ class TillPageState extends ConsumerState<TillPage> {
     final practising = ref.watch(trainingProvider);
     final number = practising ? 'Practice' : ref.read(salesProvider).peekNumber(ref.watch(sessionProvider).tillCode);
     final selling = mode == TillMode.selling;
+    final compact = context.isCompact;
+    if (c.lines.isEmpty) _saleOpen = false;
 
+    final settings = ref.watch(settingsProvider);
+    final touch = ref.watch(touchModeProvider);
+    final night = ref.watch(nightTillProvider);
     final body = switch (mode) {
-      TillMode.selling => Row(
+      TillMode.selling => LayoutBuilder(
           key: const ValueKey('selling'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SearchArea(
+          builder: (context, box) {
+            final search = SearchArea(
                 state: this,
                 cart: c,
                 today: _today,
-                warnDays: ref.watch(settingsProvider).expiryWarnDays,
+                warnDays: settings.expiryWarnDays,
                 now: ref.read(clockProvider)(),
-              ),
-            ),
-            const SizedBox(width: 24),
-            SizedBox(
-              width: 470,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              );
+            final cartColumn = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (c.editing != null) _EditingBanner(editing: c.editing!, onCancel: cancelEdit),
                 if (c.rx != null) _RxBanner(rx: c.rx!, onDrop: dropRx),
                 Expanded(child: TourTarget(id: 'cart', child: CartPanel(
-                dim: ref.watch(nightTillProvider),
+                dim: night,
                 cart: c,
                 number: number,
                 onPay: openPay,
@@ -1217,16 +1221,64 @@ class TillPageState extends ConsumerState<TillPage> {
                 onVoucher: enterVoucher,
                 onRemoveVoucher: () => setCart(c.withVoucher(null)),
               ))),
-              ]),
-            ),
-          ],
+              ]);
+            if (compact) {
+              // A phone: the search fills the screen and a bar at the foot shows the sale; tap it to see the sale.
+              final showSale = _saleOpen && c.lines.isNotEmpty;
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: showSale ? cartColumn : search),
+                if (!showSale && c.lines.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  PhoneSaleBar(cart: c, onOpen: () => setState(() => _saleOpen = true), onPay: openPay),
+                ],
+                if (showSale) ...[
+                  const SizedBox(height: 6),
+                  TextButton.icon(
+                    onPressed: () => setState(() => _saleOpen = false),
+                    icon: const Icon(Icons.search),
+                    label: const Text('Add more items', style: TextStyle(fontSize: 16)),
+                  ),
+                ],
+              ]);
+            }
+            // A tablet or a PC: the search on the left, the sale on the right (narrower on a small tablet).
+            final cartWidth = box.maxWidth >= 1100 ? 470.0 : (box.maxWidth * 0.44).clamp(300.0, 470.0);
+            return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: search),
+              SizedBox(width: box.maxWidth < 900 ? 14 : 24),
+              SizedBox(width: cartWidth, child: cartColumn),
+            ]);
+          },
         ),
-      TillMode.paying => Row(
+      TillMode.paying => LayoutBuilder(
           key: const ValueKey('paying'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ref.watch(touchModeProvider)
+          builder: (context, box) {
+            // On a phone or a small tablet the payment takes the whole width; the screen's own keyboard types amounts.
+            if (box.maxWidth < 1000) {
+              return Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: PayPanel(
+                number: number,
+                total: c.clientDue,
+                dueLabel: c.insurance == null || c.insurerShare == 0 ? 'Total due' : 'Client pays (${c.insurance!.insurerName} pays ${shillings(c.insurerShare)})',
+                hasCustomer: c.customer != null,
+                settings: settings,
+                onBack: () => newSale(),
+                onComplete: complete,
+                startWith: payWith,
+                onTender: (t) => showOnDisplay(tender: t),
+                pad: null,
+                askPhone: RxposAccount.read(ref.read(databaseProvider)).ready && !training ? askPhone : null,
+                clientPhone: c.customer == null
+                    ? ''
+                    : (ref.read(databaseProvider).select('SELECT phone FROM customer WHERE id = ?', [c.customer!.id]).firstOrNull?['phone']
+                            as String? ??
+                        ''),
+              )),
+              );
+            }
+            return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: touch
                   ? Container(
                       padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
                       decoration: BoxDecoration(color: Palette.rail, borderRadius: BorderRadius.circular(14)),
@@ -1241,31 +1293,28 @@ class TillPageState extends ConsumerState<TillPage> {
                       decoration: BoxDecoration(color: Palette.rail, borderRadius: BorderRadius.circular(14)),
                       child: Text('The till waits while you take payment\nEsc goes back to the sale',
                           textAlign: TextAlign.center, style: TextStyle(fontSize: 17, color: Palette.quiet, height: 1.6)),
-                    ),
-            ),
-            const SizedBox(width: 24),
-            SizedBox(
-              width: 600,
-              child: PayPanel(
+                    )),
+              const SizedBox(width: 24),
+              SizedBox(width: 600, child: PayPanel(
                 number: number,
                 total: c.clientDue,
                 dueLabel: c.insurance == null || c.insurerShare == 0 ? 'Total due' : 'Client pays (${c.insurance!.insurerName} pays ${shillings(c.insurerShare)})',
                 hasCustomer: c.customer != null,
-                settings: ref.watch(settingsProvider),
+                settings: settings,
                 onBack: () => newSale(),
                 onComplete: complete,
                 startWith: payWith,
                 onTender: (t) => showOnDisplay(tender: t),
-                pad: ref.watch(touchModeProvider) ? padKeys : null,
+                pad: touch ? padKeys : null,
                 askPhone: RxposAccount.read(ref.read(databaseProvider)).ready && !training ? askPhone : null,
                 clientPhone: c.customer == null
                     ? ''
                     : (ref.read(databaseProvider).select('SELECT phone FROM customer WHERE id = ?', [c.customer!.id]).firstOrNull?['phone']
                             as String? ??
                         ''),
-              ),
-            ),
-          ],
+              )),
+            ]);
+          },
         ),
       TillMode.done => Center(
           key: const ValueKey('done'),
@@ -1308,7 +1357,7 @@ class TillPageState extends ConsumerState<TillPage> {
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 22, 28, 20),
+            padding: compact ? const EdgeInsets.fromLTRB(10, 10, 10, 8) : const EdgeInsets.fromLTRB(28, 22, 28, 20),
             child: AnimatedSwitcher(
               duration: Motion.normal,
               switchInCurve: Motion.curve,
@@ -1358,28 +1407,79 @@ class FKeyBar extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 58,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            for (final (k, label) in _keys)
-              InkWell(
-                borderRadius: BorderRadius.circular(6),
-                onTap: onTap[k],
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                  child: Row(children: [
-                    KeyCap(k),
-                    const SizedBox(width: 10),
-                    Text(label, style: TextStyle(fontSize: 15.5, color: Palette.quiet)),
-                  ]),
+  Widget build(BuildContext context) {
+    // A touch screen has no F keys: the buttons show their words alone.
+    final touch = onAndroid;
+    final items = [
+      for (final (k, label) in _keys)
+        InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap[k],
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: touch ? 12 : 6, vertical: 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!touch) ...[KeyCap(k), const SizedBox(width: 10)],
+              Text(label, style: TextStyle(fontSize: 15.5, color: touch ? Palette.ink : Palette.quiet)),
+            ]),
+          ),
+        ),
+    ];
+    return SizedBox(
+      height: 58,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: touch ? 6 : 22),
+        child: Row(children: [
+          // When the keys do not all fit (a phone, a small tablet) they slide sideways.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: box.maxWidth),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: items),
                 ),
               ),
-            ?trailing,
+            ),
+          ),
+          ?trailing,
+        ]),
+      ),
+    );
+  }
+}
+
+
+/// On a phone: the sale at the foot of the till, its count and total, with Pay.
+class PhoneSaleBar extends StatelessWidget {
+  const PhoneSaleBar({super.key, required this.cart, required this.onOpen, required this.onPay});
+  final Cart cart;
+  final VoidCallback onOpen;
+  final VoidCallback onPay;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = cart.lines.length;
+    return Material(
+      color: Palette.rail,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text('$items ${items == 1 ? 'item' : 'items'} · see the sale', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+                Text(shillings(cart.clientDue), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+            SizedBox(width: 120, child: TillButton(label: 'Pay', primary: true, height: 52, fontSize: 20, onPressed: onPay)),
           ]),
         ),
-      );
+      ),
+    );
+  }
 }
 
 

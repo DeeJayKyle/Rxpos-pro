@@ -5,8 +5,19 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// True in the Android app. Tests run as the Windows app.
-bool get onAndroid => Platform.isAndroid;
+/// The kind of device RxPos Pro runs on. The same code runs on both.
+enum DeviceKind { windows, android }
+
+/// Set by tests to see the Android version on a test machine.
+DeviceKind? debugDeviceKind;
+
+DeviceKind get deviceKind => debugDeviceKind ?? (Platform.isAndroid ? DeviceKind.android : DeviceKind.windows);
+
+/// True in the Android app (or a test that sets [debugDeviceKind]). Tests otherwise run as the Windows app.
+bool get onAndroid => deviceKind == DeviceKind.android;
+
+/// "PC" on Windows and "device" on Android, for words like "How this PC prints".
+String get thisDevice => onAndroid ? 'device' : 'PC';
 
 /// The words for this kind of device in messages: "PC" on Windows, "tablet" on Android.
 String get deviceWord => onAndroid ? 'tablet' : 'PC';
@@ -67,3 +78,20 @@ Future<void> restartApp() async {
   await Process.start(Platform.resolvedExecutable, const [], mode: ProcessStartMode.detached);
   exit(0);
 }
+
+/// Offers saved files to other apps (Android's share sheet); opens the first on Windows.
+Future<void> shareSavedFiles(List<String> paths, {String title = 'Send'}) async {
+  if (paths.isEmpty) return;
+  if (!onAndroid) {
+    await launchUrl(Uri.file(paths.first));
+    return;
+  }
+  final mimes = paths.map(_mime).toSet();
+  await _files.invokeMethod<bool>('shareMany', {'paths': paths, 'mime': mimes.length == 1 ? mimes.first : '*/*'});
+}
+
+final _keyHint = RegExp(r' ?\((?:F\d{1,2}|Esc|Enter|(?:Ctrl|Alt|Shift)\+[\w+]+)\)');
+
+/// Words for a button or a line, without the keyboard key in brackets ("Pay (F12)" is "Pay") on a touch device,
+/// which has no such keys.
+String keyless(String text) => onAndroid ? text.replaceAll(_keyHint, '') : text;

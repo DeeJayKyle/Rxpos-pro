@@ -5,6 +5,7 @@ import '../../core/clock.dart';
 import '../../data/shelves.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
@@ -69,7 +70,7 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
         const SizedBox(width: 16),
         BusyButton(onPressed: _export, icon: Icons.download_outlined, label: 'Save as CSV', busyLabel: 'Saving…'),
       ]),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Panes(labels: const ['Shelf map', 'Medicines'], children: [
         SizedBox(
           // as wide as the shelves need, so the list beside it keeps the room for medicine names
           width: (74 + map.columns * 62.0).clamp(300, 430),
@@ -92,7 +93,7 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
         const SizedBox(width: 16),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+            ToolRow(children: [
               SearchBox(controller: _search, hint: 'Medicine, category or shelf', onChanged: (_) => setState(() {})),
               const SizedBox(width: 12),
               if (_cell != null || _unshelved)
@@ -139,7 +140,7 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
             ),
             if (canEdit) ...[
               const SizedBox(height: 12),
-              Row(children: [
+              ToolRow(children: [
                 TextButton(
                   onPressed: rows.isEmpty
                       ? null

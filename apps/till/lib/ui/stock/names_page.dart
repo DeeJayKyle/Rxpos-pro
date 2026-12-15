@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/names.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
@@ -27,12 +28,12 @@ class _NamesPageState extends ConsumerState<NamesPage> {
     final check = NameCheck(ref.watch(databaseProvider));
     return PageFrame(
       title: 'Tidy Names',
-      trailing: SegmentedButton<bool>(
+      trailing: Segments(child: SegmentedButton<bool>(
         segments: const [ButtonSegment(value: false, label: Text('Names')), ButtonSegment(value: true, label: Text('On the list twice'))],
         selected: {_merge},
         showSelectedIcon: false,
         onSelectionChanged: (s) => setState(() => _merge = s.first),
-      ),
+      )),
       child: AnimatedSwitcher(
         duration: Motion.normal,
         child: _merge ? _Duplicates(key: const ValueKey('dup'), check: check) : _Names(key: const ValueKey('names'), check: check),
@@ -82,7 +83,7 @@ class _NamesState extends ConsumerState<_Names> {
         ),
       ),
       const SizedBox(height: 12),
-      Row(children: [
+      ToolRow(children: [
         TextButton(
           onPressed: fixes.isEmpty ? null : () => setState(() => _ticked.length == fixes.length ? _ticked.clear() : _ticked.addAll(fixes.map((f) => f.id))),
           child: Text(_ticked.length == fixes.length && fixes.isNotEmpty ? 'Untick all' : 'Tick all'),

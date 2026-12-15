@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../core/device.dart';
 import 'package:flutter/material.dart';
 
 import 'glass.dart';
@@ -12,7 +13,9 @@ class KeyCap extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => onAndroid // a touch device has no such keys
+      ? const SizedBox.shrink()
+      : Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(
           color: Palette.keyCap,

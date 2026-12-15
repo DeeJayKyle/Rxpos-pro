@@ -9,6 +9,7 @@ import '../../data/people.dart';
 import '../../state/app_state.dart';
 import '../../sync/rxpos_accounts.dart' show rxposLinked;
 import '../../sync/rxpos_link.dart' show RxposAccount;
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
@@ -185,7 +186,22 @@ class _PersonRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(children: [
+        child: ByWidth(
+            least: 680,
+            narrow: () => Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: p.active ? Palette.ink : Palette.faint)),
+                    const SizedBox(height: 2),
+                    Text.rich(TextSpan(style: TextStyle(fontSize: 14.5, color: Palette.quiet), children: [
+                      TextSpan(text: '${roleLabel(p.role)} · up to ${p.maxDiscountPct}% off · '),
+                      TextSpan(text: p.active ? pin : 'Turned off', style: TextStyle(color: !p.active || !p.hasPin || locked ? Palette.bad : null)),
+                    ])),
+                  ]),
+                ),
+                Icon(Icons.chevron_right, color: Palette.quiet),
+              ]),
+            wide: () => Row(children: [
           SizedBox(
             width: 260,
             child: Text(p.name,
@@ -200,7 +216,7 @@ class _PersonRow extends StatelessWidget {
           if (onDelete != null)
             IconButton(tooltip: 'Delete user', icon: Icon(Icons.delete_outline, color: Palette.bad), onPressed: onDelete),
           Icon(Icons.chevron_right, color: Palette.quiet),
-        ]),
+        ])),
       ),
     ),
     ),
@@ -381,6 +397,8 @@ class _RoleMatrix extends ConsumerWidget {
       title: 'What each role may do',
       note: 'Changes apply at once. Pages a person may not use are hidden from their menu. Copy a role to make a new one, such as Senior cashier.',
       children: [
+        // On a phone the grid of roles is wider than the screen: it scrolls sideways as one.
+        Sideways(width: 240 + w * (1 + editable.length), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
@@ -425,6 +443,7 @@ class _RoleMatrix extends ConsumerWidget {
                 ),
             ]),
           ),
+        ])),
       ],
     );
   }

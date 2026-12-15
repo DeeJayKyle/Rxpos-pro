@@ -8,6 +8,7 @@ import '../../data/help.dart';
 import '../../state/app_state.dart';
 import '../shell.dart' show appVersion;
 import '../nav.dart' show mayOpen;
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
@@ -117,7 +118,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
           onChanged: (v) => setState(() => _query = v),
         ),
       ]),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Panes(labels: const ['Questions', 'Support'], crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           flex: 3,
           child: SingleChildScrollView(

@@ -9,6 +9,7 @@ import '../../core/money.dart';
 import '../../data/shifts.dart';
 import '../../state/app_state.dart';
 import '../../state/sync_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
@@ -46,9 +47,10 @@ class _ShiftsPageState extends ConsumerState<ShiftsPage> {
       trailing: session.can('money')
           ? Choice<bool>(options: const [(false, 'My shifts'), (true, 'All staff')], value: everyone, onChanged: (v) => setState(() => _everyone = v))
           : null,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Panes(labels: ['Shifts', if (session.can('day_close')) 'Day close'], children: [
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // On a short screen (a small tablet held sideways) the open shift and the list scroll together.
+          child: FillColumn(children: [
             open == null ? const _NoShift() : _OpenShift(shift: open),
             const SizedBox(height: 18),
             Text(everyone ? 'Past shifts of all staff' : 'My past shifts', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
@@ -136,11 +138,9 @@ class _OpenShift extends ConsumerWidget {
         ]),
         const SizedBox(height: 12),
         // The buttons sit on their own line so the title never pushes them off a narrow screen.
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
           SizedBox(width: 130, child: TillButton(label: 'Pay cash in', onPressed: () => showCashMove(context, paidIn: true))),
-          const SizedBox(width: 8),
           SizedBox(width: 140, child: TillButton(label: 'Pay cash out', onPressed: () => showCashMove(context, paidIn: false))),
-          const SizedBox(width: 8),
           SizedBox(
             width: 140,
             child: TillButton(
@@ -163,17 +163,31 @@ class _OpenShift extends ConsumerWidget {
           Text('Blind cash-up: count the cash when you close. ${counted(f.salesCount, 'sale')} so far.',
               style: TextStyle(fontSize: 15.5, color: Palette.quiet))
         else ...[
-          Row(children: [
-            tile('Sales this shift', '${f.salesCount}'),
-            const SizedBox(width: 10),
-            tile('Taken, UGX', shillings(f.salesTotal)),
-            const SizedBox(width: 10),
-            tile('Returns, UGX', shillings(f.refundsTotal)),
-            const SizedBox(width: 10),
-            tile('Drawer, UGX', shillings(f.expected)),
-          ]),
+          // Four across, or two by two on a phone.
+          if (context.isCompact) ...[
+            Row(children: [
+              tile('Sales this shift', '${f.salesCount}'),
+              const SizedBox(width: 10),
+              tile('Taken, UGX', shillings(f.salesTotal)),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              tile('Returns, UGX', shillings(f.refundsTotal)),
+              const SizedBox(width: 10),
+              tile('Drawer, UGX', shillings(f.expected)),
+            ]),
+          ] else
+            Row(children: [
+              tile('Sales this shift', '${f.salesCount}'),
+              const SizedBox(width: 10),
+              tile('Taken, UGX', shillings(f.salesTotal)),
+              const SizedBox(width: 10),
+              tile('Returns, UGX', shillings(f.refundsTotal)),
+              const SizedBox(width: 10),
+              tile('Drawer, UGX', shillings(f.expected)),
+            ]),
           const SizedBox(height: 14),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SideBySide(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('By payment method', style: TextStyle(fontSize: 14, color: Palette.quiet)),

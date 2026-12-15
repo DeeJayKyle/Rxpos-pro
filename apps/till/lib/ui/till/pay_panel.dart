@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/device.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/money.dart';
@@ -414,7 +415,7 @@ class _PayPanelState extends State<PayPanel> {
           Expanded(child: _Toggle(label: 'Open cash drawer', value: drawer, onChanged: (v) => setState(() => drawer = v))),
         ]),
         const SizedBox(height: 14),
-        TillButton(label: 'Complete sale (Enter)', primary: true, height: 64, fontSize: 22, onPressed: _complete),
+        TillButton(label: keyless('Complete sale (Enter)'), primary: true, height: 64, fontSize: 22, onPressed: _complete),
       ]),
     );
   }

@@ -9,6 +9,7 @@ import '../../print/counselling_pdf.dart';
 import '../../print/pdf_output.dart';
 import '../../print/receipt.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
@@ -48,7 +49,7 @@ class _DrugInfoPageState extends ConsumerState<DrugInfoPage> {
     return PageFrame(
       title: 'Drug Information',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
+        ToolRow(children: [
           SearchBox(
             controller: _search,
             hint: 'Medicine or generic name',

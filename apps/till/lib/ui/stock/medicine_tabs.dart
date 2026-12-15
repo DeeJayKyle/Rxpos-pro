@@ -12,6 +12,7 @@ import '../../data/stock.dart';
 import '../../data/vat.dart';
 import '../../state/app_state.dart';
 import '../nav.dart' show mayOpen;
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/dispose_later.dart';
@@ -361,8 +362,8 @@ class _QuickEditPageState extends ConsumerState<QuickEditPage> {
         const SizedBox(width: 8),
         FilledButton(key: const Key('qe-save'), onPressed: n == 0 ? null : () => _save(byId), child: Text(n == 0 ? 'Save changes' : 'Save ${counted(n, 'change')}')),
       ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
+      child: FillColumn(children: [
+        ToolRow(children: [
           SearchBox(controller: _search, hint: 'Name, generic name or barcode', onChanged: (_) => setState(() {})),
           const SizedBox(width: 16),
           Choice<bool>(options: const [(true, 'In stock'), (false, 'All medicines')], value: _inStock, onChanged: (v) => setState(() => _inStock = v)),
@@ -373,6 +374,8 @@ class _QuickEditPageState extends ConsumerState<QuickEditPage> {
           ),
         ]),
         const SizedBox(height: 12),
+        // The grid keeps its columns; where the screen is narrower (a phone, a tablet upright) it slides sideways.
+        Expanded(child: Sideways(width: 1000, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
@@ -416,6 +419,7 @@ class _QuickEditPageState extends ConsumerState<QuickEditPage> {
                   },
                 ),
         ),
+        ]))),
       ]),
     );
   }

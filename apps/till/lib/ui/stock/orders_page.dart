@@ -16,6 +16,7 @@ import 'receive_page.dart' show orderToReceiveProvider;
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
+import '../screen_size.dart';
 
 Color statusColour(OrderRow o) => switch (o.status) {
       'requested' => Palette.amber,
@@ -59,7 +60,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
       trailing: Row(children: [
         SearchBox(controller: search, hint: 'Number or supplier', width: 260, onChanged: (v) => setState(() => query = v)),
         const SizedBox(width: 12),
-        SegmentedButton<String>(
+        Segments(child: SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'open', label: Text('Open')),
             ButtonSegment(value: 'received', label: Text('Received')),
@@ -71,7 +72,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
             show = s.first;
             openId = null;
           }),
-        ),
+        )),
         const SizedBox(width: 12),
         if (session.can('receive'))
           FilledButton.icon(

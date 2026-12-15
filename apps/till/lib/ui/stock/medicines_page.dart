@@ -11,6 +11,7 @@ import '../../data/formulations.dart';
 import '../../data/stock.dart';
 import '../../data/vat.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/memo.dart';
 import '../widgets/page_frame.dart';
@@ -86,10 +87,10 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
         if (canEdit) FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('Add a medicine')),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
+        ToolRow(children: [
           Flexible(child: SearchBox(controller: _search, hint: 'Name, generic name or barcode', autofocus: true, onChanged: (_) => setState(() {}))),
           const SizedBox(width: 16),
-          SegmentedButton<String>(
+          Segments(child: SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'all', label: Text('All')),
               ButtonSegment(value: 'low', label: Text('Low')),
@@ -99,7 +100,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
             selected: {_filter},
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _filter = s.first),
-          ),
+          )),
           const Spacer(),
           if (canEdit && rows.isNotEmpty)
             Tooltip(
@@ -443,7 +444,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
               ),
             ),
           ]),
-          Row(children: [
+          FieldRow(children: [
             Expanded(child: Field('Price of one, UGX', price, required: true, digits: true)),
             const SizedBox(width: 12),
             Expanded(child: Field('Wholesale price, UGX', wholesale, digits: true, hint: 'Leave empty for none')),
@@ -464,7 +465,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
               onChanged: (v) => set(() => taxCat = v ?? taxCat),
             ),
           ),
-          Row(children: [
+          FieldRow(children: [
             SizedBox(width: 130, child: Field('Reorder at', reorder, digits: true)),
             const SizedBox(width: 12),
             SizedBox(width: 120, child: Field('Shelf', shelf)),
@@ -479,7 +480,7 @@ Future<String?> editMedicine(BuildContext context, WidgetRef ref, ProductRow? p)
               child: Text('Stock already on the shelf (leave empty when it comes with a delivery)',
                   style: TextStyle(fontSize: 14, color: Palette.quiet)),
             ),
-            Row(children: [
+            FieldRow(children: [
               SizedBox(width: 150, child: Field('Opening stock', openQty, digits: true, hint: 'Units')),
               const SizedBox(width: 12),
               Expanded(child: Field('Batch number', openBatch)),

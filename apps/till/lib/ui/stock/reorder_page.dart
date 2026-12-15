@@ -9,6 +9,7 @@ import '../../data/orders.dart';
 import '../../data/reorder_levels.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/stock_marks.dart';
@@ -130,7 +131,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
           ),
         ],
       ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: FillColumn(children: [
         FigureRow([
           Figure('Need reordering', '${needed.length}', note: 'of ${counted(rows.length, 'medicine')} on the list', hero: true,
               tone: needed.isEmpty ? null : Palette.amber),
@@ -194,7 +195,7 @@ class _ReorderPageState extends ConsumerState<ReorderPage> {
         if (needed.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Row(children: [
+            child: ToolRow(children: [
               Text('${orderable.length} of ${counted(needed.length, 'line')} ticked · about UGX ${shillings(ticked)}',
                   style: TextStyle(fontSize: 15, color: Palette.quiet)),
               const SizedBox(width: 12),

@@ -7,6 +7,7 @@ import '../../core/money.dart';
 import '../../data/safety.dart';
 import '../../state/app_state.dart';
 import '../sales/sale_detail.dart' show showSaleDetail;
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/forms.dart' show Choice;
 import '../widgets/page_frame.dart';
@@ -65,7 +66,7 @@ class _SafetyPageState extends ConsumerState<SafetyPage> {
           },
         ),
       ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: FillColumn(children: [
         FigureRow([
           Figure('Voids', '${c.voids.length}', note: money(c.voids), tone: c.voids.isEmpty ? null : Palette.bad),
           Figure('Discounts over $over%', '${c.discounts.length}', note: money(c.discounts), tone: c.discounts.isEmpty ? null : Palette.amber),
@@ -79,7 +80,7 @@ class _SafetyPageState extends ConsumerState<SafetyPage> {
         const SizedBox(height: 16),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Row(children: [
+          child: ToolRow(children: [
             Expanded(
               child: Text('A few of these are normal. Look for the same person again and again, voids long after the sale, '
                   'and drawers short on the same till.', style: TextStyle(fontSize: 14, color: Palette.quiet)),

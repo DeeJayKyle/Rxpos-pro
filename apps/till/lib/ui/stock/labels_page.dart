@@ -10,6 +10,7 @@ import '../../data/labels.dart';
 import '../../data/stock.dart';
 import '../../print/labels_pdf.dart';
 import '../../state/app_state.dart';
+import '../screen_size.dart';
 import '../theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/medicine_finder.dart';
@@ -137,7 +138,7 @@ class _LabelsPageState extends ConsumerState<LabelsPage> {
         ),
         if (_items.isNotEmpty) TextButton(onPressed: () => setState(_items.clear), child: const Text('Clear')),
       ]),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Panes(labels: const ['Medicines', 'Layout'], crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Align(

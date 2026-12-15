@@ -16,6 +16,7 @@ import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
+import '../screen_size.dart';
 
 /// Opens an outside address (WhatsApp, Google Calendar) in its own app; tests replace it.
 final linkOpenerProvider = Provider<Future<bool> Function(Uri)>((ref) => (uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
@@ -149,7 +150,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
       trailing: Row(children: [
         SearchBox(controller: _search, hint: 'Customer or medicine', width: 260, onChanged: (_) => setState(() {})),
         const SizedBox(width: 12),
-        SegmentedButton<bool>(
+        Segments(child: SegmentedButton<bool>(
           segments: [
             ButtonSegment(value: true, label: Text('Refills due (${refills.length})')),
             ButtonSegment(value: false, label: Text('Money owed (${debtors.length})')),
@@ -157,7 +158,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
           selected: {_refills},
           showSelectedIcon: false,
           onSelectionChanged: (s) => setState(() => _refills = s.first),
-        ),
+        )),
         if (session.can('settings')) ...[
           const SizedBox(width: 8),
           IconButton(tooltip: 'Reminder messages', onPressed: _texts, icon: const Icon(Icons.edit_note)),

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../screen_size.dart';
+import '../../core/device.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
@@ -47,7 +49,8 @@ class SearchArea extends ConsumerWidget {
           onPressed: () => showPageHelp(context, ref, 'sell.till'),
           icon: const Icon(Icons.help_outline),
         ),
-        const Spacer(),
+        // On a narrow screen the Retail/Wholesale switch shrinks to fit rather than push past the edge.
+        Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
         // One click dims the till but the total and Pay, for late hours.
         IconButton(
           tooltip: night ? 'Night till is on: click to brighten the till' : 'Night till: dim everything but the total and Pay',
@@ -57,7 +60,7 @@ class SearchArea extends ConsumerWidget {
           selectedIcon: Icon(Icons.bedtime, color: Palette.accent),
         ),
         const SizedBox(width: 6),
-        _PriceListSwitch(
+        Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: _PriceListSwitch(
           value: list,
           onChanged: (v) {
             state.setCart(cart.withPriceList(v));
@@ -66,7 +69,8 @@ class SearchArea extends ConsumerWidget {
             if (mayOpen(ref.read(sessionProvider), to)) ref.read(pageProvider.notifier).open(to);
             state.focusSearch();
           },
-        ),
+        ))),
+        ])),
       ]),
       const SizedBox(height: 14),
       Expanded(child: Dimmable(dim: night, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -80,7 +84,7 @@ class SearchArea extends ConsumerWidget {
             padding: const EdgeInsets.only(left: 14, right: 8),
             child: Icon(Icons.search, size: 26, color: Palette.quiet),
           ),
-          suffix: Text('Scan or type', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+          suffix: context.isCompact ? null : Text('Scan or type', style: TextStyle(fontSize: 15, color: Palette.quiet)),
           hintText: 'Medicine name, generic name or barcode',
           hintStyle: TextStyle(fontSize: 17, color: Palette.faint),
           contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
@@ -115,7 +119,8 @@ class SearchArea extends ConsumerWidget {
               ),
       ),
       const Divider(),
-      Padding(
+      // The keyboard help is for a PC till; a touch screen has no Up, Down or Enter keys to learn.
+      if (!onAndroid) Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Text('Up and Down choose · Enter adds 1 · then type 5 and Enter to make it 5 · + and − change it',
             style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
@@ -124,7 +129,9 @@ class SearchArea extends ConsumerWidget {
         const SizedBox(height: 6),
         Text('Favourites', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
         const SizedBox(height: 8),
-        Wrap(spacing: 10, runSpacing: 8, children: [
+        // On a phone or a short screen (a small tablet held sideways) the favourites keep to two lines and scroll,
+        // so the search results keep their room.
+        _ShortScroll(child: Wrap(spacing: 10, runSpacing: 8, children: [
           for (final f in favourites)
             ActionChip(
               label: Text(f.name, style: const TextStyle(fontSize: 15.5)),
@@ -134,11 +141,20 @@ class SearchArea extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               onPressed: () => state.addProduct(f),
             ),
-        ]),
+        ])),
       ],
       ]))),
     ]);
   }
+}
+
+class _ShortScroll extends StatelessWidget {
+  const _ShortScroll({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => MediaQuery.sizeOf(context).height >= 700 && !context.isCompact
+      ? child
+      : ConstrainedBox(constraints: const BoxConstraints(maxHeight: 104), child: SingleChildScrollView(child: child));
 }
 
 class _PriceListSwitch extends StatelessWidget {
@@ -172,10 +188,19 @@ class _PriceListSwitch extends StatelessWidget {
 
 const _stockW = 80.0, _expiryW = 130.0, _priceW = 100.0;
 
+/// The least width for the results as a table (name, stock, expiry, price); narrower, each result takes two lines.
+const _tableW = 560.0;
+
 class _ResultsHeader extends StatelessWidget {
   const _ResultsHeader();
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => ByWidth(least: _tableW, narrow: () => Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          child: Row(children: [
+            Expanded(child: Text('Medicine · stock · expiry', style: TextStyle(fontSize: 14, color: Palette.quiet))),
+            Text('UGX', style: TextStyle(fontSize: 14, color: Palette.quiet)),
+          ]),
+        ), wide: () => Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
         child: Row(children: [
           Expanded(child: Text('Medicine', style: TextStyle(fontSize: 15, color: Palette.quiet))),
@@ -184,7 +209,7 @@ class _ResultsHeader extends StatelessWidget {
           SizedBox(width: _expiryW, child: Text('Expiry', style: TextStyle(fontSize: 15, color: Palette.quiet))),
           SizedBox(width: _priceW, child: Text('UGX', textAlign: TextAlign.right, style: TextStyle(fontSize: 15, color: Palette.quiet))),
         ]),
-      );
+      ));
 }
 
 class _ResultRow extends StatelessWidget {
@@ -204,6 +229,10 @@ class _ResultRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final out = hit.stock <= 0;
+    return ByWidth(least: _tableW, narrow: () => _compact(out), wide: () => _wide(out));
+  }
+
+  Widget _wide(bool out) {
     return Container(
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
       child: Material(
@@ -287,6 +316,51 @@ class _ResultRow extends StatelessWidget {
   }
 }
 
+extension on _ResultRow {
+  /// On a phone: the name over one line of stock and expiry, the price on the right. A tap on the line adds it;
+  /// a long press shows its batches.
+  Widget _compact(bool out) {
+    final stock = out ? (hit.kit != null ? 'None in stock' : 'Out of stock') : hit.kit != null && hit.kit!.canMake == null ? 'Any' : '${hit.stock} in stock';
+    return Container(
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+      child: Material(
+        color: highlighted ? Palette.accentWash : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onTap,
+          onLongPress: onStock,
+          child: Padding(
+            padding: EdgeInsets.only(left: insteadOf == null ? 10 : 18, right: 10),
+            child: Row(children: [
+              Expanded(
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${hit.kit != null ? 'KIT · ' : ''}${hit.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: out ? Palette.quiet : Palette.ink)),
+                  const SizedBox(height: 3),
+                  Text(
+                      insteadOf != null
+                          ? 'In stock instead of $insteadOf'
+                          : out
+                              ? stock
+                              : '$stock · ${soon ? 'expires soon, ' : ''}${expiryLabel(hit.nextExpiry)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, color: insteadOf != null ? Palette.good : out || soon ? Palette.warn : Palette.quiet)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Text(shillings(price), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyResults extends StatelessWidget {
   const _EmptyResults({required this.typed, required this.onAsked});
   final String typed;
@@ -300,14 +374,15 @@ class _EmptyResults extends StatelessWidget {
             ? 'Enter sets the quantity of the last item to $t'
             : 'Nothing matches "$t"';
     final canNote = t.length > 2 && !RegExp(r'^\d+$').hasMatch(t);
+    // A small phone may leave the list little height: the words scroll rather than spill.
     return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(message, style: TextStyle(fontSize: 16, color: Palette.quiet)),
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(message, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: Palette.quiet)),
         if (canNote) ...[
           const SizedBox(height: 8),
           TextButton(onPressed: onAsked, child: const Text('Customer asked for it? Note it')),
         ],
-      ]),
+      ])),
     );
   }
 }

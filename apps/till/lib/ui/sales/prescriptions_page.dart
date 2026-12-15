@@ -19,6 +19,7 @@ import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../money/money_widgets.dart';
+import '../screen_size.dart';
 
 /// Records the prescription behind a sale. Returns true when it was saved.
 Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required String saleId, required String saleNumber, String items = ''}) async {
@@ -61,7 +62,7 @@ Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required S
           const SizedBox(width: 12),
           Expanded(flex: 2, child: Field('Registration number', reg)),
         ]),
-        Row(children: [
+        FieldRow(children: [
           Expanded(flex: 3, child: Field('Clinic or hospital', facility, suggestions: namesUsed(ref.read(databaseProvider), 'prescription', 'facility'))),
           const SizedBox(width: 12),
           Expanded(
@@ -76,7 +77,7 @@ Future<bool> recordPrescription(BuildContext context, WidgetRef ref, {required S
             ),
           ),
         ]),
-        Row(children: [
+        FieldRow(children: [
           Expanded(flex: 3, child: Field('Diagnosis', diagnosis, hint: 'Optional')),
           const SizedBox(width: 12),
           Expanded(flex: 2, child: Field('Prescription number', rxNo)),
@@ -142,18 +143,18 @@ Future<bool> newPrescription(BuildContext context, WidgetRef ref) async {
           }
         },
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
+          FieldRow(children: [
             Expanded(flex: 3, child: Field("Patient's name", patient, autofocus: true, required: true)),
             const SizedBox(width: 12),
             Expanded(flex: 2, child: Field('ID or phone', patientId)),
           ]),
-          Row(children: [
+          FieldRow(children: [
             Expanded(flex: 3, child: Field('Prescriber', prescriber, hint: 'Dr ...', required: true,
                 suggestions: namesUsed(db, 'prescription', 'prescriber'))),
             const SizedBox(width: 12),
             Expanded(flex: 2, child: Field('Registration number', reg)),
           ]),
-          Row(children: [
+          FieldRow(children: [
             Expanded(flex: 3, child: Field('Clinic or hospital', facility, suggestions: namesUsed(db, 'prescription', 'facility'))),
             const SizedBox(width: 12),
             Expanded(flex: 2, child: Field('Prescription number', rxNo)),
@@ -163,7 +164,7 @@ Future<bool> newPrescription(BuildContext context, WidgetRef ref) async {
               child: DayField(label: 'Dated', value: issued, last: ref.read(clockProvider)(), onChanged: (v) => set(() => issued = v ?? issued)),
             ),
           ]),
-          Row(children: [
+          FieldRow(children: [
             Expanded(flex: 3, child: Field('Diagnosis', diagnosis, hint: 'Optional')),
             const SizedBox(width: 12),
             SizedBox(width: 140, child: Field('Refills allowed', allowed, digits: true)),
@@ -315,7 +316,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 14, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          SegmentedButton<String>(
+          Segments(child: SegmentedButton<String>(
             segments: [
               ButtonSegment(value: 'needs', label: Text('Sales without one (${missing.length})')),
               ButtonSegment(value: 'waiting', label: Text('Waiting (${waiting.length})')),
@@ -325,7 +326,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
             selected: {_view},
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _view = s.first),
-          ),
+          )),
           if (_view != 'needs')
             SearchBox(controller: _search, width: 400, hint: 'Patient, prescriber, diagnosis or number', onChanged: (_) => setState(() {})),
         ]),
