@@ -63,6 +63,8 @@ const rxposKinds = <String, String>{
 const rxposKindsUsed = {
   'products', 'batches', 'movements', 'customers', 'suppliers', 'users', 'vouchers', 'drafts', 'payments', 'expenses',
   'messages', 'settings',
+  // team chat (claude/rxpos-parity-b) and the rest of the other tills' records (lib/sync/rxpos_more.dart)
+  'chatMarks', 'chatPins', 'chatReads', 'tempLogs', 'events', 'missedSales', 'notes', 'audit',
 };
 
 /// One kind of record from RxPOS: how many are kept, how many were deleted there, and the newest.

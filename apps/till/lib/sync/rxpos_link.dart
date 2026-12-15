@@ -8,10 +8,14 @@ import '../core/money.dart' show shillings, PayMethod;
 import '../data/database.dart';
 import '../data/catalog.dart';
 import '../data/loyalty.dart' show normaliseVoucherCode;
+import '../data/notes.dart' show NoteBlock, pageCovers, pageIcons;
+import '../data/storage_log.dart' show StorageLimits, storagePlaces;
 import '../data/vat.dart';
 import '../state/cart.dart';
 import 'cloud.dart';
 import 'rxpos_accounts.dart' show applyRxposUser;
+
+part 'rxpos_more.dart';
 
 /// The link to the RxPOS cloud, so RxPos Pro and the RxPOS apps (Windows, Android, web) work on one pharmacy.
 ///
@@ -1003,6 +1007,7 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
       db.execute('DELETE FROM held_sale_gone WHERE id = ?', [id]); // RxPOS knows already
       return had;
     }
+    if (_rxposMoreGone(db, '$t', id, _ms(c['at'], DateTime.now().millisecondsSinceEpoch))) return true;
     return t == 'products';
   }
   final at = _ms(rec['updatedAt'] ?? c['at'], DateTime.now().millisecondsSinceEpoch);
@@ -1159,7 +1164,7 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
           [id, when, day, batchId, pid, qty, kind, _str(rec['ref']).isEmpty ? id : _str(rec['ref']), rxposUserId, note]);
       return true;
   }
-  return false;
+  return _applyRxposMore(db, '$t', id, rec, at, branch);
 }
 
 /// A voucher issued, cancelled or used at an RxPOS till. One of this till's own comes back only to say it was used or
