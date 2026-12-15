@@ -27,6 +27,7 @@ import '../../state/app_state.dart';
 import '../../state/sync_state.dart';
 import '../../sync/cloud.dart' show CloudOffline;
 import '../../sync/rxpos_link.dart';
+import '../../sync/rxpos_efris.dart' show EfrisQueue;
 import '../../state/cart.dart';
 import '../../state/customer_display.dart';
 import '../money/shift_dialogs.dart';
@@ -293,9 +294,27 @@ class TillPageState extends ConsumerState<TillPage> {
   bool lastPrint = true;
   bool lastDrawer = true;
 
+  /// URA EFRIS fiscal receipts for this till's sales, asked of the RxPOS cloud every minute while EFRIS is on.
+  Timer? _efrisTimer;
+  bool _efrisRunning = false;
+
+  Future<void> _runEfris() async {
+    if (_efrisRunning || !mounted) return;
+    _efrisRunning = true;
+    try {
+      final changed = await EfrisQueue(ref.read(databaseProvider), ref.read(cloudTransportProvider)).run();
+      if (changed > 0 && mounted) ref.read(dataVersionProvider.notifier).bump();
+    } catch (_) {
+      // Offline, or URA cannot be reached: the next pass tries again.
+    } finally {
+      _efrisRunning = false;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    if (ref.read(autoSyncProvider)) _efrisTimer = Timer.periodic(EfrisQueue.every, (_) => _runEfris());
     query.addListener(_search);
     // A sale left open when the app closed is back: say so once.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -311,6 +330,7 @@ class TillPageState extends ConsumerState<TillPage> {
     padKeys.dispose();
     query.dispose();
     searchFocus.dispose();
+    _efrisTimer?.cancel();
     super.dispose();
   }
 

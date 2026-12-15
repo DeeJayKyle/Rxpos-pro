@@ -738,14 +738,32 @@ Map<String, Object?>? rxposSale(AppDatabase db, String saleId, String branch) {
   final s = r.first;
   // Line discounts here are the sale's discount spread over its lines; RxPOS keeps lines at full price and the discount
   // (and the rewards) on the sale, so the lines add up to the subtotal in both apps.
+  //
+  // VAT: here it is inside the price; in RxPOS prices are before VAT and a sale's total is its subtotal, less the
+  // discount, plus the VAT (src/tax.ts), which is what the cloud builds the EFRIS receipt from (saleLines in RxPOS
+  // src/efris.ts). So a sale that carries VAT goes with each VAT line's price before VAT, the subtotal and discount
+  // before VAT, and each line's own VAT; its total and VAT are the same as here. A sale with no VAT is unchanged.
+  final saleLines = db.select('SELECT * FROM sale_line WHERE sale_id = ? ORDER BY line_no', [saleId]);
+  final withVat = (s['vat']! as int) > 0;
+  double two(num v) => (v * 100).round() / 100;
+  num priceOf(Map<String, Object?> l) {
+    final bp = l['vat_rate_bp']! as int;
+    return withVat && bp > 0 ? two((l['unit_price']! as int) * 10000 / (10000 + bp)) : l['unit_price']! as int;
+  }
+
   final items = [
-    for (final l in db.select('SELECT * FROM sale_line WHERE sale_id = ? ORDER BY line_no', [saleId]))
+    for (final l in saleLines)
       {
-        'id': l['product_id'], 'name': l['name'], 'price': l['unit_price'], 'qty': l['qty'],
+        'id': l['product_id'], 'name': l['name'], 'price': priceOf(l), 'qty': l['qty'],
         'cost': _lineCost(db, l['id']! as String, l['qty']! as int), 'alloc': _alloc(db, l['id']! as String, 'sale'),
-        if (TaxCategory.of(l['tax_category']) case final c?) 'taxCategory': c.code,
+        if (TaxCategory.of(l['tax_category']) case final c?) ...{'taxCategory': c.code, 'tax': l['vat']},
       },
   ];
+  final subtotal = withVat ? two(saleLines.fold<num>(0, (a, l) => a + (l['qty']! as int) * priceOf(l))) : s['subtotal']! as int;
+  // What came off before VAT: the subtotal before VAT less what the lines come to before VAT.
+  final offBeforeVat = withVat
+      ? two(subtotal - saleLines.fold<int>(0, (a, l) => a + (l['total']! as int) - (l['vat']! as int)))
+      : s['discount']! as int;
   // VAT by category as the RxPOS apps keep it on a sale (net is the value before VAT; here VAT is inside the price).
   // Sales from before categories have none, and RxPOS shows their VAT as one "not classified" row.
   final vatRows = db.select(
@@ -778,7 +796,7 @@ Map<String, Object?>? rxposSale(AppDatabase db, String saleId, String branch) {
   final earned = s['void_at'] != null ? pts['earned']! as int : pts['now']! as int;
   return {
     'id': saleId, 'number': s['number'], 'date': _iso(s['at']! as int), 'type': s['price_list'], 'branchId': branch,
-    'items': items, 'subtotal': s['subtotal'], 'discount': (s['discount']! as int) - rewardOff, 'tax': s['vat'], 'total': s['total'],
+    'items': items, 'subtotal': subtotal, 'discount': max<num>(0, offBeforeVat - rewardOff), 'tax': s['vat'], 'total': s['total'],
     if (breakdown.isNotEmpty) ...{'taxRate': Vat(db).standardBp / 100, 'taxBreakdown': breakdown},
     if (rewards.isNotEmpty)
       'rewards': {
@@ -825,11 +843,14 @@ Map<String, Object?>? rxposCreditNote(AppDatabase db, String returnId, String br
   final x = r.first;
   final items = [
     for (final l in db.select(
-        'SELECT rl.*, sl.product_id, sl.name, sl.unit_price FROM return_line rl JOIN sale_line sl ON sl.id = rl.sale_line_id '
-        'WHERE rl.return_id = ? ORDER BY sl.line_no',
+        'SELECT rl.*, sl.product_id, sl.name, sl.unit_price, '
+        '(SELECT COUNT(*) FROM sale_line o WHERE o.sale_id = sl.sale_id AND o.line_no < sl.line_no) AS line '
+        'FROM return_line rl JOIN sale_line sl ON sl.id = rl.sale_line_id WHERE rl.return_id = ? ORDER BY sl.line_no',
         [returnId]))
       {
         'id': l['product_id'], 'name': l['name'], 'price': l['unit_price'], 'qty': -(l['qty']! as int), 'total': -(l['amount']! as int),
+        // Which line of the sale it was, as RxPOS returns keep it (src/returns.ts): the EFRIS credit note credits that line.
+        'line': l['line'],
         'alloc': [
           for (final a in db.select(
               'SELECT m.batch_id, b.batch_no, b.expiry, SUM(m.qty) AS q FROM stock_movement m JOIN batch b ON b.id = m.batch_id '

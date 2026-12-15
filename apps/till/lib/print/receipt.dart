@@ -4,6 +4,7 @@ import '../core/directions.dart';
 import '../core/money.dart';
 import '../data/database.dart';
 import '../data/shifts.dart';
+import '../sync/rxpos_efris.dart' show EfrisSettings, fiscalOf, fiscalText;
 import 'escpos.dart';
 import 'logo.dart';
 
@@ -33,7 +34,14 @@ class ReceiptData {
     this.owedAfter,
     this.returns = const [],
     this.refunded = false,
+    this.fiscal = const [],
+    this.fiscalQr = '',
   });
+
+  /// URA EFRIS lines (FDN, verification code, device number), or that the fiscal receipt is pending; none when EFRIS
+  /// is off. [fiscalQr] is URA's verification code, printed as a QR code.
+  final List<String> fiscal;
+  final String fiscalQr;
 
   /// What the client owed on account once this sale was saved; null when no credit was used.
   final int? owedAfter;
@@ -181,7 +189,15 @@ class ReceiptData {
     final left = db.select('''
       SELECT COALESCE(SUM(l.qty), 0) - COALESCE((SELECT SUM(rl.qty) FROM return_line rl JOIN sale_line l2 ON l2.id = rl.sale_line_id
         WHERE l2.sale_id = ?1), 0) AS left FROM sale_line l WHERE l.sale_id = ?1''', [saleId]).first['left']! as int;
+    final efris = fiscalOf(db, saleId);
+    final fiscal = efris != null
+        ? fiscalText(efris)
+        : EfrisSettings.read(db).on
+            ? const ['Fiscal receipt pending (URA EFRIS)']
+            : const <String>[];
     return ReceiptData(
+      fiscal: fiscal,
+      fiscalQr: efris?['status'] == 'issued' ? '${efris?['qr'] ?? ''}' : '',
       owedAfter: owedAfter,
       returns: returns,
       refunded: returns.isNotEmpty && left <= 0,
@@ -474,6 +490,14 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
   if (r.pointsBalance != null) {
     out.add(rule);
     out.addAll([for (final t in wrap('Points earned: ${r.pointsEarned} · Points balance: ${r.pointsBalance}', w)) PrintLine(t)]);
+  }
+  if (r.fiscal.isNotEmpty && !r.training) {
+    out.add(rule);
+    if (r.fiscalQr.isNotEmpty) out.add(const PrintLine('URA EFRIS e-receipt', align: Align.center, bold: true));
+    for (final f in r.fiscal) {
+      out.addAll([for (final t in wrap(f, w)) PrintLine(t, align: Align.center)]);
+    }
+    if (r.fiscalQr.isNotEmpty) out.add(PrintLine('', align: Align.center, qr: r.fiscalQr));
   }
   out.add(rule);
   out.addAll([for (final l in wrap(st.footer, w)) PrintLine(l, align: Align.center)]);
