@@ -11,7 +11,6 @@ import 'package:rxpos_pro/data/seed.dart';
 import 'package:rxpos_pro/print/printer.dart';
 import 'package:rxpos_pro/scan/barcode_read.dart';
 import 'package:rxpos_pro/state/app_state.dart';
-import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/ui/shell.dart';
 import 'package:rxpos_pro/ui/widgets/camera_scan.dart';
 
