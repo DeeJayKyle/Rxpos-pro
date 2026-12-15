@@ -86,7 +86,10 @@ class SaleForReturn {
     this.insurerName,
     this.insurerShare = 0,
     this.insurerTakenOff = 0,
+    this.refundedElsewhere = false,
   });
+  /// The whole sale was refunded at another till, so nothing more comes back here.
+  final bool refundedElsewhere;
   final String? insurerName;
   final int insurerShare; // billed to the insurer at the sale
   final int insurerTakenOff; // taken off that bill by earlier returns
@@ -103,7 +106,7 @@ class SaleForReturn {
   final Map<PayMethod, int> refunded;
   final List<EarlierReturn> earlier;
 
-  bool get anythingLeft => !voided && lines.any((l) => l.left > 0);
+  bool get anythingLeft => !voided && !refundedElsewhere && lines.any((l) => l.left > 0);
   int get returnedSoFar => earlier.fold(0, (a, r) => a + r.amount);
 
   static SaleForReturn? load(AppDatabase db, String saleId) {
@@ -134,6 +137,7 @@ class SaleForReturn {
           packSize: l['pack_size'] as int,
         ),
     ];
+    final (withOutside, refundedThere) = _takenBackElsewhere(db, saleId, lines);
     PayMethod method(Object? code) => PayMethod.values.firstWhere((m) => m.code == code);
     final refunded = <PayMethod, int>{};
     for (final p in db.select('''
@@ -157,7 +161,8 @@ class SaleForReturn {
       customerName: r['customer_name'] as String?,
       total: r['total'] as int,
       voided: (r['voided'] as int) == 1,
-      lines: lines,
+      refundedElsewhere: refundedThere && (r['voided'] as int) == 0,
+      lines: withOutside,
       paid: [
         for (final p in db.select('SELECT method, amount FROM payment WHERE sale_id = ? ORDER BY rowid', [saleId]))
           (method(p['method']), p['amount'] as int),
@@ -172,6 +177,43 @@ class SaleForReturn {
       ],
     );
   }
+}
+
+/// What other tills sharing this pharmacy's cloud took back of this sale: their credit notes (`returnOf` this sale)
+/// count against each line, and a whole-sale refund there closes the sale here. This till's own credit notes come back
+/// from the cloud too, so those are left out. A credit note names its line by `line` (its place on the sale) and gives
+/// stock units; one without `line` is matched by product.
+(List<ReturnableLine>, bool) _takenBackElsewhere(AppDatabase db, String saleId, List<ReturnableLine> lines) {
+  final own = db.select("SELECT rec FROM rxpos_record WHERE t = 'sales' AND id = ? AND deleted = 0", [saleId]).firstOrNull;
+  final refundedThere = own != null && (jsonDecode(own['rec']! as String) as Map<String, Object?>)['status'] == 'refunded';
+  final units = List<int>.filled(lines.length, 0); // stock units taken back, per line
+  for (final c in db.select('''
+      SELECT rec FROM rxpos_record WHERE t = 'sales' AND deleted = 0 AND json_extract(rec, '\$.returnOf') = ?
+        AND id NOT IN (SELECT id FROM sale_return)''', [saleId])) {
+    final rec = jsonDecode(c['rec']! as String) as Map<String, Object?>;
+    for (final i in (rec['items'] as List? ?? const []).whereType<Map<String, Object?>>()) {
+      final q = ((i['qty'] as num?) ?? 0).abs().round();
+      if (q == 0) continue;
+      var n = i['line'] is num ? (i['line']! as num).toInt() : -1;
+      if (n < 0 || n >= lines.length || lines[n].productId != i['id']) n = lines.indexWhere((l) => l.productId == i['id']);
+      if (n >= 0) units[n] += q;
+    }
+  }
+  final back = [
+    for (var n = 0; n < lines.length; n++)
+      (units[n] ~/ (lines[n].packSize < 1 ? 1 : lines[n].packSize)).clamp(0, lines[n].left),
+  ];
+  if (back.every((b) => b == 0)) return (lines, refundedThere);
+  ReturnableLine less(ReturnableLine l, int b) {
+    final (a, v) = l.valueOf(b);
+    return ReturnableLine(
+      saleLineId: l.saleLineId, productId: l.productId, name: l.name, unit: l.unit, sold: l.sold,
+      unitPrice: l.unitPrice, total: l.total, vat: l.vat, packSize: l.packSize,
+      returned: l.returned + b, returnedAmount: l.returnedAmount + a, returnedVat: l.returnedVat + v,
+    );
+  }
+
+  return ([for (var n = 0; n < lines.length; n++) back[n] == 0 ? lines[n] : less(lines[n], back[n])], refundedThere);
 }
 
 /// What a return comes to before it is saved, so the cashier sees the money before pressing the button.
@@ -344,6 +386,7 @@ class Returns {
       final sale = SaleForReturn.load(db, saleId);
       if (sale == null) throw ReturnRefused('That sale was not found');
       if (sale.voided) throw ReturnRefused('This sale was voided, so nothing can be returned');
+      if (sale.refundedElsewhere) throw ReturnRefused('This sale was refunded at another till, so nothing can be returned');
       if (!qty.values.any((q) => q > 0)) throw ReturnRefused('Choose what is coming back');
       for (final l in sale.lines) {
         final q = qty[l.saleLineId] ?? 0;
@@ -448,8 +491,9 @@ class Returns {
   /// Whether [sale] can still be voided today: made today, nothing returned yet, not voided.
   static String? whyNoVoid(SaleForReturn sale, String today) {
     if (sale.voided) return 'This sale was already voided';
+    if (sale.refundedElsewhere) return 'This sale was refunded at another till';
     if (sale.day != today) return 'Only today\'s sales can be voided. Take items back as a return instead.';
-    if (sale.earlier.isNotEmpty) return 'Part of this sale has come back already. Take the rest back as a return.';
+    if (sale.earlier.isNotEmpty || sale.lines.any((l) => l.returned > 0)) return 'Part of this sale has come back already. Take the rest back as a return.';
     return null;
   }
 
