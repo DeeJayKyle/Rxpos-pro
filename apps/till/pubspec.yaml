@@ -19,6 +19,7 @@ dependencies:
   pdf: ^3.11.3
   barcode: ^2.2.9
   file_selector: ^1.0.3
+  flutter_webrtc: ^1.8.0
 
 dev_dependencies:
   flutter_test:

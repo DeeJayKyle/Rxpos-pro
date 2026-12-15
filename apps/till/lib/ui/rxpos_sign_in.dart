@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../calls/calls.dart';
 import '../data/audit.dart';
 import '../data/database.dart';
 import '../data/device_prefs.dart';
@@ -176,6 +177,8 @@ class _RxposSignInScreenState extends ConsumerState<RxposSignInScreen> {
       if (go != true) return;
     }
     final id = rxposSignedIn(db, s, url: _url, login: login, password: password, now: ref.read(clockProvider)());
+    // The person's own pass makes and takes calls for them until the app closes (never kept on disk).
+    ref.read(callPassesProvider.notifier).keep(id, s.token);
     if (start != RxposStart.linked) {
       // A new computer takes the pharmacy now: its medicines, stock, clients, suppliers and people.
       setState(() => _doing = 'Downloading ${s.pharmacy}…');

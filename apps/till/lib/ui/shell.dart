@@ -45,7 +45,9 @@ import 'sales/help_page.dart';
 import 'sales/insurers_page.dart';
 import 'sales/loyalty_page.dart';
 import 'sales/chat_page.dart';
+import '../calls/calls.dart';
 import '../data/team_chat.dart';
+import 'call_screen.dart';
 import 'sales/notes_page.dart';
 import 'sales/prescriptions_page.dart';
 import 'sales/quiz_page.dart';
@@ -132,6 +134,8 @@ class _ShellState extends ConsumerState<Shell> {
       });
       // Reorder levels from sales, once a week (Settings > Prices and ordering), in a quiet moment after opening.
       Timer(const Duration(seconds: 20), _weeklyLevels);
+      // Calls from colleagues ring here while the till is open (for people who signed in with their RxPOS password).
+      ref.read(callProvider.notifier).listen();
     }
   }
 
@@ -430,6 +434,8 @@ class _ShellState extends ConsumerState<Shell> {
           )),
           if (_secondsLeft != null && !locked)
             Positioned(left: 0, right: 0, top: 92, child: Center(child: _LockingSoon(seconds: _secondsLeft!))),
+          // Staff voice calls, over everything, as in RxPOS.
+          const Positioned.fill(child: CallOverlay()),
         ]),
       ),
     );

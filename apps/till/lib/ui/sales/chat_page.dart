@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../calls/calls.dart';
 import '../../data/sales.dart' show Session;
 import '../../data/team_chat.dart';
 import '../../state/app_state.dart';
@@ -319,6 +320,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     }
   }
 
+  /// Rings the colleague of this private chat, over the internet, as an in-app call in RxPOS does.
+  Future<void> _call(String name) async {
+    final peer = _conv.substring(3).split(':').firstWhere((id) => id != _me.userId, orElse: () => '');
+    if (peer.isEmpty) return;
+    final why = await ref.read(callProvider.notifier).start(peer, name);
+    if (why != null && mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(why)));
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
@@ -535,6 +544,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           Text(subtitle, style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
         ]),
       ),
+      if (_conv.startsWith('dm:'))
+        IconButton(
+          tooltip: 'Call ${current.name}',
+          icon: const Icon(Icons.call_rounded),
+          onPressed: () => _call(current.name),
+        ),
       IconButton(
         tooltip: 'Search this chat',
         isSelected: _finding,

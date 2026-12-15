@@ -173,6 +173,20 @@ class TeamChat {
     return id;
   }
 
+  /// The call line in a private chat ("Missed voice call", "Voice call · 2:31"), as RxPOS writes it: one per call, by
+  /// the caller. [status] is RxPOS's word: done (talked), no answer, declined, busy, failed or ended.
+  void logCall(Session session, String peerId, String callId, String status, int secs, {DateTime? now}) {
+    final conv = dmId(session.userId, peerId);
+    final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    db.execute(
+        "INSERT OR IGNORE INTO team_message (id, at, from_id, from_name, text, updated_at, conv, rec) VALUES (?, ?, ?, ?, '', ?, ?, ?)", [
+      'call-$callId', at, session.userId, session.userName, at, conv,
+      jsonEncode({
+        'call': {'status': status, 'secs': secs},
+      }),
+    ]);
+  }
+
   void _canWrite(Session session, String conv) {
     if (!isConv(conv)) throw ArgumentError('That conversation is not a team chat');
     if (conv.startsWith('dm:') && !conv.substring(3).split(':').contains(session.userId)) {

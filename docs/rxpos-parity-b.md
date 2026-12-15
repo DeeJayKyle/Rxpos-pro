@@ -9,7 +9,7 @@ here before starting it. Claude Code: skip anything marked "in progress (parity-
 | Item | State |
 |---|---|
 | Team chat messages as in RxPOS: private chats (dm:), reactions, reply, copy, forward, pin, star, edit within 24 h, delete for everyone within 48 h or for me, read ticks, search, starred, pinned bar, unread count on the menu; synced with RxPOS's messages, chatMarks, chatPins and chatReads | done on this branch (see below) |
-| Voice calls (WebRTC) | waits for Herbert's yes to a new package; not started |
+| Voice calls between staff (WebRTC, `flutter_webrtc`), as RxPOS's in-app calls | done on this branch (Herbert said yes to the package on 15 Dec) |
 | Prescription check, controlled-drug register, manager approval for big stock losses, expired-stock reasons, VAT categories | already on `main` (batches 23, 29 and 43); nothing to do |
 
 ## Notes for whoever merges
@@ -37,4 +37,29 @@ here before starting it. Claude Code: skip anything marked "in progress (parity-
 - Tests: `test/team_chat_test.dart`. Not tried against the real RxPOS hub here: `test/rxpos_link_test.dart` needs an
   RxPOS checkout with its packages installed, which was not done here.
 - Not done: sending photos and voice notes from RxPos Pro (RxPOS uploads them to /api/files), "typing…" and instant
-  delivery over RxPOS's live socket (the link's regular sync carries them instead), voice calls.
+  delivery over RxPOS's live socket (the link's regular sync carries them instead).
+
+## Voice calls (done on this branch)
+
+- New package `flutter_webrtc` (pubspec.yaml). `flutter build windows` writes its lines into
+  `windows/flutter/generated_*`, which stay out of commits as before.
+- `lib/calls/calls.dart` follows RxPOS's `src/calls.tsx`: the same set-up messages through the RxPOS cloud's
+  `/api/rtc` (ring, offer, answer, ice, hangup, decline, busy, reoffer, reanswer) and its network helpers from
+  `/api/rtc/config`, so RxPos Pro and the RxPOS apps can call each other. The same times: ringback every 3 s, no answer
+  after 45 s, an incoming ring for 46 s, rings older than 40 s ignored, 25 s to connect after answering, a new route
+  after 3 s of lost signal and the end 12 s later. The same words on the screen and the same reasons when a call fails
+  (no relay on the cloud means phones on mobile data cannot connect). A second caller hears "On another call".
+- The caller writes the call line in the private chat (`call-<id>`, `{status, secs}`), which goes to RxPOS like any
+  message.
+- The cloud knows who is calling from the person's own sign-in pass, so calls work for people who signed in on this
+  PC with their RxPOS password since the app opened (`callPassesProvider`, kept in memory only, never on disk). A PIN
+  sign-in alone gives no pass; the call button then says to sign in with the password.
+- The till looks for calls every 1.5 s, and every 0.6 s during a call (RxPOS does the same when its live socket is
+  down). The call button is in the header of each private chat; the call screen (`lib/ui/call_screen.dart`) covers the
+  app with Answer and Decline, then Mute and Hang up.
+- `lib/calls/voice_link.dart` holds the WebRTC part behind `VoiceLink`, so `test/calls_test.dart` runs two
+  computers through a fake RxPOS call line. Not tried with a real microphone or against the real RxPOS cloud here:
+  try it on a trial pharmacy between two PCs, or a PC and the RxPOS phone app.
+- Not done: ringing a closed RxPOS phone by push works from RxPOS's side already (the cloud pushes on every ring);
+  RxPos Pro itself only rings while it is open. WhatsApp and phone-call buttons on a failed call (RxPOS shows them)
+  wait for staff phone numbers on this side.
