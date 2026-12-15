@@ -45,6 +45,7 @@ import 'sales/help_page.dart';
 import 'sales/insurers_page.dart';
 import 'sales/loyalty_page.dart';
 import 'sales/chat_page.dart';
+import '../data/team_chat.dart';
 import 'sales/notes_page.dart';
 import 'sales/prescriptions_page.dart';
 import 'sales/quiz_page.dart';
@@ -698,6 +699,12 @@ final menuCountsProvider = Provider<Map<String, int>>((ref) {
   final counts = <String, int>{};
   for (final a in alerts) {
     if (a.count > 0) counts[a.page] = (counts[a.page] ?? 0) + a.count;
+  }
+  // Unread team chat messages, as the RxPOS apps count them on their Chat entry.
+  final me = ref.watch(sessionProvider);
+  if (me.userId.isNotEmpty) {
+    final unread = TeamChat(ref.watch(databaseProvider)).unreadAll(me.userId);
+    if (unread > 0) counts['team.chat'] = unread;
   }
   return counts;
 });

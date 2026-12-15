@@ -182,7 +182,9 @@ class RxposSync {
   int get _sentSeq => (db.setting('rxpos.sent_seq') as int?) ?? 0;
   int get waiting =>
       (db.select('SELECT COUNT(*) AS n FROM change_record WHERE seq > ?', [_sentSeq]).first['n']! as int) +
-      (db.select('SELECT COUNT(*) AS n FROM team_message WHERE sent_at IS NULL').first['n']! as int) +
+      (db.select('SELECT (SELECT COUNT(*) FROM team_message WHERE sent_at IS NULL) + (SELECT COUNT(*) FROM team_mark WHERE sent_at IS NULL) + '
+              '(SELECT COUNT(*) FROM team_pin WHERE sent_at IS NULL) + (SELECT COUNT(*) FROM team_read WHERE sent_at IS NULL) AS n')
+          .first['n']! as int) +
       (db.select('SELECT (SELECT COUNT(*) FROM held_sale WHERE sent_at IS NULL) + (SELECT COUNT(*) FROM held_sale_gone WHERE sent_at IS NULL) AS n')
           .first['n']! as int);
   String? get lastError => db.setting('rxpos.last_error') as String?;
@@ -261,10 +263,18 @@ class RxposSync {
         db.setSetting('rxpos.sent_seq', lastSeq);
         if (rows.isEmpty && reply['more'] != true) break;
       }
-      // The team chat: messages written, edited or deleted here.
+      // The team chat: messages written, edited or deleted here, then reactions, stars, pins and read marks.
       final waitingChat = db.select('SELECT * FROM team_message WHERE sent_at IS NULL ORDER BY updated_at LIMIT ?', [maxChanges]);
-      if (waitingChat.isNotEmpty) {
-        final changes = [for (final m in waitingChat) rxposMessage(m, account.branch)];
+      final waitingMarks = {
+        for (final e in _chatTables.entries)
+          e.key: db.select('SELECT * FROM ${e.value} WHERE sent_at IS NULL ORDER BY updated_at LIMIT ?', [maxChanges ~/ 4]),
+      };
+      if (waitingChat.isNotEmpty || waitingMarks.values.any((l) => l.isNotEmpty)) {
+        final changes = [
+          for (final m in waitingChat) rxposMessage(m, account.branch),
+          for (final e in waitingMarks.entries)
+            for (final r in e.value) rxposChatChange(e.key, r),
+        ];
         final reply = await _post(account, changes);
         received += _apply(reply, account);
         applied += (reply['applied'] as int?) ?? 0;
@@ -274,6 +284,11 @@ class RxposSync {
         db.transaction(() {
           for (final m in waitingChat) {
             db.execute('UPDATE team_message SET sent_at = ? WHERE id = ? AND updated_at = ?', [at, m['id'], m['updated_at']]);
+          }
+          for (final e in waitingMarks.entries) {
+            for (final r in e.value) {
+              db.execute('UPDATE ${_chatTables[e.key]} SET sent_at = ? WHERE id = ? AND updated_at = ?', [at, r['id'], r['updated_at']]);
+            }
           }
         });
       }
@@ -357,7 +372,7 @@ class RxposSync {
     db.transaction(() {
       // Medicines and batches before the movements that need them.
       const order = {'users': 0, 'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3, 'payments': 4, 'expenses': 4,
-        'vouchers': 4, 'sales': 5, 'drafts': 5, 'messages': 6};
+        'vouchers': 4, 'sales': 5, 'drafts': 5, 'messages': 6, 'chatMarks': 7, 'chatPins': 7, 'chatReads': 7};
       final sorted = [...changes]..sort((a, b) => (order[a['t']] ?? 9).compareTo(order[b['t']] ?? 9));
       for (final c in sorted) {
         keepRxposRecord(db, c);
@@ -814,20 +829,110 @@ Map<String, Object?>? rxposCreditNote(AppDatabase db, String returnId, String br
   };
 }
 
-/// A team chat message as the RxPOS apps keep one (their "General" conversation).
+/// A team chat message as the RxPOS apps keep one: General ("team") or a private chat ("dm:<id>:<id>"). A message that
+/// came from RxPOS keeps the rest of its record (attachments, calls), so editing or deleting it here takes nothing away.
 Map<String, Object?> rxposMessage(Map<String, Object?> m, String branch) {
   final id = m['id']! as String;
   final updated = m['updated_at']! as int;
-  return {
-    't': 'messages', 'id': id, 'at': _iso(updated), 'op': 'msg-$id-$updated',
-    'rec': {
-      'id': id, 'date': _iso(m['at']! as int), 'fromId': m['from_id'], 'fromName': m['from_name'], 'conv': 'team', 'channel': 'team',
-      'branchId': branch, 'text': m['text'],
-      if (m['deleted'] == 1) ...{'deleted': true, 'deletedAt': _iso(updated)},
-      if (m['deleted'] != 1 && updated > (m['at']! as int)) 'editedAt': _iso(updated),
-      'updatedAt': _iso(updated),
-    },
+  final deleted = m['deleted'] == 1;
+  Map<String, Object?> base = {};
+  try {
+    final v = jsonDecode((m['rec'] as String?) ?? '{}');
+    if (v is Map) base = v.cast<String, Object?>();
+  } on FormatException {
+    base = {};
+  }
+  Object? reply;
+  try {
+    reply = m['reply_to'] == null ? null : jsonDecode(m['reply_to']! as String);
+  } on FormatException {
+    reply = null;
+  }
+  final edited = m['edited_at'] as int? ?? (updated > (m['at']! as int) && !deleted ? updated : null);
+  final rec = <String, Object?>{
+    ...base,
+    'id': id, 'date': _iso(m['at']! as int), 'fromId': m['from_id'], 'fromName': m['from_name'],
+    'conv': m['conv'] ?? 'team', 'channel': base['channel'] ?? 'team', 'branchId': base['branchId'] ?? branch, 'text': m['text'],
+    if (reply != null && !deleted) 'replyTo': reply,
+    if (m['forwarded'] == 1 && !deleted) 'forwarded': true,
+    if (deleted) ...{'deleted': true, 'deletedAt': _iso(updated)},
+    if (!deleted && edited != null) 'editedAt': _iso(edited),
+    'updatedAt': _iso(updated),
   };
+  if (deleted) {
+    rec.remove('attachment');
+    rec.remove('replyTo');
+    rec.remove('forwarded');
+  }
+  return {'t': 'messages', 'id': id, 'at': _iso(updated), 'op': 'msg-$id-$updated', 'rec': rec};
+}
+
+/// A reaction or star (chatMarks), a pin (chatPins) or a read mark (chatReads) made here, as the RxPOS apps keep them.
+/// A reaction and star both taken off, or a pin taken off, goes as a deletion.
+Map<String, Object?> rxposChatChange(String table, Map<String, Object?> r) {
+  final id = r['id']! as String;
+  final updated = r['updated_at']! as int;
+  final op = '$table-$id-$updated';
+  if (r['gone'] == 1) return {'t': table, 'id': id, 'deleted': true, 'at': _iso(updated), 'op': op};
+  final rec = switch (table) {
+    'chatMarks' => {'id': id, 'msgId': r['msg_id'], 'userId': r['user_id'], 'userName': r['user_name'], 'conv': r['conv'],
+        'emoji': r['emoji'], 'star': r['star'] == 1},
+    'chatPins' => {'id': id, 'conv': r['conv'], 'msgId': r['msg_id'], 'by': r['by_name'], 'at': _iso(r['at']! as int)},
+    _ => {'id': id, 'conv': r['conv'], 'userId': r['user_id'], 'at': _iso(r['at']! as int)},
+  };
+  return {'t': table, 'id': id, 'rec': {...rec, 'updatedAt': _iso(updated)}, 'at': _iso(updated), 'op': op};
+}
+
+const _chatTables = {'chatMarks': 'team_mark', 'chatPins': 'team_pin', 'chatReads': 'team_read'};
+
+/// Whether a conversation from RxPOS belongs here: General, or a private chat with someone who signs in on this PC.
+bool _chatHere(AppDatabase db, String conv) {
+  if (conv == 'team') return true;
+  if (!conv.startsWith('dm:')) return false; // client conversations (WhatsApp and SMS logs) stay in the RxPOS apps
+  final ids = conv.substring(3).split(':');
+  return ids.length == 2 && db.select('SELECT 1 FROM app_user WHERE id IN (?, ?) AND id <> ?', [ids[0], ids[1], rxposUserId]).isNotEmpty;
+}
+
+/// Applies a reaction, pin or read mark from the RxPOS apps, unless a newer change of ours is still waiting to go up.
+bool _chatRow(AppDatabase db, String t, String id, Map<String, Object?>? rec, int at) {
+  final table = _chatTables[t]!;
+  final had = db.select('SELECT updated_at, sent_at FROM $table WHERE id = ?', [id]);
+  if (had.isNotEmpty && (had.first['sent_at'] == null || (had.first['updated_at']! as int) > at)) return false;
+  if (rec == null) {
+    if (had.isEmpty) return false;
+    if (t == 'chatReads') {
+      db.execute('DELETE FROM team_read WHERE id = ?', [id]);
+    } else {
+      db.execute('UPDATE $table SET gone = 1, updated_at = ?, sent_at = ? WHERE id = ?', [at, at, id]);
+    }
+    return true;
+  }
+  final conv = _str(rec['conv']);
+  if (!_chatHere(db, conv)) return false;
+  switch (t) {
+    case 'chatMarks':
+      final emoji = _str(rec['emoji']);
+      final star = rec['star'] == true;
+      db.execute(
+          'INSERT INTO team_mark (id, msg_id, user_id, user_name, conv, emoji, star, gone, updated_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+          'ON CONFLICT (id) DO UPDATE SET user_name = excluded.user_name, emoji = excluded.emoji, star = excluded.star, gone = excluded.gone, '
+          'updated_at = excluded.updated_at, sent_at = excluded.sent_at',
+          [id, _str(rec['msgId']), _str(rec['userId']), _str(rec['userName']), conv, emoji.length > 16 ? emoji.substring(0, 16) : emoji,
+            star ? 1 : 0, emoji.isEmpty && !star ? 1 : 0, at, at]);
+    case 'chatPins':
+      db.execute(
+          'INSERT INTO team_pin (id, conv, msg_id, by_name, at, gone, updated_at, sent_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?) '
+          'ON CONFLICT (id) DO UPDATE SET by_name = excluded.by_name, at = excluded.at, gone = 0, updated_at = excluded.updated_at, sent_at = excluded.sent_at',
+          [id, conv, _str(rec['msgId']), _str(rec['by']), _ms(rec['at'], at), at, at]);
+    default:
+      final userId = _str(rec['userId']);
+      if (userId.isEmpty) return false;
+      db.execute(
+          'INSERT INTO team_read (id, conv, user_id, at, updated_at, sent_at) VALUES (?, ?, ?, ?, ?, ?) '
+          'ON CONFLICT (id) DO UPDATE SET at = MAX(team_read.at, excluded.at), updated_at = excluded.updated_at, sent_at = excluded.sent_at',
+          [id, conv, userId, _ms(rec['at'], 0), at, at]);
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------- RxPOS → RxPos Pro
@@ -879,6 +984,7 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
   if (id.isEmpty) return false;
   if (c['deleted'] == true || rec is! Map<String, Object?>) {
     if (t == 'products') db.execute('UPDATE product SET active = 0 WHERE id = ?', [id]);
+    if (_chatTables.containsKey(t)) return _chatRow(db, t! as String, id, null, _ms(c['at'], DateTime.now().millisecondsSinceEpoch));
     if (t == 'users') {
       // An account removed in RxPOS can no longer sign in here.
       db.execute('UPDATE app_user SET active = 0 WHERE id = ? AND rxpos_role IS NOT NULL', [id]);
@@ -937,19 +1043,28 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
             'At another till${_str(rec['recordedBy']).isEmpty ? '' : ' by ${_str(rec['recordedBy'])}'}: ${_str(rec['description'])}']);
       return true;
     case 'messages':
-      if (rec['conv'] != 'team') return false; // direct messages stay in the RxPOS apps
+      final conv = _str(rec['conv']).isEmpty ? 'team' : _str(rec['conv']);
+      if (!_chatHere(db, conv)) return false; // client conversations, and private chats of people not on this PC
       final had = db.select('SELECT updated_at, sent_at FROM team_message WHERE id = ?', [id]);
       // A change of ours still waiting to go up is newer than what the cloud has.
       if (had.isNotEmpty && (had.first['sent_at'] == null || (had.first['updated_at']! as int) > at)) return false;
       final deleted = rec['deleted'] == true;
       final text = _str(rec['text']);
-      final attachment = rec['attachment'] is Map ? ' [${_str((rec['attachment']! as Map)['name']).isEmpty ? 'a file' : _str((rec['attachment']! as Map)['name'])} at another till]' : '';
+      final reply = rec['replyTo'] is Map && !deleted ? jsonEncode(rec['replyTo']) : null;
+      final edited = deleted ? null : _ms(rec['editedAt'], 0);
       db.execute(
-          'INSERT INTO team_message (id, at, from_id, from_name, text, deleted, updated_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
-          'ON CONFLICT (id) DO UPDATE SET text = excluded.text, deleted = excluded.deleted, updated_at = excluded.updated_at, sent_at = excluded.sent_at',
-          [id, _ms(rec['date'], at), _str(rec['fromId']), _str(rec['fromName']).isEmpty ? 'Another till' : _str(rec['fromName']),
-            deleted ? '' : '${text.length > 3990 ? text.substring(0, 3990) : text}$attachment', deleted ? 1 : 0, at, at]);
+          'INSERT INTO team_message (id, at, from_id, from_name, text, deleted, updated_at, sent_at, conv, reply_to, forwarded, edited_at, rec) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+          'ON CONFLICT (id) DO UPDATE SET text = excluded.text, deleted = excluded.deleted, updated_at = excluded.updated_at, sent_at = excluded.sent_at, '
+          'conv = excluded.conv, reply_to = excluded.reply_to, forwarded = excluded.forwarded, edited_at = excluded.edited_at, rec = excluded.rec',
+          [id, _ms(rec['date'], at), _str(rec['fromId']), _str(rec['fromName']).isEmpty ? 'RxPOS' : _str(rec['fromName']),
+            deleted ? '' : (text.length > 4000 ? text.substring(0, 4000) : text), deleted ? 1 : 0, at, at, conv, reply,
+            rec['forwarded'] == true && !deleted ? 1 : 0, edited == null || edited == 0 ? null : edited, jsonEncode(rec)]);
       return true;
+    case 'chatMarks':
+    case 'chatPins':
+    case 'chatReads':
+      return _chatRow(db, t! as String, id, rec, at);
     case 'customers':
       if (_newer(db, 'customer', id, at)) {
         // The policy number is insuranceNo (RxPOS's insurance is the insurer's name); a date of birth only when it reads as one.
