@@ -8,6 +8,9 @@ import '../../core/clock.dart';
 import '../../core/money.dart';
 import '../../data/analysis.dart';
 import '../../data/backoffice.dart';
+import '../../data/losses.dart' show LossReport;
+import '../../data/dashboard.dart';
+import '../../data/insights.dart' show busyHours;
 import '../../data/people.dart';
 import '../../data/reports.dart';
 import '../../data/stock.dart';
@@ -207,6 +210,15 @@ class DashboardTopBy extends Notifier<String> {
 
 final dashboardTopByProvider = NotifierProvider<DashboardTopBy, String>(DashboardTopBy.new);
 
+/// The dashboard's period (Today, 1M, 6M, 12M, YTD), as RxPOS keeps it on each device. Kept while the app is open.
+class DashboardPeriodChoice extends Notifier<DashPeriod> {
+  @override
+  DashPeriod build() => DashPeriod.today;
+  void set(DashPeriod p) => state = p;
+}
+
+final dashboardPeriodProvider = NotifierProvider<DashboardPeriodChoice, DashPeriod>(DashboardPeriodChoice.new);
+
 /// Reports > Dashboard: today in four tiles, the year month by month, the last 30 days, the best sellers, and what
 /// needs attention.
 class DashboardPage extends ConsumerWidget {
@@ -230,7 +242,22 @@ class DashboardPage extends ConsumerWidget {
     // RxPOS's switch on the best sellers: by amount, quantity or profit (profit for those who see the reports)
     final topBy = session.can('reports') ? ref.watch(dashboardTopByProvider) : (ref.watch(dashboardTopByProvider) == 'profit' ? 'amount' : ref.watch(dashboardTopByProvider));
     int measure(ItemLine i) => switch (topBy) { 'qty' => i.qty, 'profit' => i.profit, _ => i.net };
-    final top = (reports.byItem(from: from30, to: today)..sort((a, b) => measure(b).compareTo(measure(a)))).take(10).toList();
+    final period = ref.watch(dashboardPeriodProvider);
+    final (pFrom, pTo, prevFrom, prevTo) = period.range(now);
+    final seesMoney = session.can('reports');
+    final cur = periodSums(db, from: pFrom, to: pTo), prev = periodSums(db, from: prevFrom, to: prevTo);
+    // the top medicines of the period (today's are few: this month's then), as in RxPOS
+    final (topFrom, topWords) = period == DashPeriod.today ? ('${today.substring(0, 7)}-01', 'this month') : (pFrom, period.words);
+    final top = (reports.byItem(from: topFrom, to: pTo)..sort((a, b) => measure(b).compareTo(measure(a)))).take(10).toList();
+    final warnDays = ref.watch(settingsProvider).expiryWarnDays;
+    final health = stockHealth(db, today: today, warnDays: warnDays);
+    final first = sellFirst(db, today: today, warnDays: warnDays);
+    final recent = latestSales(db);
+    final controls = stockControls(db, now: now, orderDay: ref.watch(settingsProvider).orderDay);
+    final busyFrom = period == DashPeriod.today ? dayOf(now.subtract(const Duration(days: 6))) : pFrom;
+    final busy = busyHours(db, from: busyFrom, to: pTo);
+    final byHour = [for (var h = 0; h < 24; h++) busy.cells.fold(0, (a, d) => a + d[h].amount)];
+    String? ring(int a, int b) => b > 0 ? '${(a * 100 / b).round()}%' : null;
     final meds = Medicines(db);
     final low = meds.list(filter: 'low').length;
     final out = meds.list(filter: 'out').length;
@@ -325,7 +352,18 @@ class DashboardPage extends ConsumerWidget {
 
     return PageFrame(
       title: 'Dashboard',
-      trailing: Text(DateFormat('EEEE d MMMM').format(now), style: TextStyle(fontSize: 16, color: Palette.quiet)),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(DateFormat('EEEE d MMMM').format(now), style: TextStyle(fontSize: 16, color: Palette.quiet)),
+        const SizedBox(width: 14),
+        SegmentedButton<DashPeriod>(
+          key: const Key('dash-period'),
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          segments: [for (final p in DashPeriod.values) ButtonSegment(value: p, label: Text(p.label), tooltip: p.words)],
+          selected: {period},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => ref.read(dashboardPeriodProvider.notifier).set(v.first),
+        ),
+      ]),
       child: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
         const SetupChecklistCard(),
         const LiveShiftCard(),
@@ -343,6 +381,22 @@ class DashboardPage extends ConsumerWidget {
             if (i > 0) const SizedBox(width: 16),
             Expanded(child: tile),
           ],
+        ]),
+        const SizedBox(height: 16),
+        // the period's figures against the period before, as on RxPOS's dashboard
+        FigureRow([
+          Figure(period == DashPeriod.today ? "Today's sales" : 'Sales', 'UGX ${shillings(cur.sales)}',
+              note: [period.words, if (ring(cur.sales, prev.sales) case final r?) '$r of the sales ${period.vsWords.substring(3)}'].join(' · '),
+              change: (cur.sales, prev.sales)),
+          if (seesMoney)
+            Figure(period == DashPeriod.today ? 'Gross profit today' : 'Gross profit', 'UGX ${_ugx(cur.grossProfit)}',
+                note: ring(cur.grossProfit, cur.sales) == null ? 'gross margin' : '${ring(cur.grossProfit, cur.sales)} gross margin',
+                change: (cur.grossProfit, prev.grossProfit), tone: cur.grossProfit < 0 ? Palette.bad : null),
+          if (seesMoney)
+            Figure(period == DashPeriod.today ? "Today's expenses" : 'Expenses', 'UGX ${shillings(cur.expenses)}',
+                note: ring(cur.expenses, cur.sales) == null ? 'of sales spent on expenses' : '${ring(cur.expenses, cur.sales)} of sales spent on expenses',
+                change: (cur.expenses, prev.expenses), upIsGood: false),
+          Figure('Transactions', '${cur.receipts}', note: period.vsWords, change: (cur.receipts, prev.receipts)),
         ]),
         const SizedBox(height: 16),
         pair(
@@ -379,7 +433,7 @@ class DashboardPage extends ConsumerWidget {
             ),
           ),
           _Card(
-            title: 'Top 10 medicines, last 30 days',
+            title: 'Top medicines · $topWords',
             height: 356,
             action: SegmentedButton<String>(
               key: const Key('top-by'),
@@ -394,16 +448,73 @@ class DashboardPage extends ConsumerWidget {
               onSelectionChanged: (v) => ref.read(dashboardTopByProvider.notifier).set(v.first),
             ),
             child: top.isEmpty
-                ? Center(child: Text('No sales in the last 30 days', style: quietCell))
+                ? Center(child: Text('No sales $topWords yet', style: quietCell))
                 : SingleChildScrollView(
                     child: SideBars(
-                        rows: [for (final i in top) (i.name, measure(i))],
+                        rows: [
+                          for (final i in top)
+                            ('${i.name} · ${i.qty} sold${seesMoney && i.net > 0 ? ' · profit ${(i.profit * 100 / i.net).round()}%' : ''}', measure(i)),
+                        ],
                         value: topBy == 'qty' ? (v) => shillings(v) : null,
                         colour: core[1],
                         lead: core[2]),
                   ),
           ),
         ),
+        const SizedBox(height: 16),
+        pair(
+          _HealthCard(health: health, warnDays: warnDays, onTap: link('stock.expiry')),
+          _Card(
+            title: 'Latest sales',
+            action: TextButton(onPressed: link('sales.history'), child: const Text('View all')),
+            child: recent.isEmpty
+                ? Center(child: Text('No sales yet. Your latest sales show here as you sell.', style: quietCell))
+                : Column(children: [
+                    for (final r in recent)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(children: [
+                          CircleAvatar(
+                            radius: 15,
+                            backgroundColor: Palette.accentSoft,
+                            child: Text(r.client.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map((w) => w[0]).take(2).join().toUpperCase(),
+                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(flex: 3, child: cellText(r.client, style: strongCell)),
+                          Expanded(flex: 3, child: cellText(r.number, style: quietCell)),
+                          Expanded(flex: 2, child: cellText(_ago(r.at, now), style: quietCell)),
+                          SizedBox(
+                            width: 84,
+                            child: r.status == 'Paid'
+                                ? const SizedBox()
+                                : Align(alignment: Alignment.centerLeft, child: Tag(r.status, colour: r.status == 'Owing' ? Palette.amber : Palette.bad)),
+                          ),
+                          SizedBox(width: 110, child: cellText(shillings(r.total), right: true, style: strongCell)),
+                        ]),
+                      ),
+                  ]),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _Card(
+          title: 'Busy hours · ${busyFrom == pFrom && period != DashPeriod.today ? period.words : 'last 7 days'}',
+          child: byHour.every((v) => v == 0)
+              ? Text('No sales in these days', style: quietCell)
+              : Builder(builder: (context) {
+                  final firstH = byHour.indexWhere((v) => v > 0), lastH = byHour.lastIndexWhere((v) => v > 0);
+                  final hours = [for (var h = firstH; h <= lastH; h++) h];
+                  return Bars(values: [for (final h in hours) byHour[h]], labels: [for (final h in hours) '$h:00'], height: 110, highlightLast: false);
+                }),
+        ),
+        if (seesMoney || session.can('stock_adjust')) ...[
+          const SizedBox(height: 16),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 2, child: _StockControlsCard(c: controls, onTap: link)),
+            const SizedBox(width: 16),
+            Expanded(child: _SellFirstCard(rows: first, warnDays: warnDays, seesMoney: seesMoney, onTap: link('stock.expiry'))),
+          ]),
+        ],
         // Who is on duty today: first sign-in, and their shift.
         if (duty.isNotEmpty) ...[
           const SizedBox(height: 16),
@@ -909,3 +1020,205 @@ ReportTable vatTable(List<VatRow> rows) => ReportTable(
       rows: [for (final r in rows) [r.label, r.efris, _ugx(r.net), _ugx(r.tax), _ugx(r.gross)]],
       totals: ['Total', '', _ugx(rows.fold(0, (a, r) => a + r.net)), _ugx(rows.fold(0, (a, r) => a + r.tax)), _ugx(rows.fold(0, (a, r) => a + r.gross))],
     );
+
+String _ago(DateTime at, DateTime now) {
+  final mins = now.difference(at).inMinutes;
+  if (mins < 1) return 'just now';
+  if (mins < 60) return '$mins min ago';
+  if (mins < 1440) return '${(mins / 60).round()} h ago';
+  return DateFormat('d MMM').format(at);
+}
+
+/// Stock health as RxPOS shows it: a score out of 100, the biggest problem said plainly, and what drives it.
+class _HealthCard extends StatelessWidget {
+  const _HealthCard({required this.health, required this.warnDays, this.onTap});
+  final StockHealth health;
+  final int warnDays;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final tone = health.score >= 80 ? Palette.good : (health.score >= 60 ? Palette.amber : Palette.bad);
+    return _Card(
+      title: 'Stock health',
+      child: InkWell(
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            SizedBox(
+              width: 92,
+              height: 92,
+              child: Stack(alignment: Alignment.center, children: [
+                SizedBox.expand(
+                  child: CircularProgressIndicator(
+                      value: health.score / 100, strokeWidth: 9, color: tone, backgroundColor: Palette.line,
+                      semanticsLabel: 'Stock health ${health.score} out of 100'),
+                ),
+                Text('${health.score}%', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: tone)),
+              ]),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(health.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text(health.text, maxLines: 4, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Palette.quiet)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          if (health.drivers.isNotEmpty)
+            Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('Driven by', style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+              for (final d in health.drivers) Tag(d, colour: d.startsWith('Expired') ? Palette.bad : Palette.amber),
+            ]),
+          const SizedBox(height: 12),
+          Text('Stock value at cost: UGX ${shillings(health.good + health.soon)} usable, UGX ${shillings(health.expired)} expired · '
+              '${health.low} low, ${health.out} out of ${health.tracked} with a reorder level',
+              style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The batches expiring within the warning days, soonest first: put them at the front and offer them first.
+class _SellFirstCard extends StatelessWidget {
+  const _SellFirstCard({required this.rows, required this.warnDays, required this.seesMoney, this.onTap});
+  final List<SellFirst> rows;
+  final int warnDays;
+  final bool seesMoney;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => _Card(
+        title: 'Sell these first',
+        action: TextButton(onPressed: onTap, child: const Text('All')),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Expiring within $warnDays days: put them at the front of the shelf and offer them first.',
+              style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+          const SizedBox(height: 8),
+          if (rows.isEmpty) Text('Nothing expires within $warnDays days.', style: quietCell),
+          for (final b in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    cellText(b.name, style: strongCell),
+                    cellText('batch ${b.batchNo.isEmpty ? '—' : b.batchNo}${b.shelf.isEmpty ? '' : ' · shelf ${b.shelf}'}', style: quietCell),
+                  ]),
+                ),
+                SizedBox(
+                  width: 90,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    cellText('${b.qty}', right: true),
+                    if (seesMoney) cellText(shillings(b.value), right: true, style: quietCell),
+                  ]),
+                ),
+                SizedBox(
+                  width: 76,
+                  child: cellText(b.days == 0 ? 'today' : '${b.days} days', right: true,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: b.days <= 30 ? Palette.bad : Palette.amber)),
+                ),
+              ]),
+            ),
+        ]),
+      );
+}
+
+/// Stock controls, as in RxPOS: reminders, shrinkage this month, and deliveries against the cost of sales.
+class _StockControlsCard extends StatelessWidget {
+  const _StockControlsCard({required this.c, required this.onTap});
+  final StockControls c;
+  final VoidCallback? Function(String page) onTap;
+  @override
+  Widget build(BuildContext context) {
+    final l = c.losses;
+    final pct = l.shrinkagePct;
+    final high = pct != null && pct > LossReport.benchmarkPct;
+    final top = [for (final w in c.weeks) w.bought, for (final w in c.weeks) w.sold].fold(1, max);
+    Widget note(IconData icon, String text, String action, String page, {bool warn = true}) => Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: warn ? Palette.badSoft : Palette.accentWash, borderRadius: BorderRadius.circular(8)),
+          child: Row(children: [
+            Icon(icon, size: 18, color: warn ? Palette.bad : Palette.accent),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 14))),
+            TextButton(onPressed: onTap(page), child: Text(action)),
+          ]),
+        );
+    return _Card(
+      title: 'Stock controls',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (c.oversold.isNotEmpty)
+          note(Icons.inventory_2_outlined,
+              'Sold more than was in stock (${c.oversold.length} batch${c.oversold.length == 1 ? '' : 'es'}): '
+                  '${c.oversold.take(3).map((o) => '${o.$1}${o.$2.isEmpty ? '' : ' batch ${o.$2}'} at ${o.$3}').join('; ')}. Count to put it right.',
+              'Count stock', 'stock.count'),
+        if (c.deliveryGap case (final days, final since, final sales, final never)?)
+          note(Icons.local_shipping_outlined,
+              '${never ? 'No delivery has been recorded' : 'No delivery recorded since ${dayShown(since)}'} ($days days, $sales items sold since). '
+                  'Have all deliveries been entered?',
+              'Add Stock', 'stock.receive'),
+        if (c.orderDue != null)
+          note(Icons.assignment_outlined, "This week's order is due: medicines are at or below the reorder level.", 'Reorder', 'stock.reorder',
+              warn: false),
+        if (c.expiryCheckDue)
+          note(Icons.event_busy_outlined,
+              'Monthly expiry check: expired stock is on the shelf, and nothing was written off or returned in the last $expiryCheckDays days.',
+              'Expiry', 'stock.expiry'),
+        Text('Shrinkage this month', style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%',
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: high ? Palette.bad : Palette.good)),
+          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Text('of the cost of sales · aim for ${LossReport.benchmarkPct.toStringAsFixed(0)}% or less',
+                style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+          ),
+        ]),
+        Text('UGX ${shillings(l.takenOff)} taken off by counts, adjustments and write-offs'
+            '${l.found > 0 ? ', UGX ${shillings(l.found)} found' : ''}; UGX ${shillings(l.costOfSales)} sold at cost',
+            style: const TextStyle(fontSize: 14)),
+        if (l.byReason.where((r) => r.$2 > r.$3).isNotEmpty)
+          Text('Why: ${l.byReason.where((r) => r.$2 > r.$3).take(3).map((r) => '${r.$1} ${shillings(r.$2 - r.$3)}').join(' · ')}',
+              style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+        if (l.byPerson.where((r) => r.$2 > r.$3).isNotEmpty)
+          Text('By: ${l.byPerson.where((r) => r.$2 > r.$3).take(3).map((r) => '${r.$1} ${shillings(r.$2 - r.$3)}').join(' · ')}',
+              style: TextStyle(fontSize: 13.5, color: Palette.quiet)),
+        const SizedBox(height: 12),
+        Text('Deliveries against the cost of sales, last 8 weeks: UGX ${shillings(c.bought)} received, UGX ${shillings(c.sold)} sold'
+            '${c.lessComingIn ? '. Much less is coming in than going out: is every delivery entered?' : ''}',
+            style: TextStyle(fontSize: 13.5, color: c.lessComingIn ? Palette.bad : Palette.quiet)),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 70,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (final w in c.weeks)
+              Expanded(
+                child: Tooltip(
+                  message: 'Week of ${dayShown(w.monday)}: received ${shillings(w.bought)}, sold ${shillings(w.sold)} at cost',
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Container(width: 9, height: 2 + 66 * max(0, w.bought) / top, color: Palette.good),
+                    const SizedBox(width: 2),
+                    Container(width: 9, height: 2 + 66 * max(0, w.sold) / top, color: Palette.amber),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Row(children: [
+          Container(width: 10, height: 10, color: Palette.good),
+          const SizedBox(width: 6),
+          Text('Received', style: TextStyle(fontSize: 13, color: Palette.quiet)),
+          const SizedBox(width: 16),
+          Container(width: 10, height: 10, color: Palette.amber),
+          const SizedBox(width: 6),
+          Text('Sold (at cost)', style: TextStyle(fontSize: 13, color: Palette.quiet)),
+        ]),
+      ]),
+    );
+  }
+}

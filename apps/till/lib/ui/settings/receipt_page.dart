@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/directions.dart';
 import '../../core/money.dart';
 import '../../data/database.dart';
+import '../../data/dashboard.dart' show deliveryGapDefault;
 import '../../data/vat.dart';
 import '../../sync/rxpos_accounts.dart' show rxposLinked;
 import '../../print/a4.dart';
@@ -56,6 +57,8 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late bool wholePacks = ref.read(settingsProvider).orderWholePacks;
   late final dailyLoss = TextEditingController(text: '${ref.read(settingsProvider).dailyLossLimit}');
   late int orderDay = ref.read(settingsProvider).orderDay;
+  late final deliveryGap = TextEditingController(
+      text: '${switch (ref.read(databaseProvider).setting('stock.delivery_gap_days')) { final int v when v >= 0 => v, _ => deliveryGapDefault }}');
   late final commission = TextEditingController(text: _pctText(ref.read(settingsProvider).commissionPct));
   static String _pctText(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
   late final Vat _vat = Vat(ref.read(databaseProvider));
@@ -68,7 +71,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   @override
   void dispose() {
     for (final c in [address, phone, tin, footer, hours, bank, momo, terms, warnDays, lossLimit, refundAbove, retailMarkup, wholesaleMarkup,
-      roundTo, targetMargin, leadDays, coverDays, dailyLoss, vatRate, commission]) {
+      roundTo, targetMargin, leadDays, coverDays, dailyLoss, vatRate, commission, deliveryGap]) {
       c.dispose();
     }
     super.dispose();
@@ -152,6 +155,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
       db.setSetting('order.window_days', windowDays);
       db.setSetting('order.whole_packs', wholePacks);
       db.setSetting('order.day', orderDay);
+      db.setSetting('stock.delivery_gap_days', int.tryParse(deliveryGap.text.trim()) ?? deliveryGapDefault);
       db.setSetting('staff.commission_pct', comm == comm.roundToDouble() ? comm.round() : comm);
       db.setSetting('stock.daily_loss_limit', int.tryParse(dailyLoss.text.trim()) ?? d.dailyLossLimit);
     });
@@ -409,6 +413,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 wholePacks = d.orderWholePacks;
                 orderDay = d.orderDay;
                 commission.text = _pctText(d.commissionPct);
+                deliveryGap.text = '$deliveryGapDefault';
                 _touch(_pricing);
               },
               children: [
@@ -472,6 +477,12 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                       _touch(_pricing);
                     },
                   ),
+                ),
+                FormRow(
+                  label: 'Remind when no delivery is recorded for, days',
+                  help: 'The dashboard asks whether every delivery was entered. 0 turns it off',
+                  controlWidth: 140,
+                  child: FormText(controller: deliveryGap, digitsOnly: true, onChanged: (_) => _touch(_pricing)),
                 ),
                 FormRow(
                   label: 'Staff commission on sales, %',

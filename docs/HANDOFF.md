@@ -966,6 +966,23 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
 - Tests: test/analysis_test.dart (figures, profit sums equal the totals, ABC classes, stock worth, commission, every
   new tab opens); sale_safety (approved by), losses_reports (CSV columns).
 
+## The dashboard as in the RxPOS apps (15 Dec 2026, batch 45)
+
+- Round 2's Dashboard line (docs/RXPOS_AUDIT.md). New `lib/data/dashboard.dart`; the page is `DashboardPage` in
+  `lib/ui/reports/report_pages.dart`.
+- Period picker Today / 1M / 6M / 12M / YTD (`dashboardPeriodProvider`, key `dash-period`). Figures Sales (less
+  returns), Gross profit, Expenses and Transactions, each with its change against the period before of the same
+  length. Top medicines follow the period (Today shows this month) and say how many sold and the profit share.
+- New cards: Stock health (RxPOS's score from out of stock, low, expired and expiring medicines, a one-line reading
+  and what drives it), Latest sales (Paid, Owing, Refunded; View all opens Sales), Busy hours (last 7 days by hour),
+  Stock controls (shrinkage this month against the 2% aim; deliveries against the cost of sales for 8 weeks with a
+  chart; "No delivery has been recorded" when none for the set days with Add Stock; order day due; expiry check;
+  batches sold below zero) and Sell these first (expiring within 90 days, in stock).
+- Settings > Prices and ordering: "Remind when no delivery is recorded for, days" (`stock.delivery_gap_days`,
+  default 7, 0 = off).
+- Tests: test/dashboard_data_test.dart (periods, sums, health score, sell first, latest sales, stock controls);
+  test/dashboard_test.dart taps each period and scrolls to the new cards (screenshot 93).
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

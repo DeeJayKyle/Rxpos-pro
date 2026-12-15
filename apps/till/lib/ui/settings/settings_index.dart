@@ -49,6 +49,7 @@ const settingsIndex = <SettingEntry>[
   SettingEntry('Opening hours', 'settings.receipt', 'Receipts & payments · Client screen', 'customer display open close time'),
   SettingEntry('Payments the till takes', 'settings.receipt', 'Receipts & payments', 'mobile money card credit cheque methods'),
   SettingEntry('VAT', 'settings.receipt', 'Receipts & payments', 'tax'),
+  SettingEntry('Remind when no delivery is recorded for, days', 'settings.receipt', 'Receipts & payments · Prices and ordering', 'delivery gap purchases reminder'),
   SettingEntry('Staff commission on sales, %', 'settings.receipt', 'Receipts & payments · Prices and ordering', 'commission pay staff bonus'),
   SettingEntry('VAT standard rate, %', 'settings.receipt', 'Receipts & payments · VAT', 'tax rate 18 registered'),
   SettingEntry('Medicines not classified yet', 'settings.receipt', 'Receipts & payments · VAT', 'tax category exempt zero rated standard default'),

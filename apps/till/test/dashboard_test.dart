@@ -20,6 +20,7 @@ import 'package:rxpos_pro/state/app_state.dart';
 import 'package:rxpos_pro/state/cart.dart';
 import 'package:rxpos_pro/state/look.dart';
 import 'package:rxpos_pro/state/sync_state.dart';
+import 'package:rxpos_pro/ui/reports/report_pages.dart' show DashboardPage;
 import 'package:rxpos_pro/ui/shell.dart';
 import 'package:rxpos_pro/ui/stock/storage_page.dart' show weatherFetchProvider;
 
@@ -96,7 +97,7 @@ void main() {
 
     // The tiles say what the reports say.
     final t = Reports(db).totals(from: dayOf(now), to: dayOf(now));
-    expect(find.text('UGX ${shillings(t.net)}'), findsOneWidget);
+    expect(find.text('UGX ${shillings(t.net)}'), findsNWidgets(2), reason: 'the tile and the period figure');
     final month = Reports(db).byMonth(from: '2026-11', to: '2026-11').single;
     expect(find.text('UGX ${shillings(month.net)}'), findsOneWidget, reason: 'November in the month table');
 
@@ -110,6 +111,25 @@ void main() {
     }
     container.read(lookChoiceProvider.notifier).setMode(LookMode.light);
     container.read(lookChoiceProvider.notifier).pick('midnight-luxe');
+    // RxPOS's periods: every one draws its figures, top medicines and busy hours without a problem.
+    for (final p in ['1M', '6M', '12M', 'YTD', 'Today']) {
+      await tester.tap(find.descendant(of: find.byKey(const Key('dash-period')), matching: find.text(p)));
+      await _settle(tester);
+      expect(tester.takeException(), isNull, reason: p);
+    }
+    final dashScroll = find.descendant(of: find.byType(DashboardPage), matching: find.byType(Scrollable)).first;
+    for (final card in ['Latest sales', 'Stock health', 'Stock controls', 'Sell these first']) {
+      await tester.scrollUntilVisible(find.text(card), 300, scrollable: dashScroll);
+      await _settle(tester);
+      expect(find.text(card), findsOneWidget);
+    }
+    if (find.text('Last week at a glance').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Close'));
+      await _settle(tester);
+    }
+    await tester.scrollUntilVisible(find.text('Stock health'), -300, scrollable: dashScroll);
+    await _settle(tester);
+    await expectLater(find.byType(RxPosApp), matchesGoldenFile('screens/93-dashboard-rxpos-cards.png'));
     debugDisableShadows = true; // as the test framework expects to find it
   });
 }
