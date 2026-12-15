@@ -385,10 +385,11 @@ class Sales {
         final pid = newId();
         final tendered = p.method == PayMethod.cash ? p.tendered : amount;
         db.execute(
-          'INSERT INTO payment (id, sale_id, method, amount, tendered, reference) VALUES (?, ?, ?, ?, ?, ?)',
-          [pid, id, p.method.code, amount, tendered, p.reference],
+          'INSERT INTO payment (id, sale_id, method, amount, tendered, reference, label) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [pid, id, p.method.code, amount, tendered, p.reference, p.name],
         );
-        paymentJson.add({'id': pid, 'method': p.method.code, 'amount': amount, 'tendered': tendered, 'reference': p.reference});
+        paymentJson.add({'id': pid, 'method': p.method.code, 'amount': amount, 'tendered': tendered, 'reference': p.reference,
+          if (p.name.isNotEmpty) 'label': p.name});
       }
 
       Map<String, Object?>? insuranceJson;

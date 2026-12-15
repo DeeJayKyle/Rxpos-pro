@@ -983,6 +983,33 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
 - Tests: test/dashboard_data_test.dart (periods, sums, health score, sell first, latest sales, stock controls);
   test/dashboard_test.dart taps each period and scrolls to the new cards (screenshot 93).
 
+## Settings and reorder levels as in RxPOS (15 Dec 2026, batch 46)
+
+- Round 2's Settings and Reorder lines (docs/RXPOS_AUDIT.md).
+- Payment methods by name and type (Settings > Receipts & payments): each has a name shown on the till, the receipt
+  and in Sales > By payment ("MTN MoMo", "Airtel Money", "Bank transfer") and a type (Cash, Mobile Money, Other,
+  Credit) that decides how the till treats it. Setting `pay.list` [{name, type}]; `pay.methods` is kept in step for
+  older readers. Migration 034 adds `payment.label` (the name; '' for the type's own). `PayOption` in
+  core/money.dart; the pay panel shows one button a method and C / M / K / R step through the methods of a type.
+  RxPOS's settings record brings its `paymentMethods` (then the list is read-only here) and `clientCapture`; a sale
+  goes to RxPOS with each payment under its name. Refunds stay kept by type (a refund comes off the name's row when
+  the type had one name in the period).
+- Client details at the till: Off (walk-in only; F3 does nothing), Optional, Required (`till.client_capture`; the
+  old `till.client_required` switch is still read).
+- Retail till sells in single units or packs; wholesale till in packs or single units (`sell.retail`,
+  `sell.wholesale`; a medicine's own "sell as" still comes first).
+- Reorder levels from sales (`lib/data/reorder_levels.dart`): level = units sold a day over the last N days ×
+  (delivery days + safety days), only medicines that sold. Settings: "Set reorder levels automatically every week from
+  sales" (`order.auto_levels`, on as in RxPOS), "Use sales from the last, days" (`order.level_days`, 30), "Safety
+  stock, extra days of sales" (`order.safety_days`, 7); also a quick switch on the Settings home. The weekly run
+  starts 20 seconds after the app opens (real app only), for someone allowed to change medicines, notes
+  `order.levels_at` (shared, so one till does it) and writes the audit log. Reorder page: figures Need reordering,
+  Order value, Out of stock now, Reorder levels to update, and "Set levels from sales" with a review table.
+- Settings home > Danger zone (owner): Restore default settings (`lib/data/settings_restore.dart`). Receipt, stock,
+  message, alert and payment settings go back to their defaults on every till; kept: address, phone, TIN, logo, A4 bank
+  and mobile money lines, VAT, the menu, looks, roles and this till's printer, cloud, RxPOS link and backups.
+- Tests: test/settings_reorder_test.dart (screens 114 and 115).
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

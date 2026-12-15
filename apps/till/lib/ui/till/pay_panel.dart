@@ -56,7 +56,8 @@ class _PayPanelState extends State<PayPanel> {
   final amount = TextEditingController();
   final reference = TextEditingController();
   late final FocusNode amountFocus = FocusNode(onKeyEvent: _onKey);
-  PayMethod method = PayMethod.cash;
+  late PayOption option = _methods.first;
+  PayMethod get method => option.method;
   final parts = <PaymentPart>[];
   late bool print = widget.settings.printReceipt;
   late bool drawer = widget.settings.openDrawer;
@@ -92,8 +93,11 @@ class _PayPanelState extends State<PayPanel> {
     super.dispose();
   }
 
-  List<PayMethod> get _methods =>
-      [for (final m in PayMethod.values) if (m == PayMethod.cash || widget.settings.payMethods.contains(m.code)) m];
+  /// The pharmacy's payment methods by name, cash first when none is named first.
+  List<PayOption> get _methods {
+    final l = widget.settings.payOptions;
+    return l.any((o) => o.method == PayMethod.cash) ? l : [const PayOption(PayMethod.cash), ...l];
+  }
 
   List<int> get _quick => [_left, ...widget.settings.quickCash].take(5).toList();
 
@@ -103,7 +107,7 @@ class _PayPanelState extends State<PayPanel> {
   /// What the box holds; empty means the exact amount still due.
   int get _entered => parseShillings(amount.text) ?? _left;
 
-  PaymentPart get _current => PaymentPart(method, _entered, reference: reference.text.trim());
+  PaymentPart get _current => PaymentPart(method, _entered, reference: reference.text.trim(), name: option.name.trim());
   Tender get tender => Tender(widget.total, [...parts, if (_entered > 0) _current]);
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
@@ -122,25 +126,34 @@ class _PayPanelState extends State<PayPanel> {
         _split();
         return KeyEventResult.handled;
       case 'c':
-        _choose(PayMethod.cash);
+        _chooseType(PayMethod.cash);
         return KeyEventResult.handled;
       case 'm':
-        _choose(PayMethod.mobileMoney);
+        _chooseType(PayMethod.mobileMoney);
         return KeyEventResult.handled;
       case 'k':
-        _choose(PayMethod.card);
+        _chooseType(PayMethod.card);
         return KeyEventResult.handled;
       case 'r':
-        _choose(PayMethod.credit);
+        _chooseType(PayMethod.credit);
         return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
   }
 
-  void _choose(PayMethod m) {
-    if (!_methods.contains(m)) return;
+  /// A key picks the next method of its type (C cash, M mobile money, K card and others, R credit).
+  void _chooseType(PayMethod m) {
+    final of = _methods.where((o) => o.method == m).toList();
+    if (of.isEmpty) return;
+    final i = of.indexOf(option);
+    _choose(of[(i + 1) % of.length]);
+  }
+
+  void _choose(PayOption o) {
+    if (!_methods.contains(o)) return;
+    final m = o.method;
     setState(() {
-      method = m;
+      option = o;
       amount.text = m == PayMethod.cash ? '' : shillings(_left);
       reference.clear();
       error = null;
@@ -229,8 +242,8 @@ class _PayPanelState extends State<PayPanel> {
     }
     setState(() {
       parts.add(_current);
-      final used = parts.map((p) => p.method).toSet();
-      method = _methods.firstWhere((m) => !used.contains(m), orElse: () => PayMethod.cash);
+      final used = parts.map((p) => p.label).toSet();
+      option = _methods.firstWhere((o) => !used.contains(o.label), orElse: () => _methods.first);
       amount.text = method == PayMethod.cash ? '' : shillings(_left);
       reference.clear();
     });
@@ -276,12 +289,12 @@ class _PayPanelState extends State<PayPanel> {
         const SizedBox(height: 12),
         Row(children: [
           for (final m in _methods) ...[
-            Expanded(child: TillButton(label: m.label, selected: m == method, height: 48, onPressed: () => _choose(m))),
+            Expanded(child: TillButton(label: m.label, selected: m == option, height: 48, onPressed: () => _choose(m))),
             if (m != _methods.last) const SizedBox(width: 6),
           ],
         ]),
         const SizedBox(height: 14),
-        Text(cash ? 'Cash received' : '${method.label} amount', style: TextStyle(fontSize: 16, color: Palette.quiet)),
+        Text(cash ? '${option.label} received' : '${option.label} amount', style: TextStyle(fontSize: 16, color: Palette.quiet)),
         const SizedBox(height: 8),
         TextField(
           controller: amount,
@@ -352,7 +365,7 @@ class _PayPanelState extends State<PayPanel> {
         const SizedBox(height: 8),
         for (final (i, p) in [...parts, if (_entered > 0) _current].indexed)
           _PartRow(
-            label: p.method.label,
+            label: p.label,
             amount: p.tendered,
             onRemove: i < parts.length ? () => setState(() => parts.removeAt(i)) : null,
           ),

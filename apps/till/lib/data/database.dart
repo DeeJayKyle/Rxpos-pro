@@ -5,6 +5,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
 import 'schema.dart';
+import '../core/money.dart' show PayMethod, PayOption;
 
 /// The till's own database: one SQLite file on this PC. Every write that belongs together runs in one transaction.
 class AppDatabase {
@@ -170,6 +171,9 @@ class Settings {
     this.loyaltyMin = 100,
     this.stockLossLimit = 50000,
     this.clientRequired = false,
+    this.clientOff = false,
+    this.retailInPacks = false,
+    this.wholesaleInPacks = true,
     this.retailMarkupPct = 40,
     this.wholesaleMarkupPct = 20,
     this.priceRoundTo = 100,
@@ -181,6 +185,7 @@ class Settings {
     this.dailyLossLimit = 100000,
     this.orderDay = 0,
     this.commissionPct = 0,
+    this.payNames,
   });
 
   /// Staff commission on what each person sells, as a percent of their takings (Reports > Sales, By person). 0: none.
@@ -209,6 +214,17 @@ class Settings {
 
   /// Every sale on the till names its client: walk-in sales are refused.
   final bool clientRequired;
+
+  /// What a medicine with packs starts as on each till: the largest pack, or single units (Settings > Prices and
+  /// ordering; RxPOS's "Retail till sells in" and "Wholesale till sells in"). A medicine's own "sell as" comes first.
+  final bool retailInPacks;
+  final bool wholesaleInPacks;
+
+  /// Client details are off at the till: walk-in sales only (RxPOS's "Client details at the POS: Off").
+  final bool clientOff;
+
+  /// off, optional or required, as RxPOS's setting reads.
+  String get clientCapture => clientOff ? 'off' : clientRequired ? 'required' : 'optional';
 
   /// One adjustment line or count line losing more than this many shillings at cost needs the PIN of someone allowed
   /// to approve. 0 turns the check off. Expired stock written off by its date is not counted.
@@ -243,6 +259,11 @@ class Settings {
   /// Payment methods the till offers. Cash is always offered.
   final List<String> payMethods;
 
+  /// The payment methods by name and type, in the order the till shows them (setting `pay.list`). Without names set,
+  /// one for each method of [payMethods] under its own name.
+  final List<PayOption>? payNames;
+  List<PayOption> get payOptions => payNames ?? [for (final m in PayMethod.values) if (payMethods.contains(m.code)) PayOption(m)];
+
   factory Settings.read(AppDatabase db) {
     const d = Settings();
     T pick<T>(String key, T fallback) {
@@ -251,6 +272,7 @@ class Settings {
     }
 
     final quick = db.setting('till.quick_cash');
+    final names = readPayNames(db.setting('pay.list'));
     return Settings(
       allowNegativeStock: pick('stock.allow_negative', d.allowNegativeStock),
       allowExpiredSales: pick('stock.allow_expired', d.allowExpiredSales),
@@ -258,10 +280,13 @@ class Settings {
       quickCash: quick is List ? [for (final q in quick) if (q is int && q > 0) q] : d.quickCash,
       printReceipt: pick('till.print_receipt', d.printReceipt),
       openDrawer: pick('till.open_drawer', d.openDrawer),
-      payMethods: switch (db.setting('pay.methods')) {
-        final List<Object?> l => ['cash', for (final m in l) if (m is String && m != 'cash') m],
-        _ => d.payMethods,
-      },
+      payMethods: names != null
+          ? [for (final m in PayMethod.values) if (names.any((o) => o.method == m)) m.code]
+          : switch (db.setting('pay.methods')) {
+              final List<Object?> l => ['cash', for (final m in l) if (m is String && m != 'cash') m],
+              _ => d.payMethods,
+            },
+      payNames: names,
       lockAfterMinutes: pick('lock.after_minutes', d.lockAfterMinutes),
       refundApproveAbove: pick('refund.approve_above', d.refundApproveAbove),
       shiftRequired: pick('shift.required', d.shiftRequired),
@@ -271,7 +296,14 @@ class Settings {
       loyaltyWorth: _positive(db.setting('loyalty.worth'), d.loyaltyWorth),
       loyaltyMin: _positive(db.setting('loyalty.min'), d.loyaltyMin),
       stockLossLimit: switch (db.setting('stock.loss_limit')) { final int v when v >= 0 => v, _ => d.stockLossLimit },
-      clientRequired: pick('till.client_required', d.clientRequired),
+      clientRequired: switch (db.setting('till.client_capture')) {
+        'required' => true,
+        'off' || 'optional' => false,
+        _ => pick('till.client_required', d.clientRequired),
+      },
+      clientOff: db.setting('till.client_capture') == 'off',
+      retailInPacks: switch (db.setting('sell.retail')) { 'pack' => true, 'unit' => false, _ => d.retailInPacks },
+      wholesaleInPacks: switch (db.setting('sell.wholesale')) { 'pack' => true, 'unit' => false, _ => d.wholesaleInPacks },
       retailMarkupPct: _zeroUp(db.setting('price.retail_markup'), d.retailMarkupPct),
       wholesaleMarkupPct: _zeroUp(db.setting('price.wholesale_markup'), d.wholesaleMarkupPct),
       priceRoundTo: _positive(db.setting('price.round_to'), d.priceRoundTo),
@@ -285,6 +317,20 @@ class Settings {
       commissionPct: switch (db.setting('staff.commission_pct')) { final num v when v >= 0 && v <= 100 => v.toDouble(), _ => d.commissionPct },
     );
   }
+}
+
+/// The named payment methods kept in `pay.list`; null when none are set. Cash is always among them (first when
+/// missing), and a name is kept once.
+List<PayOption>? readPayNames(Object? v) {
+  if (v is! List || v.isEmpty) return null;
+  final out = <PayOption>[];
+  for (final j in v) {
+    final o = PayOption.fromJson(j);
+    if (o != null && !out.any((x) => x.label.toLowerCase() == o.label.toLowerCase())) out.add(o);
+  }
+  if (out.isEmpty) return null;
+  if (!out.any((o) => o.method == PayMethod.cash)) out.insert(0, const PayOption(PayMethod.cash));
+  return out;
 }
 
 /// A missing, zero or negative setting falls back to its default.

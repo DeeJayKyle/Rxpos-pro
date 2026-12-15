@@ -181,15 +181,24 @@ class Reports {
       ];
 
   /// Money taken by method, less money given back by the same method.
-  Map<String, int> byMethod({required String from, required String to}) {
+  /// With [named], money is kept under the pharmacy's name for each method ("MTN MoMo", "Airtel Money"); refunds,
+  /// which are kept by type, come off the type's own row.
+  Map<String, int> byMethod({required String from, required String to, bool named = false}) {
     final out = <String, int>{};
-    for (final r in db.select('SELECT p.method, SUM(p.amount) AS v FROM payment p JOIN sale s ON s.id = p.sale_id '
-        'WHERE s.day >= ? AND s.day <= ? GROUP BY p.method', [from, to])) {
+    final key = named ? "CASE WHEN p.label <> '' THEN p.label ELSE p.method END" : 'p.method';
+    for (final r in db.select('SELECT $key AS method, SUM(p.amount) AS v FROM payment p JOIN sale s ON s.id = p.sale_id '
+        'WHERE s.day >= ? AND s.day <= ? GROUP BY 1', [from, to])) {
       out[r['method']! as String] = r['v']! as int;
     }
     for (final r in db.select('SELECT p.method, SUM(p.amount) AS v FROM refund_payment p JOIN sale_return r ON r.id = p.return_id '
         'WHERE r.day >= ? AND r.day <= ? GROUP BY p.method', [from, to])) {
-      final m = r['method']! as String;
+      var m = r['method']! as String;
+      if (named) {
+        // the type's one name in these days, when every payment of that type had the same one
+        final names = db.select('SELECT DISTINCT p.label FROM payment p JOIN sale s ON s.id = p.sale_id '
+            'WHERE s.day >= ? AND s.day <= ? AND p.method = ?', [from, to, m]);
+        if (names.length == 1 && (names.first['label']! as String).isNotEmpty) m = names.first['label']! as String;
+      }
       out[m] = (out[m] ?? 0) - (r['v']! as int);
     }
     // the insurers' part of sales, less what returns took off their bills

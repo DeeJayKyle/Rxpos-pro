@@ -69,7 +69,9 @@ is below; each line names the batch that builds it.
   prices already include VAT and the receipt shows the VAT inside. Changing it would change every till price, so it
   waits for Herbert. The categories and the reports are the same either way.
 - Sales made in the RxPOS apps are not in RxPos Pro's sales reports (their stock moves and points are taken). To be
-  weighed in batch 46: take them in read-only, as sales from another RxPos Pro till are.
+  weighed in batch 46 and left for Herbert: taking them in read-only would put them in the sales, profit and VAT
+  reports (useful once both apps sell at one pharmacy), but they would not be in the shifts' cash, so the cash-up and
+  the sales report would stop agreeing. Ask him which he wants before building it.
 
 ## To build (batches 44 to 47)
 
@@ -82,8 +84,8 @@ is below; each line names the batch that builds it.
 | Reports, Losses | Cost of sales figure; Approved by | 44 (done) |
 | Reports, Income statement | Total operating expenses; VAT by category | 43, 44 (done) |
 | Dashboard | period picker; sales, gross profit, expenses, transactions against the period before; top medicines by qty, amount or profit; latest sales; busy hours; stock health; sell these first; stock controls card | 45 (done) |
-| Settings | payment methods by name and type; till sells in units or packs; reorder levels set from sales every week; staff commission % (44, done); no-delivery reminder (45, done); restore every setting; client details off, optional or required | 46 |
-| Reorder, Stock count | set reorder levels from sales with a review; Need reordering and order value figures; count a shelf, a formulation or a spot check; scan and count | 46, 47 |
+| Settings | payment methods by name and type; till sells in units or packs; reorder levels set from sales every week; staff commission % (44, done); no-delivery reminder (45, done); restore every setting; client details off, optional or required | 46 (done) |
+| Reorder, Stock count | set reorder levels from sales with a review; Need reordering and order value figures (46, done); count a shelf, a formulation or a spot check; scan and count | 47 |
 | Kits | can make now; last 30 days sold, takings, profit; earliest expiry; kit sales | 47 |
 | Customers | date of birth; type (Retail, Wholesale, Clinic / Hospital, Insurance); Type, Allergies, Total bought columns | 47 |
 | Inventory, Purchases | bulk price as an amount; suggested price from cost and markup with Use; last bought from | 47 |

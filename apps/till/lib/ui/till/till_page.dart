@@ -362,7 +362,8 @@ class TillPageState extends ConsumerState<TillPage> {
       _outOfStock(p, qty);
       return;
     }
-    final pack = p.startPack(preferPacks: cart.priceList == PriceList.wholesale);
+    final st = ref.read(settingsProvider);
+    final pack = p.startPack(preferPacks: cart.priceList == PriceList.wholesale ? st.wholesaleInPacks : st.retailInPacks);
     setCart(cart.add(p, qty, pack: pack));
     query.clear();
     focusSearch();
@@ -795,6 +796,10 @@ class TillPageState extends ConsumerState<TillPage> {
   }
 
   Future<void> pickCustomer() async {
+    if (ref.read(settingsProvider).clientOff) {
+      notify(context, 'Client details are off in Settings > Receipts & payments: walk-in sales only.');
+      return;
+    }
     final picked = await showCustomerPicker(context, ref);
     if (picked == null) {
       focusSearch();
@@ -1156,7 +1161,7 @@ class TillPageState extends ConsumerState<TillPage> {
                 cart: c,
                 number: number,
                 onPay: openPay,
-                onCustomer: pickCustomer,
+                onCustomer: ref.watch(settingsProvider).clientOff ? null : pickCustomer,
                 onInsurance: _insuranceOffered || c.insurance != null ? insurance : null,
                 onSelect: (i) {
                   setCart(cart.copyWith(lastAdded: i));

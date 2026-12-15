@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../core/clock.dart';
-import '../core/money.dart' show shillings;
+import '../core/money.dart' show shillings, PayMethod;
 import '../data/database.dart';
 import '../data/catalog.dart';
 import '../data/loyalty.dart' show normaliseVoucherCode;
@@ -687,6 +687,7 @@ Map<String, Object?>? rxposSale(AppDatabase db, String saleId, String branch) {
   final tendered = pays.where((p) => p['method'] != 'credit').fold<int>(0, (a, p) => a + (p['tendered']! as int));
   final split = pays.length > 1;
   final one = pays.isEmpty ? 'cash' : pays.first['method']! as String;
+  String nameOf(Map<String, Object?> p) => (p['label'] as String? ?? '').isNotEmpty ? p['label']! as String : _methodName[p['method']]!;
   // Rewards come off inside the discount here; RxPOS keeps them apart from it.
   final rewards = {for (final w in db.select('SELECT * FROM sale_reward WHERE sale_id = ?', [saleId])) w['kind']! as String: w};
   final rewardOff = rewards.values.fold<int>(0, (a, w) => a + (w['amount']! as int));
@@ -708,11 +709,11 @@ Map<String, Object?>? rxposSale(AppDatabase db, String saleId, String branch) {
         if (rewards['voucher'] case final v?) ...{'voucherId': v['voucher_id'], 'voucherCode': v['code'], 'voucherValue': v['amount']},
       },
     if (earned > 0) 'pointsEarned': earned,
-    'payment': split ? 'Split' : _methodName[one], 'paid': paid, 'tendered': tendered,
+    'payment': split ? 'Split' : pays.isEmpty ? _methodName[one] : nameOf(pays.first), 'paid': paid, 'tendered': tendered,
     if (split)
       'payments': [
         for (final p in pays)
-          {'method': _methodName[p['method']], 'type': _methodType[p['method']], 'amount': p['amount'],
+          {'method': nameOf(p), 'type': _methodType[p['method']], 'amount': p['amount'],
             if ((p['reference'] as String? ?? '').isNotEmpty) 'ref': p['reference']},
       ],
     if (!split && pays.isNotEmpty && (pays.first['reference'] as String? ?? '').isNotEmpty) 'paymentRef': pays.first['reference'],
@@ -1083,11 +1084,29 @@ bool _product(AppDatabase db, String id, Map<String, Object?> rec, int at) {
 /// not classified yet (standard in the RxPOS apps unless the pharmacy chose otherwise). The rest of RxPOS's settings
 /// stay there, and RxPos Pro never sends this record back.
 bool _settings(AppDatabase db, Map<String, Object?> rec) {
+  final named = _payNames(db, rec['paymentMethods']);
+  var capture = false;
+  if (rec['clientCapture'] case final String c when const ['off', 'optional', 'required'].contains(c) && db.setting('till.client_capture') != c) {
+    db.setSetting('till.client_capture', c);
+    db.setSetting('till.client_required', c == 'required');
+    capture = true;
+  }
   final vat = Vat(db);
   final rate = rec['taxRate'];
   final bp = ((rate is num ? rate : num.tryParse('${rate ?? ''}') ?? 0) * 100).round().clamp(0, 10000);
   final category = TaxCategory.of(rec['defaultTaxCategory']) ?? TaxCategory.standard;
-  if (vat.standardBp == bp && db.setting('vat.default_category') == category.code) return false;
+  if (vat.standardBp == bp && db.setting('vat.default_category') == category.code) return named || capture;
   vat.set(standardBp: bp, unclassified: category);
+  return true;
+}
+
+/// RxPOS's payment methods by name and type become the till's (`pay.list`); unchanged ones are left alone.
+bool _payNames(AppDatabase db, Object? methods) {
+  final l = readPayNames(methods);
+  if (l == null) return false;
+  final now = [for (final o in l) o.toJson()];
+  if (jsonEncode(db.setting('pay.list')) == jsonEncode(now)) return false;
+  db.setSetting('pay.list', now);
+  db.setSetting('pay.methods', [for (final m in PayMethod.values) if (l.any((o) => o.method == m)) m.code]);
   return true;
 }

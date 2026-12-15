@@ -92,7 +92,8 @@ class ReceiptData {
               if (l.directions != null) 'directions': l.directions!.toJson()},
         ],
         'payments': [
-          for (final p in payments) {'method': p.method.code, 'amount': p.amount, 'tendered': p.tendered, 'reference': p.reference},
+          for (final p in payments)
+            {'method': p.method.code, 'amount': p.amount, 'tendered': p.tendered, 'reference': p.reference, if (p.name.isNotEmpty) 'label': p.name},
         ],
       };
 
@@ -130,7 +131,7 @@ class ReceiptData {
         payments: [
           for (final p in (j['payments']! as List<Object?>).cast<Map<String, Object?>>())
             ReceiptPayment(PayMethod.values.firstWhere((m) => m.code == p['method']), p['amount']! as int,
-                p['tendered']! as int, p['reference']! as String),
+                p['tendered']! as int, p['reference']! as String, name: (p['label'] as String?) ?? ''),
         ],
       );
 
@@ -222,6 +223,7 @@ class ReceiptData {
             p['amount'] as int,
             p['tendered'] as int,
             p['reference'] as String,
+            name: (p['label'] as String?) ?? '',
           ),
       ],
       voided: (r['voided'] as int) == 1,
@@ -294,8 +296,10 @@ String kitContents(AppDatabase db, String saleLineId) {
 }
 
 class ReceiptPayment {
-  const ReceiptPayment(this.method, this.amount, this.tendered, this.reference);
+  const ReceiptPayment(this.method, this.amount, this.tendered, this.reference, {this.name = ''});
   final PayMethod method;
+  final String name; // the pharmacy's name for the method; '' for the type's own
+  String get label => name.isEmpty ? method.label : name;
   final int amount;
   final int tendered;
   final String reference;
@@ -449,7 +453,7 @@ List<PrintLine> layoutReceipt(ReceiptData r, ReceiptStyle st, {bool copy = false
   }
   out.add(rule);
   for (final p in r.payments) {
-    final label = p.method == PayMethod.cash ? 'Cash received' : p.method.label;
+    final label = p.method == PayMethod.cash ? (p.name.isEmpty ? 'Cash received' : '${p.name} received') : p.label;
     out.add(PrintLine(spread(label, shillings(p.method == PayMethod.cash ? p.tendered : p.amount), w)));
     if (p.reference.isNotEmpty) out.add(PrintLine('  Ref ${p.reference}'));
     if (p.method == PayMethod.mobileMoney) {

@@ -104,11 +104,45 @@ enum PayMethod {
   final String label;
 }
 
+/// One way to pay as the pharmacy names it ("MTN MoMo", "Airtel Money", "Bank transfer"), with the type that decides
+/// how the till treats it: cash gives change, mobile money can ask the client's phone, credit goes on the client's
+/// account, card is any other (card, bank, insurance cheque...). As RxPOS's payment methods by name and type.
+class PayOption {
+  const PayOption(this.method, [this.name = '']);
+  final PayMethod method;
+  final String name; // '' shows the type's own name
+  String get label => name.trim().isEmpty ? method.label : name.trim();
+
+  /// From RxPOS's and the settings' {name, type}; type is cash, momo or mobile_money, card or other, credit.
+  static PayOption? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final m = switch (j['type']) {
+      'cash' => PayMethod.cash,
+      'momo' || 'mobile_money' => PayMethod.mobileMoney,
+      'credit' => PayMethod.credit,
+      'card' || 'other' => PayMethod.card,
+      _ => null,
+    };
+    if (m == null) return null;
+    final name = '${j['name'] ?? ''}'.trim();
+    return PayOption(m, name == m.label ? '' : name);
+  }
+
+  Map<String, Object?> toJson() => {'name': label, 'type': method.code};
+
+  @override
+  bool operator ==(Object other) => other is PayOption && other.method == method && other.label == label;
+  @override
+  int get hashCode => Object.hash(method, label);
+}
+
 class PaymentPart {
-  const PaymentPart(this.method, this.tendered, {this.reference = ''});
+  const PaymentPart(this.method, this.tendered, {this.reference = '', this.name = ''});
   final PayMethod method;
   final int tendered;
   final String reference;
+  final String name; // the pharmacy's name for the method; '' for the type's own
+  String get label => name.isEmpty ? method.label : name;
 }
 
 /// What is paid so far, what is still due and the change to give. Only cash gives change: the other methods can never

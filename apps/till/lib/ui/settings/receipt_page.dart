@@ -6,6 +6,7 @@ import '../../core/money.dart';
 import '../../data/database.dart';
 import '../../data/dashboard.dart' show deliveryGapDefault;
 import '../../data/vat.dart';
+import '../../data/reorder_levels.dart';
 import '../../sync/rxpos_accounts.dart' show rxposLinked;
 import '../../print/a4.dart';
 import '../../print/logo.dart';
@@ -39,10 +40,10 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late bool qr = style.qr;
   late bool batches = style.batches;
   late ReceiptLogo? logo = style.logo;
-  late Set<String> methods = ref.read(settingsProvider).payMethods.toSet();
+  late List<(TextEditingController, PayMethod)> payRows = _payRowsOf(ref.read(settingsProvider).payOptions);
   late bool sellExpired = ref.read(settingsProvider).allowExpiredSales;
   late bool sellBelowZero = ref.read(settingsProvider).allowNegativeStock;
-  late bool clientRequired = ref.read(settingsProvider).clientRequired;
+  late String clientCapture = ref.read(settingsProvider).clientCapture;
   late bool shopWindow = ref.read(databaseProvider).setting('display.shop_window') == true;
   late final warnDays = TextEditingController(text: '${ref.read(settingsProvider).expiryWarnDays}');
   late final lossLimit = TextEditingController(text: '${ref.read(settingsProvider).stockLossLimit}');
@@ -55,6 +56,12 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   late final coverDays = TextEditingController(text: '${ref.read(settingsProvider).orderCoverDays}');
   late int windowDays = ref.read(settingsProvider).orderWindowDays;
   late bool wholePacks = ref.read(settingsProvider).orderWholePacks;
+  late bool retailPacks = ref.read(settingsProvider).retailInPacks;
+  late bool wholesalePacks = ref.read(settingsProvider).wholesaleInPacks;
+  late final LevelRule _levels = LevelRule.read(ref.read(databaseProvider));
+  late bool autoLevels = _levels.on;
+  late final levelDays = TextEditingController(text: '${_levels.days}');
+  late final safetyDays = TextEditingController(text: '${_levels.safety}');
   late final dailyLoss = TextEditingController(text: '${ref.read(settingsProvider).dailyLossLimit}');
   late int orderDay = ref.read(settingsProvider).orderDay;
   late final deliveryGap = TextEditingController(
@@ -71,7 +78,10 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
   @override
   void dispose() {
     for (final c in [address, phone, tin, footer, hours, bank, momo, terms, warnDays, lossLimit, refundAbove, retailMarkup, wholesaleMarkup,
-      roundTo, targetMargin, leadDays, coverDays, dailyLoss, vatRate, commission, deliveryGap]) {
+      roundTo, targetMargin, leadDays, coverDays, dailyLoss, vatRate, commission, deliveryGap, levelDays, safetyDays]) {
+      c.dispose();
+    }
+    for (final (c, _) in payRows) {
       c.dispose();
     }
     super.dispose();
@@ -102,6 +112,19 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
 
   static const _onReceipt = 'On every receipt', _client = 'Client screen', _payments = 'Payments the till takes', _a4 = 'On A4 papers',
       _rules = 'Stock and safety rules', _pricing = 'Prices and ordering', _vatTitle = 'VAT';
+
+  static List<(TextEditingController, PayMethod)> _payRowsOf(List<PayOption> l) =>
+      [for (final o in l) (TextEditingController(text: o.label), o.method)];
+
+  void _setPayRows(List<PayOption> l) {
+    final gone = payRows;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final (c, _) in gone) {
+        c.dispose();
+      }
+    });
+    payRows = _payRowsOf(l);
+  }
 
   void _touch([String section = _onReceipt]) => setState(() => _unsaved.add(section));
 
@@ -138,10 +161,15 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
       db.setSetting('display.hours', hours.text.trim());
       db.setSetting('display.shop_window', shopWindow);
       saveA4Extras(db, bank: bank.text.trim(), momo: momo.text.trim(), terms: terms.text.trim().isEmpty ? A4Style.usualTerms : terms.text.trim());
-      db.setSetting('pay.methods', [for (final m in PayMethod.values) if (methods.contains(m.code)) m.code]);
+      if (!vatFromRxpos) {
+        final options = readPayNames([for (final (c, m) in payRows) {'name': c.text.trim(), 'type': m.code}])!;
+        db.setSetting('pay.list', [for (final o in options) o.toJson()]);
+        db.setSetting('pay.methods', [for (final m in PayMethod.values) if (options.any((o) => o.method == m)) m.code]);
+      }
       db.setSetting('stock.allow_expired', sellExpired);
       db.setSetting('stock.allow_negative', sellBelowZero);
-      db.setSetting('till.client_required', clientRequired);
+      db.setSetting('till.client_capture', clientCapture);
+      db.setSetting('till.client_required', clientCapture == 'required');
       db.setSetting('stock.expiry_warn_days', int.tryParse(warnDays.text.trim()) ?? const Settings().expiryWarnDays);
       db.setSetting('stock.loss_limit', int.tryParse(lossLimit.text.trim()) ?? const Settings().stockLossLimit);
       db.setSetting('refund.approve_above', int.tryParse(refundAbove.text.trim()) ?? const Settings().refundApproveAbove);
@@ -154,6 +182,11 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
       db.setSetting('order.cover_days', int.tryParse(coverDays.text.trim()) ?? d.orderCoverDays);
       db.setSetting('order.window_days', windowDays);
       db.setSetting('order.whole_packs', wholePacks);
+      db.setSetting('sell.retail', retailPacks ? 'pack' : 'unit');
+      db.setSetting('sell.wholesale', wholesalePacks ? 'pack' : 'unit');
+      db.setSetting('order.auto_levels', autoLevels);
+      db.setSetting('order.level_days', (int.tryParse(levelDays.text.trim()) ?? 0) > 0 ? int.parse(levelDays.text.trim()) : LevelRule.usual.days);
+      db.setSetting('order.safety_days', int.tryParse(safetyDays.text.trim()) ?? LevelRule.usual.safety);
       db.setSetting('order.day', orderDay);
       db.setSetting('stock.delivery_gap_days', int.tryParse(deliveryGap.text.trim()) ?? deliveryGapDefault);
       db.setSetting('staff.commission_pct', comm == comm.roundToDouble() ? comm.round() : comm);
@@ -309,23 +342,78 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
             ),
             FormSection(
               title: _payments,
-              note: 'Cash is always on. Credit needs a customer picked on the sale.',
+              note: vatFromRxpos
+                  ? 'Set in RxPOS (Settings > Payments): this till is linked to it and takes its payment methods.'
+                  : 'The name shows on the till and the receipt. The type decides how it is treated: Cash asks for the '
+                      'amount handed over and gives change; Mobile Money can ask the client\'s phone; Credit goes on the '
+                      'client\'s account; Other just records it (card, bank, insurance cheque). Cash is always on.',
               unsaved: _unsaved.contains(_payments),
-              onReset: () {
-                methods = const Settings().payMethods.toSet();
-                _touch(_payments);
-              },
+              onReset: vatFromRxpos
+                  ? null
+                  : () {
+                      _setPayRows(const Settings().payOptions);
+                      _touch(_payments);
+                    },
               children: [
-                for (final m in PayMethod.values)
-                  FormSwitch(
-                    label: m.label,
-                    value: m == PayMethod.cash || methods.contains(m.code),
-                    onChanged: m == PayMethod.cash
-                        ? null
-                        : (v) {
-                            v ? methods.add(m.code) : methods.remove(m.code);
-                            _touch(_payments);
-                          },
+                for (final (i, (c, m)) in payRows.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Row(children: [
+                      Expanded(
+                        child: FormText(
+                          key: ValueKey('pay-name-$i'),
+                          controller: c,
+                          enabled: !vatFromRxpos,
+                          hint: m.label,
+                          onChanged: (_) => _touch(_payments),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 190,
+                        child: DropdownButtonFormField<PayMethod>(
+                          key: ValueKey('pay-type-$i-${m.code}'),
+                          initialValue: m,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          items: [for (final t in PayMethod.values) DropdownMenuItem(value: t, child: Text(payTypeWords(t)))],
+                          onChanged: vatFromRxpos
+                              ? null
+                              : (t) {
+                                  if (t == null) return;
+                                  payRows[i] = (c, t);
+                                  _touch(_payments);
+                                },
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Delete',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: vatFromRxpos || payRows.length <= 1
+                            ? null
+                            : () {
+                                final gone = payRows.removeAt(i).$1;
+                                WidgetsBinding.instance.addPostFrameCallback((_) => gone.dispose());
+                                _touch(_payments);
+                              },
+                      ),
+                    ]),
+                  ),
+                if (!vatFromRxpos)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add payment method'),
+                      onPressed: () {
+                        payRows.add((TextEditingController(), PayMethod.card));
+                        _touch(_payments);
+                      },
+                    ),
                   ),
               ],
             ),
@@ -337,7 +425,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 const d = Settings();
                 sellExpired = d.allowExpiredSales;
                 sellBelowZero = d.allowNegativeStock;
-                clientRequired = d.clientRequired;
+                clientCapture = d.clientCapture;
                 warnDays.text = '${d.expiryWarnDays}';
                 lossLimit.text = '${d.stockLossLimit}';
                 dailyLoss.text = '${d.dailyLossLimit}';
@@ -363,14 +451,23 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                     _touch(_rules);
                   },
                 ),
-                FormSwitch(
-                  label: 'Every sale needs a client',
-                  help: 'Walk-in sales are refused: pick the client or add them at the till (F3)',
-                  value: clientRequired,
-                  onChanged: (v) {
-                    clientRequired = v;
-                    _touch(_rules);
+                FormRow(
+                  label: 'Client details at the till',
+                  help: switch (clientCapture) {
+                    'off' => 'Off: walk-in sales only; the till does not ask for a client',
+                    'required' => 'Required: every sale needs a client; walk-in sales are refused (F3 picks or adds one)',
+                    _ => 'Optional: the cashier may add or choose a client (F3)',
                   },
+                  controlWidth: 330,
+                  child: Choice<String>(
+                    key: const Key('client-capture'),
+                    options: const [('off', 'Off'), ('optional', 'Optional'), ('required', 'Required')],
+                    value: clientCapture,
+                    onChanged: (v) {
+                      clientCapture = v;
+                      _touch(_rules);
+                    },
+                  ),
                 ),
                 FormRow(
                   label: 'Warn of expiry, days ahead',
@@ -411,6 +508,11 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                 coverDays.text = '${d.orderCoverDays}';
                 windowDays = d.orderWindowDays;
                 wholePacks = d.orderWholePacks;
+                retailPacks = d.retailInPacks;
+                wholesalePacks = d.wholesaleInPacks;
+                autoLevels = LevelRule.usual.on;
+                levelDays.text = '${LevelRule.usual.days}';
+                safetyDays.text = '${LevelRule.usual.safety}';
                 orderDay = d.orderDay;
                 commission.text = _pctText(d.commissionPct);
                 deliveryGap.text = '$deliveryGapDefault';
@@ -499,6 +601,53 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
                     _touch(_pricing);
                   },
                 ),
+                FormRow(
+                  label: 'Retail till sells in',
+                  help: 'A medicine with packs starts as this on the till; each line can still be switched (/)',
+                  controlWidth: 260,
+                  child: Choice<bool>(
+                    key: const Key('sell-retail'),
+                    options: const [(false, 'Single units'), (true, 'Packs')],
+                    value: retailPacks,
+                    onChanged: (v) {
+                      retailPacks = v;
+                      _touch(_pricing);
+                    },
+                  ),
+                ),
+                FormRow(
+                  label: 'Wholesale till sells in',
+                  help: 'Packs means the largest pack. Stock is always counted in single units',
+                  controlWidth: 260,
+                  child: Choice<bool>(
+                    key: const Key('sell-wholesale'),
+                    options: const [(true, 'Packs'), (false, 'Single units')],
+                    value: wholesalePacks,
+                    onChanged: (v) {
+                      wholesalePacks = v;
+                      _touch(_pricing);
+                    },
+                  ),
+                ),
+                FormSwitch(
+                  label: 'Set reorder levels automatically every week from sales',
+                  help: 'Level = units sold a day × (delivery days + safety days). Only medicines that sold change',
+                  value: autoLevels,
+                  onChanged: (v) {
+                    autoLevels = v;
+                    _touch(_pricing);
+                  },
+                ),
+                FormRow(
+                  label: 'Use sales from the last, days',
+                  controlWidth: 140,
+                  child: FormText(controller: levelDays, digitsOnly: true, onChanged: (_) => _touch(_pricing)),
+                ),
+                FormRow(
+                  label: 'Safety stock, extra days of sales',
+                  controlWidth: 140,
+                  child: FormText(controller: safetyDays, digitsOnly: true, onChanged: (_) => _touch(_pricing)),
+                ),
               ],
             ),
             FormSection(
@@ -556,3 +705,11 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
     );
   }
 }
+
+/// How each payment type reads in Settings, as RxPOS words them.
+String payTypeWords(PayMethod m) => switch (m) {
+      PayMethod.cash => 'Cash',
+      PayMethod.mobileMoney => 'Mobile Money',
+      PayMethod.credit => 'Credit',
+      PayMethod.card => 'Other',
+    };

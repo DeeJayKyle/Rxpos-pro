@@ -84,7 +84,7 @@ class CartPanel extends StatelessWidget {
   final Cart cart;
   final String number;
   final VoidCallback onPay;
-  final VoidCallback onCustomer;
+  final VoidCallback? onCustomer; // null: client details are off (Settings), walk-in sales only
   final ValueChanged<int> onSelect;
   final void Function(int index, int qty) onQty;
 
@@ -113,7 +113,7 @@ class CartPanel extends StatelessWidget {
               side: BorderSide(color: Palette.line),
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
             ),
-            child: Text('${cart.customer?.name ?? 'Walk-in'} · F3',
+            child: Text(onCustomer == null ? 'Walk-in' : '${cart.customer?.name ?? 'Walk-in'} · F3',
                 style: TextStyle(fontSize: 15.5, color: Palette.ink, fontWeight: FontWeight.w400)),
           ),
         ]),

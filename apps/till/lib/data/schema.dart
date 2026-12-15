@@ -2020,7 +2020,13 @@ UPDATE product SET vat_rate_bp = COALESCE((SELECT CAST(value AS INTEGER) FROM se
 ALTER TABLE stock_adjust ADD COLUMN approver_id TEXT REFERENCES app_user (id);
 ALTER TABLE stock_count ADD COLUMN approver_id TEXT REFERENCES app_user (id);
 ''',
+  // 034-payment-names.sql
+  r'''
+-- The name a payment method has at this pharmacy ("MTN MoMo", "Airtel Money", "Bank transfer"), as RxPOS's payment
+-- methods by name and type. method stays the type (cash, mobile_money, card, credit); '' means the type's own name.
+ALTER TABLE payment ADD COLUMN label TEXT NOT NULL DEFAULT '';
+''',
 ];
 
 /// The data version a database is at after every step (PRAGMA user_version).
-const schemaVersion = 33;
+const schemaVersion = 34;

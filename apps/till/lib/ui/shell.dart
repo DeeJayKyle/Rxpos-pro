@@ -11,6 +11,7 @@ import '../data/alerts.dart';
 import '../data/crash_log.dart';
 import '../data/device_prefs.dart';
 import '../data/day_checks.dart';
+import '../data/reorder_levels.dart';
 import '../data/shifts.dart';
 import '../data/weekly.dart';
 import '../state/app_state.dart';
@@ -128,6 +129,8 @@ class _ShellState extends ConsumerState<Shell> {
       Timer(const Duration(seconds: 3), () {
         if (mounted) ref.read(syncProvider.notifier).tick();
       });
+      // Reorder levels from sales, once a week (Settings > Prices and ordering), in a quiet moment after opening.
+      Timer(const Duration(seconds: 20), _weeklyLevels);
     }
   }
 
@@ -139,6 +142,20 @@ class _ShellState extends ConsumerState<Shell> {
     _sync?.cancel();
     _glance?.cancel();
     super.dispose();
+  }
+
+  void _weeklyLevels() {
+    if (!mounted || ref.read(lockedProvider)) return;
+    final db = ref.read(databaseProvider);
+    try {
+      final n = autoLevels(db, ref.read(sessionProvider), ref.read(clockProvider)());
+      if (n > 0) {
+        ref.read(dataVersionProvider.notifier).bump();
+        notify(context, 'Reorder levels set from the last weeks\' sales for $n medicine${n == 1 ? '' : 's'} (Reorder & Dead Stock)');
+      }
+    } on Object catch (e, st) {
+      CrashLog(db).record(e, st);
+    }
   }
 
   /// Last week at a glance, once a week on this computer, for people who see reports and not while they sell.

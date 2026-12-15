@@ -618,7 +618,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
     final (bFrom, bTo) = daysBefore(from, to);
     final b = reports.totals(from: bFrom, to: bTo);
     final byDay = reports.byDay(from: from, to: to);
-    final methods = reports.byMethod(from: from, to: to);
+    final methods = reports.byMethod(from: from, to: to, named: true);
     final vatRows = reports.vatByCategory(from: from, to: to);
     final average = reports.averageSale(from: from, to: to);
     final lists = reports.byPriceList(from: from, to: to);

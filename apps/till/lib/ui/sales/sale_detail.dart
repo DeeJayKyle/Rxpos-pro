@@ -108,7 +108,7 @@ class SaleDetail extends ConsumerWidget {
           ]),
           const SizedBox(height: 6),
           for (final p in r.payments)
-            Text('${p.method.label}: ${shillings(p.amount)}${p.reference.isEmpty ? '' : ' · Ref ${p.reference}'}', style: quiet),
+            Text('${p.label}: ${shillings(p.amount)}${p.reference.isEmpty ? '' : ' · Ref ${p.reference}'}', style: quiet),
           if (r.insurer != null)
             Text('Billed to ${r.insurer}: ${shillings(r.insurerShare)} · member no. ${r.memberNo}', style: quiet),
           if (sale.earlier.isNotEmpty) ...[

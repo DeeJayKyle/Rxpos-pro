@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/audit.dart';
+import '../../data/reorder_levels.dart';
+import '../../data/settings_restore.dart';
 import '../../state/app_state.dart';
 import '../nav.dart';
 import '../theme.dart';
+import '../widgets/common.dart';
 import '../widgets/forms.dart';
+import '../widgets/glass.dart';
 import '../widgets/page_frame.dart';
 
 /// One section of RxPOS's Settings page: its name, what it holds, and the RxPos Pro page those settings are on.
@@ -101,6 +105,12 @@ class SettingsHomePage extends ConsumerWidget {
             value: settings.shiftRequired,
             onChanged: (v) => quick('shift.required', 'Open a shift before selling', v),
           ),
+          FormSwitch(
+            label: 'Automatic reorder levels',
+            help: 'Set every week from sales',
+            value: LevelRule.read(db).on,
+            onChanged: (v) => quick('order.auto_levels', 'Automatic reorder levels', v),
+          ),
         ]),
         for (final (group, links) in settingsGroups)
           if (links.any((l) => shown.contains(l.pageId))) ...[
@@ -111,7 +121,52 @@ class SettingsHomePage extends ConsumerWidget {
             for (final l in links)
               if (shown.contains(l.pageId)) link(l),
           ],
+        if (session.role == 'owner') ...[
+          const SizedBox(height: 18),
+          FormSection(title: 'Danger zone', children: [
+            FormRow(
+              label: 'Restore default settings',
+              help: 'Every setting except the pharmacy details',
+              controlWidth: 220,
+              child: OutlinedButton.icon(
+                key: const Key('restore-settings'),
+                style: OutlinedButton.styleFrom(foregroundColor: Palette.bad),
+                icon: const Icon(Icons.restore),
+                label: const Text('Restore defaults'),
+                onPressed: () => _restore(context, ref),
+              ),
+            ),
+          ]),
+        ],
       ]),
     );
+  }
+
+  Future<void> _restore(BuildContext context, WidgetRef ref) async {
+    final ok = await showGlass<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Restore every setting to its default?'),
+        content: const SizedBox(
+          width: 460,
+          child: Text('Receipt, stock, message, alert and payment-method settings go back to their defaults on every till. '
+              'The pharmacy\'s address, phone, TIN, logo and VAT registration are kept, and so are this till\'s printer, '
+              'cloud and backups. Sales, stock and records are not touched.'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(
+            key: const Key('restore-settings-yes'),
+            style: FilledButton.styleFrom(backgroundColor: Palette.bad),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Restore defaults'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final n = restoreDefaultSettings(ref.read(databaseProvider), userId: ref.read(sessionProvider).userId, now: ref.read(clockProvider)());
+    ref.read(dataVersionProvider.notifier).bump();
+    notify(context, n == 0 ? 'Every setting was already at its default' : 'Default settings restored ($n changed)');
   }
 }
