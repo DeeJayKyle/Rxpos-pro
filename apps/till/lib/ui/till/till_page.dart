@@ -27,6 +27,8 @@ import '../../state/app_state.dart';
 import '../../state/sync_state.dart';
 import '../../sync/cloud.dart' show CloudOffline;
 import '../../sync/rxpos_link.dart';
+import '../../sync/rxpos_momo.dart';
+import '../../data/audit.dart';
 import '../../state/cart.dart';
 import '../../state/customer_display.dart';
 import '../money/shift_dialogs.dart';
@@ -304,10 +306,207 @@ class TillPageState extends ConsumerState<TillPage> {
       n.restored = false;
       notify(context, 'The sale that was open when RxPos Pro closed is back on the till');
     });
+    // Mobile Money received with no sale (the till closed or lost the line before saving): asked of the RxPOS cloud
+    // every two minutes, as the RxPOS tills do.
+    if (ref.read(autoSyncProvider)) {
+      _momoFirst = Timer(const Duration(seconds: 20), _checkMomo);
+      _momoTimer = Timer.periodic(MomoRecovery.every, (_) => _checkMomo());
+    }
+  }
+
+  /// Mobile Money payments the RxPOS cloud received with no sale recorded for them.
+  List<OpenPayment> _unrecorded = const [];
+
+  /// The received payment the sale on the till records, and the sale id it was claimed for.
+  OpenPayment? _recording;
+  String? _recordingId;
+  Timer? _momoTimer;
+  Timer? _momoFirst;
+  bool _checkingMomo = false;
+
+  Future<void> _checkMomo() async {
+    if (_checkingMomo || !mounted || training) return;
+    final db = ref.read(databaseProvider);
+    if (!RxposAccount.read(db).ready) return;
+    _checkingMomo = true;
+    try {
+      final rest = await MomoRecovery(db, ref.read(cloudTransportProvider)).run();
+      if (mounted) setState(() => _unrecorded = rest);
+    } catch (_) {
+      // Offline or refused: the list stays as it was until the next round.
+    } finally {
+      _checkingMomo = false;
+    }
+  }
+
+  Future<void> _showUnrecorded() async {
+    final picked = await showGlass<(OpenPayment, bool)>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Mobile Money received, no sale recorded'),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('These clients paid on their phone, but the sale was never saved. Record the sale, or mark the '
+                  'payment handled if it was sorted out another way.', style: TextStyle(fontSize: 14.5, height: 1.4)),
+              const SizedBox(height: 12),
+              for (final p in _unrecorded)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(
+                          'UGX ${shillings(p.amount)} · ${p.network} · ${p.phone}\n'
+                          '${DateFormat('d MMM, HH:mm').format(p.at)}${p.cashier.isEmpty ? '' : ' · asked by ${p.cashier}'}'
+                          ' · ID ${p.reference}',
+                          style: const TextStyle(fontSize: 14.5, height: 1.4)),
+                    ),
+                    TextButton(onPressed: () => Navigator.pop(d, (p, false)), child: const Text('Mark handled')),
+                    FilledButton(onPressed: () => Navigator.pop(d, (p, true)), child: const Text('Record the sale')),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Close'))],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final (p, record) = picked;
+    record ? _recordFrom(p) : await _markHandled(p);
+  }
+
+  /// Puts the sale the client paid for on the till; paying it records the payment (nothing more is taken).
+  void _recordFrom(OpenPayment p) {
+    if (cart.isNotEmpty) {
+      notify(context, 'Finish or clear the sale on the till first, then record this payment.');
+      return;
+    }
+    final loaded = p.basket == null
+        ? null
+        : cartFromRxposBasket(ref.read(databaseProvider), p.basket!, today: ref.read(clockProvider)());
+    if (loaded != null) ref.read(cartProvider.notifier).set(loaded);
+    setState(() {
+      _recording = p;
+      _recordingId = null;
+    });
+    notify(context, loaded == null
+        ? 'The items of this payment were not kept. Add what the client took (UGX ${shillings(p.amount)}), then pay.'
+        : 'The client’s items are on the till. Check them, then pay to record the payment.');
+    focusSearch();
+  }
+
+  void _stopRecording() => setState(() {
+        _recording = null;
+        _recordingId = null;
+      });
+
+  Future<void> _markHandled(OpenPayment p) async {
+    final note = TextEditingController();
+    final text = await showGlass<String>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, set) => AlertDialog(
+          title: Text('Mark UGX ${shillings(p.amount)} from ${p.phone} handled'),
+          content: SizedBox(
+            width: 460,
+            child: TextField(
+              controller: note,
+              autofocus: true,
+              maxLength: 300,
+              onChanged: (_) => set(() {}),
+              decoration: const InputDecoration(
+                  labelText: 'How was it handled', hintText: 'For example: refunded to the client, recorded by hand', isDense: true),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+            FilledButton(
+                onPressed: note.text.trim().length < 3 ? null : () => Navigator.pop(d, note.text.trim()),
+                child: const Text('Mark handled')),
+          ],
+        ),
+      ),
+    );
+    disposeLater(note.dispose);
+    if (text == null || !mounted) return;
+    final db = ref.read(databaseProvider);
+    try {
+      await MomoRecovery(db, ref.read(cloudTransportProvider)).settle(p.request, note: text);
+      audit(db,
+          userId: ref.read(sessionProvider).userId,
+          action: 'momo_handled',
+          summary: 'Mobile Money UGX ${shillings(p.amount)} from ${p.phone} marked handled: $text',
+          detail: {'provider': p.provider, 'ref': p.ref, 'txid': p.txid, 'amount': p.amount},
+          now: ref.read(clockProvider)());
+      if (!mounted) return;
+      setState(() => _unrecorded = [for (final x in _unrecorded) if (x.ref != p.ref) x]);
+      notify(context, 'Marked handled');
+    } on PaymentTaken catch (e) {
+      if (!mounted) return;
+      setState(() => _unrecorded = [for (final x in _unrecorded) if (x.ref != p.ref) x]);
+      notify(context, e.message, problem: true);
+    } on CloudOffline catch (e) {
+      if (mounted) notify(context, 'Could not reach the cloud: ${e.message}', problem: true);
+    }
+  }
+
+  /// Pays the sale on the till with the payment received earlier: claimed with the cloud first (one payment, one
+  /// sale, so two tills never record it twice), then saved.
+  Future<void> _payRecovered(OpenPayment p) async {
+    final due = cart.clientDue;
+    if (due != p.amount) {
+      notify(context, 'The client paid UGX ${shillings(p.amount)}, but this sale comes to UGX ${shillings(due)}. '
+          'Make the items match what they paid.', problem: true);
+      return;
+    }
+    final db = ref.read(databaseProvider);
+    final id = _recordingId ?? newId();
+    _recordingId = id;
+    try {
+      await MomoRecovery(db, ref.read(cloudTransportProvider)).settle(p.request, saleId: id);
+    } on PaymentTaken catch (e) {
+      if (!mounted) return;
+      setState(() => _unrecorded = [for (final x in _unrecorded) if (x.ref != p.ref) x]);
+      _stopRecording();
+      notify(context, '${e.message} The sale on the till was not saved.', problem: true);
+      return;
+    } on CloudOffline catch (e) {
+      if (mounted) notify(context, 'Could not reach the cloud to claim this payment: ${e.message}. Try again when it is back.', problem: true);
+      return;
+    }
+    if (!mounted) return;
+    final error = complete(Tender(due, [PaymentPart(PayMethod.mobileMoney, due, reference: p.reference)]),
+        print: true, drawer: false, saleId: id);
+    if (error != null) {
+      // The payment stays claimed for this sale id; paying again after fixing the sale uses the same id.
+      notify(context, error, problem: true);
+      return;
+    }
+    final saved = lastSale;
+    audit(db,
+        userId: ref.read(sessionProvider).userId,
+        action: 'momo_recorded',
+        summary: 'Mobile Money UGX ${shillings(p.amount)} from ${p.phone} recorded later as sale ${saved?.number ?? id}',
+        entity: 'sale',
+        entityId: id,
+        detail: {'provider': p.provider, 'ref': p.ref, 'txid': p.txid},
+        now: ref.read(clockProvider)());
+    unawaited(MomoRecovery(db, ref.read(cloudTransportProvider))
+        .link(p.request, saleId: id, saleNumber: saved?.number ?? '')
+        .catchError((_) {}));
+    setState(() {
+      _unrecorded = [for (final x in _unrecorded) if (x.ref != p.ref) x];
+      _recording = null;
+      _recordingId = null;
+    });
   }
 
   @override
   void dispose() {
+    _momoTimer?.cancel();
+    _momoFirst?.cancel();
     padKeys.dispose();
     query.dispose();
     searchFocus.dispose();
@@ -870,6 +1069,10 @@ class TillPageState extends ConsumerState<TillPage> {
       focusSearch();
       return;
     }
+    if (_recording case final p? when cart.editing == null && !training) {
+      await _payRecovered(p);
+      return;
+    }
     setState(() => mode = TillMode.paying);
   }
 
@@ -884,7 +1087,7 @@ class TillPageState extends ConsumerState<TillPage> {
     final pharmacy = db.select('SELECT pharmacy FROM branch LIMIT 1').firstOrNull?['pharmacy'] as String? ?? 'Pharmacy';
     final asked = await rxposAskPhone(db, transport,
         phone: phone, amount: amount, reference: 'PP${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}',
-        note: '$pharmacy payment');
+        note: '$pharmacy payment', basket: rxposBasket(cart, at: ref.read(clockProvider)()));
     for (var i = 0; i < 45; i++) {
       await Future<void>.delayed(const Duration(seconds: 4));
       if (!mounted || mode != TillMode.paying) throw CloudOffline('Stopped waiting for the client’s phone');
@@ -902,7 +1105,7 @@ class TillPageState extends ConsumerState<TillPage> {
     throw CloudOffline('No answer from the client’s phone. Try again, or take the transaction ID from their message.');
   }
 
-  String? complete(Tender tender, {required bool print, required bool drawer}) {
+  String? complete(Tender tender, {required bool print, required bool drawer, String? saleId}) {
     if (training) {
       try {
         final p = Training(ref.read(databaseProvider)).practise(
@@ -942,6 +1145,7 @@ class TillPageState extends ConsumerState<TillPage> {
               session: ref.read(sessionProvider),
               settings: ref.read(settingsProvider),
               now: ref.read(clockProvider)(),
+              saleId: saleId,
             );
       final checked = safety;
       if (checked.major && _safetyReason != null) {
@@ -1180,6 +1384,19 @@ class TillPageState extends ConsumerState<TillPage> {
             final cartColumn = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (c.editing != null) _EditingBanner(editing: c.editing!, onCancel: cancelEdit),
                 if (c.rx != null) _RxBanner(rx: c.rx!, onDrop: dropRx),
+                if (_recording != null)
+                  _MomoBanner(
+                      text: 'Recording UGX ${shillings(_recording!.amount)} paid by ${_recording!.phone} (${_recording!.network}). '
+                          'Paying saves this sale with that payment; nothing more is taken.',
+                      action: 'Stop',
+                      onTap: _stopRecording)
+                else if (_unrecorded.isNotEmpty && c.editing == null && !practising)
+                  _MomoBanner(
+                      text: _unrecorded.length == 1
+                          ? '1 Mobile Money payment was received but no sale was recorded for it.'
+                          : '${_unrecorded.length} Mobile Money payments were received but no sales were recorded for them.',
+                      action: 'Show',
+                      onTap: _showUnrecorded),
                 Expanded(child: TourTarget(id: 'cart', child: CartPanel(
                 dim: night,
                 cart: c,
@@ -1601,6 +1818,26 @@ class _EditingBanner extends StatelessWidget {
                 style: TextStyle(fontSize: 14.5, color: Palette.ink)),
           ),
           TextButton(onPressed: onCancel, child: const Text('Cancel')),
+        ]),
+      );
+}
+
+/// Mobile Money received with no sale, or the sale on the till recording one.
+class _MomoBanner extends StatelessWidget {
+  const _MomoBanner({required this.text, required this.action, required this.onTap});
+  final String text;
+  final String action;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        decoration: BoxDecoration(color: Palette.amberSoft, borderRadius: BorderRadius.circular(10)),
+        child: Row(children: [
+          Icon(Icons.phone_android, color: Palette.amber),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 14.5, color: Palette.ink))),
+          TextButton(onPressed: onTap, child: Text(action)),
         ]),
       );
 }

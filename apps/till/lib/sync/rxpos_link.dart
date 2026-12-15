@@ -129,7 +129,8 @@ class RxposPayment {
 /// RxPOS till does. The cloud keeps the request with the basket, so a payment approved after this till closed is still
 /// found. Throws [CloudOffline] with the reason in words.
 Future<RxposPayment> rxposAskPhone(AppDatabase db, CloudTransport transport,
-    {required String phone, required int amount, required String reference, required String note, String? deviceId}) async {
+    {required String phone, required int amount, required String reference, required String note, String? deviceId,
+    Map<String, Object?>? basket}) async {
   final account = RxposAccount.read(db);
   if (!account.ready) throw CloudOffline('Link this till to the cloud first (Settings, Cloud & Backups)');
   final number = rxposPhone(phone);
@@ -139,7 +140,9 @@ Future<RxposPayment> rxposAskPhone(AppDatabase db, CloudTransport transport,
       headers: {'authorization': 'Bearer ${account.token}', 'content-type': 'application/json'},
       body: utf8.encode(jsonEncode({
         'provider': provider, 'phone': number, 'amount': amount, 'reference': reference, 'note': note,
-        'basket': {'branchId': account.branch, 'source': 'RxPos Pro', 'reference': reference}, 'deviceId': ?deviceId,
+        // The basket goes with the request, as the RxPOS apps send it: if this till closes after the client approves,
+        // any till of the pharmacy, in either app, can record the sale from it (rxpos_momo.dart).
+        'basket': {...?basket, 'branchId': account.branch, 'source': 'RxPos Pro', 'reference': reference}, 'deviceId': ?deviceId,
       })));
   if (reply.status == 401) throw CloudOffline('Sign in to the cloud again (Settings, Cloud & Backups)');
   if (!reply.ok) throw CloudOffline(reply.error);
@@ -598,12 +601,10 @@ Map<String, Object?>? rxposProduct(AppDatabase db, String id) {
   };
 }
 
-/// A held sale as an RxPOS held-sale draft. Its slip code there is worked out from the same id, so it is the same.
-Map<String, Object?> rxposDraft(Map<String, Object?> h, String branch) {
-  final cart = Cart.fromJson(jsonDecode(h['cart']! as String) as Map<String, Object?>);
+/// A basket's lines as the RxPOS apps keep a cart (held sales, Mobile Money baskets).
+List<Map<String, Object?>> rxposCartLines(Cart cart) {
   final list = cart.priceList;
-  final at = _iso(h['at']! as int);
-  final lines = [
+  return [
     for (final l in cart.lines)
       () {
         final each = l.pctOff > 0 ? (l.price(list) * (100 - l.pctOff) / 100).round() : l.price(list);
@@ -613,6 +614,46 @@ Map<String, Object?> rxposDraft(Map<String, Object?> h, String branch) {
             : {'id': l.productId, 'name': l.name, 'price': each, 'qty': l.qty};
       }(),
   ];
+}
+
+/// The sale on the till as the basket the RxPOS apps send with a Mobile Money request, so a till of either app can
+/// record it later from the payment.
+Map<String, Object?> rxposBasket(Cart cart, {required DateTime at}) => {
+      'at': _iso(at.millisecondsSinceEpoch), 'cart': rxposCartLines(cart), 'customerId': cart.customer?.id ?? 'walk-in',
+      'discount': cart.saleDiscount, 'mode': cart.priceList == PriceList.wholesale ? 'wholesale' : 'retail', 'total': cart.clientDue,
+    };
+
+/// A basket the RxPOS apps keep (a held sale's or a Mobile Money payment's) as a cart on this till, at today's prices.
+/// Medicines this till does not have are left off. Null when nothing on it is sold here.
+Cart? cartFromRxposBasket(AppDatabase db, Map<String, Object?> data, {String? mode, DateTime? today}) {
+  final day = dayOf(today ?? DateTime.now());
+  final catalog = Catalog(db);
+  var cart = Cart(priceList: (mode ?? data['mode']) == 'wholesale' ? PriceList.wholesale : PriceList.retail);
+  for (final raw in (data['cart'] as List<Object?>? ?? const [])) {
+    if (raw is! Map) continue;
+    final l = raw.cast<String, Object?>();
+    final hit = catalog.byId(_str(l['id']), day);
+    final qty = _int(l['qty']);
+    if (hit == null || qty <= 0) continue;
+    final pack = l['pack'] is Map ? (l['pack']! as Map).cast<String, Object?>() : null;
+    final size = _int(pack?['size']);
+    final byPack = size > 1 && qty % size == 0 ? hit.packs.where((p) => p.size == size).firstOrNull : null;
+    cart = byPack != null ? cart.add(hit, qty ~/ size, pack: byPack) : cart.add(hit, qty);
+  }
+  if (cart.isEmpty) return null;
+  final client = _str(data['customerId']);
+  final name = client.isEmpty || client == 'walk-in' ? null : db.select('SELECT name FROM customer WHERE id = ?', [client]).firstOrNull?['name'];
+  if (name != null) cart = cart.copyWith(customer: Customer(client, name as String));
+  if (_int(data['discount']) > 0) cart = cart.withSaleDiscount(_int(data['discount']));
+  return cart;
+}
+
+/// A held sale as an RxPOS held-sale draft. Its slip code there is worked out from the same id, so it is the same.
+Map<String, Object?> rxposDraft(Map<String, Object?> h, String branch) {
+  final cart = Cart.fromJson(jsonDecode(h['cart']! as String) as Map<String, Object?>);
+  final list = cart.priceList;
+  final at = _iso(h['at']! as int);
+  final lines = rxposCartLines(cart);
   final client = cart.customer;
   return {
     'id': h['id'], 'kind': 'sale', 'branchId': branch, 'mode': list == PriceList.wholesale ? 'wholesale' : 'retail',
@@ -632,25 +673,9 @@ bool _heldFromRxpos(AppDatabase db, String id, Map<String, Object?> rec, int at,
   if (_str(rec['branchId']).isNotEmpty && _str(rec['branchId']) != branch) return false;
   if (db.select('SELECT 1 FROM held_sale WHERE id = ? UNION ALL SELECT 1 FROM held_sale_gone WHERE id = ?', [id, id]).isNotEmpty) return false;
   final data = rec['data'] is Map ? (rec['data']! as Map).cast<String, Object?>() : const <String, Object?>{};
-  final today = dayOf(DateTime.now());
-  final catalog = Catalog(db);
-  var cart = Cart(priceList: rec['mode'] == 'wholesale' ? PriceList.wholesale : PriceList.retail);
-  for (final raw in (data['cart'] as List<Object?>? ?? const [])) {
-    if (raw is! Map) continue;
-    final l = raw.cast<String, Object?>();
-    final hit = catalog.byId(_str(l['id']), today);
-    final qty = _int(l['qty']);
-    if (hit == null || qty <= 0) continue;
-    final pack = l['pack'] is Map ? (l['pack']! as Map).cast<String, Object?>() : null;
-    final size = _int(pack?['size']);
-    final byPack = size > 1 && qty % size == 0 ? hit.packs.where((p) => p.size == size).firstOrNull : null;
-    cart = byPack != null ? cart.add(hit, qty ~/ size, pack: byPack) : cart.add(hit, qty);
-  }
-  if (cart.isEmpty) return false;
-  final client = _str(data['customerId']);
-  final name = client.isEmpty || client == 'walk-in' ? null : db.select('SELECT name FROM customer WHERE id = ?', [client]).firstOrNull?['name'];
-  if (name != null) cart = cart.copyWith(customer: Customer(client, name as String));
-  if (_int(data['discount']) > 0) cart = cart.withSaleDiscount(_int(data['discount']));
+  final cart = cartFromRxposBasket(db, data, mode: _str(rec['mode']));
+  if (cart == null) return false;
+  final name = cart.customer?.name;
   final who = _str(rec['userName']).isEmpty ? 'Another till' : _str(rec['userName']);
   final title = _str(rec['title']).isEmpty ? (name ?? 'Walk-in') : _str(rec['title']);
   _ensureLinkUser(db);
