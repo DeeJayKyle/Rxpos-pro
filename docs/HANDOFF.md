@@ -1111,6 +1111,29 @@ the local copy of the RxPOS cloud: going live waits for Herbert.
   view is gone (its figures are in the reports); `RxposSalesSummary` stays as data.
 - Tests: test/batch49_test.dart (screens 120 and 121). test/batch48_test.dart keeps the cloud listing (119) only.
 
+## Parity with the cloud, the other tills' money and records, release 1.1.0 (15 Dec 2026, batches 50 to 52)
+
+Herbert's rule (15 Dec): RxPos Pro keeps its own look and its own wording for tabs, pages and buttons, but it must do
+every function the cloud does. Done on branch `claude/rxpos-parity-b` (docs/rxpos-parity.md has the item list):
+- Batch 50, the other tills' money (lib/sync/rxpos_money.dart): accounts (`banks`; the cloud's cash drawer is Cash at
+  hand), deposits, withdrawals and transfers (`bankTx`), loans and loan repayments, deliveries (`purchases`, lines as
+  received, stock untouched: the other tills' movements bring it), payments to suppliers (never more than is owed here)
+  and supplier returns. Money records are never changed here, so each comes in once, as first saved; later edits stay
+  in "Everything in the cloud". Shifts, cash moves and closed days stay each till's own. Nothing lands on a closed day.
+  Tests: test/batch50_test.dart.
+- Batch 51, the rest (lib/sync/rxpos_more.dart): storage readings, calendar, customers turned away, notes, audit log,
+  insurers and schemes, formulations, branches, purchase orders (forward only), staff and attendance (not in a paid
+  month). Left in "Everything in the cloud" only: prescriptions, sale checks, EFRIS receipts, report emails, payroll
+  runs and advances, transfers and stock counts (they hang on sales or money this till does not hold).
+  Tests: test/batch51_test.dart. The change order in `_apply` now puts accounts, loans and deliveries before payments.
+- Batch 52, parity of the screens: team chat (DMs, replies, reactions, pins, stars, edit, delete, photos, files, voice
+  notes; migration 039) and staff voice calls (flutter_webrtc and record packages, Herbert said yes); login-first start;
+  delete a user (migration 040); Settings > Online & data; the logo; the version line without "Windows"; right-click
+  menus on pages and rows with E, Delete, Ctrl+C; F2/F3 open the retail and wholesale till; Alt+R last receipt and
+  Alt+1…9 payment method on the till. Tests: test/rxpos_keys_test.dart, test/calls_test.dart, test/team_chat_test.dart, test/chat_files_test.dart.
+- Version 1.1.0 (pubspec, installer, CI, shell.dart, crash_log.dart); notes in docs/releases/v1.1.0.md. Published only
+  with Herbert's yes.
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).
