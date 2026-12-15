@@ -15,6 +15,7 @@ import '../state/cart.dart';
 import 'cloud.dart';
 import 'rxpos_accounts.dart' show applyRxposUser;
 
+part 'rxpos_money.dart';
 part 'rxpos_more.dart';
 
 /// The link to the RxPOS cloud, so RxPos Pro and the RxPOS apps (Windows, Android, web) work on one pharmacy.
@@ -375,8 +376,10 @@ class RxposSync {
     var skipped = 0;
     db.transaction(() {
       // Medicines and batches before the movements that need them.
-      const order = {'users': 0, 'products': 0, 'customers': 1, 'suppliers': 1, 'batches': 2, 'movements': 3, 'payments': 4, 'expenses': 4,
-        'vouchers': 4, 'sales': 5, 'drafts': 5, 'messages': 6, 'chatMarks': 7, 'chatPins': 7, 'chatReads': 7};
+      // Accounts, loans and deliveries before the payments against them.
+      const order = {'users': 0, 'products': 0, 'customers': 1, 'suppliers': 1, 'banks': 1, 'branches': 1, 'insurers': 1, 'employees': 1,
+        'batches': 2, 'movements': 3, 'loans': 3, 'purchases': 3, 'supplierReturns': 3, 'purchaseOrders': 3, 'payments': 4, 'expenses': 4,
+        'bankTx': 4, 'attendance': 4, 'vouchers': 4, 'sales': 5, 'drafts': 5, 'messages': 6, 'chatMarks': 7, 'chatPins': 7, 'chatReads': 7};
       final sorted = [...changes]..sort((a, b) => (order[a['t']] ?? 9).compareTo(order[b['t']] ?? 9));
       for (final c in sorted) {
         keepRxposRecord(db, c);
@@ -1027,7 +1030,8 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
       return _salePoints(db, id, rec, at);
     case 'payments':
       // A client paying what they owe, at an RxPOS app.
-      if (rec['kind'] != 'customer' || db.select('SELECT 1 FROM customer_payment WHERE id = ?', [id]).isNotEmpty) return false;
+      if (rec['kind'] != 'customer') return _otherPayment(db, id, rec, at) ?? false;
+      if (db.select('SELECT 1 FROM customer_payment WHERE id = ?', [id]).isNotEmpty) return false;
       final client = _str(rec['partyId']);
       final amount = _int(rec['amount']);
       if (amount <= 0 || db.select('SELECT 1 FROM customer WHERE id = ?', [client]).isEmpty) return false;
@@ -1164,7 +1168,7 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
           [id, when, day, batchId, pid, qty, kind, _str(rec['ref']).isEmpty ? id : _str(rec['ref']), rxposUserId, note]);
       return true;
   }
-  return _applyRxposMore(db, '$t', id, rec, at, branch);
+  return _applyRxposMoney(db, '$t', id, rec, at, branch) ?? _applyRxposMore(db, '$t', id, rec, at, branch);
 }
 
 /// A voucher issued, cancelled or used at an RxPOS till. One of this till's own comes back only to say it was used or

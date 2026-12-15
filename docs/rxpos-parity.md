@@ -91,7 +91,11 @@ checks `mounted`.
    calendar, customers turned away, notes, the audit log, insurers and schemes, formulations, branches, purchase orders,
    staff and attendance. Left in "Everything in the cloud" only, because they hang on sales or money this till does not
    hold: prescriptions, sale checks, EFRIS receipts, report emails, payroll runs and advances, transfers and stock counts.
-4. **The other tills' money (batch 50)**: in progress (parity-b).
+4. **The other tills' money (batch 50)**: done on `claude/rxpos-parity-b` (lib/sync/rxpos_money.dart): bank and mobile
+   money accounts, deposits, withdrawals and transfers, loans and repayments, deliveries, payments to suppliers (never
+   more than is owed here) and returns to suppliers. Money records here are never changed, so each comes in once, as
+   first saved; stock is not touched (the other tills' stock movements bring it). Shifts, cash in and out of a drawer and
+   closed days stay each till's own, as its cash-up does; nothing lands on a day this till has closed.
 5. **Try it live**: only with a trial pharmacy Herbert creates in the RxPOS owner console; never a real pharmacy's data.
    Ask Herbert before signing in to rxposug.com.
 6. **Release 1.1.0**: only once Herbert says yes. Add a batch entry to `docs/HANDOFF.md` when this merges.

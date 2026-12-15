@@ -1333,7 +1333,6 @@ class TillPageState extends ConsumerState<TillPage> {
             'Alt+T': openReturns,
             'F10': saveQuote,
             'F9': openPay,
-            'Alt+R': reprintLast,
             'Esc': clearSale,
           }))),
         ],
@@ -1355,7 +1354,6 @@ class FKeyBar extends StatelessWidget {
     ('Alt+T', 'Returns'),
     ('F10', 'Quote'),
     ('F9', 'Charge'),
-    ('Alt+R', 'Last receipt'),
     ('Esc', 'Clear'),
   ];
 
