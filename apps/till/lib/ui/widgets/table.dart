@@ -207,8 +207,12 @@ class _RowListState<T> extends State<RowList<T>> {
       widget.onTap?.call(shown[_cursor!].row);
       return KeyEventResult.handled;
     }
-    // RxPOS's row keys: E edits, Delete deletes, Ctrl+C copies the row.
+    // RxPOS's row keys: E edits, Delete deletes, Ctrl+C copies the row; Esc lets go of the row.
     if (_cursor == null || _cursor! >= shown.length) return KeyEventResult.ignored;
+    if (k == LogicalKeyboardKey.escape) {
+      setState(() => _cursor = null);
+      return KeyEventResult.handled;
+    }
     final row = shown[_cursor!].row;
     final ctrl = HardwareKeyboard.instance.isControlPressed;
     final actions = widget.menu?.call(row) ?? const [];

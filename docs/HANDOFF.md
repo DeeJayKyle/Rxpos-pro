@@ -1133,6 +1133,18 @@ every function the cloud does. Done on branch `claude/rxpos-parity-b` (docs/rxpo
   Alt+1…9 payment method on the till. Tests: test/rxpos_keys_test.dart, test/calls_test.dart, test/team_chat_test.dart, test/chat_files_test.dart.
 - Version 1.1.0 (pubspec, installer, CI, shell.dart, crash_log.dart); notes in docs/releases/v1.1.0.md. Published only
   with Herbert's yes.
+- Batch 53, what Pro makes goes up to the cloud (lib/sync/rxpos_out.dart, the reverse of batches 50 and 51): deliveries
+  (`purchases`, with their batches and movements), payments to suppliers, insurers and lenders (`payments`), accounts
+  (`banks`; Cash at hand is the cloud's `cash-drawer` and is never sent), deposits, withdrawals and transfers (`bankTx`),
+  loans, supplier returns, purchase orders (a deleted one is deleted there), insurers with their schemes, staff
+  (`employees`), attendance (named `<staff>-<day>` as the cloud does), storage readings (`tempLogs`, never once struck),
+  calendar events, note pages (icons as the cloud's emoji, and back) and missed sales. The first send takes this till's
+  own records only, never those kept from the cloud. Before this, Pro sent only medicines, clients, suppliers, vouchers,
+  sales, returns, voids, client payments, expenses, deleted users, held sales and chat. Still not sent: prescriptions,
+  stock counts and transfers (their stock movements go), payroll runs and advances, the audit log.
+  Tests: test/batch53_test.dart (each record made here comes into a second till as that till's record from the cloud).
+- The cloud's list keys on every page (lib/ui/list_keys.dart): N presses the page's own New or Add button, / goes to the
+  page's search box, Esc lets go of a row. Not at the till. Tests: test/list_keys_test.dart.
 
 ## Still to do
 

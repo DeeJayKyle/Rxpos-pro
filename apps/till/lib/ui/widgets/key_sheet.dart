@@ -87,6 +87,8 @@ Future<void> showKeySheet(BuildContext context, Session session) {
                 _row('↑ ↓, Home, End', 'Move between rows'),
                 _row('Enter or click', 'Open the row'),
                 _row('Right-click', 'Edit, copy or delete the row'),
+                _row('E, Del, Ctrl + C', 'Edit, delete or copy the row'),
+                _row('N   or   /', 'Add a new one, or search the list'),
               ]),
             ),
             const SizedBox(width: 24),

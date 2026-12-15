@@ -140,7 +140,7 @@ bool _notePage(AppDatabase db, String id, Map<String, Object?> rec, int at) {
   ];
   var json = jsonEncode(blocks);
   if (json.length > 200000) json = '[]';
-  final icon = pageIcons.contains(rec['icon']) ? rec['icon']! as String : 'page';
+  final icon = pageIcons.contains(rec['icon']) ? rec['icon']! as String : _noteIconOf(rec['icon']) ?? 'page';
   final cover = pageCovers.contains(rec['cover']) ? rec['cover']! as String : '';
   _ensureLinkUser(db);
   db.execute(
@@ -302,7 +302,7 @@ bool _staffMember(AppDatabase db, String id, Map<String, Object?> rec, int at) {
       'paid_by = excluded.paid_by, pay_to = excluded.pay_to, active = excluded.active, updated_at = excluded.updated_at',
       [id, name, _cut(_str(rec['jobTitle']), 60), _cut(_str(rec['phone']), 30), started, money(rec['basicSalary']), money(rec['allowances']),
         money(rec['overtimeRate']), rec['paye'] == false ? 0 : 1, rec['nssf'] == false ? 0 : 1, _cut(_str(rec['nssfNo']), 30),
-        _cut(_str(rec['tin']), 30), paid, _cut(_str(rec['accountNo'] ?? rec['payTo']), 60), rec['active'] == false ? 0 : 1, at]);
+        _cut(_str(rec['tin']), 30), paid, _cut(_str(rec['accountNo'] ?? rec['account'] ?? rec['payTo']), 60), rec['active'] == false ? 0 : 1, at]);
   return true;
 }
 

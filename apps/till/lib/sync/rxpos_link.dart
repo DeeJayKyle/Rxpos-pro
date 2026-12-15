@@ -17,6 +17,7 @@ import 'rxpos_accounts.dart' show applyRxposUser;
 
 part 'rxpos_money.dart';
 part 'rxpos_more.dart';
+part 'rxpos_out.dart';
 
 /// The link to the RxPOS cloud, so RxPos Pro and the RxPOS apps (Windows, Android, web) work on one pharmacy.
 ///
@@ -416,10 +417,13 @@ class RxposSync {
         for (final r in db.select("SELECT id FROM voucher WHERE created_by <> 'rxpos-link' ORDER BY created_at")) ('voucher', r['id']! as String),
         for (final r in db.select("SELECT doc_type, doc_id FROM stock_movement WHERE doc_type NOT IN ('rxpos', 'sale_void') "
             'GROUP BY doc_type, doc_id ORDER BY MIN(rowid)'))
-          (switch (r['doc_type']) { 'sale' => 'sale', 'return' => 'return', _ => 'stock_doc' }, r['doc_id']! as String),
+          (switch (r['doc_type']) {
+            'sale' => 'sale', 'return' => 'return', 'purchase' => 'purchase', 'supplier_return' => 'supplier_return', _ => 'stock_doc' },
+            r['doc_id']! as String),
         for (final r in db.select('SELECT id FROM sale_void ORDER BY at')) ('sale_void', r['id']! as String),
         for (final r in db.select("SELECT id FROM customer_payment WHERE number NOT LIKE 'RXPOS-%' AND number NOT LIKE 'CLOUD-%' ORDER BY at")) ('customer_payment', r['id']! as String),
         for (final r in db.select("SELECT id FROM expense WHERE number NOT LIKE 'RXPOS-%' AND number NOT LIKE 'CLOUD-%' ORDER BY at")) ('expense', r['id']! as String),
+        ..._everythingMore(db),
       ];
 }
 
@@ -564,7 +568,10 @@ List<Map<String, Object?>> rxposChangesFor(AppDatabase db, String recordId, Stri
       }
       // Everything else about people is made in RxPOS and comes down from it.
     default:
-      // Every other document that moves stock (deliveries, counts, corrections, transfers, write-offs): its movements.
+      void gone(String t, String id, int at) => out.add({'t': t, 'id': id, 'deleted': true, 'at': _iso(at), 'op': '$recordId:${out.length}'});
+      // Deliveries, payments, accounts, loans, returns to suppliers, orders, insurers, staff and the rest (rxpos_out.dart).
+      if (_rxposOut(db, entity, entityId, branch, add, gone, movements)) break;
+      // Every other document that moves stock (counts, corrections, transfers, write-offs): its movements.
       movements('m.doc_id = ? AND m.doc_type <> ?', [entityId, 'rxpos']);
   }
   return out;

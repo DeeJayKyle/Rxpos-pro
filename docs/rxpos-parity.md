@@ -96,6 +96,11 @@ checks `mounted`.
    more than is owed here) and returns to suppliers. Money records here are never changed, so each comes in once, as
    first saved; stock is not touched (the other tills' stock movements bring it). Shifts, cash in and out of a drawer and
    closed days stay each till's own, as its cash-up does; nothing lands on a day this till has closed.
+4a. **What Pro makes goes up (batch 53)**: done on `claude/rxpos-parity-b` (lib/sync/rxpos_out.dart): deliveries,
+   payments to suppliers, insurers and lenders, accounts, bank moves, loans, supplier returns, purchase orders,
+   insurers, staff, attendance, storage readings, calendar events, note pages and missed sales go to the cloud in its
+   own shapes. N and / on lists. Still not sent: prescriptions, stock counts and transfers (their stock goes), payroll
+   runs and advances, the audit log.
 5. **Try it live**: only with a trial pharmacy Herbert creates in the RxPOS owner console; never a real pharmacy's data.
    Ask Herbert before signing in to rxposug.com.
 6. **Release 1.1.0**: only once Herbert says yes. Add a batch entry to `docs/HANDOFF.md` when this merges.

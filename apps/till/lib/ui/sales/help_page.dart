@@ -263,6 +263,8 @@ class _Keys extends StatelessWidget {
     ('Alt+1…9', 'Charge by that payment method'),
     ('Alt+R', 'Print the last receipt again'),
     ('Esc', 'Clear the sale'),
+    ('N', 'On a list: add a new one'),
+    ('/', 'On a list: search it'),
   ];
   @override
   Widget build(BuildContext context) => Column(children: [

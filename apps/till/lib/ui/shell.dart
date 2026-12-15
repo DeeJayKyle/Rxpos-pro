@@ -25,6 +25,7 @@ import 'money/expenses_page.dart';
 import 'money/payroll_page.dart';
 import 'money/shift_dialogs.dart';
 import 'money/shifts_page.dart';
+import 'list_keys.dart';
 import 'nav.dart';
 import 'pages.dart';
 import 'reports/insights_pages.dart';
@@ -423,6 +424,11 @@ class _ShellState extends ConsumerState<Shell> {
         _gAt = now;
         return true;
       }
+    }
+    // The cloud's list keys: N adds a new one, / goes to the page's search (not at the till, where keys sell).
+    if (!ctrl && !HardwareKeyboard.instance.isAltPressed && !_typing() && !isTill(here)) {
+      if (k == LogicalKeyboardKey.keyN && pressNewButton(context)) return true;
+      if ((e.character == '/' || k == LogicalKeyboardKey.numpadDivide) && focusPageSearch(context)) return true;
     }
     if (e.character == '?' && !ctrl && !_typing()) {
       _paletteOpen = true;
