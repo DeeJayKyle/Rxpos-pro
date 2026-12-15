@@ -12,9 +12,9 @@ class Faq {
 
 const faqs = <Faq>[
   Faq('sell', 'How do I make a sale?',
-      'Press F1 for the till. Scan a barcode or type part of a name and press Enter. Press F12 to pay, choose how the customer pays, type what was handed over and press Enter.'),
+      'Press F1 for the till. Scan a barcode or type part of a name and press Enter. Press F9 to charge, choose how the customer pays, type what was handed over and press Enter.'),
   Faq('hold', 'How do I serve someone else in the middle of a sale?',
-      'Press F2 to hold the sale. It waits under Held sales, even if the app is closed, and you can carry on with it at any time.'),
+      'Press Alt+H to hold the sale. It waits under Held sales, even if the app is closed, and you can carry on with it at any time.'),
   Faq('refund', 'How do I refund a sale or take back part of it?',
       'On the till press F8, or open Returns and refunds. Find the receipt and tick what comes back. The medicines go back into the same batches and the money goes back the way it was paid.'),
   Faq('receipt', 'The receipt does not print.',

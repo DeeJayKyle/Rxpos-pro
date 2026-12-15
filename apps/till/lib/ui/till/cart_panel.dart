@@ -93,7 +93,7 @@ class CartPanel extends StatelessWidget {
     final f = cart.figures;
     final vat = f.vat;
     // On a short screen (a 768-high laptop) the figures and the pay button close up, and a discount of 0 is left out,
-    // so the medicines keep room. F4 still adds a discount.
+    // so the medicines keep room. Alt+D still adds a discount.
     return LayoutBuilder(builder: (context, box) {
     final compact = box.maxHeight < 640;
     final discount = f.discount - cart.rewards;
@@ -113,7 +113,7 @@ class CartPanel extends StatelessWidget {
               side: BorderSide(color: Palette.line),
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
             ),
-            child: Text('${cart.customer?.name ?? 'Walk-in'} · F3',
+            child: Text('${cart.customer?.name ?? 'Walk-in'} · Alt+C',
                 style: TextStyle(fontSize: 15.5, color: Palette.ink, fontWeight: FontWeight.w400)),
           ),
         ]),
@@ -171,7 +171,7 @@ class CartPanel extends StatelessWidget {
                 // All the room left goes to the insurer and scheme (a Spacer beside it would take half).
                 Expanded(
                   child: Text(
-                    cart.insurance == null ? 'Not insured · F6' : '${cart.insurance!.insurerName} · ${cart.insurance!.schemeName} · F6',
+                    cart.insurance == null ? 'Not insured · Alt+I' : '${cart.insurance!.insurerName} · ${cart.insurance!.schemeName} · Alt+I',
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
                     style: TextStyle(fontSize: 16, color: cart.insurance == null ? Palette.quiet : Palette.accent),
@@ -200,7 +200,7 @@ class CartPanel extends StatelessWidget {
           ),
         ]),
         SizedBox(height: compact ? 10 : 16),
-        TourTarget(id: 'pay', child: TillButton(label: 'Pay (F12)', primary: true, height: compact ? 54 : 64, fontSize: compact ? 20 : 22, onPressed: cart.isEmpty ? null : onPay)),
+        TourTarget(id: 'pay', child: TillButton(label: 'Charge (F9)', primary: true, height: compact ? 54 : 64, fontSize: compact ? 20 : 22, onPressed: cart.isEmpty ? null : onPay)),
       ]),
     );
     });

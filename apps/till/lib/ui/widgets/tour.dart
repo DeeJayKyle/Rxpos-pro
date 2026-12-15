@@ -52,8 +52,8 @@ class TourStep {
 const tillTour = [
   TourStep('search', 'Find a medicine', 'Scan a barcode, or type part of a name and press Enter. Up and Down choose another.'),
   TourStep('cart', 'The sale', 'Each line shows here. Type a number and press Enter to change how many. Removing a line offers Undo.'),
-  TourStep('pay', 'Pay', 'Press F12 or click Pay. Choose how the client pays, type what was handed over, and press Enter.'),
-  TourStep('keys', 'A key for everything', 'These keys work anywhere on the till: F2 holds the sale, F3 picks a customer, F8 takes a return.'),
+  TourStep('pay', 'Pay', 'Press F9 or click Charge. Choose how the client pays, type what was handed over, and press Enter.'),
+  TourStep('keys', 'A key for everything', 'These keys work anywhere on the till: Alt+H holds the sale, Alt+C picks a client, Alt+D gives a discount, F9 charges.'),
   TourStep('menu', 'Everything else', 'Every other page is in the menu. Ctrl+K searches pages, settings and medicines from anywhere.'),
 ];
 

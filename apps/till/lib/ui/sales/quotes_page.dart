@@ -34,7 +34,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
 
   void _sell(QuoteSummary q) {
     if (!ref.read(cartProvider).isEmpty) {
-      _say('Finish or hold the sale on the till first (F2 holds it)');
+      _say('Finish or hold the sale on the till first (Alt+H holds it)');
       return;
     }
     final today = dayOf(ref.read(clockProvider)());

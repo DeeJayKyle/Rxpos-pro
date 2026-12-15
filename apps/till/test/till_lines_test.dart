@@ -150,7 +150,9 @@ void main() {
     final p = Catalog(db).byId(idOf(db, 'Amoxicillin 500 mg'), today)!;
     c.read(cartProvider.notifier).set(const Cart().add(p, 2));
     await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Hold this sale'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('hold name')), 'Lady in red');

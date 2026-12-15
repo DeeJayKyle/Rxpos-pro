@@ -105,6 +105,9 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
                 person: p,
                 locked: p.lockedUntil != null && p.lockedUntil!.isAfter(now),
                 onTap: () => _editPerson(p),
+                // As in RxPOS: never on your own row; an owner (an RxPOS administrator) is managed by the RxPOS provider.
+                onDelete: p.id == ref.read(sessionProvider).userId || p.role == 'owner' ? null : () => _delete(p),
+                managed: p.role == 'owner' && rxpos,
               ),
             Align(
               alignment: Alignment.centerLeft,
@@ -129,19 +132,55 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
   Future<void> _editPerson(Person? p) async {
     await showGlass<void>(context: context, builder: (_) => _PersonDialog(person: p));
   }
+
+  Future<void> _delete(Person p) async {
+    final ok = await confirmDanger(context,
+        title: 'Delete ${p.name}?',
+        body: 'They will no longer be able to sign in on any device. Their past sales stay in the records.',
+        action: 'Delete user');
+    if (!ok || !mounted) return;
+    try {
+      People(ref.read(databaseProvider)).delete(p.id, byUserId: ref.read(sessionProvider).userId, now: ref.read(clockProvider)());
+    } on ArgumentError catch (e) {
+      notify(context, '${e.message}', problem: true);
+      return;
+    }
+    ref.read(dataVersionProvider.notifier).bump();
+    notify(context, 'User deleted');
+  }
 }
 
 class _PersonRow extends StatelessWidget {
-  const _PersonRow({required this.person, required this.locked, required this.onTap});
+  const _PersonRow({required this.person, required this.locked, required this.onTap, this.onDelete, this.managed = false});
   final Person person;
   final bool locked;
   final VoidCallback onTap;
+  final VoidCallback? onDelete;
+  final bool managed;
 
   @override
   Widget build(BuildContext context) {
     final p = person;
     final pin = !p.hasPin ? 'No PIN yet' : (locked ? 'Locked after wrong PINs' : 'PIN set');
-    return InkWell(
+    return GestureDetector(
+      excludeFromSemantics: true,
+      // Right-click a row for the same choices as RxPOS: Edit, then Delete in red.
+      onSecondaryTapUp: (d) async {
+        final pick = await showMenu<String>(
+          context: context,
+          position: RelativeRect.fromLTRB(d.globalPosition.dx, d.globalPosition.dy, d.globalPosition.dx, d.globalPosition.dy),
+          items: [
+            const PopupMenuItem(value: 'edit', child: Text('Edit')),
+            if (onDelete != null) PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Palette.bad))),
+          ],
+        );
+        if (pick == 'edit') onTap();
+        if (pick == 'delete') onDelete?.call();
+      },
+      child: Semantics(
+      button: true,
+      label: '${p.name}, ${roleLabel(p.role)}',
+      child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
@@ -155,12 +194,16 @@ class _PersonRow extends StatelessWidget {
           SizedBox(width: 140, child: Text(roleLabel(p.role), style: const TextStyle(fontSize: 15.5))),
           SizedBox(width: 200, child: Text('Discount up to ${p.maxDiscountPct}%', style: TextStyle(fontSize: 15, color: Palette.quiet))),
           Expanded(
-            child: Text(p.active ? pin : 'Turned off',
-                style: TextStyle(fontSize: 15, color: !p.active || !p.hasPin || locked ? Palette.bad : Palette.quiet)),
+            child: Text(managed ? 'Managed by RxPOS provider' : (p.active ? pin : 'Turned off'),
+                style: TextStyle(fontSize: 15, color: managed ? Palette.quiet : (!p.active || !p.hasPin || locked ? Palette.bad : Palette.quiet))),
           ),
+          if (onDelete != null)
+            IconButton(tooltip: 'Delete user', icon: Icon(Icons.delete_outline, color: Palette.bad), onPressed: onDelete),
           Icon(Icons.chevron_right, color: Palette.quiet),
         ]),
       ),
+    ),
+    ),
     );
   }
 }

@@ -51,7 +51,9 @@ void main() {
     final (db, c) = await open(tester);
     c.read(cartProvider.notifier).set(const Cart().add(hit(db, 'ORS sachet'), 1));
     await settle(tester);
-    await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await settle(tester);
     await tester.tap(find.text('Add a new client'));
     await settle(tester);

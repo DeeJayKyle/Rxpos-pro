@@ -62,7 +62,7 @@ class HeldSalesPage extends ConsumerWidget {
     return PageFrame(
       title: 'Held sales',
       child: held.isEmpty
-          ? const EmptyState('No held sales. F2 on the till holds a sale; its slip code opens it at any till.',
+          ? const EmptyState('No held sales. Alt+H on the till holds a sale; its slip code opens it at any till.',
               icon: Icons.pause_circle_outline)
           : ListView(children: [
               for (final h in held)

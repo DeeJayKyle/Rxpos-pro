@@ -73,6 +73,7 @@ import 'stock/suppliers.dart';
 import 'stock/transfers_page.dart';
 import 'sign_in.dart';
 import 'theme.dart';
+import 'widgets/rxpos_logo.dart';
 import 'widgets/problem_note.dart';
 import 'till/till_page.dart';
 import 'rxpos_sign_in.dart';
@@ -96,6 +97,20 @@ class Shell extends ConsumerStatefulWidget {
 
 class _ShellState extends ConsumerState<Shell> {
   bool _paletteOpen = false;
+  DateTime? _gAt; // when G was pressed, for RxPOS's "G then a letter" keys
+  final _history = <String>[];
+  int _at = -1;
+  bool _stepping = false;
+
+  /// Alt+← and Alt+→: back and forward through the pages opened, as in RxPOS.
+  bool _step(int by) {
+    final to = _at + by;
+    if (to < 0 || to >= _history.length) return true;
+    _at = to;
+    _stepping = true;
+    ref.read(pageProvider.notifier).open(_history[to]);
+    return true;
+  }
   Timer? _idle;
   Timer? _count; // the ten-second warning before an idle lock
   int? _secondsLeft;
@@ -285,10 +300,51 @@ class _ShellState extends ConsumerState<Shell> {
     }
     if (_paletteOpen || ModalRoute.of(context)?.isCurrent == false) return false;
     final session = ref.read(sessionProvider);
+    final here = ref.read(pageProvider);
+    bool go(String id) {
+      if (!mayOpen(session, id)) return false;
+      ref.read(pageProvider.notifier).open(id);
+      return true;
+    }
+
+    // RxPOS's own keys (its keymap.ts): F2 retail till, F3 wholesale till, F4 Add Stock, F6 Sales History, F7 Inventory,
+    // F5 or Ctrl+R sync now, Alt+← / Alt+→ back and forward, and "G then a letter" for the other pages.
+    final k = e.logicalKey;
+    if (!ctrl && !HardwareKeyboard.instance.isAltPressed) {
+      if (k == LogicalKeyboardKey.f2 || k == LogicalKeyboardKey.f3) {
+        if (here == 'sell.till') return false; // the till itself switches retail or wholesale
+        return go('sell.till');
+      }
+      if (k == LogicalKeyboardKey.f4) return go('stock.receive');
+      if (k == LogicalKeyboardKey.f6) return go('sales.history');
+      if (k == LogicalKeyboardKey.f7) return go('stock.medicines');
+    }
+    if (k == LogicalKeyboardKey.f5 || (ctrl && k == LogicalKeyboardKey.keyR)) {
+      ref.read(syncProvider.notifier).tick();
+      notify(context, 'Syncing…');
+      return true;
+    }
     if (HardwareKeyboard.instance.isAltPressed && !ctrl) {
-      final page = altPage(session, e.logicalKey);
-      if (page != null) {
-        ref.read(pageProvider.notifier).open(page);
+      if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight) {
+        if (here == 'sell.till') return false; // at the till they move between held sales
+        return _step(k == LogicalKeyboardKey.arrowLeft ? -1 : 1);
+      }
+      if (here != 'sell.till') {
+        final page = altPage(session, e.logicalKey);
+        if (page != null) return go(page);
+      }
+    }
+    if (!ctrl && !HardwareKeyboard.instance.isAltPressed && !_typing()) {
+      final letter = e.character?.toUpperCase();
+      final now = DateTime.now();
+      if (_gAt != null && now.difference(_gAt!) < const Duration(milliseconds: 1500) && letter != null) {
+        _gAt = null;
+        final page = goLetters[letter];
+        if (page != null) return go(page);
+        if (letter == 'G') return false;
+      }
+      if (letter == 'G') {
+        _gAt = now;
         return true;
       }
     }
@@ -317,6 +373,14 @@ class _ShellState extends ConsumerState<Shell> {
     // The first time the till opens on this computer, its tour starts by itself (never in tests).
     ref.listen(pageProvider, (_, p) {
       if (p == 'sell.till') _firstTour();
+      if (_stepping) {
+        _stepping = false;
+      } else if (_at < 0 || _history[_at] != p) {
+        _history
+          ..removeRange(_at + 1, _history.length)
+          ..add(p);
+        _at = _history.length - 1;
+      }
     });
     ref.listen(lockedProvider, (was, now) {
       if (was == true && !now) {
@@ -385,7 +449,7 @@ class _ShellState extends ConsumerState<Shell> {
                               child: child,
                             ),
                           ),
-                          child: KeyedSubtree(key: ValueKey(page), child: _pageFor(page)),
+                          child: KeyedSubtree(key: ValueKey(page), child: RoomyPage(child: _pageFor(page))),
                         ),
                           ),
                         ]),
@@ -474,6 +538,8 @@ class TopBar extends ConsumerWidget {
       height: 76,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(children: [
+        const Tooltip(message: 'RxPos Pro', child: RxposLogo(size: 36)),
+        const SizedBox(width: 14),
         SizedBox(
           width: 300,
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -727,7 +793,7 @@ class SideMenu extends ConsumerWidget {
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(28, 8, 16, 18),
-                    child: Text('RxPos Pro $appVersion · Windows', style: TextStyle(fontSize: 14, color: Palette.menuQuiet)),
+                    child: Text('RxPos Pro $appVersion', style: TextStyle(fontSize: 14, color: Palette.menuQuiet)),
                   ),
                 ]),
         ),
@@ -1210,4 +1276,40 @@ class _LockingSoon extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// A page keeps at least [minHeight] to lay itself out in. On a laptop with display scaling at 125–150 % the window can be
+/// shorter than that, and a page that fits its own height would be cut off with no way to reach its bottom. Then the whole
+/// page scrolls with the mouse wheel instead, as a web page does in RxPOS. A list inside the page scrolls first; once it is
+/// at its end, the wheel moves the page.
+class RoomyPage extends StatefulWidget {
+  const RoomyPage({super.key, required this.child, this.minHeight = 640});
+  final Widget child;
+  final double minHeight;
+
+  @override
+  State<RoomyPage> createState() => _RoomyPageState();
+}
+
+class _RoomyPageState extends State<RoomyPage> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        if (!box.hasBoundedHeight || box.maxHeight >= widget.minHeight) return widget.child;
+        return Scrollbar(
+          controller: _scroll,
+          thumbVisibility: true,
+          child: SingleChildScrollView(
+            controller: _scroll,
+            child: SizedBox(height: widget.minHeight, child: widget.child),
+          ),
+        );
+      });
 }

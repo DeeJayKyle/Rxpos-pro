@@ -10,7 +10,7 @@ import '../../state/cart.dart';
 import '../theme.dart';
 import '../widgets/glass.dart';
 
-/// F3: pick a customer, or walk-in. Returns a customer with an empty id for walk-in, or null when closed.
+/// Alt+C: pick a customer, or walk-in. Returns a customer with an empty id for walk-in, or null when closed.
 Future<Customer?> showCustomerPicker(BuildContext context, WidgetRef ref) {
   final db = ref.read(databaseProvider);
   return showGlass<Customer>(
@@ -127,7 +127,7 @@ Future<Customer?> showAddClient(BuildContext context, WidgetRef ref, [String typ
   );
 }
 
-/// F4: percent off the selected line, or an amount off the whole sale, within what this person's role allows.
+/// Alt+D: percent off the selected line, or an amount off the whole sale, within what this person's role allows.
 Future<Cart?> showDiscountDialog(BuildContext context, Cart cart, int maxPct) {
   final pct = TextEditingController();
   final amount = TextEditingController();
@@ -200,7 +200,7 @@ Future<Cart?> showDiscountDialog(BuildContext context, Cart cart, int maxPct) {
   );
 }
 
-/// F6: bill the sale to an insurer's scheme, with the client's member number, or take the insurance off. Returns the
+/// Alt+I: bill the sale to an insurer's scheme, with the client's member number, or take the insurance off. Returns the
 /// cart to use, or null when closed without a change.
 Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart) {
   final db = ref.read(databaseProvider);
@@ -241,7 +241,7 @@ Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart
           return;
         }
         if (cart.customer == null) {
-          setState(() => error = 'Choose the insured client for this sale first (F3)');
+          setState(() => error = 'Choose the insured client for this sale first (Alt+C)');
           return;
         }
         if (member.text.trim().isEmpty) {
@@ -286,7 +286,7 @@ Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart
               const SizedBox(height: 12),
               Text(
                 cart.customer == null
-                    ? 'Choose the client (F3) before billing an insurer.'
+                    ? 'Choose the client (Alt+C) before billing an insurer.'
                     : 'For ${cart.customer!.name}: ${choice.insurerName} pays UGX ${shillings(split!.insurer)}, '
                         'the client pays UGX ${shillings(split.client)}.',
                 style: TextStyle(fontSize: 15, color: cart.customer == null ? Palette.amber : Palette.quiet),
@@ -304,7 +304,7 @@ Future<Cart?> showInsuranceDialog(BuildContext context, WidgetRef ref, Cart cart
   ).whenComplete(member.dispose);
 }
 
-/// F2: a short name for the sale being held, so it is easy to find in Held sales. Returns the name (may be empty), or
+/// Alt+H: a short name for the sale being held, so it is easy to find in Held sales. Returns the name (may be empty), or
 /// null when the hold is called off.
 Future<String?> showHoldNameDialog(BuildContext context, String suggested) {
   final name = TextEditingController(text: suggested);

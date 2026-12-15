@@ -245,7 +245,7 @@ class _PayPanelState extends State<PayPanel> {
     } else if (!t.paid) {
       problem = 'UGX ${shillings(t.due)} is still due';
     } else if (t.parts.any((p) => p.method == PayMethod.credit) && !widget.hasCustomer) {
-      problem = 'Credit needs a customer: Esc, then F3 to pick one';
+      problem = 'Credit needs a customer: Esc, then Alt+C to pick one';
     }
     problem ??= widget.onComplete(t, print: print, drawer: drawer);
     if (problem != null) setState(() => error = problem);

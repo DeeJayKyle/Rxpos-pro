@@ -51,6 +51,12 @@ String tillCodeOf(AppDatabase db) {
 
 /// Sends a person's record to the other tills, PIN included so they can sign in anywhere; wrong tries stay here.
 void shareUser(AppDatabase db, String userId, DateTime t) {
-  final row = rowOf(db, 'app_user', userId)..remove('pin_failures')..remove('locked_until');
+  final row = rowOf(db, 'app_user', userId)
+    ..remove('pin_failures')
+    ..remove('locked_until')
+    // the offline password check stays on this computer, as the RxPOS apps keep theirs
+    ..remove('pass_hash')
+    ..remove('pass_salt')
+    ..remove('signed_in_at');
   recordChange(db, t, tillCodeOf(db), 'user', userId, row);
 }

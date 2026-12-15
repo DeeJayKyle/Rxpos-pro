@@ -494,7 +494,13 @@ List<Map<String, Object?>> rxposChangesFor(AppDatabase db, String recordId, Stri
     case 'shift':
     case 'setting':
     case 'user':
-      break; // kept in RxPos Pro (and its own cloud); RxPOS keeps its own
+      // A user deleted on the Users page here is deleted in RxPOS too, as RxPOS's own Users page does: the RxPOS cloud
+      // takes it from a pass that may manage users, and never for an administrator (only the RxPOS owner may).
+      final u = db.select('SELECT deleted, rxpos_role, updated_at FROM app_user WHERE id = ?', [entityId]);
+      if (u.isNotEmpty && u.first['deleted'] == 1 && u.first['rxpos_role'] != null && u.first['rxpos_role'] != 'admin') {
+        out.add({'t': 'users', 'id': entityId, 'deleted': true, 'at': _iso(u.first['updated_at']! as int), 'op': '$recordId:0'});
+      }
+      // Everything else about people is made in RxPOS and comes down from it.
     default:
       // Every other document that moves stock (deliveries, counts, corrections, transfers, write-offs): its movements.
       movements('m.doc_id = ? AND m.doc_type <> ?', [entityId, 'rxpos']);
@@ -797,8 +803,8 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
   if (c['deleted'] == true || rec is! Map<String, Object?>) {
     if (t == 'products') db.execute('UPDATE product SET active = 0 WHERE id = ?', [id]);
     if (t == 'users') {
-      // An account removed in RxPOS can no longer sign in here.
-      db.execute('UPDATE app_user SET active = 0 WHERE id = ? AND rxpos_role IS NOT NULL', [id]);
+      // An account deleted in RxPOS can no longer sign in here, and leaves the Users page as it does there.
+      db.execute('UPDATE app_user SET active = 0, deleted = 1, pass_hash = NULL WHERE id = ? AND rxpos_role IS NOT NULL', [id]);
       return true;
     }
     if (t == 'drafts') {
