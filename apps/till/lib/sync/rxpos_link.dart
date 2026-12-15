@@ -59,7 +59,7 @@ class RxposAccount {
   /// Forgets the link. What was sent stays in RxPOS; what came down stays here.
   static void forget(AppDatabase db) {
     for (final k in ['rxpos.url', 'rxpos.pharmacy', 'rxpos.email', 'rxpos.token', 'rxpos.name', 'rxpos.cursor', 'rxpos.sent_seq',
-      'rxpos.last_error', 'rxpos.last_sync']) {
+      'rxpos.last_error', 'rxpos.last_sync', 'rxpos.kept_all', 'rxpos.refetch_cursor']) {
       db.setSetting(k, null);
     }
   }
@@ -207,6 +207,8 @@ class RxposSync {
     _running = true;
     var sent = 0, received = 0, applied = 0, refused = 0;
     try {
+      // A new link downloads everything from the start, so it keeps everything already.
+      if (db.setting('rxpos.kept_all') == null && ((db.setting('rxpos.cursor') as int?) ?? 0) == 0) db.setSetting('rxpos.kept_all', true);
       // The first time, everything this till already holds goes up (medicines, clients and suppliers first), then
       // only what changes. Sending again after a break is harmless: each change keeps its op id.
       if (db.setting('rxpos.started') != true) {
@@ -232,6 +234,13 @@ class RxposSync {
         }
         db.setSetting('rxpos.sent_seq', db.setting('rxpos.seed_upto'));
         db.setSetting('rxpos.started', true);
+      }
+      // Once: everything the RxPOS cloud holds is downloaded again from the start and kept (rxpos_record), so the kinds
+      // RxPos Pro did not keep before (shifts, banks, payroll and the rest) and the older records come too. Only kept:
+      // what this till already took from them stays as it is.
+      if (db.setting('rxpos.kept_all') != true) {
+        if ((db.setting('rxpos.cursor') as int? ?? 0) > 0) received += await _keepEverything(account);
+        db.setSetting('rxpos.kept_all', true);
       }
       while (true) {
         final rows = db.select('SELECT seq, id, entity, entity_id, payload FROM change_record WHERE seq > ? ORDER BY seq LIMIT 200', [_sentSeq]);
@@ -304,8 +313,32 @@ class RxposSync {
     }
   }
 
-  Future<Map<String, Object?>> _post(RxposAccount account, List<Map<String, Object?>> changes) async {
-    final since = (db.setting('rxpos.cursor') as int?) ?? 0;
+  /// Downloads every record of the pharmacy from the start and keeps it (nothing else here changes). Returns how many.
+  Future<int> _keepEverything(RxposAccount account) async {
+    var since = (db.setting('rxpos.refetch_cursor') as int?) ?? 0;
+    var n = 0;
+    while (true) {
+      final reply = await _post(account, const [], since: since);
+      final changes = (reply['changes'] as List<Object?>? ?? const []).cast<Map<String, Object?>>();
+      db.transaction(() {
+        for (final c in changes) {
+          keepRxposRecord(db, c);
+        }
+        if (reply['cursor'] case final int c) {
+          since = c;
+          db.setSetting('rxpos.refetch_cursor', c); // a break carries on from here
+        }
+      });
+      n += changes.length;
+      if (reply['more'] != true || changes.isEmpty) {
+        db.setSetting('rxpos.refetch_cursor', null);
+        return n;
+      }
+    }
+  }
+
+  Future<Map<String, Object?>> _post(RxposAccount account, List<Map<String, Object?>> changes, {int? since}) async {
+    since ??= (db.setting('rxpos.cursor') as int?) ?? 0;
     final reply = await transport.send('POST', account.endpoint('/api/sync'),
         headers: {'authorization': 'Bearer ${account.token}', 'content-type': 'application/json'},
         body: utf8.encode(jsonEncode({'v': 2, 'deviceId': deviceId, 'since': since, 'changes': changes})));
@@ -327,6 +360,7 @@ class RxposSync {
         'vouchers': 4, 'sales': 5, 'drafts': 5, 'messages': 6};
       final sorted = [...changes]..sort((a, b) => (order[a['t']] ?? 9).compareTo(order[b['t']] ?? 9));
       for (final c in sorted) {
+        keepRxposRecord(db, c);
         try {
           db.transaction(() => applyRxposChange(db, c, branch: account.branch));
         } on SqliteException {
@@ -808,6 +842,33 @@ String _str(Object? v) => v == null ? '' : '$v';
 void _ensureLinkUser(AppDatabase db) {
   db.execute("INSERT OR IGNORE INTO app_user (id, name, role, max_discount_pct, active, updated_at) VALUES (?, 'RxPOS apps', 'cashier', 0, 0, 0)",
       [rxposUserId]);
+}
+
+/// Keys left out of every kept record: passwords, PINs and their hashes, salts, secrets, tokens and API keys.
+final _secretKey = RegExp(r'^(password|salt|secret|token|totp)|(password|pass|hash|salt|secret|token|apikey|privatekey|secretkey|accesskey|pin|otp|codes)$', caseSensitive: false);
+
+Object? _withoutSecrets(Object? v) => switch (v) {
+      Map() => {
+          for (final e in v.entries)
+            if (!_secretKey.hasMatch('${e.key}')) '${e.key}': _withoutSecrets(e.value),
+        },
+      List() => [for (final x in v) _withoutSecrets(x)],
+      _ => v,
+    };
+
+/// Keeps one record from the RxPOS cloud as it came (its newest copy), whatever its kind. Secrets are left out.
+void keepRxposRecord(AppDatabase db, Map<String, Object?> c) {
+  final t = _str(c['t']);
+  final id = _str(c['id']);
+  if (t.isEmpty || id.isEmpty) return;
+  final rec = c['rec'];
+  final deleted = c['deleted'] == true;
+  final at = _ms(rec is Map ? rec['updatedAt'] ?? c['at'] : c['at'], DateTime.now().millisecondsSinceEpoch);
+  db.execute(
+      'INSERT INTO rxpos_record (t, id, rec, at, deleted) VALUES (?, ?, ?, ?, ?) '
+      'ON CONFLICT (t, id) DO UPDATE SET rec = CASE WHEN excluded.deleted = 1 THEN rxpos_record.rec ELSE excluded.rec END, '
+      'at = excluded.at, deleted = excluded.deleted WHERE excluded.at >= rxpos_record.at',
+      [t, id, rec is Map ? jsonEncode(_withoutSecrets(rec)) : '{}', at, deleted ? 1 : 0]);
 }
 
 /// Applies one change from the RxPOS cloud. Returns true when it changed something here.

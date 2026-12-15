@@ -16,7 +16,7 @@ needed to change, so the RxPOS apps keep working as they are.
 | Medicines (price, wholesale, cost, barcode, form, unit, category, shelf, Rx only, controlled, VAT) | Medicines and their changes (newer change wins) |
 | Batches with expiry and cost | Batches |
 | Every stock movement (sale, return, void, delivery, opening stock, count, correction, transfer, write-off) | Stock movements of this till's branch (other branches keep their own stock) |
-| Sales with lines, batches taken, payments (one or split), insurer share, client | (RxPOS sales stay in RxPOS's reports; their stock movements come) |
+| Sales with lines, batches taken, payments (one or split), insurer share, client | Sales made at RxPOS tills: kept and analysed in Reports > Sales > Other tills (their stock comes as movements; they are not in this till's cash-up) |
 | Returns as RxPOS credit notes (`returnOf`), voids as refunded sales | |
 | Clients (credit limit, allergies, insurance number) and suppliers | Clients and suppliers |
 | Team chat (the General conversation) | Team chat |
@@ -36,7 +36,7 @@ checks (anomalies) find nothing out of place; nothing is sent or received twice.
 People: RxPos Pro signs in with RxPOS accounts (email or username and password, two-step codes too); accounts are
 made in RxPOS and come down to RxPos Pro; after one online sign-in on a computer, offline sign-in works there too.
 
-Not shared (each app keeps its own): shifts and cash counts, banks and loans, settings. The loyalty rates (points per shilling, what a point is
+Everything else RxPOS keeps (shifts, banks and loans, payroll, purchase orders, the audit log and the rest of its 50 kinds) comes too and is kept as it came: Settings > Cloud & Backups > See everything (batch 48). Not shared back (each app keeps its own): shifts and cash counts, banks and loans, settings. The loyalty rates (points per shilling, what a point is
 worth, the fewest spent at a time) are set in each app: set them the same in both (RxPOS's defaults, 1 point per 1,000,
 worth 10, from 100 points, are RxPos Pro's too).
 

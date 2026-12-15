@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/app_state.dart';
 import '../../state/sync_state.dart';
 import '../../sync/cloud.dart';
+import '../../data/database.dart' show AppDatabase;
+import '../../data/rxpos_records.dart';
 import '../../sync/rxpos_link.dart';
+import '../reports/rxpos_pages.dart' show showRxposEverything;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
@@ -93,6 +96,21 @@ class _RxposSectionState extends ConsumerState<RxposSection> {
         ),
       );
 
+  /// Everything the cloud sent, kept here: how much, and the button that shows it.
+  Widget _fromRxpos(AppDatabase db) {
+    final records = RxposRecords(db);
+    final kinds = records.kinds().where((k) => k.count > 0).length;
+    return FormRow(
+      label: 'From the cloud',
+      help: 'Every record the other tills and devices made, kept here',
+      child: Row(children: [
+        Text('${records.total} records of $kinds kinds', style: const TextStyle(fontSize: 16)),
+        const SizedBox(width: 14),
+        OutlinedButton(key: const Key('rxpos-everything'), onPressed: () => showRxposEverything(context), child: const Text('See everything')),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
@@ -107,6 +125,7 @@ class _RxposSectionState extends ConsumerState<RxposSection> {
         'Staff keep their own sign-ins in each app.';
     if (!account.ready) {
       return FormSection(title: 'Share with the RxPOS apps', note: note, children: [
+        if (RxposRecords(db).total > 0) _fromRxpos(db),
         FormRow(label: 'RxPOS address', help: 'As the RxPOS apps use it', child: _box(_url, 'https://…')),
         FormRow(label: 'Pharmacy code', help: 'The pharmacy\'s code in RxPOS', child: _box(_code, 'citycare-ntinda')),
         FormRow(label: 'Administrator\'s email', child: _box(_email, 'name@pharmacy.ug')),
@@ -137,6 +156,7 @@ class _RxposSectionState extends ConsumerState<RxposSection> {
           child: Text('$refused change${refused == 1 ? '' : 's'} RxPOS did not take (kept here; the rest went up)',
               style: TextStyle(fontSize: 15, color: Palette.bad)),
         ),
+      _fromRxpos(db),
       FormRow(label: '', child: Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _unlink, child: const Text('Stop sharing')))),
     ]);
   }

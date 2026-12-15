@@ -9,6 +9,7 @@ import 'package:rxpos_pro/data/catalog.dart';
 import 'package:rxpos_pro/data/database.dart';
 import 'package:rxpos_pro/data/loyalty.dart';
 import 'package:rxpos_pro/data/returns.dart';
+import 'package:rxpos_pro/data/rxpos_records.dart';
 import 'package:rxpos_pro/data/sales.dart';
 import 'package:rxpos_pro/data/setup.dart';
 import 'package:rxpos_pro/data/stock.dart';
@@ -473,6 +474,116 @@ void main() {
         token: ownerKey);
     final ola = await rxposLogin(transport, url: url, login: 'ola@other.rx', password: 'ola-pass-12345') as RxposSignedIn;
     expect(() => rxposSignedIn(db, ola, url: url, login: 'ola@other.rx', password: 'ola-pass-12345'), throwsA(isA<RxposRefused>()));
+    db.close();
+  }, skip: ready ? false : 'No RxPOS checkout with its packages here', timeout: const Timeout(Duration(minutes: 3)));
+
+  test('Everything made in the RxPOS apps comes to RxPos Pro and is kept: sales, shifts, banks, payroll and the rest', () async {
+    final made = await post('/api/owner/tenants',
+        {'name': 'Kept Pharmacy', 'admin': {'name': 'Ann Admin', 'email': 'ann@kept.rx', 'password': 'ann-pass-12345'}}, token: ownerKey);
+    final slug = (made['tenant']! as Map)['slug']! as String;
+    final rx = (await post('/api/login', {'email': 'ann@kept.rx', 'password': 'ann-pass-12345', 'tenant': slug}))['token']! as String;
+    final now = DateTime.now();
+    String iso(int m) => now.subtract(Duration(minutes: 200 - m)).toUtc().toIso8601String();
+    // An RxPOS app's day: a medicine, a cash sale and a credit sale with their costs, a return of part of the first,
+    // a refunded sale, a shift, a bank and its entry, an employee and a calendar event.
+    Map<String, Object?> sale(String id, String number, int m, {required int total, required String payment, required int paid,
+            List<Map<String, Object?>> items = const [], Map<String, Object?> extra = const {}}) =>
+        {'t': 'sales', 'id': id, 'op': 'op-$id', 'at': iso(m), 'rec': {'id': id, 'number': number, 'date': iso(m), 'type': 'retail', 'branchId': 'main',
+          'subtotal': total, 'discount': 0, 'tax': 0, 'total': total, 'payment': payment, 'paid': paid, 'tendered': paid, 'customerId': 'walk-in',
+          'customerName': 'Walk-in Customer', 'cashier': 'Ann Admin', 'status': 'completed', 'items': items, 'updatedAt': iso(m), ...extra}};
+    await post('/api/sync', {'v': 2, 'deviceId': 'rxpos-android-1', 'since': 0, 'changes': [
+      {'t': 'products', 'id': 'k-med', 'op': 'op-k-med', 'at': iso(1), 'rec': {'id': 'k-med', 'name': 'Ibuprofen 400 mg', 'price': 1000, 'cost': 600, 'unit': 'strip', 'updatedAt': iso(1)}},
+      sale('k-s1', 'R000201', 10, total: 5000, payment: 'Cash', paid: 5000,
+          items: [{'id': 'k-med', 'name': 'Ibuprofen 400 mg', 'price': 1000, 'cost': 600, 'qty': 5}]),
+      sale('k-s2', 'R000202', 20, total: 3000, payment: 'Credit', paid: 0,
+          items: [{'id': 'k-med', 'name': 'Ibuprofen 400 mg', 'price': 1000, 'cost': 600, 'qty': 3}]),
+      sale('k-r1', 'CN00001', 30, total: -1000, payment: 'Cash', paid: -1000,
+          items: [{'id': 'k-med', 'name': 'Ibuprofen 400 mg', 'price': 1000, 'cost': 600, 'qty': -1}], extra: {'returnOf': 'k-s1'}),
+      sale('k-s3', 'R000203', 40, total: 2000, payment: 'Cash', paid: 2000,
+          items: [{'id': 'k-med', 'name': 'Ibuprofen 400 mg', 'price': 1000, 'cost': 600, 'qty': 2}], extra: {'status': 'refunded'}),
+      {'t': 'shifts', 'id': 'k-shift', 'op': 'op-k-shift', 'at': iso(50),
+        'rec': {'id': 'k-shift', 'user': 'Ann Admin', 'openedAt': iso(5), 'closedAt': iso(50), 'float': 20000, 'counted': 26000, 'updatedAt': iso(50)}},
+      {'t': 'banks', 'id': 'k-bank', 'op': 'op-k-bank', 'at': iso(51), 'rec': {'id': 'k-bank', 'name': 'Stanbic current', 'balance': 0, 'updatedAt': iso(51)}},
+      {'t': 'bankTx', 'id': 'k-btx', 'op': 'op-k-btx', 'at': iso(52),
+        'rec': {'id': 'k-btx', 'bankId': 'k-bank', 'type': 'deposit', 'amount': 20000, 'date': iso(52), 'description': 'Banking the day', 'updatedAt': iso(52)}},
+      {'t': 'employees', 'id': 'k-emp', 'op': 'op-k-emp', 'at': iso(53), 'rec': {'id': 'k-emp', 'name': 'Moses Dispenser', 'salary': 600000, 'updatedAt': iso(53)}},
+      {'t': 'events', 'id': 'k-ev', 'op': 'op-k-ev', 'at': iso(54), 'rec': {'id': 'k-ev', 'title': 'NDA inspection', 'date': iso(54), 'updatedAt': iso(54)}},
+    ]}, token: rx);
+
+    // RxPos Pro, with a sale of its own before it is linked.
+    final db = AppDatabase.memory();
+    startPharmacy(db, const SetupDetails(pharmacy: 'Kept Pharmacy', branch: 'Main', ownerName: 'Herbert', ownerPin: '2580'), now: now);
+    final owner = Session.forUser(db, db.select("SELECT id FROM app_user WHERE role = 'owner'").first['id']! as String);
+    final para = Medicines(db).save(owner,
+        const ProductInput(name: 'Paracetamol 500 mg', form: 'Tablets', unit: 'strip', retailPrice: 500, cost: 300,
+            opening: OpeningStock(qty: 50, batchNo: 'P-1', expiry: '2029-01-31')),
+        now: now.subtract(const Duration(hours: 4)));
+    final hit = Catalog(db).search('Paracetamol', dayOf(now)).firstWhere((p) => p.id == para);
+    final cart = const Cart().add(hit, 2);
+    final own = Sales(db).complete(cart: cart, tender: Tender(cart.clientDue, const [PaymentPart(PayMethod.cash, 1000)]), session: owner,
+        settings: const Settings(), now: now.subtract(const Duration(hours: 3)));
+
+    final transport = HttpCloudTransport(timeout: const Duration(seconds: 30));
+    final account = await rxposSignIn(transport, url: base.toString(), pharmacy: slug, email: 'ann@kept.rx', password: 'ann-pass-12345');
+    account.save(db);
+    final link = RxposSync(db, transport);
+    final r1 = await link.run();
+    expect(r1.ok, isTrue, reason: r1.error);
+    expect(db.setting('rxpos.kept_all'), isTrue, reason: 'a new link downloads everything from the start already');
+
+    // Every kind the RxPOS app made is kept, not only those RxPos Pro has pages for.
+    final records = RxposRecords(db);
+    final kinds = {for (final k in records.kinds()) k.t: k.count};
+    for (final t in ['products', 'sales', 'shifts', 'banks', 'bankTx', 'employees', 'events', 'users']) {
+      expect(kinds[t], greaterThan(0), reason: '$t from RxPOS is kept');
+    }
+    expect(records.item('shifts', 'k-shift')!.rec['counted'], 26000);
+    expect(records.item('bankTx', 'k-btx')!.title, 'Banking the day');
+    expect(records.item('events', 'k-ev')!.title, 'NDA inspection');
+    // No password, PIN or hash is kept from any record.
+    final secret = RegExp(r'"[A-Za-z]*(password|hash|salt|pin|secret|token)"\s*:', caseSensitive: false);
+    for (final r in db.select('SELECT t, rec FROM rxpos_record')) {
+      expect(secret.hasMatch(r['rec']! as String), isFalse, reason: '${r['t']}: ${r['rec']}');
+    }
+
+    // RxPOS app sales, analysed; this till's own sale is not among them.
+    final today = dayOf(now);
+    final from = dayOf(now.subtract(const Duration(days: 1)));
+    final sales = records.sales(from: from, to: today);
+    expect(sales.map((s) => s.id), isNot(contains(own.id)));
+    expect(sales.map((s) => s.id).toSet(), {'k-s1', 'k-s2', 'k-r1', 'k-s3'});
+    final sum = records.summary(from: from, to: today);
+    expect(sum.sales, 2, reason: 'the refunded sale and the credit note are not counted as sales');
+    expect(sum.returns, 1);
+    expect(sum.refunds, 1);
+    expect(sum.takings, 5000 + 3000 - 1000);
+    expect(sum.cost, (5 + 3 - 1) * 600);
+    expect(sum.profit, 7000 - 7 * 600);
+    final pays = {for (final p in sum.payments) p.name: p.takings};
+    expect(pays, {'Cash': 4000, 'Credit': 3000});
+    expect(sum.medicines.single.qty, 7);
+    expect(sum.medicines.single.takings, 7000);
+    expect(sum.cashiers.single.name, 'Ann Admin');
+
+    // A till linked before this version: what it never kept comes on the next run, once, and nothing is taken twice.
+    final stock = db.select('SELECT COUNT(*) AS n FROM stock_movement').first['n'];
+    db.execute("DELETE FROM rxpos_record WHERE t <> 'products'");
+    db.setSetting('rxpos.kept_all', null);
+    final r2 = await link.run();
+    expect(r2.ok, isTrue, reason: r2.error);
+    expect(db.setting('rxpos.kept_all'), isTrue);
+    expect(records.item('shifts', 'k-shift'), isNotNull);
+    expect(records.sales(from: from, to: today), hasLength(4));
+    expect(db.select('SELECT COUNT(*) AS n FROM stock_movement').first['n'], stock);
+    // A record changed later in RxPOS replaces what is kept; one deleted there is marked, not lost.
+    await post('/api/sync', {'v': 2, 'deviceId': 'rxpos-android-1', 'since': 0, 'changes': [
+      {'t': 'events', 'id': 'k-ev', 'op': 'op-k-ev2', 'at': iso(150), 'rec': {'id': 'k-ev', 'title': 'NDA inspection moved', 'date': iso(54), 'updatedAt': iso(150)}},
+      {'t': 'employees', 'id': 'k-emp', 'op': 'op-k-emp2', 'at': iso(151), 'deleted': true},
+    ]}, token: rx);
+    await link.run();
+    expect(records.item('events', 'k-ev')!.title, 'NDA inspection moved');
+    expect(records.item('employees', 'k-emp')!.deleted, isTrue);
+    expect(records.item('employees', 'k-emp')!.title, 'Moses Dispenser');
     db.close();
   }, skip: ready ? false : 'No RxPOS checkout with its packages here', timeout: const Timeout(Duration(minutes: 3)));
 }

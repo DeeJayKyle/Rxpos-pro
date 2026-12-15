@@ -1038,20 +1038,49 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
   overflowed by 12 px with the earliest-expiry line). Round 2's table is done; what is left is for Herbert (open
   questions below, the Android signing key, rebuilding release 1.0.0 on github.com).
 
+## Everything in the cloud is kept; other tills' sales analysed (15 Dec 2026, batch 48)
+
+- Migration 037: table `rxpos_record (t, id, rec, at, deleted)`. The link keeps every record the RxPOS cloud sends, of
+  every kind (RxPOS's 50 tables and any it adds later), its newest copy; a deletion in RxPOS marks it, the record stays.
+  Passwords, PINs, hashes, salts, secrets, tokens and API keys are left out at any depth (`keepRxposRecord`,
+  lib/sync/rxpos_link.dart). RxPos Pro's own tables are still filled as before from the kinds it uses.
+- A till linked before this version downloads everything again from the start, once, and only keeps it (settings
+  `rxpos.kept_all`, `rxpos.refetch_cursor`; a break carries on where it stopped). Nothing is taken twice: stock,
+  points and the rest stay as they were. A new link keeps everything already.
+- lib/data/rxpos_records.dart: `RxposRecords` (kinds in RxPOS's order with counts, records with search, RxPOS app
+  sales) and `RxposSalesSummary` (sales, returns, refunded, takings with VAT, VAT, cost, profit, margin, average; by
+  day, medicine, payment, cashier and branch). This till's own sales are left out.
+- Reports > Sales > "Other tills" (lib/ui/reports/rxpos_pages.dart): days (today, 7, 30, 90, 365), the breakdown,
+  and every sale with its lines. Not in this till's cash-up or its own reports (batch 49 brings them into those).
+- Settings > Cloud & Backups > From the cloud: "N records of M kinds" and "See everything" ("Everything in the cloud":
+  each kind, ticked when it also has its own page here; its records, searchable; each record's fields).
+- Tests: test/batch48_test.dart (screens 118 and 119); test/rxpos_link_test.dart's third test against the local
+  copy of the RxPOS cloud (sales, shifts, banks, payroll, events kept; no secrets; the summary; a till linked before
+  this version; a later change and a deletion).
+
 ## Everything from the RxPOS cloud (plan, 15 Dec 2026, batches 48 to 51)
 
-Asked: "Bring everything made on rxpos.com cloud into RxPos pro". The RxPOS cloud keeps 50 kinds of record
+Asked: "Bring everything made on rxpos.com cloud into RxPos pro". The cloud keeps 50 kinds of record
 (RxPOS src/store.tsx TABLES). Before batch 48 the link used 13 (users, products, settings, vouchers, drafts, sales (points
 only), payments, expenses, messages, customers, suppliers, batches, movements) and dropped the rest. Still only against
 the local copy of the RxPOS cloud: going live waits for Herbert.
 
-- Batch 48: keep every record the cloud sends, as it sent it (migration 037, table `rxpos_record`; secrets such as
+- Batch 48 (done): keep every record the cloud sends, as it sent it (migration 037, table `rxpos_record`; secrets such as
   password hashes are left out), download everything again once so older records come too, and show it: Reports >
   Sales > "RxPOS app sales" (sales made at RxPOS tills, analysed: takings, profit, by day, payment, cashier, branch,
   medicine, refunds) and Settings > Cloud > "Everything from RxPOS" (each kind, how many, and its records).
-- Batch 49: RxPOS app sales in RxPos Pro's own reports (Sales, by product, profit, busy hours, staff board, a client's
-  history) with a choice of "This till / RxPOS apps / Both"; each till's cash-up stays its own.
-- Batch 50: money from RxPOS: banks and their entries, loans, cash in and out, shifts, closed days, purchases and
+- RULE from the owner (15 Dec 2026, verbatim in part): "we are literally making another app that does what RxPos does
+  ... we can't refer to rxpos ... we can't say rxpos app sales or data. This is a pro version of the same thing."
+  So no screen, message, note or report may name RxPOS as another app. Records from the cloud are the pharmacy's own,
+  made at its other tills and devices. Code names (rxpos_link.dart, the rxpos_record table, settings `rxpos.*`) may
+  stay; docs for developers may still point at the RxPOS code base it is matched against.
+- Batch 49 (next): (a) remove "RxPOS" from every screen and stored note: about 100 strings in 23 files
+  (`grep -rn "'[^']*RxPOS[^']*'" lib`), e.g. Settings "Share with the RxPOS apps", notes such as "Paid in RxPOS", chat
+  "[file] in RxPOS", rxpos_sign_in.dart, page_help.dart, nav.dart; use "the cloud", "another till", "online". Update the
+  tests that look for those words. (b) Put the other tills' sales into the main reports as the pharmacy's own: Sales
+  Report, Sales by Product, profit, busy hours, staff board, a client's history, with "This till / All tills" (default
+  All tills when there are any); each till's cash-up stays its own. Then the "Other tills" view can go.
+- Batch 50: money from the other tills (kept in rxpos_record): banks and their entries, loans, cash in and out, shifts, closed days, purchases and
   supplier returns, shown in RxPos Pro's money pages.
 - Batch 51: the rest: purchase orders, transfers, branches, stock counts, customers turned away, formulations, insurers,
   prescriptions, audit log, calendar events, temperature logs, notes, payroll and HR, report emails, sale checks,

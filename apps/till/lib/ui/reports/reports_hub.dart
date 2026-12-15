@@ -13,6 +13,7 @@ import 'analysis_pages.dart';
 import 'insights_pages.dart';
 import 'losses_page.dart';
 import 'report_pages.dart';
+import 'rxpos_pages.dart';
 import 'sales_lines_page.dart';
 import 'staff_board_page.dart';
 import 'stock_sheet_page.dart';
@@ -42,6 +43,7 @@ final reportGroups = <(String, List<ReportView>)>[
     ReportView('returns', 'Returns & refunds', 'refund', () => const ReturnsPage(key: ValueKey('r-returns')), page: 'sell.returns'),
     ReportView('busy', 'Busy hours', 'reports', () => const BusyHoursPage(key: ValueKey('r-busy')), page: 'reports.busy'),
     ReportView('staff', 'Staff sales board', 'owner', () => const StaffBoardPage(key: ValueKey('r-staff')), page: 'team.board'),
+    ReportView('tills', 'Other tills', 'reports', () => const RxposSalesPage(key: ValueKey('r-tills'))),
   ]),
   ('Money', [
     ReportView('purchases', 'Purchase Report', 'reports', () => const StatementsPage(key: ValueKey('r-purchases'), only: 3)),
