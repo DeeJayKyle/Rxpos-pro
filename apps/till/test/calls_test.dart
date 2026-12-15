@@ -308,7 +308,7 @@ void main() {
     expect(await calls.start('herbert', 'Herbert'), 'You cannot call yourself');
     a.c.read(callPassesProvider.notifier).drop('herbert');
     expect(calls.canCall, isFalse);
-    expect(await calls.start('amina', 'Amina Nalwoga'), contains('your own RxPOS sign-in'));
+    expect(await calls.start('amina', 'Amina Nalwoga'), contains('your own sign-in to the pharmacy account'));
     expect(a.c.read(callProvider), isNull);
     // A pass RxPOS no longer takes: the call fails with what to do.
     a.c.read(callPassesProvider.notifier).keep('herbert', 'u.old');

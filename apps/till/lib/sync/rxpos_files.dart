@@ -56,7 +56,7 @@ class ChatFileRefused implements Exception {
 /// SHA-256 with the last piece). Returns the attachment for the message: {path, name, type, size}.
 Future<Map<String, Object?>> uploadChatFile(CloudTransport transport, RxposAccount account, String token, List<int> bytes,
     {required String name, String? type, void Function(double done)? onProgress}) async {
-  if (!account.ready) throw ChatFileRefused('Sharing files needs this computer linked to RxPOS and the internet.');
+  if (!account.ready) throw ChatFileRefused('Sharing files needs this computer linked to the cloud and the internet.');
   if (bytes.isEmpty) throw ChatFileRefused('$name is empty.');
   if (bytes.length > maxChatFile) throw ChatFileRefused('$name is ${fileSizeText(bytes.length)}. Files can be up to 15 MB.');
   final kind = type ?? chatFileType(name);
@@ -84,7 +84,7 @@ Future<Map<String, Object?>> uploadChatFile(CloudTransport transport, RxposAccou
     if (m['path'] is String) path = m['path']! as String;
     onProgress?.call((n + 1) / chunks);
   }
-  if (!path.startsWith('/api/files/')) throw ChatFileRefused('RxPOS did not keep the file. Try again.');
+  if (!path.startsWith('/api/files/')) throw ChatFileRefused('The cloud did not keep the file. Try again.');
   return {'path': path, 'name': name, 'type': kind, 'size': bytes.length};
 }
 
@@ -105,7 +105,7 @@ class ChatFiles {
         final url = chatFileUrl(account, path);
         if (url == null) throw ChatFileRefused('That file cannot be shown.');
         final r = await ref.read(cloudTransportProvider).send('GET', url);
-        if (r.status != 200) throw ChatFileRefused('The file could not be fetched from RxPOS.');
+        if (r.status != 200) throw ChatFileRefused('The file could not be fetched from the cloud.');
         return Uint8List.fromList(r.body);
       }).catchError((Object e) {
         _kept.remove(path);

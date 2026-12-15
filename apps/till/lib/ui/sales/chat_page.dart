@@ -108,7 +108,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final account = RxposAccount.read(ref.read(databaseProvider));
     final pass = chatFilePass(ref.read(databaseProvider), ref.read(callPassesProvider), _me.userId);
     if (!account.ready || pass == null) {
-      notify(context, 'Photos, files and voice notes go through RxPOS: link this $deviceWord first (Settings, Cloud & Backups).', problem: true);
+      notify(context, 'Photos, files and voice notes go through the cloud: link this $deviceWord first (Settings, Cloud & Backups).', problem: true);
       return;
     }
     final conv = _conv, replyTo = _replyTo;
@@ -877,8 +877,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         if (!linked)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text('Messages stay on this $deviceWord until it is linked to RxPOS (Settings, Cloud & Backups); then they reach the '
-                'RxPOS apps\' chat and theirs come here.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+            child: Text('Messages stay on this $deviceWord until it is linked to the cloud (Settings, Cloud & Backups); then they reach the '
+                'other tills\' chat and theirs come here.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
           ),
         Expanded(
           child: LayoutBuilder(

@@ -73,7 +73,7 @@ class CallSignal {
       j = null;
     }
     final m = j is Map ? j.cast<String, Object?>() : <String, Object?>{};
-    if (r.status == 401) throw CallRefused('Your RxPOS sign-in has ended. Sign out and in again with your password to make calls.');
+    if (r.status == 401) throw CallRefused('Your sign-in to the pharmacy account has ended. Sign out and in again with your password to make calls.');
     if (r.status < 200 || r.status >= 300) throw CallRefused('${m['error'] ?? 'The call service is not available right now.'}');
     return m;
   }
@@ -175,7 +175,7 @@ class CallState {
 String callFailReason({bool? relay, required bool started}) {
   if (started) return 'The call dropped: the network went away. Call back, or use WhatsApp or a normal phone call.';
   if (relay == false) {
-    return 'The call could not connect. Phones on mobile data (MTN, Airtel) need the call relay, which is not set up on this RxPOS '
+    return 'The call could not connect. Phones on mobile data (MTN, Airtel) need the call relay, which is not set up on this pharmacy account '
         'cloud yet. Use WhatsApp or a normal phone call for now.';
   }
   return 'The call could not connect on this network. Try again on Wi-Fi, or use WhatsApp or a normal phone call.';
@@ -285,7 +285,7 @@ class CallController extends Notifier<CallState?> {
   /// Rings a colleague. Returns a reason when the call cannot start.
   Future<String?> start(String peerId, String peerName) async {
     final sig = _signal;
-    if (sig == null) return 'Calls need the internet and your own RxPOS sign-in: sign out, then in again with your password.';
+    if (sig == null) return 'Calls need the internet and your own sign-in to the pharmacy account: sign out, then in again with your password.';
     if (state?.active ?? false) return 'You are already on a call';
     final me = ref.read(sessionProvider).userId;
     if (peerId == me) return 'You cannot call yourself';
@@ -337,7 +337,7 @@ class CallController extends Notifier<CallState?> {
 
   Future<void> _answer(CallState c) async {
     final sig = _signal;
-    if (sig == null) return _end(CallStatus.failed, 'Calls need your own RxPOS sign-in.');
+    if (sig == null) return _end(CallStatus.failed, 'Calls need your own sign-in to the pharmacy account.');
     try {
       final link = await _open(sig, c);
       final reply = await link.answer(c.offer!);

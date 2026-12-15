@@ -1057,7 +1057,7 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
           'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
           'ON CONFLICT (id) DO UPDATE SET text = excluded.text, deleted = excluded.deleted, updated_at = excluded.updated_at, sent_at = excluded.sent_at, '
           'conv = excluded.conv, reply_to = excluded.reply_to, forwarded = excluded.forwarded, edited_at = excluded.edited_at, rec = excluded.rec',
-          [id, _ms(rec['date'], at), _str(rec['fromId']), _str(rec['fromName']).isEmpty ? 'RxPOS' : _str(rec['fromName']),
+          [id, _ms(rec['date'], at), _str(rec['fromId']), _str(rec['fromName']).isEmpty ? 'Another till' : _str(rec['fromName']),
             deleted ? '' : (text.length > 4000 ? text.substring(0, 4000) : text), deleted ? 1 : 0, at, at, conv, reply,
             rec['forwarded'] == true && !deleted ? 1 : 0, edited == null || edited == 0 ? null : edited, jsonEncode(rec)]);
       return true;

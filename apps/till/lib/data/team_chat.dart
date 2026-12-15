@@ -179,7 +179,7 @@ class TeamChat {
     final t = text.trim();
     if (t.length > maxLength) throw ArgumentError('A message is at most $maxLength letters');
     final path = attachment['path'];
-    if (path is! String || !path.startsWith('/api/files/')) throw ArgumentError('That file was not sent to RxPOS');
+    if (path is! String || !path.startsWith('/api/files/')) throw ArgumentError('That file was not sent to the cloud');
     _canWrite(session, conv);
     final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
     final id = newId();
