@@ -173,6 +173,24 @@ class TeamChat {
     return id;
   }
 
+  /// A photo, file or voice note already sent to the RxPOS cloud ([attachment] is {path, name, type, size}, and voice and
+  /// duration for a voice note), with words beside it if any. Returns the new id.
+  String sendFile(Session session, Map<String, Object?> attachment, {String text = '', String conv = 'team', TeamMessage? replyTo, DateTime? now}) {
+    final t = text.trim();
+    if (t.length > maxLength) throw ArgumentError('A message is at most $maxLength letters');
+    final path = attachment['path'];
+    if (path is! String || !path.startsWith('/api/files/')) throw ArgumentError('That file was not sent to RxPOS');
+    _canWrite(session, conv);
+    final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final id = newId();
+    db.execute('INSERT INTO team_message (id, at, from_id, from_name, text, updated_at, conv, reply_to, rec) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+      id, at, session.userId, session.userName, t.isEmpty && attachment['voice'] == true ? 'Voice note' : t, at, conv,
+      replyTo == null ? null : jsonEncode(quoteOf(replyTo, session).toJson()),
+      jsonEncode({'attachment': attachment}),
+    ]);
+    return id;
+  }
+
   /// The call line in a private chat ("Missed voice call", "Voice call · 2:31"), as RxPOS writes it: one per call, by
   /// the caller. [status] is RxPOS's word: done (talked), no answer, declined, busy, failed or ended.
   void logCall(Session session, String peerId, String callId, String status, int secs, {DateTime? now}) {
@@ -240,7 +258,7 @@ class TeamChat {
 
   /// Whether the person may still edit, or delete for everyone, their own message.
   static bool canEdit(TeamMessage m, Session s, DateTime now) =>
-      m.fromId == s.userId && !m.deleted && m.call == null && now.difference(m.at).inMinutes < editHours * 60;
+      m.fromId == s.userId && !m.deleted && m.call == null && m.attachment == null && m.text.isNotEmpty && now.difference(m.at).inMinutes < editHours * 60;
   static bool canUnsend(TeamMessage m, Session s, DateTime now) =>
       m.fromId == s.userId && !m.deleted && m.call == null && now.difference(m.at).inMinutes < unsendHours * 60;
 

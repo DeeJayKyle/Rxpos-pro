@@ -9,6 +9,7 @@ here before starting it. Claude Code: skip anything marked "in progress (parity-
 | Item | State |
 |---|---|
 | Team chat messages as in RxPOS: private chats (dm:), reactions, reply, copy, forward, pin, star, edit within 24 h, delete for everyone within 48 h or for me, read ticks, search, starred, pinned bar, unread count on the menu; synced with RxPOS's messages, chatMarks, chatPins and chatReads | done on this branch (see below) |
+| Photos, files and voice notes in team chat, as RxPOS's paperclip and mic buttons (package `record`) | done on this branch (Herbert said yes on 15 Dec) |
 | Voice calls between staff (WebRTC, `flutter_webrtc`), as RxPOS's in-app calls | done on this branch (Herbert said yes to the package on 15 Dec) |
 | Prescription check, controlled-drug register, manager approval for big stock losses, expired-stock reasons, VAT categories | already on `main` (batches 23, 29 and 43); nothing to do |
 
@@ -33,11 +34,22 @@ here before starting it. Claude Code: skip anything marked "in progress (parity-
   come down only when one of the two signs in on this PC; client conversations (WhatsApp and SMS logs) stay in RxPOS.
 - `lib/ui/sales/chat_page.dart`: the conversation list (General, then private chats with unread counts), search,
   starred, pinned bar, reply and edit bars (Esc cancels, Enter sends, Shift+Enter a new line), and RxPOS's message menu
-  on right-click, long press or ⋮. Photos and voice notes from RxPOS show as a line; open them in the RxPOS apps.
+  on right-click, long press or ⋮.
 - Tests: `test/team_chat_test.dart`. Not tried against the real RxPOS hub here: `test/rxpos_link_test.dart` needs an
   RxPOS checkout with its packages installed, which was not done here.
-- Not done: sending photos and voice notes from RxPos Pro (RxPOS uploads them to /api/files), "typing…" and instant
-  delivery over RxPOS's live socket (the link's regular sync carries them instead).
+- Not done: "typing…" and instant delivery over RxPOS's live socket (the link's regular sync carries messages instead).
+
+## Photos, files and voice notes (done on this branch)
+
+- `lib/sync/rxpos_files.dart` follows RxPOS's `src/attach.tsx`: files up to 15 MB go to `/api/files` in 600 KB
+  pieces with the whole file's SHA-256 on the last, and the message carries `attachment` {path, name, type, size}
+  (plus `voice: true` and `duration` for a voice note). The same file kinds as RxPOS: photos, PDFs, spreadsheets,
+  documents, video and sound. Files go with the person's own sign-in pass, or the link's when they have none.
+- Voice notes are recorded with the new package `record` as AAC in .m4a (audio/mp4), which the RxPOS apps play; up to
+  3 minutes, then Listen, Discard or Send, as in RxPOS. Words typed go with the photo or note.
+- Photos show in the bubble (fetched from the pharmacy's own RxPOS cloud only, kept for the run). A voice note or file
+  opens in the program Windows uses for it (Play, Open), since RxPos Pro has no player of its own.
+- Messages with a file cannot be edited, as in RxPOS. Tests: `test/chat_files_test.dart`.
 
 ## Voice calls (done on this branch)
 

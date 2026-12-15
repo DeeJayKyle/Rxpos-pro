@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +11,8 @@ import '../../data/sales.dart' show Session;
 import '../../data/team_chat.dart';
 import '../../state/app_state.dart';
 import '../../state/sync_state.dart';
+import '../../sync/cloud.dart';
+import '../../sync/rxpos_files.dart';
 import '../../sync/rxpos_link.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -35,9 +40,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   TeamMessage? _editing;
   bool _finding = false;
   bool _starredOnly = false;
+  ({String name, double done})? _sending; // a photo, file or voice note on its way to RxPOS
+  NoteRecorder? _recorder; // recording a voice note
+  Timer? _recTimer;
+  int _recSecs = 0;
+  ({Uint8List bytes, int secs})? _note; // a recorded voice note, ready to send
 
   @override
   void dispose() {
+    _recTimer?.cancel();
+    _recorder?.cancel();
     _text.dispose();
     _scroll.dispose();
     _focus.dispose();
@@ -89,6 +101,114 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     });
     _changed();
     _focus.requestFocus();
+  }
+
+  /// Sends a photo, file or voice note to RxPOS, then the message that carries it. Words typed go with it.
+  Future<void> _sendFile(List<int> bytes, String name, {Map<String, Object?> extra = const {}}) async {
+    final account = RxposAccount.read(ref.read(databaseProvider));
+    final pass = chatFilePass(ref.read(databaseProvider), ref.read(callPassesProvider), _me.userId);
+    if (!account.ready || pass == null) {
+      notify(context, 'Photos, files and voice notes go through RxPOS: link this $deviceWord first (Settings, Cloud & Backups).', problem: true);
+      return;
+    }
+    final conv = _conv, replyTo = _replyTo;
+    setState(() => _sending = (name: name, done: 0));
+    try {
+      final a = await uploadChatFile(ref.read(cloudTransportProvider), account, pass, bytes, name: name,
+          type: extra['voice'] == true ? 'audio/mp4' : null,
+          onProgress: (d) => mounted ? setState(() => _sending = (name: name, done: d)) : null);
+      _chat.sendFile(_me, {...a, ...extra}, text: _editing == null ? _text.text : '', conv: conv, replyTo: replyTo, now: _now);
+      if (_editing == null) _text.clear();
+      if (mounted) setState(() => _replyTo = null);
+      _changed();
+    } on ChatFileRefused catch (e) {
+      if (mounted) notify(context, e.message, problem: true);
+    } on CloudOffline catch (e) {
+      if (mounted) notify(context, '${e.message}. The file was not sent.', problem: true);
+    } on ArgumentError catch (e) {
+      if (mounted) notify(context, '${e.message}', problem: true);
+    } finally {
+      if (mounted) setState(() => _sending = null);
+    }
+  }
+
+  Future<void> _attach() async {
+    if (_sending != null) return;
+    final ({List<int> bytes, String name})? f;
+    try {
+      f = await ref.read(pickChatFileProvider)();
+    } catch (_) {
+      if (mounted) notify(context, 'The file chooser could not open on this $deviceWord.', problem: true);
+      return;
+    }
+    if (f == null || !mounted) return;
+    await _sendFile(f.bytes, f.name);
+  }
+
+  /// Voice notes, as in RxPOS: up to 3 minutes, then listen, discard or send.
+  Future<void> _record() async {
+    if (_recorder != null || _sending != null) return;
+    final rec = ref.read(noteRecorderProvider)();
+    setState(() {
+      _recorder = rec;
+      _recSecs = 0;
+      _note = null;
+    });
+    if (!await rec.start()) {
+      if (!mounted) return;
+      setState(() => _recorder = null);
+      notify(context, 'The microphone could not be used. Check that one is plugged in and that Windows lets RxPos Pro use it '
+          '(Settings, Privacy, Microphone).', problem: true);
+      return;
+    }
+    _recTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _recSecs++);
+      if (_recSecs >= 180) _stopRecording();
+    });
+  }
+
+  Future<void> _stopRecording() async {
+    final rec = _recorder;
+    if (rec == null) return;
+    _recTimer?.cancel();
+    final bytes = await rec.stop();
+    if (!mounted) return;
+    setState(() {
+      _recorder = null;
+      _note = bytes == null || bytes.isEmpty ? null : (bytes: bytes, secs: max(1, _recSecs));
+    });
+    if (bytes == null || bytes.isEmpty) notify(context, 'Nothing was recorded.', problem: true);
+  }
+
+  Future<void> _discardRecording() async {
+    _recTimer?.cancel();
+    final rec = _recorder;
+    setState(() {
+      _recorder = null;
+      _note = null;
+    });
+    await rec?.cancel();
+  }
+
+  Future<void> _sendNote() async {
+    final n = _note;
+    if (n == null) return;
+    setState(() => _note = null);
+    final stamp = DateFormat('yyyyMMddHHmm').format(_now);
+    await _sendFile(n.bytes, 'voice-note-$stamp.m4a', extra: {'voice': true, 'duration': n.secs});
+  }
+
+  Future<void> _openFile(Map<String, Object?> a) async {
+    try {
+      final bytes = await ref.read(chatFilesProvider).get('${a['path']}');
+      final ok = await ref.read(openChatFileProvider)(bytes, '${a['name'] ?? 'file'}');
+      if (!ok && mounted) notify(context, 'This $deviceWord has no program that opens ${a['name']}.', problem: true);
+    } on ChatFileRefused catch (e) {
+      if (mounted) notify(context, e.message, problem: true);
+    } on CloudOffline catch (e) {
+      if (mounted) notify(context, e.message, problem: true);
+    }
   }
 
   void _cancelContext() {
@@ -440,9 +560,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   child: m.deleted
                       ? Text(mine ? 'You deleted this message' : 'This message was deleted',
                           style: TextStyle(fontSize: 15, fontStyle: FontStyle.italic, color: Palette.quiet))
-                      : SelectableText(
-                          m.attachment == null ? m.text : '${m.preview}${m.attachment == null ? '' : ' (open it in the RxPOS apps)'}',
-                          style: const TextStyle(fontSize: 15.5, height: 1.35)),
+                      : m.attachment == null
+                          ? SelectableText(m.text, style: const TextStyle(fontSize: 15.5, height: 1.35))
+                          : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                              _Attachment(m.attachment!, onOpen: () => _openFile(m.attachment!)),
+                              if (m.text.isNotEmpty && !(m.attachment!['voice'] == true && m.text == 'Voice note'))
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: SelectableText(m.text, style: const TextStyle(fontSize: 15.5, height: 1.35)),
+                                ),
+                            ]),
                 ),
                 const SizedBox(height: 4),
                 Padding(
@@ -676,15 +803,72 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             IconButton(tooltip: 'Cancel (Esc)', icon: const Icon(Icons.close_rounded, size: 18), onPressed: _cancelContext),
           ]),
         ),
-      Row(children: [
-        Expanded(child: compose),
-        const SizedBox(width: 10),
-        FilledButton.icon(
-          onPressed: _send,
-          icon: Icon(_editing != null ? Icons.check_rounded : Icons.send_rounded, size: 18),
-          label: Text(_editing != null ? 'Save' : 'Send'),
+      if (_sending != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(children: [
+            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('Sending ${_sending!.name}… ${(_sending!.done * 100).round()}%',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Palette.quiet)),
+            ),
+          ]),
         ),
-      ]),
+      if (_recorder != null)
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+          decoration: Palette.softBox(radius: 10, fill: Palette.badSoft),
+          child: Row(children: [
+            Icon(Icons.fiber_manual_record_rounded, size: 14, color: Palette.bad),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Recording… ${CallState.clock(_recSecs)}', style: const TextStyle(fontWeight: FontWeight.w600))),
+            TextButton.icon(onPressed: _discardRecording, icon: const Icon(Icons.close_rounded, size: 18), label: const Text('Cancel')),
+            const SizedBox(width: 6),
+            FilledButton.icon(onPressed: _stopRecording, icon: const Icon(Icons.stop_rounded, size: 18), label: const Text('Stop')),
+          ]),
+        )
+      else if (_note != null)
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+          decoration: Palette.softBox(radius: 10, fill: Palette.accentWash),
+          child: Row(children: [
+            Icon(Icons.mic_rounded, size: 18, color: Palette.accent),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Voice note · ${CallState.clock(_note!.secs)}', style: const TextStyle(fontWeight: FontWeight.w600))),
+            IconButton(
+              tooltip: 'Listen',
+              icon: const Icon(Icons.play_arrow_rounded),
+              onPressed: () => ref.read(openChatFileProvider)(_note!.bytes, 'voice-note.m4a'),
+            ),
+            IconButton(tooltip: 'Discard', icon: const Icon(Icons.delete_outline_rounded), onPressed: _discardRecording),
+            const SizedBox(width: 6),
+            FilledButton.icon(onPressed: _sendNote, icon: const Icon(Icons.send_rounded, size: 18), label: const Text('Send')),
+          ]),
+        )
+      else
+        Row(children: [
+          if (_editing == null) ...[
+            IconButton(
+              tooltip: 'Send a photo or file',
+              icon: const Icon(Icons.attach_file_rounded),
+              onPressed: _sending == null ? _attach : null,
+            ),
+            IconButton(
+              tooltip: 'Record a voice note',
+              icon: const Icon(Icons.mic_none_rounded),
+              onPressed: _sending == null ? _record : null,
+            ),
+            const SizedBox(width: 4),
+          ],
+          Expanded(child: compose),
+          const SizedBox(width: 10),
+          FilledButton.icon(
+            onPressed: _send,
+            icon: Icon(_editing != null ? Icons.check_rounded : Icons.send_rounded, size: 18),
+            label: Text(_editing != null ? 'Save' : 'Send'),
+          ),
+        ]),
     ]);
 
     return PageFrame(
@@ -739,4 +923,78 @@ class _MenuRow extends StatelessWidget {
         const SizedBox(width: 12),
         Text(label, style: TextStyle(color: color ?? Palette.ink)),
       ]);
+}
+
+/// A photo, voice note or file in a message, as the RxPOS apps show it. A photo is fetched from RxPOS and shown; a voice
+/// note and a file open in the program Windows uses for them.
+class _Attachment extends ConsumerWidget {
+  const _Attachment(this.a, {required this.onOpen});
+  final Map<String, Object?> a;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final type = '${a['type'] ?? ''}';
+    final name = '${a['name'] ?? 'Attachment'}';
+    final path = a['path'];
+    if (path is! String || !path.startsWith('/api/files/')) {
+      return Text('$name (can\'t be shown)', style: TextStyle(color: Palette.quiet));
+    }
+    if (type.startsWith('image/')) {
+      return Tooltip(
+        message: 'Open the photo',
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(10),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 120, minHeight: 90, maxWidth: 280, maxHeight: 280),
+              child: FutureBuilder<Uint8List>(
+                future: ref.read(chatFilesProvider).get(path),
+                builder: (_, snap) => snap.hasData
+                    ? Image.memory(snap.data!, fit: BoxFit.cover, semanticLabel: 'Photo',
+                        errorBuilder: (_, _, _) => _fileRow(Icons.image_outlined, name, 'Photo'))
+                    : snap.hasError
+                        ? _fileRow(Icons.image_outlined, name, 'Photo: could not be fetched')
+                        : const SizedBox(width: 200, height: 140, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (type.startsWith('audio/')) {
+      final secs = a['duration'] is num ? (a['duration']! as num).round() : null;
+      return _fileRow(a['voice'] == true ? Icons.mic_rounded : Icons.audiotrack_rounded,
+          a['voice'] == true ? 'Voice note' : name, secs == null ? fileSizeText((a['size'] as num?)?.toInt() ?? 0) : CallState.clock(secs),
+          action: IconButton(tooltip: 'Play', icon: const Icon(Icons.play_arrow_rounded), onPressed: onOpen));
+    }
+    final icon = RegExp('sheet|excel|csv|spreadsheet').hasMatch(type)
+        ? Icons.table_chart_outlined
+        : RegExp('pdf|word|document|presentation').hasMatch(type)
+            ? Icons.description_outlined
+            : type.startsWith('video/')
+                ? Icons.movie_outlined
+                : Icons.insert_drive_file_outlined;
+    return _fileRow(icon, name, fileSizeText((a['size'] as num?)?.toInt() ?? 0),
+        action: IconButton(tooltip: 'Open', icon: const Icon(Icons.open_in_new_rounded), onPressed: onOpen));
+  }
+
+  Widget _fileRow(IconData icon, String title, String sub, {Widget? action}) => Container(
+        constraints: const BoxConstraints(maxWidth: 320),
+        padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+        decoration: Palette.softBox(radius: 10, fill: Palette.accentWash),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 22, color: Palette.accent),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(sub, style: TextStyle(fontSize: 13, color: Palette.quiet)),
+            ]),
+          ),
+          ?action,
+        ]),
+      );
 }
