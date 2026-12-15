@@ -1317,6 +1317,33 @@ RxPOS scans barcodes with the device camera (src/camscan.tsx); Pro needed a USB 
   tested with barcodes drawn by the barcode package.
 - Tests: test/batch60_test.dart.
 
+## Reading a supplier's invoice (15 Dec 2026, batch 61)
+
+RxPOS reads a photo or PDF of an invoice into Add Stock (src/invoiceScan.ts, src/invoiceMatch.ts, the cloud's
+`POST /api/ai/invoice`). Pro now does the same through the same cloud: no AI key on the till, the pharmacy cloud does
+the reading (two models, cross-checked) and needs the till linked (Settings, Cloud & Backups) by an account allowed to
+receive stock.
+- lib/data/invoice_match.dart: a port of RxPOS invoiceMatch.ts (`rankProducts`, `matchProduct`, `matchSupplier`,
+  `wordLike` with look-alike letters, invoice short forms, strengths), search.ts `fold` (`foldWords`, it keeps %) and
+  invoicedates.ts `normDate` (a month alone is the 30th, the 28th in February), and `fillFromLast`.
+- lib/data/invoice_read.dart: `invoicePage` (a picture to a JPEG data URL, 2000 px at most, small photos enlarged,
+  under 2 MB), `readInvoice` (two pages at a time to `/api/ai/invoice` with the link's pass; 120 s a page),
+  `InvoiceReading.merge`, `matchInvoice` (medicine only when safe, else "Is it"; packs or units by the known cost;
+  a price far from the last cost marked "pack"; a doubtful batch or expiry from the last delivery, marked), learned
+  names (`learnName`, setting `invoice.learned`, saved when the delivery is saved), `lastBatchOf`.
+- lib/scan/invoice_pages.dart: photos and PDFs to pages (6 at most); PDF pages drawn by the new `printing` package
+  (PDFium). A digital PDF's own text layer is not sent yet (RxPOS sends it); the picture is.
+- Camera: `showCameraPhoto` / `cameraPhotoProvider` in camera_scan.dart (the scanner box in photo mode, "Take the
+  photo").
+- lib/ui/stock/invoice_scan.dart and receive_page.dart: "Read an invoice" beside "Add a medicine" (choose photos or a
+  PDF, or photograph it); the banner (invoice number, read twice, lines to check, lines against the invoice total);
+  unmatched lines with "Is it" chips, "Find the medicine" and "Leave out"; each read line shows the invoice's words,
+  what to check, "Mark checked" and "Or is it". Saving is refused while a line has no medicine or a marked line is not
+  checked. Supplier, invoice number, date (not after today) and total are filled from the invoice. Drafts keep all of it.
+- Not tried against the live cloud (Herbert's rule): tested with a stand-in reader. The Windows build now fetches
+  PDFium for the printing package.
+- Tests: test/batch61_test.dart. Screen 127-invoice-read.png.
+
 ## Version 1.3.0 (15 Dec 2026)
 
 Batches 55 to 58. The version is 1.3.0 in apps/till/pubspec.yaml (1.3.0+5), windows/installer/rxpos.iss, both

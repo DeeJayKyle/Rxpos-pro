@@ -24,6 +24,11 @@ import '../widgets/glass.dart';
 import '../money/money_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/camera_scan.dart';
+import '../../data/invoice_read.dart';
+import '../../scan/invoice_pages.dart';
+import '../../state/sync_state.dart' show cloudTransportProvider;
+import '../../sync/cloud.dart' show CloudOffline;
+import 'invoice_scan.dart';
 
 /// Turns what was typed as an expiry into YYYY-MM-DD. Takes 2028-06-30, 30/06/2028, 06/2028 or 6/28 (the end of
 /// that month). Null when it cannot be read.
@@ -70,6 +75,7 @@ class _Line {
   final TextEditingController packs, size, total, batch, expiry, price;
   final int? ordered; // units on the purchase order, when the delivery fills one
   int scanned = 0; // packs checked by scanning
+  InvoiceNote? read; // filled from a supplier's invoice read by the cloud
   void dispose() {
     for (final c in [packs, size, total, batch, expiry, price]) {
       c.dispose();
@@ -124,6 +130,9 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
   String? _orderId;
   String _orderNumber = '';
   String? _draftId; // the draft being carried on with, taken away once the delivery is saved
+  InvoiceReading? _reading; // the invoice the lines were read off, while its banner shows
+  final _unmatched = <InvoiceLine>[]; // lines read off the invoice with no medicine yet
+  String? _busy; // reading an invoice: what is happening
 
   @override
   void initState() {
@@ -156,8 +165,16 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
             {
               'productId': l.p.id, 'name': l.p.name, 'packs': l.packs.text, 'size': l.size.text, 'total': l.total.text,
               'batch': l.batch.text, 'expiry': l.expiry.text, 'price': l.price.text, 'ordered': l.ordered, 'scanned': l.scanned,
+              if (l.read != null) 'read': l.read!.toJson(),
             },
         ],
+        if (_unmatched.isNotEmpty)
+          'unmatched': [
+            for (final u in _unmatched)
+              {'name': u.read.name, 'page': u.read.page, 'packs': u.packs, 'total': u.total, 'batch': u.batch, 'expiry': u.expiry, 'note': u.note},
+          ],
+        if (_reading != null)
+          'reading': {'invoiceNo': _reading!.invoiceNo, 'total': _reading!.total, 'linesTotal': _reading!.linesTotal, 'readings': _reading!.readings},
       };
 
   /// Carries on with a saved draft: everything typed comes back, line by line.
@@ -188,7 +205,23 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
       line.expiry.text = l['expiry'] as String? ?? '';
       line.price.text = l['price'] as String? ?? '';
       line.scanned = l['scanned'] as int? ?? 0;
+      if (l['read'] is Map<String, Object?>) line.read = InvoiceNote.fromJson(l['read']! as Map<String, Object?>);
       _lines.add(line);
+    }
+    for (final u in (data['unmatched'] as List?) ?? const []) {
+      if (u is! Map<String, Object?>) continue;
+      _unmatched.add(InvoiceLine(
+        read: InvoiceItem(name: '${u['name'] ?? ''}', page: u['page'] as int? ?? 1),
+        packs: u['packs'] as int? ?? 1,
+        total: u['total'] as int? ?? 0,
+        batch: '${u['batch'] ?? ''}',
+        expiry: '${u['expiry'] ?? ''}',
+        note: '${u['note'] ?? ''}',
+      ));
+    }
+    if (data['reading'] case final Map<String, Object?> r) {
+      _reading = InvoiceReading(invoiceNo: '${r['invoiceNo'] ?? ''}', total: r['total'] as int? ?? 0, linesTotal: r['linesTotal'] as int? ?? 0,
+          readings: r['readings'] as int? ?? 1);
     }
     _draftId = d.id;
   }
@@ -319,6 +352,105 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     _orderId = null;
     _orderNumber = '';
     _draftId = null;
+    _reading = null;
+    _unmatched.clear();
+  }
+
+  /// A supplier's invoice (photos or a PDF) read by the pharmacy cloud: its lines go on the page for checking, the
+  /// medicines matched where that is safe. Nothing is saved until the delivery is.
+  Future<void> _readInvoice(List<InvoiceFile> files) async {
+    final db = ref.read(databaseProvider);
+    setState(() => _busy = 'Getting the pages ready…');
+    try {
+      final pages = await invoicePages(files);
+      if (pages.isEmpty) throw const FormatException('Nothing to read in what was chosen');
+      final r = await readInvoice(db, ref.read(cloudTransportProvider), pages,
+          onPage: (n, of) => mounted ? setState(() => _busy = 'Reading${of > 1 ? ' page $n of $of' : ''} with two AI readings…') : null);
+      if (!mounted) return;
+      final scan = matchInvoice(db, r, suppliers: {for (final s in Purchasing(db).suppliers()) s.id: s.name}, now: ref.read(clockProvider)());
+      if (scan.lines.isEmpty) {
+        notify(context, 'No medicine lines could be read on the invoice. Try a sharper photo, or type the lines.', problem: true);
+        return;
+      }
+      setState(() {
+        if (scan.supplierId != null) _supplier = scan.supplierId;
+        if (_invoice.text.trim().isEmpty) _invoice.text = r.invoiceNo;
+        if (scan.date.isNotEmpty) _date.text = scan.date;
+        if (_invoiceTotal.text.trim().isEmpty && r.total > 0) _invoiceTotal.text = '${r.total}';
+        for (final l in scan.lines) {
+          if (l.product == null) {
+            _unmatched.add(l);
+          } else {
+            _lines.add(_lineOf(l, l.product!)..read = InvoiceNote.of(l));
+          }
+        }
+        _reading = r;
+        _checked = false;
+        _problem = null;
+      });
+      notify(context, 'Read ${counted(scan.lines.length, 'line')}: ${scan.lines.length - scan.unmatched} matched'
+          '${scan.unmatched > 0 ? ', ${scan.unmatched} to pick' : ''}. Check every line against the invoice before saving.');
+    } on CloudOffline catch (e) {
+      if (mounted) notify(context, e.message, problem: true);
+    } on FormatException catch (e) {
+      if (mounted) notify(context, e.message, problem: true);
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  /// An Add Stock line from a line read off the invoice.
+  _Line _lineOf(InvoiceLine l, ProductRow p) {
+    final line = _Line(p);
+    line.packs.text = '${l.packs}';
+    line.size.text = '${l.size}';
+    if (l.total > 0) line.total.text = '${l.total}';
+    line.batch.text = l.batch;
+    // as people type it: 30/06/2028
+    line.expiry.text = l.expiry.length == 10 ? '${l.expiry.substring(8)}/${l.expiry.substring(5, 7)}/${l.expiry.substring(0, 4)}' : l.expiry;
+    return line;
+  }
+
+  /// The medicine for an invoice line not matched yet, as the person chose it.
+  void _pickFor(InvoiceLine l, String productId) {
+    final p = Medicines(ref.read(databaseProvider)).byId(productId);
+    if (p == null) return;
+    setState(() {
+      _unmatched.remove(l);
+      // the medicine is now the person's choice; any other doubt on the line stays to check
+      _lines.add(_lineOf(l, p)
+        ..read = InvoiceNote(name: l.read.name, page: l.read.page, check: {...l.check}..remove('name'), note: l.note));
+    });
+  }
+
+  /// "Or is it …?" on a line read off the invoice: the line goes to the other medicine, with what was typed.
+  void _swap(_Line old, String productId) {
+    final p = Medicines(ref.read(databaseProvider)).byId(productId);
+    if (p == null) return;
+    setState(() {
+      final line = _Line(p)
+        ..read = old.read
+        ..scanned = old.scanned;
+      for (final (a, b) in [(line.packs, old.packs), (line.size, old.size), (line.total, old.total), (line.batch, old.batch),
+        (line.expiry, old.expiry), (line.price, old.price)]) {
+        a.text = b.text;
+      }
+      final i = _lines.indexOf(old);
+      _lines[i] = line;
+      old.dispose();
+    });
+  }
+
+  Future<void> _findFor(InvoiceLine l) async {
+    final p = await showGlass<ProductRow>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Which medicine is "${l.read.name}"?'),
+        content: SizedBox(width: 540, child: _AddMedicine(onPick: (p) => Navigator.pop(c, p))),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel'))],
+      ),
+    );
+    if (p != null) _pickFor(l, p.id);
   }
 
   Future<void> _save() async {
@@ -328,6 +460,15 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     }
     if (_supplier == null) {
       setState(() => _problem = 'Pick the supplier');
+      return;
+    }
+    if (_unmatched.isNotEmpty) {
+      setState(() => _problem = '${counted(_unmatched.length, 'line')} from the invoice have no medicine yet: pick each one, or leave it out');
+      return;
+    }
+    final unchecked = _lines.where((l) => l.read?.toCheck ?? false).length;
+    if (unchecked > 0) {
+      setState(() => _problem = '${counted(unchecked, 'line')} still to check: compare each marked line with the invoice and press Checked');
       return;
     }
     for (final l in _lines) {
@@ -368,6 +509,10 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     }
     try {
       final (_, number) = buying.receive(ref.read(sessionProvider), d, now: now);
+      // the words on the invoice, so the next invoice with them is matched at once
+      for (final l in _lines) {
+        if (l.read != null) learnName(ref.read(databaseProvider), l.read!.name, l.p.id);
+      }
       if (_draftId != null) DeliveryDrafts(ref.read(databaseProvider)).remove(ref.read(sessionProvider), _draftId!);
       ref.read(dataVersionProvider.notifier).bump();
       setState(_clear);
@@ -462,6 +607,8 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
               const SizedBox(height: 6),
               ToolRow(children: [
                 _AddMedicine(key: ValueKey(_addKey), onPick: _pick, onCode: _scanned, onCamera: _camera),
+                const SizedBox(width: 8),
+                ReadInvoiceButton(onFiles: _readInvoice, busy: _busy),
                 if (ref.watch(sessionProvider).can('stock_edit')) ...[
                   const SizedBox(width: 8),
                   TextButton.icon(
@@ -492,6 +639,20 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 )),
               ]),
               const SizedBox(height: 10),
+              if (_reading != null)
+                InvoiceBanner(
+                  reading: _reading!,
+                  lines: _lines.length,
+                  toCheck: _lines.where((l) => l.read?.toCheck ?? false).length + _unmatched.length,
+                  onClose: () => setState(() => _reading = null),
+                ),
+              if (_unmatched.isNotEmpty)
+                UnmatchedLines(
+                  lines: _unmatched,
+                  onPick: _pickFor,
+                  onFind: _findFor,
+                  onLeave: (l) => setState(() => _unmatched.remove(l)),
+                ),
               Expanded(child: Sideways(width: 1000, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const _Head(), Expanded(
                 child: _lines.isEmpty
                     ? Center(
@@ -507,6 +668,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                           others: PurchaseOrders(ref.read(databaseProvider)).pricesFor(_lines[i].p.id)
                               .where((x) => x.supplierId != _supplier).toList(),
                           onChanged: () => setState(() {}),
+                          onSwap: (id) => _swap(_lines[i], id),
                           onRemove: () => setState(() => _lines.removeAt(i).dispose()),
                         ),
                       ),
@@ -559,7 +721,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
   }
 }
 
-const _w = (packs: 80.0, size: 80.0, total: 120.0, batch: 130.0, expiry: 130.0, price: 110.0, unit: 90.0);
+const _w = (packs: 80.0, size: 80.0, total: 120.0, batch: 130.0, expiry: 140.0, price: 110.0, unit: 90.0);
 
 class _Head extends StatelessWidget {
   const _Head();
@@ -588,7 +750,8 @@ class _Head extends StatelessWidget {
 
 class _LineRow extends StatelessWidget {
   const _LineRow({super.key, required this.line, required this.onChanged, required this.onRemove, this.markupPct = 0, this.roundTo = 1,
-      this.others = const []});
+      this.others = const [], this.onSwap});
+  final ValueChanged<String>? onSwap; // "Or is it …?": another medicine for a line read off an invoice
   final _Line line;
   final int markupPct; // Settings: the retail markup the "Use" price is worked out with
   final int roundTo;
@@ -628,6 +791,10 @@ class _LineRow extends StatelessWidget {
                   style: quietCell.copyWith(color: line.scanned >= (int.tryParse(line.packs.text) ?? 0) && line.scanned > 0 ? Palette.good : Palette.quiet))
             else if (line.scanned > 0)
               cellText('Not on the order · checked ${line.scanned}', style: quietCell.copyWith(color: Palette.amber)),
+            if (line.read case final r?) _ReadNote(read: r, onChecked: () {
+              r.checked = true;
+              onChanged();
+            }, onSwap: onSwap),
             Tooltip(
               message: 'Sells at ${shillings(line.p.retailPrice)} a ${line.p.unit}'
                   '${line.p.cost > 0 ? '; last cost ${shillings(line.p.cost)} a ${line.p.unit}' : ''}',
@@ -726,6 +893,47 @@ class _OrderPicker extends ConsumerWidget {
         ),
       ),
     ]);
+  }
+}
+
+/// Under a line read off an invoice: the words on the invoice, what to check, and "Checked" once it was compared.
+class _ReadNote extends StatelessWidget {
+  const _ReadNote({required this.read, required this.onChecked, this.onSwap});
+  final InvoiceNote read;
+  final VoidCallback onChecked;
+  final ValueChanged<String>? onSwap;
+
+  @override
+  Widget build(BuildContext context) {
+    final warn = read.toCheck;
+    final text = [
+      'Invoice${read.page > 1 ? ' p.${read.page}' : ''}: ${read.name}',
+      if (warn && read.checkText.isNotEmpty) read.checkText,
+      if (read.note.isNotEmpty) read.note,
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Icon(warn ? Icons.warning_amber_rounded : Icons.check_circle_outline, size: 15, color: warn ? Palette.amber : Palette.good),
+        Text(text, style: quietCell.copyWith(color: warn ? Palette.amber : Palette.quiet)),
+        if (warn) ...[
+          InkWell(
+            key: ValueKey('line-checked-${read.name}'),
+            onTap: onChecked,
+            child: Text('Mark checked', style: TextStyle(fontSize: 13.5, color: Palette.accent, fontWeight: FontWeight.w600)),
+          ),
+          if (onSwap != null && read.suggest.isNotEmpty) ...[
+            Text('Or is it:', style: quietCell),
+            for (final s in read.suggest)
+              InkWell(
+                key: ValueKey('or-is-it-${s.id}'),
+                onTap: () => onSwap!(s.id),
+                child: Text(s.name, style: TextStyle(fontSize: 13.5, color: Palette.accent)),
+              ),
+          ],
+        ],
+      ]),
+    );
   }
 }
 

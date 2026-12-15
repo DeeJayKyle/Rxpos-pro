@@ -20,12 +20,13 @@ docs/rxpos-parity.md) covered pages, buttons and the cloud's records; this round
 
 | camscan.tsx | Scan barcodes with the device camera | A USB scanner only | 60 (done; still to try on a real phone and webcam) |
 
+| invoiceScan.ts, invoiceMatch.ts, invoicedates.ts | Read a supplier's invoice (photo or PDF) with the cloud's AI into Add Stock lines to check | Lines typed one by one | 61 (done; the reading runs in the pharmacy cloud, so it works only with the till linked, and it has not been tried against the live cloud) |
+
 ## Found and left, with the reason
 
 | RxPOS module | Why not now |
 |---|---|
 | vault.ts (records encrypted on the device) | Needs an encrypted SQLite build (SQLCipher) for Windows and Android and a key kept by the system; a wrong step locks a pharmacy out of its own records. For Herbert to decide, and to try on a spare computer first. |
-| invoiceScan.ts (AI reading of invoices) | Needs an AI service account and key (Herbert). |
 | plan.ts, appDownloads.ts, welcomeroute.ts, webpolicy.ts | The RxPOS owner console and website, not a till. |
 | historywindow.ts, history.ts, snapshot | How RxPOS's browser app keeps its size down; Pro keeps everything in SQLite. |
 | Already in Pro under its own names | cash moves, credit limits, clinical check, day close, document numbers, drug information, EFRIS, ESC/POS, first-expiry-first-out, help, idle lock, insurance, key map, kits, merges, tidy names, missed sales, notes, oversold check, packs, payroll, PDFs, purchase orders, shop window, reorder levels, partial returns, refills, search, shift reports, statements, stock controls, blind counts, VAT categories, split tender, themes, weather, two-step sign-in, team chat, calls |
