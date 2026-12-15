@@ -207,6 +207,7 @@ class Sales {
     required Session session,
     required Settings settings,
     DateTime? now,
+    String? saleId,
   }) {
     if (cart.isEmpty) throw SaleRefused('The sale has no items');
     if (settings.clientRequired && cart.customer == null) {
@@ -254,7 +255,8 @@ class Sales {
     }
     return db.transaction(() {
       if (rx != null) RxBook.checkSale(db, rx);
-      final id = newId();
+      // A sale recording a Mobile Money payment received earlier comes with the id the payment was claimed for.
+      final id = saleId ?? newId();
       final open = db.select('SELECT id FROM shift WHERE till_code = ? AND closed_at IS NULL', [session.tillCode]);
       final shiftId = open.isEmpty ? null : open.first['id'] as String;
       String? overLimit;
