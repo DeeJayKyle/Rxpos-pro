@@ -17,8 +17,11 @@ here before starting it. Claude Code: skip anything marked "in progress (parity-
 
 - `claude/rxpos-parity-wip` adds `031-user-deleted.sql`, but `main` already has `031-kit-deleted.sql` (up to 036).
   Renumber it to the next free number when that branch is merged.
-- This branch adds migration `038-team-chat-more.sql`, after batch 48's `037-rxpos-records.sql`; it is rebased on
-  `main` after batch 48, so the two merge cleanly as long as nobody else takes 038.
+- This branch adds migration `039-team-chat-more.sql`, after main's 037 (batch 48) and 038 (batch 49). The schema
+  script numbers steps by their order, so it merges cleanly as long as nobody else takes 039; if main takes 039 first,
+  rename this file to the next free number and run tool/sync_schema.sh.
+- Rebased on batch 49 (37ff638): the chat, call and file messages on this branch follow its rule that no screen names
+  RxPOS ("the cloud", "the pharmacy account", "another till"), and test/batch49_test.dart passes.
 - Batch 48 keeps every RxPOS record in `rxpos_record`, chat included. This branch also applies messages, chatMarks,
   chatPins and chatReads to the chat's own tables, which the chat page reads; the copy in `rxpos_record` does no harm.
 
