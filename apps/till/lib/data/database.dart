@@ -18,10 +18,12 @@ class AppDatabase {
 
   final Database db;
 
-  /// The database file at [path], created when it is missing.
-  factory AppDatabase.file(String path) {
+  /// The database file at [path], created when it is missing. [key]: the file is encrypted with it (vault.dart).
+  factory AppDatabase.file(String path, {String? key}) {
     File(path).parent.createSync(recursive: true);
     final db = sqlite3.open(path);
+    // the key goes first, before anything is read
+    if (key != null) db.execute("PRAGMA key = '${key.replaceAll("'", "''")}'");
     // WAL keeps reads fast while a sale is written; FULL means a saved sale survives a power cut.
     db.execute('PRAGMA journal_mode = WAL');
     db.execute('PRAGMA synchronous = FULL');
@@ -34,12 +36,32 @@ class AppDatabase {
 
   int get userVersion => db.userVersion;
 
-  /// Checks that the file at [path] is a whole RxPos Pro database this app can open.
+  /// Encrypts the open database file with [key], or turns it back to plain with null (vault.dart). The journal leaves
+  /// WAL for it (SQLite3 Multiple Ciphers changes the key only then) and goes back after; the file is checked after.
+  void rekey(String? key) {
+    final file = db.select('PRAGMA database_list').firstWhere((r) => r['name'] == 'main')['file'] as String? ?? '';
+    final wal = (db.select('PRAGMA journal_mode').first.values.first as String?)?.toLowerCase() == 'wal';
+    if (wal) db.execute('PRAGMA journal_mode = DELETE');
+    try {
+      db.execute("PRAGMA rekey = '${(key ?? '').replaceAll("'", "''")}'");
+    } finally {
+      if (wal) db.execute('PRAGMA journal_mode = WAL');
+    }
+    if (file.isNotEmpty) {
+      final f = File(file).openSync();
+      final plain = String.fromCharCodes(f.readSync(16)) == 'SQLite format 3\u0000';
+      f.closeSync();
+      if (plain == (key != null)) throw StateError('The records could not be ${key == null ? 'decrypted' : 'encrypted'}');
+    }
+  }
+
+  /// Checks that the file at [path] is a whole RxPos Pro database this app can open, with [key] when it is encrypted.
   /// Returns why it can't be used, or null when it is fine.
-  static String? checkFile(String path) {
+  static String? checkFile(String path, {String? key}) {
     final Database raw;
     try {
       raw = sqlite3.open(path, mode: OpenMode.readOnly);
+      if (key != null) raw.execute("PRAGMA key = '${key.replaceAll("'", "''")}'");
     } on SqliteException {
       return 'That file is not an RxPos Pro backup';
     }

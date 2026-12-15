@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/vault.dart';
 import '../sync/backup.dart';
 import '../sync/cloud.dart';
 import '../sync/rxpos_link.dart';
@@ -30,8 +31,11 @@ final rxposSyncProvider = Provider<RxposSync>((ref) => RxposSync(ref.watch(datab
 
 final backupsProvider = Provider<Backups?>((ref) {
   final folder = ref.watch(backupFolderProvider);
-  return folder == null ? null : Backups(ref.watch(databaseProvider), folder);
+  return folder == null ? null : Backups(ref.watch(databaseProvider), folder, vault: ref.watch(vaultProvider));
 });
+
+/// The records' encryption on this device (vault.dart). Set in main; tests give one with a key store in memory.
+final vaultProvider = Provider<Vault?>((ref) => null);
 
 class SyncStatus {
   const SyncStatus({this.connected = false, this.running = false, this.waiting = 0, this.lastSync, this.error});

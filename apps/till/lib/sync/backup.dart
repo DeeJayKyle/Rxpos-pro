@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../data/database.dart';
+import '../data/vault.dart';
 import 'cloud.dart';
 
 class BackupFile {
@@ -21,18 +22,24 @@ class CloudBackup {
 }
 
 class RestoreRefused implements Exception {
-  RestoreRefused(this.message);
+  RestoreRefused(this.message, {this.needsPassword = false});
   final String message;
+  final bool needsPassword; // a backup locked with a backup password this till does not know: ask for it
   @override
   String toString() => message;
 }
 
 /// Copies of the till's database: made on this PC every day (the newest 14 kept), and sent to the cloud when connected.
 /// A copy is made with VACUUM INTO, so it is complete and consistent even while the till is selling.
+/// While the records are encrypted (vault.dart) each copy is locked with the backup password, so it can still be
+/// restored on another computer; a restore opens it with the password and encrypts it with this device's key.
 class Backups {
-  Backups(this.db, this.folder);
+  Backups(this.db, this.folder, {this.vault});
   final AppDatabase db;
   final Directory folder;
+  final Vault? vault; // the records' encryption on this device; null in tests
+  String? get deviceKey => vault?.deviceKey; // null: not encrypted
+  String? get password => vault?.backupPassword; // what backups are locked with while they are
   static const keep = 14;
 
   static String stamp(DateTime t) =>
@@ -60,6 +67,8 @@ class Backups {
     final raw = File('${folder.path}${Platform.pathSeparator}$name.tmp');
     if (raw.existsSync()) raw.deleteSync();
     db.execute('VACUUM INTO ?', [raw.path]);
+    // the copy comes out with the device's key: locked with the backup password instead, for another computer
+    if (deviceKey != null && password != null) rekeyFile(raw.path, from: deviceKey, to: password);
     final out = File('${folder.path}${Platform.pathSeparator}$name');
     out.writeAsBytesSync(gzip.encode(raw.readAsBytesSync()), flush: true);
     raw.deleteSync();
@@ -119,8 +128,9 @@ class Backups {
   }
 
   /// Checks a backup and puts it beside the database, to replace it the next time the app starts.
-  /// The database in use is kept as it is, next to it, before the swap.
-  void stageRestore(File gz, String dbPath) {
+  /// The database in use is kept as it is, next to it, before the swap. A backup locked with a backup password is
+  /// opened with [typed], else with the password and key this till keeps; it is staged with this device's key.
+  void stageRestore(File gz, String dbPath, {String? typed}) {
     final List<int> bytes;
     try {
       bytes = gzip.decode(gz.readAsBytesSync());
@@ -130,8 +140,19 @@ class Backups {
     final staged = File('$dbPath.restore');
     staged.writeAsBytesSync(bytes, flush: true);
     try {
-      final check = AppDatabase.checkFile(staged.path);
+      String? key;
+      if (isEncryptedFile(staged.path)) {
+        key = [typed, password, deviceKey].whereType<String>().where((k) => keyOpens(staged.path, k)).firstOrNull;
+        if (key == null) {
+          throw RestoreRefused(
+              typed == null ? 'That backup is locked with a backup password. Type it to use the backup.' : 'That is not the backup\'s password',
+              needsPassword: true);
+        }
+      }
+      final check = AppDatabase.checkFile(staged.path, key: key);
       if (check != null) throw RestoreRefused(check);
+      // encrypted with this device's key (or plain where the records are not encrypted), ready to be opened
+      if (key != deviceKey) rekeyFile(staged.path, from: key, to: deviceKey);
     } on RestoreRefused {
       staged.deleteSync();
       rethrow;

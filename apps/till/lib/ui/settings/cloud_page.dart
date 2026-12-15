@@ -21,6 +21,7 @@ import '../widgets/forms.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/glass.dart';
 import 'rxpos_section.dart';
+import 'vault_section.dart';
 import '../../core/device.dart';
 
 /// Writes every list into a new dated folder under Documents and opens the folder. Returns where it went.
@@ -237,18 +238,56 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       ),
     );
     if (yes != true || !mounted) return;
-    try {
-      backups.stageRestore(b.file, path);
-      setState(() {
-        message = 'Ready. Close RxPos Pro and open it again to finish going back to ${whenText(b.at)}.';
-        messageOk = true;
-      });
-    } on RestoreRefused catch (e) {
-      setState(() {
-        message = e.message;
-        messageOk = false;
-      });
+    String? typed;
+    while (true) {
+      try {
+        backups.stageRestore(b.file, path, typed: typed);
+        setState(() {
+          message = 'Ready. Close RxPos Pro and open it again to finish going back to ${whenText(b.at)}.';
+          messageOk = true;
+        });
+      } on RestoreRefused catch (e) {
+        // a backup locked with a backup password this till does not keep (made on another computer, or before a change)
+        if (e.needsPassword && mounted) {
+          typed = await _backupPassword(e.message);
+          if (typed != null) continue;
+        }
+        setState(() {
+          message = e.message;
+          messageOk = false;
+        });
+      }
+      return;
     }
+  }
+
+  Future<String?> _backupPassword(String why) {
+    final c = TextEditingController();
+    return showGlass<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('The backup\'s password'),
+        content: SizedBox(
+          width: 460,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(why, style: const TextStyle(fontSize: 15.5)),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('restore-password'),
+              controller: c,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Backup password', border: OutlineInputBorder()),
+              onSubmitted: (t) => Navigator.pop(d, t),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          FilledButton(key: const Key('restore-password-ok'), onPressed: () => Navigator.pop(d, c.text), child: const Text('Open the backup')),
+        ],
+      ),
+    );
   }
 
   @override
@@ -361,6 +400,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
               ),
           ],
         ),
+        const VaultSection(),
         FormSection(
           title: 'Your data as spreadsheets',
           note: 'Every list (medicines, batches, clients, suppliers, sales and their lines, payments, returns, deliveries, stock '
@@ -517,6 +557,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
             ),
           ],
         ),
+        const VaultSection(),
         FormSection(
           title: 'Your data, as spreadsheets',
           note: 'Every list (medicines, batches, clients, suppliers, sales and their lines, payments, returns, deliveries, stock '

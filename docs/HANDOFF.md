@@ -1344,9 +1344,34 @@ receive stock.
   PDFium for the printing package.
 - Tests: test/batch61_test.dart. Screen 127-invoice-read.png.
 
+## The records encrypted on the device (15 Dec 2026, batch 62)
+
+RxPOS seals its records on the device (src/vault.ts). Pro now can too, switched on by the owner.
+- SQLite is now SQLite3 Multiple Ciphers (pubspec.yaml `hooks: user_defines: sqlite3: source: sqlite3mc`, prebuilt by
+  the sqlite3 package; ChaCha20-Poly1305). Every test runs on it. `AppDatabase.file(path, key:)`, `db.rekey(key)` (leaves
+  WAL for the change and checks the file header after), `AppDatabase.checkFile(path, key:)`.
+- lib/data/vault.dart: `Vault.open` (used by main.dart), `switchOn(db, backupPassword)`, `switchOff`,
+  `changeBackupPassword`; keys in `SystemKeyStore` (flutter_secure_storage: DPAPI for this Windows account, Android
+  Keystore), `MemoryKeyStore` in tests. Rules: the key is saved and read back before the file is encrypted; it is
+  forgotten only after the file is plain again; a start that finds a key and a plain file encrypts it (a stop half-way,
+  a restore, a fresh start); a missing or wrong key stops at the splash with the reason (`VaultLocked`) and changes
+  nothing.
+- Backups (lib/sync/backup.dart): while on, each copy is locked with the backup password (VACUUM INTO, then rekey of the
+  copy), so it restores on another computer. `stageRestore(..., typed:)` opens a locked backup with the typed password,
+  else the kept password or device key, checks it, and stages it with this device's key (plain where not encrypted).
+  Cloud & Backups asks for the password when needed.
+- lib/ui/settings/vault_section.dart: "Records on this computer" in Cloud & Backups (both versions of the page), owner
+  only: what it means and the risks first, the backup password typed twice (8 letters or more), "New backup password",
+  "Stop encrypting"; each step in the audit log.
+- Android: `android:allowBackup="false"` and `fullBackupContent="false"` (as RxPOS), so phone backups do not copy the
+  records out.
+- Not tried on a real Windows computer or Android device (DPAPI, Keystore, the native sqlite3mc library in the builds).
+  Try it first on a spare computer with a backup at hand.
+- Tests: test/batch62_test.dart. Screen 128-records-encrypted.png.
+
 ## Version 1.3.0 (15 Dec 2026)
 
-Batches 55 to 58. The version is 1.3.0 in apps/till/pubspec.yaml (1.3.0+5), windows/installer/rxpos.iss, both
+Batches 55 to 62. The version is 1.3.0 in apps/till/pubspec.yaml (1.3.0+5), windows/installer/rxpos.iss, both
 workflows and the `APP_VERSION` defaults in lib/ui/shell.dart and lib/data/crash_log.dart. Notes:
 docs/releases/v1.3.0.md. Published by pushing the tag v1.3.0; the Till workflow builds and attaches the installer, the
 portable zip and the APK. For the next release, also change `whatsNewVersion` and `whatsNewItems` in

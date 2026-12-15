@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'app.dart';
 import 'data/crash_log.dart';
 import 'data/database.dart';
+import 'data/vault.dart';
 import 'state/app_state.dart';
 import 'state/sync_state.dart';
 import 'state/customer_display.dart';
@@ -38,10 +39,13 @@ Future<void> main(List<String> args) async {
   final sep = Platform.pathSeparator;
   final path = '${dir.path}${sep}v3${sep}rxpos-pro.db';
   // A backup the owner chose to go back to is swapped in before the database opens; today's file is kept beside it.
+  // Encrypted records open with the key the system keeps for this computer (data/vault.dart); a key that is missing
+  // or wrong stops here with the reason, and nothing is changed.
   final AppDatabase db;
+  final Vault vault;
   try {
     Backups.applyStagedRestore(path);
-    db = AppDatabase.file(path);
+    (db, vault) = await Vault.open(path, const SystemKeyStore());
   } catch (e) {
     runApp(SplashApp(problem: '$e', version: appVersion));
     return;
@@ -71,6 +75,7 @@ Future<void> main(List<String> args) async {
       startLockedProvider.overrideWithValue(true),
       databasePathProvider.overrideWithValue(path),
       backupFolderProvider.overrideWithValue(backups),
+      vaultProvider.overrideWithValue(vault),
       autoSyncProvider.overrideWithValue(true),
       rxposSignInProvider.overrideWithValue(true), // everyone signs in with their RxPOS account
     ],

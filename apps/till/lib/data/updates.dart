@@ -88,6 +88,10 @@ const whatsNewItems = <(String, String)>[
   ('A medicine picked from the standard list comes with its prices, cost and barcode, the same at every till', 'stock.medicines'),
   ('Medicines grouped by drug class, therapeutic area, form or shelf', 'stock.medicines'),
   ('Each report opens with a plain line saying what it shows', 'reports.sales'),
+  ('Read a supplier\'s invoice from a photo or PDF into Add Stock, every line to check', 'stock.receive'),
+  ('Scan barcodes with the camera of a phone, tablet or webcam', 'stock.receive'),
+  ('Encrypt the records on this computer (owner, Cloud & Backups)', 'settings.cloud'),
+  ('Pin the pages you use most, and print any page', 'stock.medicines'),
 ];
 
 /// Whether to show What's new here: this computer has not seen this version's, and it was in use before today (a new
