@@ -585,7 +585,10 @@ String? cellWords(Widget? w) {
 
 /// A search box for the top of a page.
 class SearchBox extends StatelessWidget {
-  const SearchBox({super.key, required this.controller, required this.hint, required this.onChanged, this.width = 320, this.autofocus = false});
+  const SearchBox({super.key, required this.controller, required this.hint, required this.onChanged, this.width = 320, this.autofocus = false, this.extra});
+
+  /// A button beside the clear button, such as the camera.
+  final Widget? extra;
   final TextEditingController controller;
   final String hint;
   final ValueChanged<String> onChanged;
@@ -620,9 +623,13 @@ class SearchBox extends StatelessWidget {
                 isDense: true,
                 hintText: hint,
                 prefixIcon: const Icon(Icons.search),
-                suffixIcon: controller.text.isEmpty
+                suffixIcon: controller.text.isEmpty && extra == null
                     ? null
-                    : IconButton(tooltip: keyless('Clear (Esc)'), icon: const Icon(Icons.close, size: 18), onPressed: _clear),
+                    : Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (controller.text.isNotEmpty)
+                          IconButton(tooltip: keyless('Clear (Esc)'), icon: const Icon(Icons.close, size: 18), onPressed: _clear),
+                        ?extra,
+                      ]),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
             ),

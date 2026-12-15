@@ -18,6 +18,7 @@ import '../widgets/glass.dart';
 import '../widgets/manager_pin.dart';
 import '../widgets/common.dart';
 import '../screen_size.dart';
+import '../widgets/camera_scan.dart';
 
 /// Stock > Stock count: count shelves while selling goes on. Each batch keeps the system figure from the moment it was
 /// counted, so only the difference is posted, however much is sold meanwhile.
@@ -449,7 +450,11 @@ class _CountingState extends ConsumerState<_Counting> {
                     Expanded(child: _shelves(countByShelf(db, count.id, by: _by), counted)),
                   ])
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    SearchBox(controller: search, hint: 'Find a medicine to count', width: 470, autofocus: true, onChanged: (_) => widget.onChanged()),
+                    SearchBox(controller: search, hint: 'Find a medicine to count', width: 470, autofocus: true, onChanged: (_) => widget.onChanged(),
+                        extra: CameraScanButton(onCode: (code) {
+                          search.text = code;
+                          widget.onChanged();
+                        })),
                     Expanded(
                       child: ListView(children: [
                         for (final p in found) ...[

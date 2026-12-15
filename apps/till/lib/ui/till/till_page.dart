@@ -845,6 +845,13 @@ class TillPageState extends ConsumerState<TillPage> {
     return KeyEventResult.ignored;
   }
 
+  /// A code read by the camera: as if typed and Enter pressed (a medicine, a slip).
+  void scannedCode(String code) {
+    query.text = code;
+    _enter();
+    focusSearch();
+  }
+
   void _enter() {
     final text = query.text.trim();
     if (text.isEmpty) {

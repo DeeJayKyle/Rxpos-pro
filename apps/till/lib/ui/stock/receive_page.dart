@@ -23,6 +23,7 @@ import 'suppliers.dart';
 import '../widgets/glass.dart';
 import '../money/money_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/camera_scan.dart';
 
 /// Turns what was typed as an expiry into YYYY-MM-DD. Takes 2028-06-30, 30/06/2028, 06/2028 or 6/28 (the end of
 /// that month). Null when it cannot be read.
@@ -250,6 +251,21 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     notify(context, '${p.name}${g.batch.isEmpty ? '' : ', batch ${g.batch}'}${g.expiry.isEmpty ? '' : ', expires ${g.expiry}'}: from the pack\'s code');
   }
 
+  /// A code read by the camera: a pack's GS1 code as a scan, else the medicine with that barcode.
+  void _camera(String code) {
+    if (parseGs1(code) != null) return _scanned(code);
+    final db = ref.read(databaseProvider);
+    final forms = gtinForms(code);
+    final hit = db.select('SELECT id FROM product WHERE barcode IN (${List.filled(forms.length, '?').join(', ')}) AND merged_into IS NULL', forms);
+    final p = hit.isEmpty ? null : Medicines(db).byId(hit.first['id']! as String);
+    if (p == null) {
+      notify(context, 'No medicine has the barcode $code. Add it to the list with that barcode first.', problem: true);
+      return;
+    }
+    _pick(p);
+    notify(context, '${p.name} added');
+  }
+
   void _pick(ProductRow p) {
     setState(() {
       _addKey++;
@@ -445,7 +461,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
               ]),
               const SizedBox(height: 6),
               ToolRow(children: [
-                _AddMedicine(key: ValueKey(_addKey), onPick: _pick, onCode: _scanned),
+                _AddMedicine(key: ValueKey(_addKey), onPick: _pick, onCode: _scanned, onCamera: _camera),
                 if (ref.watch(sessionProvider).can('stock_edit')) ...[
                   const SizedBox(width: 8),
                   TextButton.icon(
@@ -715,8 +731,9 @@ class _OrderPicker extends ConsumerWidget {
 
 /// A search box that finds a medicine and adds it as a line.
 class _AddMedicine extends ConsumerWidget {
-  const _AddMedicine({super.key, required this.onPick, this.onCode});
+  const _AddMedicine({super.key, required this.onPick, this.onCode, this.onCamera});
   final ValueChanged<ProductRow> onPick;
+  final ValueChanged<String>? onCamera; // a code read by the camera
   final ValueChanged<String>? onCode; // a pack's GS1 code, read in place of a search
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -735,6 +752,7 @@ class _AddMedicine extends ConsumerWidget {
             isDense: true,
             hintText: 'Add a medicine: type its name or scan its barcode',
             prefixIcon: const Icon(Icons.add_box_outlined),
+            suffixIcon: onCamera == null ? null : CameraScanButton(onCode: onCamera!),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           ),
         ),

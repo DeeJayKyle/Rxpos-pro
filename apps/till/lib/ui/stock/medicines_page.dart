@@ -28,6 +28,7 @@ import 'receive_page.dart' show readExpiry;
 import 'labels_page.dart' show labelsToPrintProvider;
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
+import '../widgets/camera_scan.dart';
 
 /// Stock > Medicines and prices: every medicine with its stock, prices and batches. One click shows its batches and
 /// stock card; editing is a dialog, so the list never moves under the person.
@@ -95,7 +96,8 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ToolRow(children: [
-          Expanded(child: SearchBox(controller: _search, hint: 'Name, generic name or barcode', autofocus: true, onChanged: (_) => setState(() {}))),
+          Expanded(child: SearchBox(controller: _search, hint: 'Name, generic name or barcode', autofocus: true, onChanged: (_) => setState(() {}),
+              extra: CameraScanButton(onCode: (code) => setState(() => _search.text = code)))),
           const SizedBox(width: 16),
           Segments(child: SegmentedButton<String>(
             segments: const [

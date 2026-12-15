@@ -1297,6 +1297,26 @@ The missing pieces from batches 57 and 58, and two of the page menu's items:
   PDF under Documents\RxPos Pro pages and opens it (lib/print/page_pdf.dart; the page sits in a RepaintBoundary).
 - Tests: test/batch59_test.dart. Screen 126.
 
+## Scanning with the camera (15 Dec 2026, batch 60)
+
+RxPOS scans barcodes with the device camera (src/camscan.tsx); Pro needed a USB scanner.
+- New packages: camera (Android) and camera_windows (webcams), and zxing_lib, a pure Dart barcode reader (EAN-13/8,
+  UPC, Code 128/39/93, ITF, Codabar, QR, DataMatrix including GS1 pack codes). The image package was already there
+  through another package and is now named.
+- lib/scan/barcode_read.dart `readBarcode(photo)`: decodes the photo, shrinks it to 1600 px, reads it, and tries it
+  turned a quarter for a pack held upright.
+- lib/ui/widgets/camera_scan.dart: `CameraScanButton` (shown only on Android and Windows, `cameraScanOnProvider`) opens
+  the camera box (`showCameraScanner`): back camera first, "Other camera", "Light" (torch), a frame to hold the barcode
+  in; a still about every half second read in a background isolate; a click and a buzz when read. Tests replace
+  `cameraScannerProvider`.
+- Where: the till's search (as if scanned and Enter pressed: medicines and slips, `TillPageState.scannedCode`), Add
+  Stock (a GS1 pack code fills batch and expiry; a plain barcode adds its medicine), Inventory's search, and Stock
+  Count's Find. `SearchBox` takes an `extra` button.
+- Android: the CAMERA permission comes from the camera package's own manifest; minSdk 24 is enough.
+- Not checked on real hardware: a real phone camera and a Windows webcam (focus, light, speed). The reading itself is
+  tested with barcodes drawn by the barcode package.
+- Tests: test/batch60_test.dart.
+
 ## Version 1.3.0 (15 Dec 2026)
 
 Batches 55 to 58. The version is 1.3.0 in apps/till/pubspec.yaml (1.3.0+5), windows/installer/rxpos.iss, both

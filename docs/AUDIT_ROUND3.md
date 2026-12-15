@@ -18,12 +18,13 @@ docs/rxpos-parity.md) covered pages, buttons and the cloud's records; this round
 
 | pagemenu.ts, App.tsx | Pin this page, Print this page | Back, Forward, Search, Sync, Keys only | 59 (done) |
 
+| camscan.tsx | Scan barcodes with the device camera | A USB scanner only | 60 (done; still to try on a real phone and webcam) |
+
 ## Found and left, with the reason
 
 | RxPOS module | Why not now |
 |---|---|
 | vault.ts (records encrypted on the device) | Needs an encrypted SQLite build (SQLCipher) for Windows and Android and a key kept by the system; a wrong step locks a pharmacy out of its own records. For Herbert to decide, and to try on a spare computer first. |
-| camscan.tsx (camera scanning) | Needs a camera package and a real tablet to check. |
 | invoiceScan.ts (AI reading of invoices) | Needs an AI service account and key (Herbert). |
 | plan.ts, appDownloads.ts, welcomeroute.ts, webpolicy.ts | The RxPOS owner console and website, not a till. |
 | historywindow.ts, history.ts, snapshot | How RxPOS's browser app keeps its size down; Pro keeps everything in SQLite. |

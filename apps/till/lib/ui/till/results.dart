@@ -15,6 +15,7 @@ import '../widgets/page_help_panel.dart';
 import '../widgets/stock_marks.dart';
 import '../widgets/tour.dart';
 import 'till_page.dart';
+import '../widgets/camera_scan.dart';
 
 /// The left side of the till: price list switch, the search box, the results and the favourites.
 class SearchArea extends ConsumerWidget {
@@ -85,6 +86,7 @@ class SearchArea extends ConsumerWidget {
             child: Icon(Icons.search, size: 26, color: Palette.quiet),
           ),
           suffix: context.isCompact ? null : Text('Scan or type', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+          suffixIcon: Padding(padding: const EdgeInsets.only(right: 6), child: CameraScanButton(onCode: state.scannedCode)),
           hintText: 'Medicine name, generic name or barcode',
           hintStyle: TextStyle(fontSize: 17, color: Palette.faint),
           contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
