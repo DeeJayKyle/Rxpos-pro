@@ -68,20 +68,20 @@ class RxposAccount {
 /// Signs in to the RxPOS cloud with an RxPOS account (as in the RxPOS apps). The password is used once and never kept.
 Future<RxposAccount> rxposSignIn(CloudTransport transport,
     {required String url, required String pharmacy, required String email, required String password, String branch = 'main'}) async {
-  if (!safeAddress(url)) throw CloudOffline('The RxPOS address must start with https://');
+  if (!safeAddress(url)) throw CloudOffline('The cloud address must start with https://');
   final account = RxposAccount(url: url.trim(), pharmacy: pharmacy.trim().toLowerCase(), email: email.trim(), branch: branch);
   final reply = await transport.send('POST', account.endpoint('/api/login'),
       headers: {'content-type': 'application/json'},
       body: utf8.encode(jsonEncode({'email': account.email, 'password': password, if (account.pharmacy.isNotEmpty) 'tenant': account.pharmacy})));
   final j = reply.json;
-  if (!reply.ok) throw CloudOffline((j['error'] as String?) ?? 'RxPOS refused the sign-in (${reply.status})');
+  if (!reply.ok) throw CloudOffline((j['error'] as String?) ?? 'The cloud refused the sign-in (${reply.status})');
   if (j['twoFactor'] == true) throw CloudOffline('This account uses two-step sign-in. Use an account without it for the link.');
-  if (j['choose'] is List) throw CloudOffline('This email is at more than one pharmacy: type the pharmacy\'s RxPOS code too.');
+  if (j['choose'] is List) throw CloudOffline('This email is at more than one pharmacy: type the pharmacy\'s code too.');
   final token = j['token'];
-  if (token is! String || token.isEmpty) throw CloudOffline('RxPOS did not give a sign-in pass');
+  if (token is! String || token.isEmpty) throw CloudOffline('The cloud did not give a sign-in pass');
   final role = ((j['user'] as Map?)?['role'] as String?) ?? '';
   if (role != 'admin' && role != 'manager' && role != 'owner') {
-    throw CloudOffline('Use an RxPOS administrator\'s account: a $role cannot send medicines and prices');
+    throw CloudOffline('Use an administrator\'s account: a $role cannot send medicines and prices');
   }
   return RxposAccount(url: account.url, pharmacy: (j['slug'] as String?) ?? account.pharmacy, email: account.email, token: token,
       name: (j['pharmacy'] as String?) ?? '', branch: branch);
@@ -91,11 +91,11 @@ Future<RxposAccount> rxposSignIn(CloudTransport transport,
 /// Throws [CloudOffline] with the reason in words.
 Future<void> rxposSendSms(AppDatabase db, CloudTransport transport, {required String phone, required String message}) async {
   final account = RxposAccount.read(db);
-  if (!account.ready) throw CloudOffline('Link this till to RxPOS first (Settings, Cloud & Backups)');
+  if (!account.ready) throw CloudOffline('Link this till to the cloud first (Settings, Cloud & Backups)');
   final reply = await transport.send('POST', account.endpoint('/api/sms'),
       headers: {'authorization': 'Bearer ${account.token}', 'content-type': 'application/json'},
       body: utf8.encode(jsonEncode({'to': [phone], 'message': message})));
-  if (reply.status == 401) throw CloudOffline('Sign in to RxPOS again (Settings, Cloud & Backups)');
+  if (reply.status == 401) throw CloudOffline('Sign in to the cloud again (Settings, Cloud & Backups)');
   if (!reply.ok) throw CloudOffline(reply.error);
 }
 
@@ -125,7 +125,7 @@ class RxposPayment {
 Future<RxposPayment> rxposAskPhone(AppDatabase db, CloudTransport transport,
     {required String phone, required int amount, required String reference, required String note, String? deviceId}) async {
   final account = RxposAccount.read(db);
-  if (!account.ready) throw CloudOffline('Link this till to RxPOS first (Settings, Cloud & Backups)');
+  if (!account.ready) throw CloudOffline('Link this till to the cloud first (Settings, Cloud & Backups)');
   final number = rxposPhone(phone);
   if (number.length != 12) throw CloudOffline('Enter the client’s mobile money number');
   final provider = rxposNetwork(number);
@@ -135,7 +135,7 @@ Future<RxposPayment> rxposAskPhone(AppDatabase db, CloudTransport transport,
         'provider': provider, 'phone': number, 'amount': amount, 'reference': reference, 'note': note,
         'basket': {'branchId': account.branch, 'source': 'RxPos Pro', 'reference': reference}, 'deviceId': ?deviceId,
       })));
-  if (reply.status == 401) throw CloudOffline('Sign in to RxPOS again (Settings, Cloud & Backups)');
+  if (reply.status == 401) throw CloudOffline('Sign in to the cloud again (Settings, Cloud & Backups)');
   if (!reply.ok) throw CloudOffline(reply.error);
   return RxposPayment(provider, '${reply.json['ref']}');
 }
@@ -202,7 +202,7 @@ class RxposSync {
 
   Future<RxposResult> run({DateTime Function() now = DateTime.now}) async {
     final account = RxposAccount.read(db);
-    if (!account.ready) return const RxposResult(error: 'This till is not linked to RxPOS yet');
+    if (!account.ready) return const RxposResult(error: 'This till is not linked to the cloud yet');
     if (_running) return const RxposResult(error: 'Already sending');
     _running = true;
     var sent = 0, received = 0, applied = 0, refused = 0;
@@ -344,7 +344,7 @@ class RxposSync {
         body: utf8.encode(jsonEncode({'v': 2, 'deviceId': deviceId, 'since': since, 'changes': changes})));
     if (reply.status == 401) {
       db.setSetting('rxpos.token_bad', true); // the next person to sign in online renews the link's pass
-      throw CloudOffline('RxPOS asks for a new sign-in: lock the till and sign in again');
+      throw CloudOffline('The cloud asks for a new sign-in: lock the till and sign in again');
     }
     if (!reply.ok) throw CloudOffline(reply.error);
     return reply.json;
@@ -396,8 +396,8 @@ class RxposSync {
             'GROUP BY doc_type, doc_id ORDER BY MIN(rowid)'))
           (switch (r['doc_type']) { 'sale' => 'sale', 'return' => 'return', _ => 'stock_doc' }, r['doc_id']! as String),
         for (final r in db.select('SELECT id FROM sale_void ORDER BY at')) ('sale_void', r['id']! as String),
-        for (final r in db.select("SELECT id FROM customer_payment WHERE number NOT LIKE 'RXPOS-%' ORDER BY at")) ('customer_payment', r['id']! as String),
-        for (final r in db.select("SELECT id FROM expense WHERE number NOT LIKE 'RXPOS-%' ORDER BY at")) ('expense', r['id']! as String),
+        for (final r in db.select("SELECT id FROM customer_payment WHERE number NOT LIKE 'RXPOS-%' AND number NOT LIKE 'CLOUD-%' ORDER BY at")) ('customer_payment', r['id']! as String),
+        for (final r in db.select("SELECT id FROM expense WHERE number NOT LIKE 'RXPOS-%' AND number NOT LIKE 'CLOUD-%' ORDER BY at")) ('expense', r['id']! as String),
       ];
 }
 
@@ -613,13 +613,13 @@ bool _heldFromRxpos(AppDatabase db, String id, Map<String, Object?> rec, int at,
   final name = client.isEmpty || client == 'walk-in' ? null : db.select('SELECT name FROM customer WHERE id = ?', [client]).firstOrNull?['name'];
   if (name != null) cart = cart.copyWith(customer: Customer(client, name as String));
   if (_int(data['discount']) > 0) cart = cart.withSaleDiscount(_int(data['discount']));
-  final who = _str(rec['userName']).isEmpty ? 'RxPOS' : _str(rec['userName']);
+  final who = _str(rec['userName']).isEmpty ? 'Another till' : _str(rec['userName']);
   final title = _str(rec['title']).isEmpty ? (name ?? 'Walk-in') : _str(rec['title']);
   _ensureLinkUser(db);
   db.execute('INSERT INTO held_sale (id, at, user_id, label, cart, sent_at, held_by) VALUES (?, ?, ?, ?, ?, ?, ?)', [
     id, _ms(rec['startedAt'] ?? data['at'], at), rxposUserId,
     '$title · ${cart.lines.length} item${cart.lines.length == 1 ? '' : 's'} · UGX ${shillings(cart.figures.total)}', jsonEncode(cart.toJson()), at,
-    '$who at RxPOS',
+    '$who at another till',
   ]);
   return true;
 }
@@ -840,7 +840,7 @@ String _str(Object? v) => v == null ? '' : '$v';
 
 /// The person RxPOS's own work is put under here (it has no PIN and cannot sign in).
 void _ensureLinkUser(AppDatabase db) {
-  db.execute("INSERT OR IGNORE INTO app_user (id, name, role, max_discount_pct, active, updated_at) VALUES (?, 'RxPOS apps', 'cashier', 0, 0, 0)",
+  db.execute("INSERT OR IGNORE INTO app_user (id, name, role, max_discount_pct, active, updated_at) VALUES (?, 'Other tills', 'cashier', 0, 0, 0)",
       [rxposUserId]);
 }
 
@@ -919,9 +919,9 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
       db.execute(
           'INSERT INTO customer_payment (id, number, customer_id, amount, method, reference, at, day, user_id, note) '
           'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [id, 'RXPOS-${id.length > 12 ? id.substring(0, 12) : id}', client, amount, _moneyMethod(rec['method']), '', when,
+          [id, 'CLOUD-${id.length > 12 ? id.substring(0, 12) : id}', client, amount, _moneyMethod(rec['method']), '', when,
             dayOf(DateTime.fromMillisecondsSinceEpoch(when)), rxposUserId,
-            'Paid in RxPOS${_str(rec['by']).isEmpty ? '' : ' to ${_str(rec['by'])}'}${_str(rec['note']).isEmpty ? '' : ': ${_str(rec['note'])}'}']);
+            'Paid at another till${_str(rec['by']).isEmpty ? '' : ' to ${_str(rec['by'])}'}${_str(rec['note']).isEmpty ? '' : ': ${_str(rec['note'])}'}']);
       return true;
     case 'expenses':
       if (db.select('SELECT 1 FROM expense WHERE id = ?', [id]).isNotEmpty) return false;
@@ -932,9 +932,9 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
       final method = _moneyMethod(rec['method']);
       db.execute(
           'INSERT INTO expense (id, number, category, payee, amount, method, reference, at, day, user_id, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [id, 'RXPOS-${id.length > 12 ? id.substring(0, 12) : id}', _expenseCategory(rec['categoryId']), _str(rec['payee']), amount,
+          [id, 'CLOUD-${id.length > 12 ? id.substring(0, 12) : id}', _expenseCategory(rec['categoryId']), _str(rec['payee']), amount,
             method == 'card' ? 'bank' : method, '', when, dayOf(DateTime.fromMillisecondsSinceEpoch(when)), rxposUserId,
-            'In RxPOS${_str(rec['recordedBy']).isEmpty ? '' : ' by ${_str(rec['recordedBy'])}'}: ${_str(rec['description'])}']);
+            'At another till${_str(rec['recordedBy']).isEmpty ? '' : ' by ${_str(rec['recordedBy'])}'}: ${_str(rec['description'])}']);
       return true;
     case 'messages':
       if (rec['conv'] != 'team') return false; // direct messages stay in the RxPOS apps
@@ -943,11 +943,11 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
       if (had.isNotEmpty && (had.first['sent_at'] == null || (had.first['updated_at']! as int) > at)) return false;
       final deleted = rec['deleted'] == true;
       final text = _str(rec['text']);
-      final attachment = rec['attachment'] is Map ? ' [${_str((rec['attachment']! as Map)['name']).isEmpty ? 'a file' : _str((rec['attachment']! as Map)['name'])} in RxPOS]' : '';
+      final attachment = rec['attachment'] is Map ? ' [${_str((rec['attachment']! as Map)['name']).isEmpty ? 'a file' : _str((rec['attachment']! as Map)['name'])} at another till]' : '';
       db.execute(
           'INSERT INTO team_message (id, at, from_id, from_name, text, deleted, updated_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
           'ON CONFLICT (id) DO UPDATE SET text = excluded.text, deleted = excluded.deleted, updated_at = excluded.updated_at, sent_at = excluded.sent_at',
-          [id, _ms(rec['date'], at), _str(rec['fromId']), _str(rec['fromName']).isEmpty ? 'RxPOS' : _str(rec['fromName']),
+          [id, _ms(rec['date'], at), _str(rec['fromId']), _str(rec['fromName']).isEmpty ? 'Another till' : _str(rec['fromName']),
             deleted ? '' : '${text.length > 3990 ? text.substring(0, 3990) : text}$attachment', deleted ? 1 : 0, at, at]);
       return true;
     case 'customers':
@@ -982,7 +982,7 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
             'INSERT INTO supplier (id, name, phone, email, address, contact, tin, active, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) '
             'ON CONFLICT (id) DO UPDATE SET name = excluded.name, phone = excluded.phone, email = excluded.email, '
             'address = excluded.address, contact = excluded.contact, tin = excluded.tin, active = excluded.active, updated_at = excluded.updated_at',
-            [id, clash ? '$name (RxPOS)' : name, _str(rec['phone']), _str(rec['email']), _str(rec['address']), _str(rec['contact']),
+            [id, clash ? '$name (cloud)' : name, _str(rec['phone']), _str(rec['email']), _str(rec['address']), _str(rec['contact']),
               _str(rec['tin']), rec['inactive'] == true ? 0 : 1, at]);
         return true;
       }
@@ -1014,7 +1014,7 @@ bool applyRxposChange(AppDatabase db, Map<String, Object?> c, {String branch = '
       _ensureLinkUser(db);
       final when = _ms(rec['date'], at);
       var day = dayOf(DateTime.fromMillisecondsSinceEpoch(when));
-      var note = '${_str(rec['type'])} ${_str(rec['ref'])} in RxPOS${_str(rec['user']).isEmpty ? '' : ' by ${_str(rec['user'])}'}'.trim();
+      var note = '${_str(rec['type'])} ${_str(rec['ref'])} at another till${_str(rec['user']).isEmpty ? '' : ' by ${_str(rec['user'])}'}'.trim();
       if (db.select('SELECT 1 FROM day_close WHERE day = ?', [day]).isNotEmpty) {
         // A day already closed here keeps its figures: the movement lands on today, saying when it happened.
         note = '$note (made $day)';
@@ -1058,7 +1058,7 @@ bool _voucher(AppDatabase db, String id, Map<String, Object?> rec, int at) {
         'INSERT INTO voucher (id, code, worth, expires, customer_id, note, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         [id, code, worth, expiry.length >= 10 ? expiry.substring(0, 10) : null,
           client.isNotEmpty && db.select('SELECT 1 FROM customer WHERE id = ?', [client]).isNotEmpty ? client : null,
-          _upTo('Issued in RxPOS${_str(rec['note']).isEmpty ? '' : ': ${_str(rec['note'])}'}', 200),
+          _upTo('Issued at another till${_str(rec['note']).isEmpty ? '' : ': ${_str(rec['note'])}'}', 200),
           _ms(rec['created'] ?? rec['createdAt'], at), rxposUserId]);
     changed = true;
   }
@@ -1124,7 +1124,7 @@ bool _newer(AppDatabase db, String table, String id, int at) {
 /// A medicine RxPOS refers to but never sent (one of its built-in catalogue, say): made here from what is known.
 bool _hasProduct(AppDatabase db, String pid, Map<String, Object?> rec) {
   if (db.select('SELECT 1 FROM product WHERE id = ?', [pid]).isNotEmpty) return true;
-  final name = _str(rec['productName']).isNotEmpty ? _str(rec['productName']) : 'RxPOS medicine $pid';
+  final name = _str(rec['productName']).isNotEmpty ? _str(rec['productName']) : 'Medicine $pid';
   return _product(db, pid, {'name': name, 'price': 0}, 0);
 }
 

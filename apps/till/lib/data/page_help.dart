@@ -126,7 +126,7 @@ const pageHelp = <String, PageHelp>{
   ], faqs: ['receipt', 'drawer']),
   'settings.home': PageHelp([
     'The Quick switches save at once, for every till: printing receipts, blind cash-up and opening a shift first.',
-    'Each group below opens the page that holds those settings, laid out as in the RxPOS apps.',
+    'Each group below opens the page that holds those settings, laid out as on every till.',
   ]),
   'settings.receipt': PageHelp([
     'What every receipt shows, with a preview to scale on the right.',

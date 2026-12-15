@@ -90,15 +90,24 @@ extension Analysis on Reports {
         SELECT price_list AS list, total AS v FROM sale WHERE day >= ?1 AND day <= ?2
         UNION ALL
         SELECT s.price_list, -r.amount FROM sale_return r JOIN sale s ON s.id = r.sale_id WHERE r.day >= ?1 AND r.day <= ?2)
-      GROUP BY list ORDER BY v DESC''', [from, to]);
-    return [for (final r in rows) (r['list']! as String, r['v']! as int)];
+      GROUP BY list''', [from, to]);
+    final by = {for (final r in rows) r['list']! as String: r['v']! as int};
+    for (final o in otherSales(from: from, to: to)) {
+      final list = o.wholesale ? 'wholesale' : 'retail';
+      by[list] = (by[list] ?? 0) + o.total;
+    }
+    return [for (final e in by.entries) (e.key, e.value)]..sort((a, b) => b.$2.compareTo(a.$2));
   }
 
   /// The average sale, with VAT, on the days.
   int averageSale({required String from, required String to}) {
     final r = db.select('SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS v FROM sale WHERE day >= ? AND day <= ?', [from, to]).first;
-    final n = r['n']! as int;
-    return n == 0 ? 0 : ((r['v']! as int) / n).round();
+    var (n, v) = (r['n']! as int, r['v']! as int);
+    for (final o in otherSales(from: from, to: to).where((o) => !o.isReturn)) {
+      n++;
+      v += o.total;
+    }
+    return n == 0 ? 0 : (v / n).round();
   }
 
   /// Sales with VAT on each day from [from] to [to], quiet days as 0 (at most a year of days).
@@ -107,6 +116,9 @@ extension Analysis on Reports {
       for (final r in db.select('SELECT day, SUM(total) AS v FROM sale WHERE day >= ? AND day <= ? GROUP BY day', [from, to]))
         r['day']! as String: r['v']! as int,
     };
+    for (final o in otherSales(from: from, to: to).where((o) => !o.isReturn)) {
+      by[o.day] = (by[o.day] ?? 0) + o.total;
+    }
     final out = <(String, int)>[];
     for (var d = DateTime.parse(from); !d.isAfter(DateTime.parse(to)) && out.length < 366; d = d.add(const Duration(days: 1))) {
       final key = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

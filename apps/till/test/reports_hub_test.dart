@@ -18,7 +18,7 @@ void main() {
 
   test('the groups and views are RxPOS\'s, in its order, with RxPos Pro\'s own after them', () {
     expect([for (final (g, views) in reportGroups) '$g: ${[for (final v in views) v.name].join(', ')}'], [
-      'Sales: Sales Report, Sales lines, Sales by Product, Consumption (ABC), Returns & refunds, Busy hours, Staff sales board, Other tills',
+      'Sales: Sales Report, Sales lines, Sales by Product, Consumption (ABC), Returns & refunds, Busy hours, Staff sales board',
       'Money: Purchase Report, Expenses Report, Profit & margins, Income Statement, Balance sheet, Cash flow',
       'Stock: Stock Valuation, Stock losses, Stock health, Daily stock sheet',
     ]);

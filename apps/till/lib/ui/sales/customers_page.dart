@@ -15,6 +15,7 @@ import '../widgets/memo.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/record_link.dart';
 import '../widgets/table.dart';
+import '../widgets/tills_switch.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
@@ -218,11 +219,13 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     keep('customers.picked', _picked); // the row chosen is still chosen when the page is opened again
     final version = ref.watch(dataVersionProvider);
     final customers = Customers(ref.watch(databaseProvider));
-    final rows = customers.list(query: _search.text, owing: _owing, withInactive: true);
+    final allTills = ref.watch(allTillsProvider);
+    final rows = customers.list(query: _search.text, owing: _owing, withInactive: true, allTills: allTills);
     final picked = rows.where((c) => c.id == _picked).firstOrNull;
     return PageFrame(
       title: 'Customers',
       trailing: Row(children: [
+        const TillsSwitch(),
         Text('Owed to the pharmacy UGX ${shillings(customers.totalOwed())}', style: const TextStyle(fontSize: 16.5)),
         const SizedBox(width: 20),
         FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New customer')),
@@ -284,14 +287,22 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
   }
 }
 
-class _Detail extends ConsumerWidget {
+class _Detail extends ConsumerStatefulWidget {
   const _Detail({required this.c, required this.onPay, required this.onEdit, required this.onClose});
   final CustomerRow c;
   final VoidCallback onPay;
   final VoidCallback onEdit;
   final VoidCallback onClose;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Detail> createState() => _DetailState();
+}
+
+class _DetailState extends ConsumerState<_Detail> {
+  bool _purchases = recall<bool>('customers.purchases', false);
+
+  @override
+  Widget build(BuildContext context) {
+    final (c, onPay, onEdit, onClose) = (widget.c, widget.onPay, widget.onEdit, widget.onClose);
     final oldest = Customers(ref.watch(databaseProvider)).statement(c.id);
     final lines = oldest.reversed.toList();
     final now = ref.watch(clockProvider)();
@@ -342,10 +353,21 @@ class _Detail extends ConsumerWidget {
         _Ageing(aged),
       ],
       const SizedBox(height: 16),
-      const Text('Statement', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: SegmentedButton<bool>(
+          key: const Key('client-history'),
+          segments: const [ButtonSegment(value: false, label: Text('Statement')), ButtonSegment(value: true, label: Text('Purchases'))],
+          selected: {_purchases},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => setState(() => _purchases = keep('customers.purchases', v.first)),
+        ),
+      ),
       const SizedBox(height: 6),
       Expanded(
-        child: lines.isEmpty
+        child: _purchases
+            ? _Purchases(Customers(ref.watch(databaseProvider)).purchases(c.id, allTills: ref.watch(allTillsProvider)))
+            : lines.isEmpty
             ? Text('Nothing on credit yet. Pick the customer on the till (F3) and pay by Credit.', style: quietCell)
             : ListView(children: [
                 for (final l in lines)
@@ -364,6 +386,34 @@ class _Detail extends ConsumerWidget {
                   ),
               ]),
       ),
+    ]);
+  }
+}
+
+/// A client's sales and credit notes, newest first; those made at another till say so.
+class _Purchases extends StatelessWidget {
+  const _Purchases(this.rows);
+  final List<ClientPurchase> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return Text('Nothing bought yet under this name.', style: quietCell);
+    final date = DateFormat('d MMM yy');
+    return ListView(children: [
+      for (final p in rows)
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+          child: Row(children: [
+            SizedBox(width: 80, child: cellText(date.format(p.at), style: quietCell)),
+            Expanded(
+                child: cellText('${p.isReturn ? 'Return' : 'Sale'} ${p.number} · ${p.items} item${p.items == 1 ? '' : 's'}'
+                    '${p.elsewhere ? ' · another till' : ''}')),
+            SizedBox(
+                width: 110,
+                child: cellText(shillings(p.total), right: true, style: TextStyle(fontSize: 15.5, color: p.total < 0 ? Palette.good : Palette.ink))),
+          ]),
+        ),
     ]);
   }
 }

@@ -112,15 +112,15 @@ class AllBranchesPage extends ConsumerWidget {
           for (final (name, till) in others)
             card(name, [
               if (till.isNotEmpty) kv('Till', till),
-              Text('Its sales and stock are kept on its own tills and reach here through the RxPOS cloud.',
+              Text('Its sales and stock are kept on its own tills and reach here through the cloud.',
                   style: TextStyle(fontSize: 14, color: Palette.quiet)),
             ]),
         ]),
         const SizedBox(height: 16),
         Text(
             others.isEmpty
-                ? 'Other branches appear here once this till is linked to the pharmacy\'s RxPOS cloud. To add, rename or remove a branch, contact your RxPOS provider.'
-                : 'To add, rename or remove a branch, contact your RxPOS provider.',
+                ? 'Other branches appear here once this till is linked to the pharmacy\'s cloud. To add, rename or remove a branch, contact your provider.'
+                : 'To add, rename or remove a branch, contact your provider.',
             style: TextStyle(fontSize: 14, color: Palette.quiet)),
       ]),
     );

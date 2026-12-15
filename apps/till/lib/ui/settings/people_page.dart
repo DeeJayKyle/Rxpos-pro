@@ -95,8 +95,8 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
         FormSection(
           title: 'Staff',
           note: rxpos
-              ? 'Each person signs in with their own RxPOS account, so every sale, refund and change shows who did it. Accounts are '
-                  'made in RxPOS: staff by the pharmacy\'s administrator (Users & Roles), administrators by the RxPOS owner. They come '
+              ? 'Each person signs in with their own account, so every sale, refund and change shows who did it. Accounts are '
+                  'made online: staff by the pharmacy\'s administrator (Users & Roles), administrators by the system owner. They come '
                   'here with the next sync. A PIN set here is only a quick way back in on this computer.'
               : 'Each person signs in with their own PIN, so every sale, refund and change shows who did it.',
           children: [
@@ -115,7 +115,7 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
                         onPressed: () => launchUrl(Uri.parse('${account.url.endsWith('/') ? account.url.substring(0, account.url.length - 1) : account.url}/${account.pharmacy}'),
                             mode: LaunchMode.externalApplication),
                         icon: const Icon(Icons.open_in_new),
-                        label: const Text('Add or change accounts in RxPOS'))
+                        label: const Text('Add or change accounts online'))
                     : OutlinedButton.icon(onPressed: () => _editPerson(null), icon: const Icon(Icons.add), label: const Text('Add a person')),
               ),
             ),
@@ -246,7 +246,7 @@ class _PersonDialogState extends ConsumerState<_PersonDialog> {
           if (fromRxpos)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Text('An RxPOS account: the name, role and sign-in are changed in RxPOS (Users & Roles).',
+              child: Text('A pharmacy account: the name, role and sign-in are changed online (Users & Roles).',
                   style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
             ),
           FormRow(label: 'Name', child: IgnorePointer(ignoring: fromRxpos, child: Opacity(opacity: fromRxpos ? 0.6 : 1, child: FormText(controller: _name)))),

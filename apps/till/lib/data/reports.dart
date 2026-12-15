@@ -1,4 +1,5 @@
 import 'database.dart';
+import 'rxpos_records.dart';
 import 'vat.dart';
 
 /// Sales, returns, cost and profit for a stretch of days. Prices include VAT, so profit is worked out on the figures
@@ -76,8 +77,19 @@ class MovementLine {
 }
 
 class Reports {
-  Reports(this.db);
+  /// With [allTills], the sales made at the pharmacy's other tills and devices (kept from the cloud) count too, as the
+  /// pharmacy's own; without it, only this till's. A till's cash-up and day close always use this till's alone.
+  Reports(this.db, {this.allTills = false});
   final AppDatabase db;
+  final bool allTills;
+
+  late final List<RxposSale> _otherAll = allTills ? RxposRecords(db).sales(from: '0000-00-00', to: '9999-99-99') : const [];
+
+  /// The other tills' sales and credit notes on the days (none without [allTills]). Refunded sales count for nothing.
+  List<RxposSale> otherSales({required String from, required String to}) => [
+        for (final o in _otherAll)
+          if (!o.refunded && o.day.compareTo(from) >= 0 && o.day.compareTo(to) <= 0) o,
+      ];
 
   /// Rewards (loyalty points and vouchers) sit inside a sale's discount but are not staff discount.
   static const _reward = '(SELECT COALESCE(SUM(w.amount), 0) FROM sale_reward w WHERE w.sale_id = sale.id)';
@@ -92,9 +104,24 @@ class Reports {
     final cost = _one('''
       SELECT COALESCE(SUM(-m.qty * b.cost), 0) FROM stock_movement m JOIN batch b ON b.id = m.batch_id
       WHERE m.kind IN ('sale', 'sale_return') AND m.day >= ? AND m.day <= ?''', [from, to]);
+    var (sales, salesValue, salesVat, discounts) = (s['n']! as int, s['v']! as int, s['t']! as int, s['d']! as int);
+    var (returns, returnsValue, returnsVat, allCost) = (r['n']! as int, r['v']! as int, r['t']! as int, cost);
+    for (final o in otherSales(from: from, to: to)) {
+      if (o.isReturn) {
+        returns++;
+        returnsValue -= o.total;
+        returnsVat -= o.tax;
+      } else {
+        sales++;
+        salesValue += o.total;
+        salesVat += o.tax;
+        discounts += o.discount;
+      }
+      allCost += o.cost;
+    }
     return Totals(
-      sales: s['n']! as int, salesValue: s['v']! as int, salesVat: s['t']! as int, discounts: s['d']! as int,
-      returns: r['n']! as int, returnsValue: r['v']! as int, returnsVat: r['t']! as int, cost: cost,
+      sales: sales, salesValue: salesValue, salesVat: salesVat, discounts: discounts,
+      returns: returns, returnsValue: returnsValue, returnsVat: returnsVat, cost: allCost,
     );
   }
 
@@ -112,9 +139,14 @@ class Reports {
       SELECT days.day, COALESCE(d.n, 0) AS n, COALESCE(d.v, 0) - COALESCE(r.v, 0) AS net, COALESCE(c.v, 0) AS cost
       FROM days LEFT JOIN d ON d.day = days.day LEFT JOIN r ON r.day = days.day LEFT JOIN c ON c.day = days.day
       ORDER BY days.day''', [from, to]);
-    return [
-      for (final r in rows) DayLine(r['day']! as String, r['n']! as int, r['net']! as int, (r['net']! as int) - (r['cost']! as int)),
-    ];
+    final by = {
+      for (final r in rows) r['day']! as String: (r['n']! as int, r['net']! as int, (r['net']! as int) - (r['cost']! as int)),
+    };
+    for (final o in otherSales(from: from, to: to)) {
+      final (n, net, profit) = by[o.day] ?? (0, 0, 0);
+      by[o.day] = (n + (o.isReturn ? 0 : 1), net + o.net, profit + o.profit);
+    }
+    return [for (final d in by.keys.toList()..sort()) DayLine(d, by[d]!.$1, by[d]!.$2, by[d]!.$3)];
   }
 
   /// Every month from [from] to [to] (both YYYY-MM), oldest first, with nothing left out: a quiet month shows zeros.
@@ -167,18 +199,53 @@ class Reports {
       FROM ids JOIN product p ON p.id = ids.product_id LEFT JOIN sold ON sold.product_id = p.id
       LEFT JOIN back ON back.product_id = p.id LEFT JOIN cost ON cost.product_id = p.id
       ORDER BY net DESC, p.name LIMIT ?3''', [from, to, limit]);
-    return [
+    final here = [
       for (final r in rows)
         ItemLine(r['id']! as String, r['name']! as String, r['unit']! as String, r['qty']! as int, r['net']! as int, r['cost']! as int),
     ];
+    final others = otherSales(from: from, to: to);
+    if (others.isEmpty) return here;
+    final by = {for (final i in here) i.productId: i};
+    final known = <String, (String, String)>{};
+    for (final o in others) {
+      // Each line's share of the sale's value before VAT, after the sale's discount, so the lines add up to the sale.
+      final gross = o.lines.fold(0, (a, l) => a + l.qty * l.price);
+      for (final l in o.lines) {
+        final key = l.productId.isEmpty ? 'name:${l.name}' : l.productId;
+        final (name, unit) = known[key] ??= _nameAndUnit(l.productId, l.name);
+        final net = gross == 0 ? 0 : (o.net * (l.qty * l.price) / gross).round();
+        final had = by[key];
+        by[key] = ItemLine(key, had?.name ?? name, had?.unit ?? unit, (had?.qty ?? 0) + l.qty, (had?.net ?? 0) + net,
+            (had?.cost ?? 0) + l.qty * l.cost);
+      }
+    }
+    final out = by.values.toList()..sort((a, b) => b.net != a.net ? b.net.compareTo(a.net) : a.name.compareTo(b.name));
+    return out.length > limit ? out.sublist(0, limit) : out;
   }
 
-  List<PersonLine> byPerson({required String from, required String to}) => [
-        for (final r in db.select('''
+  (String, String) _nameAndUnit(String productId, String name) {
+    final p = productId.isEmpty ? null : db.select('SELECT name, unit FROM product WHERE id = ?', [productId]).firstOrNull;
+    return p == null ? (name, '') : (p['name']! as String, p['unit']! as String);
+  }
+
+  List<PersonLine> byPerson({required String from, required String to}) {
+    final here = [
+      for (final r in db.select('''
           SELECT u.name, COUNT(*) AS n, SUM(s.total) AS v, SUM(s.discount - (SELECT COALESCE(SUM(w.amount), 0) FROM sale_reward w WHERE w.sale_id = s.id)) AS d FROM sale s JOIN app_user u ON u.id = s.user_id
           WHERE s.day >= ? AND s.day <= ? GROUP BY u.id ORDER BY v DESC''', [from, to]))
-          PersonLine(r['name']! as String, r['n']! as int, r['v']! as int, r['d']! as int),
-      ];
+        PersonLine(r['name']! as String, r['n']! as int, r['v']! as int, r['d']! as int),
+    ];
+    final others = otherSales(from: from, to: to).where((o) => !o.isReturn).toList();
+    if (others.isEmpty) return here;
+    // The same person at another till is the same person: they are added up by name.
+    final by = <String, PersonLine>{for (final p in here) p.name.toLowerCase(): p};
+    for (final o in others) {
+      final k = o.cashier.toLowerCase();
+      final had = by[k];
+      by[k] = PersonLine(had?.name ?? o.cashier, (had?.sales ?? 0) + 1, (had?.net ?? 0) + o.total, (had?.discounts ?? 0) + o.discount);
+    }
+    return by.values.toList()..sort((a, b) => b.net.compareTo(a.net));
+  }
 
   /// Money taken by method, less money given back by the same method.
   /// With [named], money is kept under the pharmacy's name for each method ("MTN MoMo", "Airtel Money"); refunds,
@@ -207,7 +274,27 @@ class Reports {
         (db.select('SELECT COALESCE(SUM(i.amount), 0) AS v FROM return_insurance i JOIN sale_return r ON r.id = i.return_id '
             'WHERE r.day >= ? AND r.day <= ?', [from, to]).first['v']! as int);
     if (billed != 0) out['insurance'] = billed;
+    for (final o in otherSales(from: from, to: to)) {
+      for (final e in o.payments.entries) {
+        final m = otherMethod(e.key, named: named);
+        out[m] = (out[m] ?? 0) + e.value;
+      }
+    }
     return out;
+  }
+
+  /// A payment name kept at another till ("Cash", "MTN MoMo", "Credit") as this till keys it: the plain types by type,
+  /// the rest by name when [named], else by the type the name stands for.
+  static String otherMethod(String name, {bool named = false}) {
+    final n = name.trim().toLowerCase();
+    if (n == 'cash') return 'cash';
+    if (n == 'credit' || n == 'on credit') return 'credit';
+    if (n == 'insurance') return 'insurance';
+    if (named) return name.trim();
+    if (n.contains('momo') || n.contains('mobile') || n.contains('airtel') || n.contains('mtn')) return 'mobile_money';
+    if (n.contains('card') || n.contains('visa')) return 'card';
+    if (n.contains('bank') || n.contains('cheque')) return 'bank';
+    return name.trim();
   }
 
   /// Sales per hour of the day, for seeing the busy times.
@@ -215,6 +302,9 @@ class Reports {
     final out = List<int>.filled(24, 0);
     for (final r in db.select('SELECT at FROM sale WHERE day >= ? AND day <= ?', [from, to])) {
       out[DateTime.fromMillisecondsSinceEpoch(r['at']! as int).hour]++;
+    }
+    for (final o in otherSales(from: from, to: to)) {
+      if (!o.isReturn) out[o.at.hour]++;
     }
     return out;
   }
@@ -346,11 +436,19 @@ extension VatReport on Reports {
         FROM return_line rl JOIN sale_return r ON r.id = rl.return_id JOIN sale_line l ON l.id = rl.sale_line_id
         WHERE r.day >= ?1 AND r.day <= ?2)
       SELECT c, MIN(CASE WHEN bp > 0 THEN bp END) AS lo, MAX(bp) AS hi, SUM(net) AS net, SUM(tax) AS tax FROM x GROUP BY c''', [from, to]);
-    final by = {for (final r in rows) r['c'] as String?: r};
+    final by = {
+      for (final r in rows) r['c'] as String?: ((r['lo'] as int?) ?? 0, (r['hi'] as int?) ?? 0, r['net']! as int, r['tax']! as int),
+    };
+    for (final o in otherSales(from: from, to: to)) {
+      for (final (c, bp, net, tax) in o.vat) {
+        final key = TaxCategory.of(c)?.code;
+        final (lo, hi, n, t) = by[key] ?? (0, 0, 0, 0);
+        by[key] = (bp > 0 && (lo == 0 || bp < lo) ? bp : lo, bp > hi ? bp : hi, n + net, t + tax);
+      }
+    }
     return [
       for (final c in [...TaxCategory.values.map((c) => c.code), null])
-        if (by[c] case final r?)
-          VatRow(TaxCategory.of(c), (r['lo'] as int?) ?? 0, (r['hi'] as int?) ?? 0, r['net']! as int, r['tax']! as int),
+        if (by[c] case final r?) VatRow(TaxCategory.of(c), r.$1, r.$2, r.$3, r.$4),
     ];
   }
 }

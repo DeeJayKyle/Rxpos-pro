@@ -161,11 +161,11 @@ class _RxposSignInScreenState extends ConsumerState<RxposSignInScreen> {
       final go = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text('Join $here to ${s.pharmacy} in RxPOS?'),
+          title: Text('Join $here to ${s.pharmacy} online?'),
           content: SizedBox(
             width: 440,
-            child: Text('This computer already holds $here. Its medicines, stock, sales, clients and suppliers go to ${s.pharmacy} in '
-                'RxPOS, and from now on everyone signs in here with their RxPOS account.'),
+            child: Text('This computer already holds $here. Its medicines, stock, sales, clients and suppliers go to ${s.pharmacy} '
+                'online, and from now on everyone signs in here with their pharmacy account.'),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
@@ -181,7 +181,7 @@ class _RxposSignInScreenState extends ConsumerState<RxposSignInScreen> {
       setState(() => _doing = 'Downloading ${s.pharmacy}…');
       final r = await ref.read(rxposSyncProvider).run();
       if (r.error != null && mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('Signed in. The rest of ${s.pharmacy} comes when RxPOS can be reached: ${r.error}')));
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('Signed in. The rest of ${s.pharmacy} comes when the cloud can be reached: ${r.error}')));
       }
     } else {
       // Fresh accounts and changes from the RxPOS apps, without holding up the sign-in.
@@ -271,7 +271,7 @@ class _RxposSignInScreenState extends ConsumerState<RxposSignInScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('RxPos Pro', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Palette.ink)),
-                Text(linked && account.name.isNotEmpty ? account.name : 'Sign in with your RxPOS account',
+                Text(linked && account.name.isNotEmpty ? account.name : 'Sign in with your pharmacy account',
                     style: TextStyle(fontSize: 13.5, color: Palette.quiet), overflow: TextOverflow.ellipsis),
               ]),
             ),
@@ -337,7 +337,7 @@ class _RxposSignInScreenState extends ConsumerState<RxposSignInScreen> {
       Text(picked == null ? 'Welcome back' : 'Welcome back, ${picked.name.split(' ').first}',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Palette.ink)),
       const SizedBox(height: 4),
-      Text(_linked ? 'Sign in to ${RxposAccount.read(_db).name}' : 'Sign in to your pharmacy. Your account is the one you use in RxPOS.',
+      Text(_linked ? 'Sign in to ${RxposAccount.read(_db).name}' : 'Sign in to your pharmacy with your own account, the same on every till.',
           style: TextStyle(fontSize: 14, color: Palette.quiet)),
       const SizedBox(height: 18),
       if (picked != null)
@@ -416,7 +416,7 @@ class _RxposSignInScreenState extends ConsumerState<RxposSignInScreen> {
       const SizedBox(height: 14),
       Text(
           _linked
-              ? 'Accounts are made in RxPOS: staff by the pharmacy\'s administrator, administrators by the RxPOS owner.'
+              ? 'Accounts are made online: staff by the pharmacy\'s administrator, administrators by the system owner.'
               : 'The first sign-in on this computer needs the internet: it downloads your pharmacy. After that it also works offline.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: Palette.quiet, height: 1.35)),
@@ -514,8 +514,8 @@ class _RxposSignInScreenState extends ConsumerState<RxposSignInScreen> {
   List<Widget> _sampleNote() => [
         Text('Clear the sample pharmacy first', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: Palette.ink)),
         const SizedBox(height: 8),
-        Text('This computer holds the sample pharmacy from trying RxPos Pro. It is cleared, so none of it goes to your pharmacy in '
-            'RxPOS, and RxPos Pro opens again for you to sign in. The sample is kept in a file beside the new one.',
+        Text('This computer holds the sample pharmacy from trying RxPos Pro. It is cleared, so none of it goes to your pharmacy '
+            'online, and RxPos Pro opens again for you to sign in. The sample is kept in a file beside the new one.',
             style: TextStyle(fontSize: 14.5, color: Palette.quiet, height: 1.4)),
         const SizedBox(height: 16),
         SizedBox(height: 48, child: FilledButton(onPressed: _busy ? null : _clearSample, child: const Text('Clear it and open again'))),
@@ -553,17 +553,17 @@ class _Brand extends StatelessWidget {
             style: TextStyle(fontSize: 38, fontWeight: FontWeight.w800, height: 1.15),
           ),
           const SizedBox(height: 16),
-          const Text('Fast sales, safe stock and clear figures, on the same pharmacy as the RxPOS apps. It keeps selling offline.',
+          const Text('Fast sales, safe stock and clear figures, on every till of the pharmacy. It keeps selling offline.',
               style: TextStyle(fontSize: 16, color: Color(0xFFB6C6D8), height: 1.45)),
           const SizedBox(height: 22),
           const Wrap(spacing: 10, runSpacing: 10, children: [
             _Chip(Icons.wifi_off, 'Works offline'),
             _Chip(Icons.verified_outlined, 'Batch & expiry'),
             _Chip(Icons.phone_android, 'Mobile Money'),
-            _Chip(Icons.sync, 'One pharmacy with RxPOS'),
+            _Chip(Icons.sync, 'Every till in step'),
           ]),
           const Spacer(),
-          Text('© ${DateTime.now().year} RxPOS', style: const TextStyle(fontSize: 13, color: Color(0xFF7F93AA))),
+          Text('© ${DateTime.now().year} RxPos Pro', style: const TextStyle(fontSize: 13, color: Color(0xFF7F93AA))),
         ]),
       );
 }

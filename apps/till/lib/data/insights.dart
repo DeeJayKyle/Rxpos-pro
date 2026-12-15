@@ -51,7 +51,8 @@ class BusyHours {
   }
 }
 
-BusyHours busyHours(AppDatabase db, {required String from, required String to}) {
+/// With [allTills], the sales at the pharmacy's other tills count too.
+BusyHours busyHours(AppDatabase db, {required String from, required String to, bool allTills = false}) {
   final cells = List.generate(7, (_) => List.filled(24, const HourCell(0, 0)));
   final sums = <(int, int), (int, int)>{};
   for (final r in db.select('''
@@ -61,6 +62,12 @@ BusyHours busyHours(AppDatabase db, {required String from, required String to}) 
     final k = (t.weekday - 1, t.hour);
     final (n, v) = sums[k] ?? (0, 0);
     sums[k] = (n + 1, v + (r['total']! as int));
+  }
+  for (final o in Reports(db, allTills: allTills).otherSales(from: from, to: to)) {
+    if (o.isReturn) continue;
+    final k = (o.at.weekday - 1, o.at.hour);
+    final (n, v) = sums[k] ?? (0, 0);
+    sums[k] = (n + 1, v + o.total);
   }
   for (final e in sums.entries) {
     cells[e.key.$1][e.key.$2] = HourCell(e.value.$1, e.value.$2);

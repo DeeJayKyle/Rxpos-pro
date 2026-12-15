@@ -130,7 +130,7 @@ const sections = <NavSection>[
   ]),
   NavSection('branches', 'Branches', Icons.business_outlined, group: 'Stock', [
     NavPage('stock.branches', 'All Branches', needs: 'reports', built: true, optional: true,
-        about: 'Each branch at a glance: sales today and this month, stock value and what is low. Other branches come through the RxPOS cloud.'),
+        about: 'Each branch at a glance: sales today and this month, stock value and what is low. Other branches come through the cloud.'),
     NavPage('stock.transfers', 'Stock Transfers', needs: 'receive', built: true, optional: true,
         about: 'Send stock to the pharmacy\'s other branches and receive what they send. Needs the shared cloud.'),
   ]),
@@ -148,9 +148,9 @@ const sections = <NavSection>[
   ]),
   NavSection('messages', 'Messages & Notes', Icons.forum_outlined, group: 'People', short: 'Messages', [
     NavPage('team.chat', 'Chat', needs: 'sell', built: true, optional: true,
-        about: 'One conversation for the whole team, shared with the RxPOS apps\' General chat when linked to RxPOS.'),
+        about: 'One conversation for the whole team, shared with every till and device when linked to the cloud.'),
     NavPage('team.messages', 'Messages & SMS', needs: 'customers', built: true, optional: true,
-        about: 'One message to many clients: by WhatsApp, one press each, or by SMS through RxPOS once linked. Your own templates.'),
+        about: 'One message to many clients: by WhatsApp, one press each, or by SMS through the cloud once linked. Your own templates.'),
     NavPage('team.reminders', 'Reminders', needs: 'customers', built: true, optional: true,
         about: 'Refills falling due and customers who owe, each a WhatsApp message away.'),
     NavPage('team.notes', 'Notes & SOPs', needs: 'sell', built: true, optional: true,

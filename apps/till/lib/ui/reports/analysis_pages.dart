@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/tills_switch.dart';
 
 void _openMedicine(WidgetRef ref, String id) {
   ref.read(medicineToOpenProvider.notifier).set(id);
@@ -50,7 +51,7 @@ class _ProfitPageState extends ConsumerState<ProfitPage> {
     final db = ref.watch(databaseProvider);
     final target = ref.watch(settingsProvider).targetMarginPct;
     final (from, to) = _period.range(ref.watch(clockProvider)());
-    final rows = Reports(db).profitBy(from: from, to: to, byCategory: _by == 'category');
+    final rows = Reports(db, allTills: ref.watch(allTillsProvider)).profitBy(from: from, to: to, byCategory: _by == 'category');
     final revenue = rows.fold(0, (a, r) => a + r.revenue), cost = rows.fold(0, (a, r) => a + r.cost);
     final margin = revenue > 0 ? (revenue - cost) * 100 / revenue : 0.0;
     final check = marginWatch(db, floorPct: target);
@@ -67,6 +68,7 @@ class _ProfitPageState extends ConsumerState<ProfitPage> {
     return PageFrame(
       title: 'Profit & margins',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        const TillsSwitch(),
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('profit.period', p))),
         const SizedBox(width: 8),
         if (_by != 'check') _csvButton(context, ref, 'Profit by $_by $from to $to.csv', csv, enabled: rows.isNotEmpty),

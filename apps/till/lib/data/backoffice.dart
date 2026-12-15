@@ -4,6 +4,7 @@ import 'audit.dart';
 import 'database.dart';
 import 'docs.dart';
 import 'money.dart' show Money, csvCell;
+import 'rxpos_records.dart';
 import 'sales.dart';
 import 'stock.dart' show StockRefused, expectedCashIn, methodWords;
 
@@ -128,6 +129,17 @@ class CustomerRow {
   final DateTime? lastSale;
 }
 
+/// A sale or credit note of a client's, at this till or another of the pharmacy's.
+class ClientPurchase {
+  const ClientPurchase(this.at, this.number, this.total, this.items, {this.elsewhere = false, this.isReturn = false});
+  final DateTime at;
+  final String number;
+  final int total; // with VAT; negative for a credit note
+  final int items;
+  final bool elsewhere; // made at another till
+  final bool isReturn;
+}
+
 class StatementLine {
   const StatementLine(this.at, this.document, this.what, this.debit, this.credit, this.balance);
   final DateTime at;
@@ -182,9 +194,43 @@ class Customers {
   Customers(this.db);
   final AppDatabase db;
 
-  /// Customers by name. [owing] lists only those who owe something, most owed first.
-  List<CustomerRow> list({String query = '', bool owing = false, bool withInactive = false}) {
+  /// What each client bought at the pharmacy's other tills (after returns, refunds left out) and when they last bought.
+  Map<String, (int, DateTime?)> boughtElsewhere() {
+    final out = <String, (int, DateTime?)>{};
+    for (final o in RxposRecords(db).sales(from: '0000-00-00', to: '9999-99-99')) {
+      if (o.customerId.isEmpty || o.refunded) continue;
+      final (v, last) = out[o.customerId] ?? (0, null);
+      out[o.customerId] = (v + o.total, o.isReturn || (last != null && last.isAfter(o.at)) ? last : o.at);
+    }
+    return out;
+  }
+
+  /// A client's sales and credit notes, newest first. With [allTills], those at the pharmacy's other tills too.
+  List<ClientPurchase> purchases(String customerId, {bool allTills = false, int limit = 200}) {
+    final out = [
+      for (final r in db.select('''
+          SELECT s.at, s.number, s.total, (SELECT COUNT(*) FROM sale_line l WHERE l.sale_id = s.id) AS n FROM sale s
+          WHERE s.customer_id = ? AND NOT EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id)''', [customerId]))
+        ClientPurchase(DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['number']! as String, r['total']! as int, r['n']! as int),
+      for (final r in db.select('''
+          SELECT x.at, x.number, x.amount, (SELECT COUNT(*) FROM return_line l WHERE l.return_id = x.id) AS n FROM sale_return x
+          JOIN sale s ON s.id = x.sale_id WHERE s.customer_id = ? AND NOT EXISTS (SELECT 1 FROM sale_void v WHERE v.sale_id = s.id)''',
+          [customerId]))
+        ClientPurchase(DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['number']! as String, -(r['amount']! as int), r['n']! as int,
+            isReturn: true),
+      if (allTills)
+        for (final o in RxposRecords(db).sales(from: '0000-00-00', to: '9999-99-99'))
+          if (o.customerId == customerId && !o.refunded)
+            ClientPurchase(o.at, o.number, o.total, o.lines.length, elsewhere: true, isReturn: o.isReturn),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+    return out.length > limit ? out.sublist(0, limit) : out;
+  }
+
+  /// Customers by name. [owing] lists only those who owe something, most owed first. With [allTills], what they bought
+  /// counts their purchases at the pharmacy's other tills too.
+  List<CustomerRow> list({String query = '', bool owing = false, bool withInactive = false, bool allTills = false}) {
     final q = query.trim();
+    final elsewhere = allTills ? boughtElsewhere() : const <String, (int, DateTime?)>{};
     return [
       for (final r in db.select('''
         SELECT c.*, $owedSql AS owed, (SELECT MAX(at) FROM sale WHERE customer_id = c.id) AS last, i.name AS insurer,
@@ -193,12 +239,14 @@ class Customers {
         FROM customer c LEFT JOIN insurer i ON i.id = c.insurer_id
         WHERE (? = '' OR c.name LIKE ? OR c.phone LIKE ?) AND (? OR c.active = 1)
         ${owing ? 'AND $owedSql > 0 ORDER BY owed DESC' : 'ORDER BY c.name COLLATE NOCASE'}''', [q, '%$q%', '%$q%', withInactive ? 1 : 0]))
-        CustomerRow(r['id']! as String, r['name']! as String, r['phone']! as String, r['credit_limit']! as int, r['note']! as String,
-            r['active'] == 1, r['owed']! as int, r['last'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['last']! as int),
-            insuranceNo: r['insurance_no']! as String, allergies: r['allergies']! as String, email: r['email']! as String,
-            address: r['address']! as String, birthDate: r['birth_date'] as String?, kind: r['kind']! as String,
-            insurerId: r['insurer_id'] as String?, insurer: r['insurer'] as String?, bought: r['bought']! as int,
-            clientType: r['client_type']! as String),
+        if ((r['last'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['last']! as int), elsewhere[r['id']]) case (final here, final other))
+          CustomerRow(r['id']! as String, r['name']! as String, r['phone']! as String, r['credit_limit']! as int, r['note']! as String,
+              r['active'] == 1, r['owed']! as int,
+              other?.$2 != null && (here == null || other!.$2!.isAfter(here)) ? other!.$2 : here,
+              insuranceNo: r['insurance_no']! as String, allergies: r['allergies']! as String, email: r['email']! as String,
+              address: r['address']! as String, birthDate: r['birth_date'] as String?, kind: r['kind']! as String,
+              insurerId: r['insurer_id'] as String?, insurer: r['insurer'] as String?, bought: (r['bought']! as int) + (other?.$1 ?? 0),
+              clientType: r['client_type']! as String),
     ];
   }
 

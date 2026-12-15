@@ -664,7 +664,7 @@ class _UserMenu extends ConsumerWidget {
         ),
         const PopupMenuItem(value: 'help', child: Text('Get help')),
         // The RxPOS cloud site of this pharmacy, in the web browser: the same pharmacy the RxPOS apps open.
-        PopupMenuItem(value: 'cloud', child: Text('Open the RxPOS cloud site (${rxposSiteOf(ref.read(databaseProvider)).host})')),
+        PopupMenuItem(value: 'cloud', child: Text('Open the pharmacy\'s cloud site (${rxposSiteOf(ref.read(databaseProvider)).host})')),
       ],
       child: Row(children: [
         Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [

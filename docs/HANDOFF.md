@@ -1074,17 +1074,42 @@ the local copy of the RxPOS cloud: going live waits for Herbert.
   So no screen, message, note or report may name RxPOS as another app. Records from the cloud are the pharmacy's own,
   made at its other tills and devices. Code names (rxpos_link.dart, the rxpos_record table, settings `rxpos.*`) may
   stay; docs for developers may still point at the RxPOS code base it is matched against.
-- Batch 49 (next): (a) remove "RxPOS" from every screen and stored note: about 100 strings in 23 files
+- Batch 49 (done): (a) remove "RxPOS" from every screen and stored note: about 100 strings in 23 files
   (`grep -rn "'[^']*RxPOS[^']*'" lib`), e.g. Settings "Share with the RxPOS apps", notes such as "Paid in RxPOS", chat
   "[file] in RxPOS", rxpos_sign_in.dart, page_help.dart, nav.dart; use "the cloud", "another till", "online". Update the
   tests that look for those words. (b) Put the other tills' sales into the main reports as the pharmacy's own: Sales
   Report, Sales by Product, profit, busy hours, staff board, a client's history, with "This till / All tills" (default
   All tills when there are any); each till's cash-up stays its own. Then the "Other tills" view can go.
-- Batch 50: money from the other tills (kept in rxpos_record): banks and their entries, loans, cash in and out, shifts, closed days, purchases and
+- Batch 50 (next): money from the other tills (kept in rxpos_record): banks and their entries, loans, cash in and out, shifts, closed days, purchases and
   supplier returns, shown in RxPos Pro's money pages.
 - Batch 51: the rest: purchase orders, transfers, branches, stock counts, customers turned away, formulations, insurers,
   prescriptions, audit log, calendar events, temperature logs, notes, payroll and HR, report emails, sale checks,
   EFRIS receipts.
+
+## One product; other tills' sales in the main reports (15 Dec 2026, batch 49)
+
+- No screen, message or stored note names RxPOS any more (the owner's rule): about 100 strings in 23 files now say "the
+  cloud", "another till", "online", "your pharmacy account" (sign-in, Settings > Cloud & Backups "Share with the other
+  tills", People, payments and VAT notes, chat, SMS, branches, menu help). Notes the link writes: "Paid at another till",
+  "At another till by …", "… at another till", "Issued at another till"; the person their work is put under is "Other
+  tills"; payment and expense numbers from the cloud start "CLOUD-" (older "RXPOS-" ones are still recognised).
+  Migration 038 renames that person, rewords the "voucher already used" stop, and rewords held slips and chat files
+  already kept; records that are never changed (payments, expenses, stock movements) keep the words they had.
+  test/batch49_test.dart reads every quoted string in lib/ and fails on "RxPOS" (comments and schema.dart are left
+  alone: they are for developers).
+- `Reports(db, allTills: true)` counts the sales and credit notes kept from the other tills as the pharmacy's own:
+  totals, by day and month, by medicine (one line per medicine across tills; one not known here keeps its name), by
+  person (same name, same person), by payment (their names mapped to cash, mobile money, card, bank, credit), by hour,
+  VAT by category (their `taxBreakdown`; none = not classified), retail vs wholesale, average and daily sales, profit.
+  A sale refunded whole there counts for nothing; this till's own sales sent back by the cloud are never counted twice.
+  `busyHours(allTills:)`, `staffBoard(allTills:)` (a refund there shows as a void), `Customers.list(allTills:)` (Total
+  bought, last sale) and `Customers.purchases()` too.
+- "This till / All tills" (lib/ui/widgets/tills_switch.dart) on Sales Report, Sales by Product, Profit & margins, Busy
+  hours, Staff sales board and Customers; one choice for all of them; shown only when other tills' sales are kept here,
+  and then All tills unless This till is picked. A client now has Statement / Purchases (every till, "another till"
+  marked). Cash-up, shifts and day close are each till's own and never count the other tills. The "Other tills" report
+  view is gone (its figures are in the reports); `RxposSalesSummary` stays as data.
+- Tests: test/batch49_test.dart (screens 120 and 121). test/batch48_test.dart keeps the cloud listing (119) only.
 
 ## Still to do
 

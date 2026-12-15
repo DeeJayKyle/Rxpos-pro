@@ -24,6 +24,7 @@ import '../widgets/report_export.dart';
 import '../widgets/charts.dart';
 import '../widgets/count_up.dart';
 import '../widgets/table.dart';
+import '../widgets/tills_switch.dart';
 
 String _ugx(int v) => shillings(v); // a true minus sign for losses, as in every other figure
 String _pctWords(double v) => '${v == v.roundToDouble() ? v.round() : v}%';
@@ -612,7 +613,8 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
   @override
   Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
-    final reports = Reports(ref.watch(databaseProvider));
+    final allTills = ref.watch(allTillsProvider);
+    final reports = Reports(ref.watch(databaseProvider), allTills: allTills);
     final (from, to) = _period.range(ref.watch(clockProvider)());
     final t = reports.totals(from: from, to: to);
     final (bFrom, bTo) = daysBefore(from, to);
@@ -631,12 +633,13 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
     return PageFrame(
       title: widget.title,
       trailing: Row(children: [
+        const TillsSwitch(),
         PeriodPicker(value: _period, onChanged: (p) => setState(() => _period = keep('reports.period1', p))),
         const SizedBox(width: 12),
         PdfButton(
           onPressed: () => exportReportPdf(context, ref,
               title: 'Sales and profit',
-              subtitle: '${dayShown(from)} to ${dayShown(to)}',
+              subtitle: '${dayShown(from)} to ${dayShown(to)}${ref.read(hasOtherTillsProvider) ? (allTills ? ', all tills' : ', this till') : ''}',
               figures: [
                 ('Sales', 'UGX ${shillings(t.salesValue)}'),
                 ('Average sale', 'UGX ${shillings(average)}'),

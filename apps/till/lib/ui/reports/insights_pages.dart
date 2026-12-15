@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/forms.dart' show Choice;
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/tills_switch.dart';
 
 const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 String _hour(int h) => '${h.toString().padLeft(2, '0')}:00';
@@ -29,7 +30,7 @@ class _BusyHoursPageState extends ConsumerState<BusyHoursPage> {
   Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
     final today = dayOf(ref.watch(clockProvider)());
-    final b = busyHours(ref.watch(databaseProvider), from: daysAgo(today, _weeks * 7 - 1), to: today);
+    final b = busyHours(ref.watch(databaseProvider), from: daysAgo(today, _weeks * 7 - 1), to: today, allTills: ref.watch(allTillsProvider));
     final (first, last) = b.hours;
     final most = b.most;
     final all = b.cells.expand((d) => d);
@@ -40,11 +41,14 @@ class _BusyHoursPageState extends ConsumerState<BusyHoursPage> {
     final bestDay = byDay.indexOf(byDay.reduce((a, c) => c > a ? c : a));
     return PageFrame(
       title: 'Busy Hours',
-      trailing: Choice<int>(
-        options: const [(4, '4 weeks'), (13, '3 months'), (52, '12 months')],
-        value: _weeks,
-        onChanged: (v) => setState(() => _weeks = v),
-      ),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        const TillsSwitch(),
+        Choice<int>(
+          options: const [(4, '4 weeks'), (13, '3 months'), (52, '12 months')],
+          value: _weeks,
+          onChanged: (v) => setState(() => _weeks = v),
+        ),
+      ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FigureRow([
           Figure('Busiest hour', peak == null ? '–' : '${_days[peak.$1]} ${_hour(peak.$2)}', hero: true),

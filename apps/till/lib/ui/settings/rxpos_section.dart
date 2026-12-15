@@ -68,8 +68,8 @@ class _RxposSectionState extends ConsumerState<RxposSection> {
     final yes = await showGlass<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Stop sharing with the RxPOS apps?'),
-        content: const Text('What was sent stays in RxPOS and what came from RxPOS stays here. Nothing more goes either way '
+        title: const Text('Stop sharing with the other tills?'),
+        content: const Text('What was sent stays in the cloud and what came from it stays here. Nothing more goes either way '
             'until the till is linked again.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep the link')),
@@ -119,22 +119,22 @@ class _RxposSectionState extends ConsumerState<RxposSection> {
     final account = RxposAccount.read(db);
     final link = ref.watch(rxposSyncProvider);
     final refused = (db.setting('rxpos.refused') as List<Object?>? ?? const []).length;
-    const note = 'RxPos Pro and the RxPOS apps (Windows, Android and the web) on one pharmacy, through the RxPOS cloud. '
+    const note = 'Every till and device of the pharmacy (Windows, Android and the web) on one pharmacy, through the pharmacy\'s cloud. '
         'Medicines, prices, batches, stock, sales, returns, clients, suppliers, client payments, expenses, loyalty points, '
-        'vouchers, held sales (their slips) and the team chat go both ways, so stock and money agree in both. '
-        'Staff keep their own sign-ins in each app.';
+        'vouchers, held sales (their slips) and the team chat go both ways, so stock and money agree on every till. '
+        'Staff keep their own sign-ins.';
     if (!account.ready) {
-      return FormSection(title: 'Share with the RxPOS apps', note: note, children: [
+      return FormSection(title: 'Share with the other tills', note: note, children: [
         if (RxposRecords(db).total > 0) _fromRxpos(db),
-        FormRow(label: 'RxPOS address', help: 'As the RxPOS apps use it', child: _box(_url, 'https://…')),
-        FormRow(label: 'Pharmacy code', help: 'The pharmacy\'s code in RxPOS', child: _box(_code, 'citycare-ntinda')),
+        FormRow(label: 'Cloud address', help: 'As the other tills use it', child: _box(_url, 'https://…')),
+        FormRow(label: 'Pharmacy code', help: 'The pharmacy\'s code online', child: _box(_code, 'citycare-ntinda')),
         FormRow(label: 'Administrator\'s email', child: _box(_email, 'name@pharmacy.ug')),
         FormRow(label: 'Password', help: 'Used once to link; not kept', child: _box(_password, '', secret: true)),
-        FormRow(label: 'RxPOS branch', help: 'Leave as main for a one-branch pharmacy', child: _box(_branch, 'main')),
+        FormRow(label: 'Branch', help: 'Leave as main for a one-branch pharmacy', child: _box(_branch, 'main')),
         FormRow(
           label: '',
           child: Row(children: [
-            FilledButton(onPressed: _busy ? null : _link, child: Text(_busy ? 'Linking…' : 'Link to RxPOS')),
+            FilledButton(onPressed: _busy ? null : _link, child: Text(_busy ? 'Linking…' : 'Link to the cloud')),
             const SizedBox(width: 14),
             if (_problem != null) Expanded(child: Text(_problem!, style: TextStyle(fontSize: 15, color: Palette.bad))),
           ]),
@@ -142,7 +142,7 @@ class _RxposSectionState extends ConsumerState<RxposSection> {
       ]);
     }
     final error = link.lastError;
-    return FormSection(title: 'Shared with the RxPOS apps', note: note, children: [
+    return FormSection(title: 'Shared with the other tills', note: note, children: [
       FormRow(label: 'Pharmacy', child: Text('${account.name} (${account.pharmacy}), branch ${account.branch}', style: const TextStyle(fontSize: 16))),
       FormRow(label: 'Signed in as', child: Text(account.email, style: const TextStyle(fontSize: 16))),
       FormRow(
@@ -152,8 +152,8 @@ class _RxposSectionState extends ConsumerState<RxposSection> {
       ),
       if (refused > 0)
         FormRow(
-          label: 'Refused by RxPOS',
-          child: Text('$refused change${refused == 1 ? '' : 's'} RxPOS did not take (kept here; the rest went up)',
+          label: 'Refused by the cloud',
+          child: Text('$refused change${refused == 1 ? '' : 's'} the cloud did not take (kept here; the rest went up)',
               style: TextStyle(fontSize: 15, color: Palette.bad)),
         ),
       _fromRxpos(db),

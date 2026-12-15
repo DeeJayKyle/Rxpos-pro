@@ -343,7 +343,7 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
             FormSection(
               title: _payments,
               note: vatFromRxpos
-                  ? 'Set in RxPOS (Settings > Payments): this till is linked to it and takes its payment methods.'
+                  ? 'Set for the whole pharmacy (Settings > Payments) and shared by every till: this till is linked and takes its payment methods.'
                   : 'The name shows on the till and the receipt. The type decides how it is treated: Cash asks for the '
                       'amount handed over and gives change; Mobile Money can ask the client\'s phone; Credit goes on the '
                       'client\'s account; Other just records it (card, bank, insurance cheque). Cash is always on.',
@@ -653,9 +653,9 @@ class _ReceiptSettingsPageState extends ConsumerState<ReceiptSettingsPage> {
             FormSection(
               title: _vatTitle,
               note: vatFromRxpos
-                  ? 'Set in the RxPOS apps (Settings, VAT): they send it here. Each medicine has a VAT category; prices here already '
+                  ? 'Set for the whole pharmacy (Settings, VAT) and shared by every till.  Each medicine has a VAT category; prices here already '
                       'include VAT and the receipt shows how much of the total is VAT.'
-                  : 'Each medicine has a VAT category, as in the RxPOS apps: standard rate, zero-rated or exempt (most medicines are '
+                  : 'Each medicine has a VAT category: standard rate, zero-rated or exempt (most medicines are '
                       'exempt). Prices already include VAT; the receipt shows how much of the total is VAT.',
               unsaved: _unsaved.contains(_vatTitle),
               children: [

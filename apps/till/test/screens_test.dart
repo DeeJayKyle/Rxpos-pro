@@ -681,7 +681,7 @@ void main() {
     final held = Sales(db).hold(
         const Cart().add(catalog.search('ORS sachet', today).first, 4).add(catalog.search('Paracetamol 500 mg', today).first, 2),
         container.read(sessionProvider), 'Lady in blue · 2 items · UGX 4,000');
-    db.execute('UPDATE held_sale SET held_by = ? WHERE id = ?', ['Pat Admin at RxPOS', held.id]);
+    db.execute('UPDATE held_sale SET held_by = ? WHERE id = ?', ['Pat Admin at another till', held.id]);
     container.read(dataVersionProvider.notifier).bump();
     container.read(pageProvider.notifier).open('sell.held');
     await _settle(tester);

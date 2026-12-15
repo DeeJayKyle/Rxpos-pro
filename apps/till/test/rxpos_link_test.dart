@@ -327,7 +327,7 @@ void main() {
     expect(loyalty.balance(grace), 175);
     final usedThere = loyalty.vouchers(today: today).firstWhere((v) => v.id == proVoucher);
     expect(usedThere.state, VoucherState.used);
-    expect(usedThere.saleNumber, 'at RxPOS R000109');
+    expect(usedThere.saleNumber, 'at another till R000109');
     expect(() => loyalty.check(proCode, customer: Customer(grace, 'Nakato Grace'), today: today), throwsA(isA<LoyaltyRefused>()));
     // Back at RxPos Pro: Grace uses RxPOS's voucher and spends 100 of her points.
     final rxVoucher = loyalty.check('v kamp22', customer: Customer(grace, 'Nakato Grace'), today: today);
@@ -373,7 +373,7 @@ void main() {
     expect(loyalty.balance(grace), before + 7);
     applyRxposChange(db, {'t': 'drafts', 'id': 'pro2-h1', 'at': iso(139), 'rec': {'id': 'pro2-h1', 'kind': 'sale', 'branchId': 'main',
       'userName': 'Amina', 'title': 'Boda man', 'source': 'RxPos Pro', 'data': {'cart': [{'id': para, 'name': 'Paracetamol 500 mg', 'price': 500, 'qty': 1}]}}});
-    expect(Sales(db).bySlip(slipCode('pro2-h1'))?.by, 'Amina at RxPOS');
+    expect(Sales(db).bySlip(slipCode('pro2-h1'))?.by, 'Amina at another till');
     Sales(db).discardHeld('pro2-h1', owner, now: at(139));
 
     // ---- Sales slips: a sale held in either app is charged at a till of the other by its slip code.
@@ -399,7 +399,7 @@ void main() {
     expect((await link.run(now: () => at(143))).ok, isTrue);
     expect(sales.held().where((h) => h.id == heldHere.id), isEmpty);
     final slipThere = sales.bySlip(slipCode('rx-d-1'))!;
-    expect(slipThere.by, 'Pat Admin at RxPOS');
+    expect(slipThere.by, 'Pat Admin at another till');
     expect(slipThere.atRxpos, isTrue);
     final charged = sales.resume(slipThere.id);
     expect(charged.customer?.id, grace);

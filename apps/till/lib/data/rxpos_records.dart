@@ -167,6 +167,11 @@ class RxposRecords {
     return RxposItem(r['t']! as String, r['id']! as String, rec, DateTime.fromMillisecondsSinceEpoch(r['at']! as int), r['deleted'] == 1);
   }
 
+  /// Whether any sale of the pharmacy's other tills is kept here (one not made at this till).
+  bool get hasOtherSales => db.select(
+          "SELECT 1 FROM rxpos_record WHERE t = 'sales' AND deleted = 0 AND id NOT IN (SELECT id FROM sale UNION ALL SELECT id FROM sale_return) LIMIT 1")
+      .isNotEmpty;
+
   /// RxPOS's branch names by id (its own "main" is the main branch).
   Map<String, String> branchNames() => {
         'main': 'Main branch',
@@ -224,6 +229,8 @@ class RxposSale {
     required this.returnOf,
     required this.source,
     required this.wholesale,
+    this.vat = const [],
+    this.customerId = '',
   });
 
   final String id;
@@ -246,6 +253,11 @@ class RxposSale {
   /// "RxPOS" or "RxPos Pro" (another RxPos Pro till of the pharmacy).
   final String source;
   final bool wholesale;
+  /// VAT by category as the till kept it (category code or null when it has none, the rate in basis points, the value
+  /// before VAT, the VAT). A sale without a breakdown has one row with no category.
+  final List<(String?, int, int, int)> vat;
+  /// The client's id ('' for a walk-in).
+  final String customerId;
 
   String get day => dayOf(at);
   bool get isReturn => returnOf != null;
@@ -283,6 +295,12 @@ class RxposSale {
       }
     }
     pays.removeWhere((_, v) => v == 0);
+    final vat = <(String?, int, int, int)>[
+      for (final b in (r['taxBreakdown'] is List ? r['taxBreakdown']! as List : const []).whereType<Map<Object?, Object?>>())
+        (s(b['category']).isEmpty ? null : s(b['category']), b['rate'] is num ? ((b['rate']! as num) * 100).round() : 0, n(b['net']), n(b['tax'])),
+    ];
+    if (vat.isEmpty && total != 0) vat.add((null, 0, total - n(r['tax']), n(r['tax'])));
+    final client = s(r['customerId']);
     return RxposSale(
       id: item.id,
       number: s(r['number']),
@@ -298,8 +316,10 @@ class RxposSale {
       lines: lines,
       refunded: r['status'] == 'refunded',
       returnOf: r['returnOf'] == null ? null : s(r['returnOf']),
-      source: s(r['source']) == 'RxPos Pro' ? 'RxPos Pro' : 'RxPOS',
+      source: s(r['source']) == 'RxPos Pro' ? 'RxPos Pro' : 'cloud',
       wholesale: s(r['type']) == 'wholesale',
+      vat: vat,
+      customerId: client == 'walk-in' ? '' : client,
     );
   }
 }

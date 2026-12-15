@@ -6,6 +6,7 @@ import 'audit.dart';
 import 'shifts.dart' show countedSql;
 import 'database.dart';
 import 'import.dart' show parseCsv;
+import 'rxpos_records.dart';
 import 'sales.dart' show newId;
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -251,9 +252,11 @@ class StaffMonth {
 }
 
 /// Each person's sales in a month ("2026-12"), most sold first. Voided sales do not count, and are shown on their own.
-List<StaffMonth> staffBoard(AppDatabase db, String month) {
+/// With [allTills], what each person sold at the pharmacy's other tills counts too (a sale refunded whole there shows
+/// as a void); a person is the same person by name.
+List<StaffMonth> staffBoard(AppDatabase db, String month, {bool allTills = false}) {
   final from = '$month-01', to = '$month-31';
-  return [
+  final here = [
     for (final r in db.select('''
       SELECT u.id, u.name, COALESCE(u.custom_role, u.role) AS role,
         (SELECT COUNT(*) FROM sale s WHERE s.user_id = u.id AND s.day BETWEEN ?1 AND ?2
@@ -270,4 +273,21 @@ List<StaffMonth> staffBoard(AppDatabase db, String month) {
         StaffMonth(r['id']! as String, r['name']! as String, r['role']! as String, r['n']! as int, r['t']! as int, r['d']! as int,
             r['ret']! as int, r['vo']! as int),
   ];
+  if (!allTills) return here;
+  final by = {for (final m in here) m.name.toLowerCase(): m};
+  for (final o in RxposRecords(db).sales(from: from, to: to)) {
+    final k = o.cashier.toLowerCase();
+    final had = by[k] ?? () {
+      final u = db.select('SELECT id, name, COALESCE(custom_role, role) AS role FROM app_user WHERE name = ? COLLATE NOCASE LIMIT 1', [o.cashier]).firstOrNull;
+      return StaffMonth(u?['id'] as String? ?? 'till:${o.cashier}', u?['name'] as String? ?? o.cashier, u?['role'] as String? ?? '', 0, 0, 0, 0, 0);
+    }();
+    by[k] = StaffMonth(had.userId, had.name, had.role,
+        had.sales + (o.refunded || o.isReturn ? 0 : 1),
+        had.total + (o.refunded || o.isReturn ? 0 : o.total),
+        had.discount + (o.refunded || o.isReturn ? 0 : o.discount),
+        had.returns + (o.isReturn && !o.refunded ? -o.total : 0),
+        had.voids + (o.refunded && !o.isReturn ? 1 : 0));
+  }
+  return by.values.where((m) => m.sales + m.returns + m.voids > 0).toList()
+    ..sort((a, b) => b.total != a.total ? b.total.compareTo(a.total) : a.name.compareTo(b.name));
 }

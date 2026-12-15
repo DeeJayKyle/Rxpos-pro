@@ -119,7 +119,7 @@ void main() {
     });
   });
 
-  testWidgets('Other tills in Reports and Everything in the cloud on screen', (tester) async {
+  testWidgets('Everything in the cloud on screen', (tester) async {
     await loadFonts();
     tester.view.physicalSize = const Size(1366, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -152,24 +152,6 @@ void main() {
     c.read(sessionProvider.notifier).switchTo(owner.userId);
     await tester.pump();
     Future<void> settle() => tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
-
-    c.read(pageProvider.notifier).open('reports.sales');
-    await settle();
-    await tester.ensureVisible(find.byKey(const Key('report-tills')));
-    await settle();
-    await tester.tap(find.byKey(const Key('report-tills')));
-    await settle();
-    expect(find.text('Takings'), findsWidgets);
-    expect(find.text('UGX 34,700'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('rxpos-view')));
-    await settle();
-    await tester.tap(find.text('By medicine').last);
-    await settle();
-    expect(find.text('Amoxicillin 500 mg'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    autoUpdateGoldenFiles = true;
-    await expectLater(find.byType(Shell), matchesGoldenFile('screens/118-other-tills.png'));
-    autoUpdateGoldenFiles = false;
 
     c.read(pageProvider.notifier).open('settings.cloud');
     await settle();

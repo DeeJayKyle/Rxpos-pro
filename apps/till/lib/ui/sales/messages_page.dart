@@ -79,7 +79,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   Future<void> _sendSms(List<MessageClient> list) async {
     if (!await confirmDanger(context,
         title: 'Send ${counted(list.length, 'SMS', 'SMS')}?',
-        body: 'SMS are sent through the pharmacy\'s RxPOS account and charged by its SMS provider.',
+        body: 'SMS are sent through the pharmacy\'s online account and charged by its SMS provider.',
         action: 'Send SMS')) {
       return;
     }
@@ -258,7 +258,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                       label: const Text('Send by WhatsApp'),
                     ),
                     Tooltip(
-                      message: smsReady ? '' : 'SMS goes through the RxPOS cloud: link this till to RxPOS first',
+                      message: smsReady ? '' : 'SMS goes through the cloud: link this till to the cloud first',
                       child: OutlinedButton.icon(
                         onPressed: !smsReady
                             ? null

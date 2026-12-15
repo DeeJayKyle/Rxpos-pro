@@ -106,7 +106,7 @@ class Loyalty {
     final code = normaliseVoucherCode(typed);
     final r = db.select('''
       SELECT v.id, v.code, v.worth, v.expires, v.customer_id, v.cancelled_at, c.name AS client,
-        COALESCE(s.number, CASE WHEN o.voucher_id IS NOT NULL THEN 'at RxPOS ' || o.ref END) AS used_on
+        COALESCE(s.number, CASE WHEN o.voucher_id IS NOT NULL THEN 'at another till ' || o.ref END) AS used_on
       FROM voucher v LEFT JOIN customer c ON c.id = v.customer_id
         LEFT JOIN voucher_use u ON u.voucher_id = v.id LEFT JOIN sale s ON s.id = u.sale_id
         LEFT JOIN voucher_outside_use o ON o.voucher_id = v.id
@@ -125,7 +125,7 @@ class Loyalty {
 
   List<VoucherRow> vouchers({VoucherState? only, required String today}) {
     final rows = db.select('''
-      SELECT v.*, c.name AS client, COALESCE(s.number, CASE WHEN o.voucher_id IS NOT NULL THEN 'at RxPOS ' || o.ref END) AS used_on
+      SELECT v.*, c.name AS client, COALESCE(s.number, CASE WHEN o.voucher_id IS NOT NULL THEN 'at another till ' || o.ref END) AS used_on
       FROM voucher v
         LEFT JOIN customer c ON c.id = v.customer_id
         LEFT JOIN voucher_use u ON u.voucher_id = v.id LEFT JOIN sale s ON s.id = u.sale_id

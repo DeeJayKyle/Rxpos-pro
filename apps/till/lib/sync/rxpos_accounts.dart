@@ -55,7 +55,7 @@ class RxposTwoStep extends RxposLogin {
 /// reached. The password is sent once and never kept.
 Future<RxposLogin> rxposLogin(CloudTransport transport,
     {required String url, required String login, required String password, String pharmacy = '', String? otp}) async {
-  if (!safeAddress(url)) throw RxposRefused('The RxPOS address must start with https://');
+  if (!safeAddress(url)) throw RxposRefused('The cloud address must start with https://');
   final base = RxposAccount(url: url.trim());
   final reply = await transport.send('POST', base.endpoint('/api/login'),
       headers: {'content-type': 'application/json'},
@@ -68,11 +68,11 @@ Future<RxposLogin> rxposLogin(CloudTransport transport,
   final j = reply.json;
   if (j['twoFactor'] == true && j['error'] == null) return const RxposTwoStep();
   if (!reply.ok) {
-    final why = (j['error'] as String?) ?? 'RxPOS refused the sign-in (${reply.status})';
+    final why = (j['error'] as String?) ?? 'The cloud refused the sign-in (${reply.status})';
     throw RxposRefused(why, needPharmacy: RegExp('more than one pharmacy', caseSensitive: false).hasMatch(why));
   }
   if (j['owner'] is Map) {
-    throw RxposRefused('That is the RxPOS owner account. Open ${rxposLiveAddress.replaceFirst('https://', '')} in a web '
+    throw RxposRefused('That is the system owner\'s account. Open ${rxposLiveAddress.replaceFirst('https://', '')} in a web '
         'browser to manage pharmacies, and sign in here with a pharmacy account.');
   }
   if (j['choose'] is List) {
@@ -81,13 +81,13 @@ Future<RxposLogin> rxposLogin(CloudTransport transport,
         if (c['code'] != '__owner__') (code: '${c['code']}', name: '${c['name']}', role: '${c['role'] ?? ''}'),
     ];
     if (list.isEmpty) {
-      throw RxposRefused('That is the RxPOS owner account. Sign in here with a pharmacy account.');
+      throw RxposRefused('That is the system owner\'s account. Sign in here with a pharmacy account.');
     }
     return RxposChoose(list);
   }
   final token = j['token'];
   final user = j['user'];
-  if (token is! String || token.isEmpty || user is! Map) throw RxposRefused('RxPOS did not give a sign-in pass');
+  if (token is! String || token.isEmpty || user is! Map) throw RxposRefused('The cloud did not give a sign-in pass');
   return RxposSignedIn(
     token: token,
     tenant: '${j['tenant'] ?? ''}',
@@ -175,7 +175,7 @@ String rxposSignInOffline(AppDatabase db, String login, String password, {DateTi
       "SELECT id, name, pass_hash, pass_salt, pin_failures, locked_until FROM app_user WHERE active = 1 AND (email = ? OR (username <> '' AND username = ?))",
       [who, who]);
   if (rows.isEmpty) {
-    throw RxposRefused('No internet connection. The first sign-in on this computer needs the internet, to check your account with RxPOS.');
+    throw RxposRefused('No internet connection. The first sign-in on this computer needs the internet, to check your account online.');
   }
   final r = rows.first;
   if (r['pass_hash'] == null) {
@@ -255,7 +255,7 @@ String rxposSignedIn(AppDatabase db, RxposSignedIn s, {required String url, requ
       if (!login0.contains('@')) 'username': login0,
     });
     _rememberPassword(db, s.userId, password, t);
-    audit(db, userId: s.userId, action: 'sign_in', summary: '${s.name} signed in with RxPOS', now: t);
+    audit(db, userId: s.userId, action: 'sign_in', summary: '${s.name} signed in online', now: t);
   });
   return s.userId;
 }

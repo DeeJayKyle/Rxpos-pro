@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
+import '../widgets/tills_switch.dart';
 
 /// Team and care > Staff sales board, for the owner only: each person's sales in a month, best first, with what they
 /// gave off, took back and voided beside it.
@@ -28,7 +29,7 @@ class _StaffBoardPageState extends ConsumerState<StaffBoardPage> {
     final now = ref.watch(clockProvider)();
     ref.watch(dataVersionProvider);
     final key = DateFormat('yyyy-MM').format(_month);
-    final board = staffBoard(ref.watch(databaseProvider), key);
+    final board = staffBoard(ref.watch(databaseProvider), key, allTills: ref.watch(allTillsProvider));
     final total = board.fold(0, (a, s) => a + s.total);
     final count = board.fold(0, (a, s) => a + s.sales);
     final best = board.isEmpty ? 0 : board.map((s) => s.total).reduce((a, b) => a > b ? a : b);
@@ -36,6 +37,7 @@ class _StaffBoardPageState extends ConsumerState<StaffBoardPage> {
     return PageFrame(
       title: 'Staff Sales Board',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        const TillsSwitch(),
         IconButton(
           tooltip: 'Month before',
           onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),

@@ -32,11 +32,11 @@ const settingsGroups = <(String, List<SettingsSectionLink>)>[
     SettingsSectionLink('Receipts & stock', 'Printing, packs, expiry warnings and reordering', 'settings.receipt', Icons.print_outlined),
   ]),
   ('Alerts & messages', [
-    SettingsSectionLink('Messages & recovery', 'Texts to clients go through the RxPOS cloud once it is linked', 'settings.cloud', Icons.sms_outlined),
+    SettingsSectionLink('Messages & recovery', 'Texts to clients go through the cloud once it is linked', 'settings.cloud', Icons.sms_outlined),
     SettingsSectionLink('Alerts & storage', 'Expiry warnings, the light or dark screen and the computer\'s storage', 'settings.look', Icons.notifications_outlined),
   ]),
   ('Online & data', [
-    SettingsSectionLink('Online & Mobile Money', 'The pharmacy\'s cloud and sharing with the RxPOS apps', 'settings.cloud', Icons.cloud_outlined),
+    SettingsSectionLink('Online & Mobile Money', 'The pharmacy\'s cloud and sharing with the other tills', 'settings.cloud', Icons.cloud_outlined),
     SettingsSectionLink('Data & backup', 'Backups, and your data as spreadsheets', 'settings.cloud', Icons.backup_outlined),
   ]),
   ('More', [

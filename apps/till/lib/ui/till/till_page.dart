@@ -297,7 +297,7 @@ class TillPageState extends ConsumerState<TillPage> {
       final n = ref.read(cartProvider.notifier);
       if (!mounted || !n.restored) return;
       n.restored = false;
-      notify(context, 'The sale that was open when RxPos closed is back on the till');
+      notify(context, 'The sale that was open when RxPos Pro closed is back on the till');
     });
   }
 

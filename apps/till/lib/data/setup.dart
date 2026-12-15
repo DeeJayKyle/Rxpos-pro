@@ -131,7 +131,7 @@ List<SetupItem> setupChecklist(AppDatabase db) {
     SetupItem('Receipt printer', PrinterSetup.read(db).mode != PrinterMode.none, 'settings.tills', why: 'Choose it and print a test'),
     SetupItem('Medicines and opening stock', products > 0 && !trying, 'stock.import', why: 'Import a spreadsheet, or add them one by one'),
     SetupItem('Staff accounts', staff > 0 && !trying, 'settings.people',
-        why: 'Add them in RxPOS (Users & Roles); each person signs in with their own RxPOS account'),
+        why: 'Add them online (Users & Roles); each person signs in with their own account'),
     SetupItem('Bank and mobile money details', text('a4.bank').isNotEmpty || text('a4.momo').isNotEmpty, 'settings.receipt',
         why: 'Shown on invoices and statements'),
   ];

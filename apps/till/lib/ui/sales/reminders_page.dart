@@ -138,7 +138,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage> {
           ),
           if (canSms)
             IconButton(
-              tooltip: 'Send by SMS now, through RxPOS',
+              tooltip: 'Send by SMS now, through the cloud',
               onPressed: send == null ? null : () => send(sms: true),
               icon: const Icon(Icons.sms_outlined),
             ),

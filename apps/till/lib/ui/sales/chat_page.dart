@@ -77,7 +77,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       context: context,
       builder: (d) => AlertDialog(
         title: const Text('Delete for everyone?'),
-        content: const Text('The message is taken away on every till and in the RxPOS apps.'),
+        content: const Text('The message is taken away on every till and device.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep it')),
           FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Delete')),
@@ -156,8 +156,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         if (!linked)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text('Messages stay on this $deviceWord until it is linked to RxPOS (Settings, Cloud & Backups); then they reach the '
-                'RxPOS apps\' General chat and theirs come here.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+            child: Text('Messages stay on this $deviceWord until it is linked to the cloud (Settings, Cloud & Backups); then they reach the '
+                'other tills\' General chat and theirs come here.', style: TextStyle(fontSize: 15, color: Palette.quiet)),
           ),
         Expanded(
           child: Container(
