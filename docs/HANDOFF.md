@@ -1038,6 +1038,25 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
   overflowed by 12 px with the earliest-expiry line). Round 2's table is done; what is left is for Herbert (open
   questions below, the Android signing key, rebuilding release 1.0.0 on github.com).
 
+## Everything from the RxPOS cloud (plan, 15 Dec 2026, batches 48 to 51)
+
+Asked: "Bring everything made on rxpos.com cloud into RxPos pro". The RxPOS cloud keeps 50 kinds of record
+(RxPOS src/store.tsx TABLES). Before batch 48 the link used 13 (users, products, settings, vouchers, drafts, sales (points
+only), payments, expenses, messages, customers, suppliers, batches, movements) and dropped the rest. Still only against
+the local copy of the RxPOS cloud: going live waits for Herbert.
+
+- Batch 48: keep every record the cloud sends, as it sent it (migration 037, table `rxpos_record`; secrets such as
+  password hashes are left out), download everything again once so older records come too, and show it: Reports >
+  Sales > "RxPOS app sales" (sales made at RxPOS tills, analysed: takings, profit, by day, payment, cashier, branch,
+  medicine, refunds) and Settings > Cloud > "Everything from RxPOS" (each kind, how many, and its records).
+- Batch 49: RxPOS app sales in RxPos Pro's own reports (Sales, by product, profit, busy hours, staff board, a client's
+  history) with a choice of "This till / RxPOS apps / Both"; each till's cash-up stays its own.
+- Batch 50: money from RxPOS: banks and their entries, loans, cash in and out, shifts, closed days, purchases and
+  supplier returns, shown in RxPos Pro's money pages.
+- Batch 51: the rest: purchase orders, transfers, branches, stock counts, customers turned away, formulations, insurers,
+  prescriptions, audit log, calendar events, temperature logs, notes, payroll and HR, report emails, sale checks,
+  EFRIS receipts.
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).
