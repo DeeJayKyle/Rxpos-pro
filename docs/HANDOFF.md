@@ -1377,6 +1377,9 @@ docs/releases/v1.3.0.md. Published by pushing the tag v1.3.0; the Till workflow 
 portable zip and the APK. For the next release, also change `whatsNewVersion` and `whatsNewItems` in
 lib/data/updates.dart, and the widget test in test/batch56_test.dart offers a version above the app's own.
 The full suite now takes more than 10 minutes in this container: run it in two halves (the file list split in two).
+Published 15 Dec 2026 (github.com/DeeJayKyle/Rxpos-pro/releases/tag/v1.3.0) by the owner on github.com, tag v1.3.0 on
+main (bf40f76). The APK step first failed on a Gradle download (network); re-running the failed job attached
+RxPos-Pro-Setup-1.3.0.exe, RxPos-Pro-1.3.0-portable.zip and RxPos-Pro-1.3.0.apk.
 
 ## Still to do
 
