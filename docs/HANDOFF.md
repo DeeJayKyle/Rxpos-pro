@@ -1282,6 +1282,21 @@ Batch 58 (RxPOS src/drugclass.ts, src/medgroups.tsx, src/reportSummary.ts):
 - Not done: grouping in Stock Count and Shelves (RxPOS has it there too).
 - Tests: test/batch58_test.dart. Screen 125.
 
+## Grouping everywhere, the line on every main report, Pin and Print this page (15 Dec 2026, batch 59)
+
+The missing pieces from batches 57 and 58, and two of the page menu's items:
+- lib/ui/widgets/medicine_groups.dart: `Grouped`, `groupedRows`, `headingCells`, `MedicineOrderPicker`, shared by
+  Inventory and Shelves (Sort by, headings that fold, kept per computer: `medicines.order`, `shelves.order`).
+- Stock Count, "Shelf by shelf" can now "Go by" shelf, pharmacological class, therapeutic area or dosage form
+  (`countByShelf(db, id, by:)`, `CountShelf.isShelf`; kept as `count.by`).
+- Report lines (lib/data/report_summary.dart, lib/ui/widgets/report_line.dart): Sales by Product (which sold most and
+  its share), Sales lines, Purchases, Expenses, Profit & margins and the Income statement, beside Sales and Stock.
+  Balance sheet and Cash flow have none in RxPOS either.
+- Page menu (right click on a page): Pin this page / Unpin this page (lib/state/pins.dart, setting `till.pins`, at most
+  eight, this till only), shown under PINNED at the top of the menu; Print this page saves a picture of the page as an A4
+  PDF under Documents\RxPos Pro pages and opens it (lib/print/page_pdf.dart; the page sits in a RepaintBoundary).
+- Tests: test/batch59_test.dart. Screen 126.
+
 ## Version 1.3.0 (15 Dec 2026)
 
 Batches 55 to 58. The version is 1.3.0 in apps/till/pubspec.yaml (1.3.0+5), windows/installer/rxpos.iss, both

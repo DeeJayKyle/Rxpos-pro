@@ -1,6 +1,7 @@
 import 'audit.dart';
 import 'catalog.dart';
 import 'database.dart';
+import 'drug_class.dart';
 import 'docs.dart';
 import 'sales.dart';
 import 'stock.dart';
@@ -49,7 +50,8 @@ class ShelfMap {
 }
 
 class ShelfItem {
-  const ShelfItem(this.id, this.name, this.shelf, this.category, this.form, this.stock, this.unit);
+  const ShelfItem(this.id, this.name, this.shelf, this.category, this.form, this.stock, this.unit, {this.generic = ''});
+  final String generic;
   final String id;
   final String name;
   final String shelf;
@@ -70,11 +72,11 @@ class Shelves {
     final key = shelf == null ? null : shelfKey(shelf);
     final out = <ShelfItem>[];
     for (final r in db.select('''
-        SELECT p.id, p.name, p.shelf, p.category, p.form, p.unit, p.aliases,
+        SELECT p.id, p.name, p.generic, p.shelf, p.category, p.form, p.unit, p.aliases,
           (SELECT COALESCE(SUM(qty), 0) FROM batch WHERE product_id = p.id) AS stock
         FROM product p WHERE p.is_kit = 0 AND p.merged_into IS NULL AND p.active = 1 ORDER BY p.name COLLATE NOCASE''')) {
       final item = ShelfItem(r['id']! as String, r['name']! as String, r['shelf']! as String, r['category']! as String,
-          r['form']! as String, r['stock']! as int, r['unit']! as String);
+          r['form']! as String, r['stock']! as int, r['unit']! as String, generic: r['generic']! as String);
       if (inStockOnly && item.stock <= 0) continue;
       if (unshelvedOnly && item.shelf.trim().isNotEmpty) continue;
       if (key != null && shelfKey(item.shelf) != key) continue;
@@ -180,8 +182,9 @@ class CountMedicine {
 }
 
 class CountShelf {
-  const CountShelf(this.key, this.label, this.medicines, this.counted);
-  final String key; // shelfKey; '' for medicines with no shelf
+  const CountShelf(this.key, this.label, this.medicines, this.counted, {this.isShelf = true});
+  final String key; // shelfKey; '' for medicines with no shelf (or the group, when counted by class, area or form)
+  final bool isShelf; // false: a group of medicines by class, area or form (batch 59)
   final String label; // "A3", "Fridge", "No shelf"
   final List<CountMedicine> medicines;
   final int counted; // batches of this shelf already counted
@@ -192,24 +195,31 @@ class CountShelf {
 /// Every batch to count in [countId] (those with stock, and any already counted; for a count of a shelf, a formulation
 /// or a spot check only its medicines), by shelf: grid shelves row by row
 /// (A1, A2 … B1 …), then named places (Counter, Fridge) by name, then medicines with no shelf. Within a shelf, by name.
-List<CountShelf> countByShelf(AppDatabase db, String countId) {
+/// [by]: 'shelf' (the default), or 'drugClass', 'area' or 'form' to walk the count group by group instead (RxPOS's
+/// medicine order in Stock Count), each group's medicines by name.
+List<CountShelf> countByShelf(AppDatabase db, String countId, {String by = 'shelf'}) {
   final counted = {for (final r in db.select('SELECT batch_id FROM stock_count_line WHERE count_id = ?', [countId])) r['batch_id']! as String};
   final byShelf = <String, (String, Map<String, (String, String, List<CountBatch>)>)>{};
   for (final r in db.select('''
-      SELECT b.id, b.batch_no, b.expiry, b.qty, p.id AS pid, p.name, p.unit, p.shelf FROM batch b JOIN product p ON p.id = b.product_id
+      SELECT b.id, b.batch_no, b.expiry, b.qty, p.id AS pid, p.name, p.unit, p.shelf, p.generic, p.category, p.form FROM batch b JOIN product p ON p.id = b.product_id
       WHERE p.is_kit = 0 AND p.merged_into IS NULL AND (b.qty <> 0 OR b.id IN (SELECT batch_id FROM stock_count_line WHERE count_id = ?1))
         AND (COALESCE((SELECT scope FROM stock_count WHERE id = ?1), 'all') = 'all'
           OR p.id IN (SELECT product_id FROM stock_count_item WHERE count_id = ?1)
           OR b.id IN (SELECT batch_id FROM stock_count_line WHERE count_id = ?1))
       ORDER BY p.name COLLATE NOCASE, b.expiry IS NULL, b.expiry, b.created_at''', [countId])) {
-    final spot = shelfSpot(r['shelf']! as String);
-    final key = spot?.code.toUpperCase() ?? '';
-    final shelf = byShelf.putIfAbsent(key, () => (spot?.code ?? 'No shelf', {}));
+    final spot = by == 'shelf' ? shelfSpot(r['shelf']! as String) : null;
+    final group = by == 'shelf'
+        ? ''
+        : groupOf((name: r['name']! as String, generic: r['generic']! as String, category: r['category']! as String,
+            form: r['form']! as String, shelf: r['shelf']! as String), by);
+    final key = by == 'shelf' ? spot?.code.toUpperCase() ?? '' : group;
+    final shelf = byShelf.putIfAbsent(key, () => (by == 'shelf' ? spot?.code ?? 'No shelf' : group, {}));
     final pid = r['pid']! as String;
     shelf.$2.putIfAbsent(pid, () => (r['name']! as String, r['unit']! as String, [])).$3.add(
         CountBatch(r['id']! as String, r['batch_no']! as String, r['expiry'] as String?, r['qty']! as int));
   }
   int order(String a, String b) {
+    if (by != 'shelf') return compareGroups(a, b, by);
     if (a.isEmpty || b.isEmpty) return a.isEmpty ? (b.isEmpty ? 0 : 1) : -1; // no shelf last
     final x = shelfSpot(a)!, y = shelfSpot(b)!;
     if (x.named != y.named) return x.named ? 1 : -1; // grid first
@@ -226,6 +236,7 @@ List<CountShelf> countByShelf(AppDatabase db, String countId) {
         byShelf[k]!.$1,
         [for (final e in byShelf[k]!.$2.entries) CountMedicine(e.key, e.value.$1, e.value.$2, e.value.$3)],
         byShelf[k]!.$2.values.fold(0, (a, m) => a + m.$3.where((b) => counted.contains(b.id)).length),
+        isShelf: by == 'shelf',
       ),
   ];
 }

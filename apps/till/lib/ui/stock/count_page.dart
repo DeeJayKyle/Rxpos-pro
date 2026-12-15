@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
+import '../../data/drug_class.dart';
 import '../../data/shelves.dart';
 import '../../data/stock.dart';
 import '../../state/app_state.dart';
@@ -264,6 +265,7 @@ class _Counting extends ConsumerStatefulWidget {
 class _CountingState extends ConsumerState<_Counting> {
   late bool _byShelf = widget.count.scope != 'empty'; // scan as you go starts on Find
   String? _shelf; // shelf key; null: the first not yet done
+  String _by = recall<String>('count.by', 'shelf'); // walk the count by shelf, or by class, area or form (batch 59)
 
   CountRow get count => widget.count;
   TextEditingController get search => widget.search;
@@ -315,6 +317,8 @@ class _CountingState extends ConsumerState<_Counting> {
         ]),
       );
 
+  static String _place(CountShelf x) => x.isShelf && x.key.isNotEmpty ? 'Shelf ${x.label}' : x.label;
+
   Widget _shelves(List<CountShelf> shelves, Map<String, CountLine> counted) {
     if (shelves.isEmpty) {
       return Padding(
@@ -332,7 +336,7 @@ class _CountingState extends ConsumerState<_Counting> {
     void go(int n) => setState(() => _shelf = shelves[n].key);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        IconButton(tooltip: 'Shelf before', onPressed: i == 0 ? null : () => go(i - 1), icon: const Icon(Icons.chevron_left)),
+        IconButton(tooltip: _by == 'shelf' ? 'Shelf before' : 'Group before', onPressed: i == 0 ? null : () => go(i - 1), icon: const Icon(Icons.chevron_left)),
         Expanded(
           child: DropdownButton<int>(
             isExpanded: true,
@@ -344,7 +348,7 @@ class _CountingState extends ConsumerState<_Counting> {
                   child: Row(children: [
                     Icon(x.done ? Icons.check_circle : Icons.shelves, size: 18, color: x.done ? Palette.good : Palette.quiet),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(x.key.isEmpty ? x.label : 'Shelf ${x.label}', style: const TextStyle(fontSize: 15.5))),
+                    Expanded(child: Text(_place(x), style: const TextStyle(fontSize: 15.5))),
                     Text('${x.counted} of ${x.batches}', style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
                   ]),
                 ),
@@ -352,7 +356,7 @@ class _CountingState extends ConsumerState<_Counting> {
             onChanged: (n) => n == null ? null : go(n),
           ),
         ),
-        IconButton(tooltip: 'Next shelf', onPressed: i == shelves.length - 1 ? null : () => go(i + 1), icon: const Icon(Icons.chevron_right)),
+        IconButton(tooltip: _by == 'shelf' ? 'Next shelf' : 'Next group', onPressed: i == shelves.length - 1 ? null : () => go(i + 1), icon: const Icon(Icons.chevron_right)),
       ]),
       const SizedBox(height: 6),
       Semantics(
@@ -374,7 +378,7 @@ class _CountingState extends ConsumerState<_Counting> {
             padding: const EdgeInsets.only(top: 4),
             child: FilledButton.icon(
               icon: const Icon(Icons.arrow_forward, size: 18),
-              label: Text('Next: ${shelves[i + 1].key.isEmpty ? shelves[i + 1].label : 'shelf ${shelves[i + 1].label}'}'),
+              label: Text('Next: ${shelves[i + 1].isShelf && shelves[i + 1].key.isNotEmpty ? 'shelf ${shelves[i + 1].label}' : shelves[i + 1].label}'),
               onPressed: () => go(i + 1),
             ),
           ),
@@ -408,9 +412,9 @@ class _CountingState extends ConsumerState<_Counting> {
         width: 470,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Segments(child: SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: true, label: Text('Shelf by shelf'), icon: Icon(Icons.shelves)),
-              ButtonSegment(value: false, label: Text('Find a medicine'), icon: Icon(Icons.search)),
+            segments: [
+              ButtonSegment(value: true, label: Text(_by == 'shelf' ? 'Shelf by shelf' : 'Group by group'), icon: const Icon(Icons.shelves)),
+              const ButtonSegment(value: false, label: Text('Find a medicine'), icon: Icon(Icons.search)),
             ],
             selected: {_byShelf},
             showSelectedIcon: false,
@@ -424,7 +428,26 @@ class _CountingState extends ConsumerState<_Counting> {
             ),
           Expanded(
             child: _byShelf
-                ? _shelves(countByShelf(db, count.id), counted)
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Text('Go by', style: TextStyle(fontSize: 15, color: Palette.quiet)),
+                      const SizedBox(width: 10),
+                      DropdownButton<String>(
+                        key: const Key('count-by'),
+                        value: _by,
+                        underline: const SizedBox(),
+                        items: [
+                          for (final (k, label) in medicineOrders)
+                            if (k != 'name') DropdownMenuItem(value: k, child: Text(label)),
+                        ],
+                        onChanged: (v) => setState(() {
+                          _by = keep('count.by', v ?? 'shelf');
+                          _shelf = null;
+                        }),
+                      ),
+                    ]),
+                    Expanded(child: _shelves(countByShelf(db, count.id, by: _by), counted)),
+                  ])
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     SearchBox(controller: search, hint: 'Find a medicine to count', width: 470, autofocus: true, onChanged: (_) => widget.onChanged()),
                     Expanded(

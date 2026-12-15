@@ -13,6 +13,8 @@ import '../widgets/report_export.dart';
 import '../widgets/table.dart';
 import '../screen_size.dart';
 import 'report_pages.dart' show vatTable;
+import '../../data/report_summary.dart';
+import '../widgets/report_line.dart';
 
 /// Reports > Statements: the income statement, what the pharmacy owns and owes on a day, where the cash came from and went,
 /// and what was bought from each supplier.
@@ -171,6 +173,7 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
     final (from, to) = _period.range(now);
     final i = reports.incomeStatement(from: from, to: to);
     return ListView(children: [
+      ReportLine(profitSummary(sales: i.sales, profit: i.net, margin: i.sales == 0 ? null : (i.net * 100 / i.sales).round())),
       FigureRow([
         Figure('Sales', 'UGX ${shillings(i.sales)}', note: 'without VAT, after returns'),
         Figure('Gross profit', 'UGX ${shillings(i.gross)}', note: i.sales == 0 ? null : '${(i.gross * 100 / i.sales).round()}% of sales'),
@@ -219,7 +222,9 @@ class _StatementsPageState extends ConsumerState<StatementsPage> {
   Widget _purchases(Reports reports, DateTime now) {
     final (from, to) = _period.range(now);
     final p = reports.purchasesBySupplier(from: from, to: to);
+    final top = p.fold<PurchaseLine?>(null, (m, l) => m == null || l.total > m.total ? l : m);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ReportLine(purchasesSummary(bought: p.fold(0, (a, l) => a + l.total), topSupplier: top?.supplier)),
       FigureRow([
         Figure('Bought', 'UGX ${shillings(p.fold(0, (a, l) => a + l.total))}', note: '${p.fold(0, (a, l) => a + l.deliveries)} deliveries'),
         Figure('Paid on delivery', 'UGX ${shillings(p.fold(0, (a, l) => a + l.paidOnDelivery))}'),

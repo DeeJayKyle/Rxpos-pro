@@ -28,6 +28,7 @@ import '../widgets/charts.dart';
 import '../widgets/count_up.dart';
 import '../widgets/table.dart';
 import '../widgets/tills_switch.dart';
+import '../widgets/report_line.dart';
 
 String _ugx(int v) => shillings(v); // a true minus sign for losses, as in every other figure
 String _pctWords(double v) => '${v == v.roundToDouble() ? v.round() : v}%';
@@ -693,8 +694,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
         ),
       ]),
       child: FillColumn(children: [
-        ReportLine('${salesSummary(sales: t.salesValue, prevSales: b.salesValue, receipts: t.sales, topProduct: reports.byItem(from: from, to: to).fold<ItemLine?>(null, (m, i) => m == null || i.net > m.net ? i : m)?.name)} '
-            '${profitSummary(sales: t.salesValue, profit: t.profit, margin: t.netWithoutVat == 0 ? null : t.marginPct.round(), prevProfit: b.sales == 0 ? null : b.profit)}'),
+        ReportLine(_line(reports, t, b, from, to)),
         FigureRow([
           Figure('Sales', 'UGX ${shillings(t.salesValue)}', note: counted(t.sales, 'receipt'), change: (t.salesValue, b.salesValue)),
           Figure('Average sale', 'UGX ${shillings(average)}'),
@@ -832,6 +832,16 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
         ),
       ]),
     );
+  }
+
+  /// The line the report opens with: by medicine, which sold most and its share; else the sales and the profit.
+  String _line(Reports reports, Totals t, Totals b, String from, String to) {
+    final top = reports.byItem(from: from, to: to).fold<ItemLine?>(null, (m, i) => m == null || i.net > m.net ? i : m);
+    if (widget.view == 'medicine') {
+      return productsSummary(topProduct: top?.name, share: top == null || t.netWithoutVat <= 0 ? null : (top.net * 100 / t.netWithoutVat).round());
+    }
+    return '${salesSummary(sales: t.salesValue, prevSales: b.salesValue, receipts: t.sales, topProduct: top?.name)} '
+        '${profitSummary(sales: t.salesValue, profit: t.profit, margin: t.netWithoutVat == 0 ? null : t.marginPct.round(), prevProfit: b.sales == 0 ? null : b.profit)}';
   }
 }
 
@@ -1248,13 +1258,3 @@ class _Tiles extends StatelessWidget {
   }
 }
 
-/// The plain line a report opens with: what it shows, in words.
-class ReportLine extends StatelessWidget {
-  const ReportLine(this.text, {super.key});
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Text(text, key: const Key('report-line'), style: TextStyle(fontSize: 16, color: Palette.ink)),
-      );
-}

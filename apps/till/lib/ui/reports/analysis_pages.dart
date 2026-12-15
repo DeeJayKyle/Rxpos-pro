@@ -13,6 +13,8 @@ import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
 import '../widgets/tills_switch.dart';
+import '../../data/report_summary.dart';
+import '../widgets/report_line.dart';
 
 void _openMedicine(WidgetRef ref, String id) {
   ref.read(medicineToOpenProvider.notifier).set(id);
@@ -74,6 +76,7 @@ class _ProfitPageState extends ConsumerState<ProfitPage> {
         if (_by != 'check') _csvButton(context, ref, 'Profit by $_by $from to $to.csv', csv, enabled: rows.isNotEmpty),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ReportLine(profitSummary(sales: revenue, profit: revenue - cost, margin: revenue > 0 ? margin.round() : null)),
         FigureRow([
           Figure('Gross profit', 'UGX ${shillings(revenue - cost)}', note: 'on UGX ${shillings(revenue)} sales, without VAT', hero: true,
               tone: revenue - cost < 0 ? Palette.bad : null),

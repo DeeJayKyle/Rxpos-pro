@@ -17,6 +17,8 @@ import '../widgets/table.dart';
 import '../widgets/dispose_later.dart';
 import '../widgets/glass.dart';
 import '../widgets/common.dart';
+import '../../data/report_summary.dart';
+import '../widgets/report_line.dart';
 
 /// Money > Expenses: money paid out of the drawer or the bank, by what it was for. Cash from the drawer is taken off
 /// what the cash-up expects.
@@ -185,6 +187,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
         SizedBox(
           width: 300,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ReportLine(expensesSummary(spent: total, topCategory: byCategory.isEmpty ? null : byCategory.first.key)),
             Figure('Spent', 'UGX ${shillings(total)}', note: counted(rows.length, 'expense'), change: (total, before), upIsGood: false),
             const SizedBox(height: 14),
             for (final c in byCategory)

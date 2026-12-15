@@ -16,6 +16,8 @@ import '../widgets/report_export.dart';
 import '../widgets/record_link.dart';
 import '../widgets/table.dart';
 import '../widgets/common.dart';
+import '../../data/report_summary.dart';
+import '../widgets/report_line.dart';
 
 /// Reports > Sales lines: every medicine on every receipt, with what it brought in and what it made.
 class SalesLinesPage extends ConsumerStatefulWidget {
@@ -121,6 +123,7 @@ class _SalesLinesPageState extends ConsumerState<SalesLinesPage> {
         ),
       ]),
       child: FillColumn(children: [
+        ReportLine(linesSummary(rows.length)),
         FigureRow([
           for (final f in figures) Figure(f.$1, f.$2, note: f.$3.isEmpty ? null : f.$3, tone: f.$1 == 'Sold below cost' && below > 0 ? Palette.bad : null),
         ]),

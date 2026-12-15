@@ -7,6 +7,7 @@ import '../../data/stock.dart';
 import '../../state/app_state.dart';
 import '../screen_size.dart';
 import '../theme.dart';
+import '../widgets/medicine_groups.dart';
 import '../widgets/common.dart';
 import '../widgets/page_frame.dart';
 import '../widgets/table.dart';
@@ -22,6 +23,8 @@ class ShelvesPage extends ConsumerStatefulWidget {
 }
 
 class _ShelvesPageState extends ConsumerState<ShelvesPage> {
+  String _order = recall<String>('shelves.order', 'name'); // Sort by, as on Inventory (batch 59)
+  final _folded = <String>{};
   final _search = TextEditingController();
   final _shelf = TextEditingController();
   final _ticked = <String>{};
@@ -57,10 +60,13 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
   @override
   Widget build(BuildContext context) {
     ref.watch(dataVersionProvider);
+    keep('shelves.order', _order);
     final shelves = Shelves(ref.watch(databaseProvider));
     final canEdit = ref.watch(sessionProvider).can('stock_edit');
     final map = shelves.map(inStockOnly: !_whole);
     final rows = shelves.items(query: _search.text, shelf: _cell, unshelvedOnly: _unshelved, inStockOnly: !_whole);
+    final items = groupedRows(rows, _order, _folded,
+        (r) => (name: r.name, generic: r.generic, category: r.category, form: r.form, shelf: r.shelf));
     final allTicked = rows.isNotEmpty && rows.every((r) => _ticked.contains(r.id));
     return PageFrame(
       title: 'Shelves',
@@ -105,11 +111,20 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
                   }),
                 ),
               const Spacer(),
+              MedicineOrderPicker(
+                value: _order,
+                onChanged: (v) => setState(() {
+                  _order = v;
+                  _folded.clear();
+                }),
+              ),
+              const SizedBox(width: 12),
               Text(counted(rows.length, 'medicine'), style: quietCell),
             ]),
             const SizedBox(height: 10),
             Expanded(
-              child: RowList<ShelfItem>(
+              child: RowList<Grouped<ShelfItem>>(
+                sortable: _order == 'name',
                 cols: [
                   if (canEdit) const Col('', width: 44),
                   const Col('Medicine', flex: 3),
@@ -117,28 +132,23 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
                   const Col('Category', flex: 2),
                   const Col('In stock', width: 110, right: true),
                 ],
-                rows: rows,
+                rows: items,
                 rowHeight: 44,
                 empty: map.isEmpty && _search.text.isEmpty
                     ? 'No shelves yet. Put medicines on shelves (A1, A2, B1…) and the map draws itself.'
                     : 'No medicines match',
-                onTap: canEdit
-                    ? (r) => setState(() => _ticked.contains(r.id) ? _ticked.remove(r.id) : _ticked.add(r.id))
-                    : (r) {
-                        ref.read(medicineToOpenProvider.notifier).set(r.id);
-                        ref.read(pageProvider.notifier).open('stock.medicines');
-                      },
-                cells: (r) => [
-                  if (canEdit)
-                    Checkbox(value: _ticked.contains(r.id), onChanged: (v) => setState(() => v == true ? _ticked.add(r.id) : _ticked.remove(r.id)), semanticLabel: 'Tick ${r.name}'),
-                  cellText(r.name, style: strongCell),
-                  r.shelf.isEmpty ? cellText('–', style: quietCell) : Align(alignment: Alignment.centerLeft, child: Tag(r.shelf)),
-                  cellText(r.category, style: quietCell),
-                  cellText(units(r.stock, r.unit), right: true),
-                ],
+                onTap: (g) {
+                  final r = g.row;
+                  if (r == null) return setState(() => toggleGroup(_folded, g.heading));
+                  if (canEdit) return setState(() => _ticked.contains(r.id) ? _ticked.remove(r.id) : _ticked.add(r.id));
+                  ref.read(medicineToOpenProvider.notifier).set(r.id);
+                  ref.read(pageProvider.notifier).open('stock.medicines');
+                },
+                cells: (g) => g.isHeading ? headingCells(g, 3, lead: canEdit ? 1 : 0) : _cells(g.row!, canEdit),
               ),
             ),
             if (canEdit) ...[
+
               const SizedBox(height: 12),
               ToolRow(children: [
                 TextButton(
@@ -182,6 +192,15 @@ class _ShelvesPageState extends ConsumerState<ShelvesPage> {
       ]),
     );
   }
+
+  List<Widget> _cells(ShelfItem r, bool canEdit) => [
+        if (canEdit)
+          Checkbox(value: _ticked.contains(r.id), onChanged: (v) => setState(() => v == true ? _ticked.add(r.id) : _ticked.remove(r.id)), semanticLabel: 'Tick ${r.name}'),
+        cellText(r.name, style: strongCell),
+        r.shelf.isEmpty ? cellText('–', style: quietCell) : Align(alignment: Alignment.centerLeft, child: Tag(r.shelf)),
+        cellText(r.category, style: quietCell),
+        cellText(units(r.stock, r.unit), right: true),
+      ];
 }
 
 class _MapView extends StatelessWidget {

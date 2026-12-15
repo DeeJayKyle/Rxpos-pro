@@ -25,3 +25,21 @@ String profitSummary({required int sales, required int profit, int? margin, int?
 String stockSummary({required int stockValue, required int expiredValue}) => stockValue > 0
     ? '${_ugx(stockValue)} of stock at cost${expiredValue > 0 ? '; ${_ugx(expiredValue)} has expired' : ''}.'
     : 'No stock in hand.';
+
+/// Sales by product: "Paracetamol 500 mg sold most: 12% of the sales."
+String productsSummary({String? topProduct, int? share}) => topProduct == null || topProduct.isEmpty
+    ? 'Nothing sold in these dates.'
+    : '$topProduct sold most${share == null || share == 0 ? '' : ': $share% of the sales'}.';
+
+/// Sales lines: "340 medicine lines sold in these dates."
+String linesSummary(int lines) => lines > 0 ? '$lines medicine line${lines == 1 ? '' : 's'} sold in these dates.' : 'Nothing sold in these dates.';
+
+/// Purchases: "UGX 2,400,000 bought, most from Abacus Pharma."
+String purchasesSummary({required int bought, String? topSupplier}) => bought > 0
+    ? '${_ugx(bought)} bought${topSupplier == null || topSupplier.isEmpty ? '' : ', most from $topSupplier'}.'
+    : 'No deliveries received in these dates.';
+
+/// Expenses: "UGX 450,000 spent; Rent the largest."
+String expensesSummary({required int spent, String? topCategory}) => spent > 0
+    ? '${_ugx(spent)} spent${topCategory == null || topCategory.isEmpty ? '' : '; $topCategory the largest'}.'
+    : 'No expenses in these dates.';

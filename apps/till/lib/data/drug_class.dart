@@ -64,6 +64,12 @@ String groupOf(Groupable p, String order) => switch (order) {
       _ => '',
     };
 
+/// Two group names in the order lists show them (areas in their set order, the "no group" groups last).
+int compareGroups(String a, String b, String order) {
+  final r = _rank(a, order) - _rank(b, order);
+  return r != 0 ? r : a.toLowerCase().compareTo(b.toLowerCase());
+}
+
 int _rank(String g, String order) => order == 'area'
     ? (therapeuticAreas.contains(g) ? therapeuticAreas.indexOf(g) : therapeuticAreas.length)
     : (g == unclassified || g == 'No form' || g == 'No shelf' ? 1 : 0);
@@ -75,10 +81,7 @@ List<(String, List<T>)> groupMedicines<T>(List<T> list, String order, Groupable 
     groups.putIfAbsent(groupOf(of(p), order), () => []).add(p);
   }
   final keys = groups.keys.toList()
-    ..sort((a, b) {
-      final r = _rank(a, order) - _rank(b, order);
-      return r != 0 ? r : a.toLowerCase().compareTo(b.toLowerCase());
-    });
+    ..sort((a, b) => compareGroups(a, b, order));
   return [
     for (final k in keys) (k, groups[k]!..sort((a, b) => of(a).name.toLowerCase().compareTo(of(b).name.toLowerCase()))),
   ];

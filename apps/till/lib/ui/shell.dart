@@ -1,8 +1,10 @@
+import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -20,6 +22,9 @@ import '../data/catalog.dart' show PriceList;
 import '../state/look.dart';
 import '../state/sync_state.dart';
 import '../state/update_state.dart';
+import '../state/pins.dart';
+import '../print/page_pdf.dart';
+import '../print/pdf_output.dart' show pdfOutputProvider;
 import 'widgets/updates.dart' show UpdateChip;
 import 'money/accounts_page.dart';
 import 'money/cash_book_page.dart';
@@ -133,6 +138,7 @@ class _ShellState extends ConsumerState<Shell> {
   Future<void> _pageMenu(Offset at) async {
     if (_paletteOpen || ref.read(lockedProvider)) return;
     final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final page = ref.read(pageProvider);
     PopupMenuItem<String> item(String v, IconData icon, String label, String keys, {bool on = true}) => PopupMenuItem(
           value: v,
           enabled: on,
@@ -155,6 +161,11 @@ class _ShellState extends ConsumerState<Shell> {
         item('search', Icons.search, 'Search', 'Ctrl+K'),
         item('sync', Icons.sync, 'Sync now', 'F5'),
         item('keys', Icons.keyboard_outlined, 'Keyboard keys', '?'),
+        const PopupMenuDivider(),
+        if (!isTill(page))
+          item('pin', ref.read(pinsProvider).contains(page) ? Icons.push_pin : Icons.push_pin_outlined,
+              ref.read(pinsProvider).contains(page) ? 'Unpin this page' : 'Pin this page', ''),
+        item('print', Icons.print_outlined, 'Print this page', ''),
       ],
     );
     if (!mounted || v == null) return;
@@ -172,6 +183,33 @@ class _ShellState extends ConsumerState<Shell> {
       case 'keys':
         _paletteOpen = true;
         showKeySheet(context, ref.read(sessionProvider)).whenComplete(() => _paletteOpen = false);
+      case 'pin':
+        final pinned = ref.read(pinsProvider.notifier).toggle(page);
+        notify(context, pinned ? 'Pinned to the top of the menu' : 'Unpinned from the menu');
+      case 'print':
+        await _printPage(page);
+    }
+  }
+
+
+  final _shots = <String, GlobalKey>{}; // each page's picture, for Print this page
+
+  /// Print this page: a picture of the page as shown, saved as a PDF and opened to print.
+  Future<void> _printPage(String page) async {
+    final box = _shots[page]?.currentContext?.findRenderObject();
+    if (box is! RenderRepaintBoundary) return;
+    try {
+      final image = await box.toImage(pixelRatio: 2);
+      final png = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+      final title = pageOf(page).title;
+      final now = ref.read(clockProvider)();
+      final pdf = await pagePdf(png, title: title, pharmacy: ref.read(sessionProvider).pharmacy, printed: now, width: image.width, height: image.height);
+      image.dispose();
+      final name = '${title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-')} ${now.millisecondsSinceEpoch}.pdf';
+      final path = await ref.read(pdfOutputProvider)('pages', name, pdf);
+      if (mounted) notify(context, 'Saved $path');
+    } on Object catch (e) {
+      if (mounted) notify(context, 'The page could not be printed: $e', problem: true);
     }
   }
 
@@ -568,7 +606,7 @@ class _ShellState extends ConsumerState<Shell> {
                             child: GestureDetector(
                               behavior: HitTestBehavior.translucent,
                               onSecondaryTapUp: (d) => _pageMenu(d.globalPosition),
-                              child: RoomyPage(child: _pageFor(page)),
+                              child: RepaintBoundary(key: _shots.putIfAbsent(page, () => GlobalKey(debugLabel: page)), child: RoomyPage(child: _pageFor(page))),
                             ),
                           ),
                         ),
@@ -944,6 +982,7 @@ class SideMenu extends ConsumerWidget {
     final counts = {...ref.watch(menuCountsProvider), if (held > 0) 'sell.held': held};
     final visible = visibleSections(session);
     final current = sectionOf(page);
+    final pins = [for (final id in ref.watch(pinsProvider)) if (sections.any((s) => s.pages.any((p) => p.id == id)) && mayOpen(session, id)) id];
     void openSection(NavSection s) {
       if (inDrawer) Navigator.of(context).pop();
       _openSection(ref, s);
@@ -997,6 +1036,23 @@ class SideMenu extends ConsumerWidget {
                             label: const Text('Fold the menu'),
                           ),
                         ),
+                      // Pages pinned from the page menu, above the headings (RxPOS's "Pinned").
+                      if (pins.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                          child: Text('PINNED', style: TextStyle(fontSize: 12.5, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: Palette.menuQuiet)),
+                        ),
+                        for (final id in pins)
+                          _PinRow(
+                            page: pageOf(id),
+                            icon: sectionOf(id).icon,
+                            selected: id == page,
+                            onTap: () {
+                              if (inDrawer) Navigator.of(context).pop();
+                              ref.read(pageProvider.notifier).open(id);
+                            },
+                          ),
+                      ],
                       // One row per entry under the RxPOS apps' headings; an entry's pages are the tabs along the top.
                       for (var i = 0; i < visible.length; i++) ...[
                         if (visible[i].group != null && (i == 0 || visible[i - 1].group != visible[i].group))
@@ -1024,6 +1080,40 @@ class SideMenu extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A pinned page in the menu.
+class _PinRow extends StatelessWidget {
+  const _PinRow({required this.page, required this.icon, required this.selected, required this.onTap});
+  final NavPage page;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Material(
+          color: selected ? Palette.menuSel : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(children: [
+                Icon(Icons.push_pin, size: 18, color: selected ? Palette.menuSelInk : Palette.menuQuiet),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(page.title,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, color: selected ? Palette.menuSelInk : Palette.menuInk, fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
 }
 
 class _RailItem extends StatelessWidget {
