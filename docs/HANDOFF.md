@@ -1034,12 +1034,9 @@ From docs/RXPOS_AUDIT.md (the button-by-button re-run of the match):
   searches); at Add Stock it also fills the batch and expiry. Not done: the till selling that very batch first (the cart
   has no chosen batch yet), and camera scanning (needs a scanner package and a real tablet).
 - Tests: test/batch47_test.dart (screens 116 and 117).
-- Status (for a session taking over): code done and committed. `flutter analyze` is clean; batch47_test (19) and
-  screens_test pass. The kit detail now scrolls (it overflowed by 12 px in screens_test with the earliest-expiry line).
-  The full suite was last run before that fix (556 passed, the 1 failure was that overflow); run it again once:
-  `cd apps/till && flutter test`. Then send screens 116 and 117 and close task "build the gaps found in round 2".
-  After that, round 2's table is done; what is left is for Herbert (open questions below, the Android signing key,
-  rebuilding release 1.0.0 on github.com).
+- Status: done. `flutter analyze` is clean and the full suite passes (557 tests). The kit detail now scrolls (it
+  overflowed by 12 px with the earliest-expiry line). Round 2's table is done; what is left is for Herbert (open
+  questions below, the Android signing key, rebuilding release 1.0.0 on github.com).
 
 ## Still to do
 
