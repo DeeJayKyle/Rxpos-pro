@@ -1381,6 +1381,25 @@ Published 15 Dec 2026 (github.com/DeeJayKyle/Rxpos-pro/releases/tag/v1.3.0) by t
 main (bf40f76). The APK step first failed on a Gradle download (network); re-running the failed job attached
 RxPos-Pro-Setup-1.3.0.exe, RxPos-Pro-1.3.0-portable.zip and RxPos-Pro-1.3.0.apk.
 
+## All of the cloud's medicines and other tills' proformas, as the other tills show them (16 Dec 2026, batch 63)
+
+Herbert (15 Dec): after signing in, RxPos Pro did not show all of the pharmacy's data as the web app does, old records
+included. Checked end to end: the sign-in download takes every record of every kind from the start (no date cut-off,
+paged until the cloud says there is no more, all kept in rxpos_record). What differed was what Pro's pages show.
+- The standard medicines: `layStandardMedicines` (lib/sync/rxpos_link.dart), run each round once the list is loaded,
+  lays every cat-N the owner has not hidden (`catalogHidden`) under the pharmacy's own, out of stock, at the list's
+  prices, at time 0 (never sent, no change record), as RxPOS `withCatalog` does. One hidden later, or the whole list
+  switched off (licence `features.catalog: false`), is taken away again if nothing refers to it and nobody changed it.
+  Medicines > New on a laid one takes it over (same id, sent once) in place of saying it is already on the list.
+  This settles the batch 55 open question (Herbert asked for everything the web app shows).
+- Proformas: `Quotes.list` adds the other tills' proformas (`Quotes.otherTills`, from rxpos_record), newest first with
+  the till's own; they never expire (RxPOS keeps no validity date); Converted shows the sale it became. The page shows
+  "Open · another till" and a View with its lines only: selling one here would not mark it converted there.
+- Tests: test/batch63_test.dart.
+- Shifts: other tills' closed shifts under All staff on the Shifts page (`Shifts.otherTills`).
+- Version 1.3.1 (docs/releases/v1.3.1.md; What's new in lib/data/updates.dart).
+- Still only under "Everything in the cloud": other tills' stock counts, day closes, cash moves and payroll.
+
 ## Still to do
 
 1. Done: merged into `main`; the Till workflow is green there (run #202).

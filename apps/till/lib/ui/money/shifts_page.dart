@@ -262,7 +262,9 @@ class _ShiftList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final seeMoney = session.can('money') || !ref.watch(settingsProvider).blindCashUp;
-    final all = Shifts(ref.watch(databaseProvider)).recent().where((s) => !s.open).toList();
+    final shifts = Shifts(ref.watch(databaseProvider));
+    final all = [...shifts.recent().where((s) => !s.open), if (everyone) ...shifts.otherTills()]
+      ..sort((a, b) => b.openedAt.compareTo(a.openedAt));
     final mine = everyone ? all : all.where((s) => s.userId == session.userId).toList();
     final date = DateFormat('d MMM HH:mm');
     final time = DateFormat('HH:mm');
@@ -291,7 +293,11 @@ class _ShiftList extends ConsumerWidget {
             final s = mine[i];
             final d = s.difference ?? 0;
             return Row(children: [
-              SizedBox(width: 140, child: Text(s.userName, style: const TextStyle(fontSize: 15))),
+              SizedBox(
+                width: 140,
+                child: Text(s.elsewhere ? '${s.userName} · another till' : s.userName,
+                    overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
+              ),
               SizedBox(width: 170, child: Text('${date.format(s.openedAt)}–${time.format(s.closedAt!)}', style: const TextStyle(fontSize: 15))),
               if (seeMoney) ...[
                 Expanded(child: Text(shillings(s.expected ?? 0), textAlign: TextAlign.right, style: const TextStyle(fontSize: 15))),
@@ -304,6 +310,7 @@ class _ShiftList extends ConsumerWidget {
                 ),
               ] else
                 Expanded(child: Text(shillings(s.counted ?? 0), textAlign: TextAlign.right, style: const TextStyle(fontSize: 15))),
+              if (s.elsewhere) SizedBox(width: session.can('day_close') ? 100 : 60) else ...[
               if (session.can('day_close'))
                 SizedBox(
                   width: 40,
@@ -324,6 +331,7 @@ class _ShiftList extends ConsumerWidget {
                   },
                 ),
               ),
+              ],
             ]);
           },
         ),

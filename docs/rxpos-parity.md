@@ -106,8 +106,11 @@ checks `mounted`.
 6. **Release 1.1.0**: published 15 Dec 2026 (on the v1.0.0 tag).
 7. **Other tills' sales (batch 54)**: client and insurer balances, Sales History, the dashboard, the cash book and
    account balances now count them. Standard medicines from other tills: done in batch 55 (from the list, by id).
-   Still to do: laying the whole list under the pharmacy's own (Herbert to decide), and proformas,
-   prescriptions, stock counts, transfers, shifts, closed days and payroll from other tills.
+   Prescriptions, shifts, day closes, counts and transfers are shared both ways since 1.2.0 (batch #5).
+8. **Everything the web app shows (batch 63)**: the sign-in download was checked end to end (every kind, all history,
+   paged to the end). The whole standard list is now laid under the pharmacy's own, as the other tills show it, and
+   other tills' proformas show on the Proformas page. Still only under "Everything in the cloud": other tills' shifts,
+   stock counts, day closes, cash moves and payroll.
 
 ## Rules (from docs/HANDOFF.md)
 Never change DeeJayKyle/rxpos or its cloud or live tills. No tokens, passwords or pharmacy data in this public repo. Leave

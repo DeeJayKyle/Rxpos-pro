@@ -81,17 +81,11 @@ Future<UpdateCheck> checkForUpdate(CloudTransport transport, {required String cu
 
 /// The highlights of this version, shown once on each computer after an update (RxPOS's "What's new"). When a release
 /// is written up (docs/releases), its highlights go here too.
-const whatsNewVersion = '1.3.0';
+const whatsNewVersion = '1.3.1';
 const whatsNewItems = <(String, String)>[
-  ('Tells you when a newer version of RxPos Pro is out, with the right download for this computer', 'settings.tills'),
-  ('Check a delivery by scanning each pack: what is short, over or not on the invoice', 'stock.receive'),
-  ('A medicine picked from the standard list comes with its prices, cost and barcode, the same at every till', 'stock.medicines'),
-  ('Medicines grouped by drug class, therapeutic area, form or shelf', 'stock.medicines'),
-  ('Each report opens with a plain line saying what it shows', 'reports.sales'),
-  ('Read a supplier\'s invoice from a photo or PDF into Add Stock, every line to check', 'stock.receive'),
-  ('Scan barcodes with the camera of a phone, tablet or webcam', 'stock.receive'),
-  ('Encrypt the records on this computer (owner, Cloud & Backups)', 'settings.cloud'),
-  ('Pin the pages you use most, and print any page', 'stock.medicines'),
+  ('Every standard medicine is on the list, as at the other tills: out of stock until it is received', 'stock.medicines'),
+  ('Proformas made at the other tills show on the Proformas page', 'sell.quotes'),
+  ('Shifts closed at the other tills show with this till\'s, under All staff', 'money.shifts'),
 ];
 
 /// Whether to show What's new here: this computer has not seen this version's, and it was in use before today (a new

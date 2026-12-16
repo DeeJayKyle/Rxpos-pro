@@ -12,7 +12,7 @@ class CrashLog {
   final AppDatabase db;
 
   static const keep = 20;
-  static const build = String.fromEnvironment('APP_VERSION', defaultValue: '1.3.0');
+  static const build = String.fromEnvironment('APP_VERSION', defaultValue: '1.3.1');
 
   /// The page open now, set by the shell, so a report says where it happened.
   static String currentPage = '';

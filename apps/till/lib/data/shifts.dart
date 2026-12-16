@@ -33,6 +33,7 @@ class ShiftInfo {
     this.expected,
     this.counted,
     this.note = '',
+    this.elsewhere = false,
   });
   final String id;
   final String tillCode;
@@ -46,6 +47,9 @@ class ShiftInfo {
   final int? expected;
   final int? counted;
   final String note;
+
+  /// Worked at another of the pharmacy's tills: as the cloud last sent it, read-only here.
+  final bool elsewhere;
 
   bool get open => closedAt == null;
   int? get difference => (counted == null || expected == null) ? null : counted! - expected!;
@@ -125,6 +129,33 @@ class Shifts {
 
   List<ShiftInfo> recent({int limit = 60}) =>
       [for (final r in db.select('$_select ORDER BY s.opened_at DESC LIMIT ?', [limit])) _info(r)];
+
+  /// The shifts closed at the pharmacy's other tills, newest first, as the cloud last sent them.
+  List<ShiftInfo> otherTills({int limit = 60}) {
+    final out = <ShiftInfo>[];
+    for (final r in db.select("SELECT id, rec FROM rxpos_record WHERE t = 'shifts' AND deleted = 0 "
+        "AND json_extract(rec, '\$.closedAt') IS NOT NULL AND id NOT IN (SELECT id FROM shift)")) {
+      final Map<String, Object?> rec;
+      try {
+        rec = (jsonDecode(r['rec']! as String) as Map).cast<String, Object?>();
+      } on FormatException {
+        continue;
+      }
+      String str(Object? v) => v is String ? v : (v?.toString() ?? '');
+      int? money(Object? v) => v is num ? v.round() : num.tryParse(str(v))?.round();
+      final opened = DateTime.tryParse(str(rec['openedAt']))?.toLocal();
+      final closed = DateTime.tryParse(str(rec['closedAt']))?.toLocal();
+      if (opened == null || closed == null) continue;
+      out.add(ShiftInfo(
+        id: r['id']! as String, tillCode: str(rec['till']), userId: str(rec['userId']),
+        userName: str(rec['user']).isEmpty ? 'Someone' : str(rec['user']), openedAt: opened, day: dayOf(opened),
+        float: money(rec['float']) ?? 0, closedAt: closed, closedBy: str(rec['closedBy']), expected: money(rec['expected']),
+        counted: money(rec['counted']), note: str(rec['note']), elsewhere: true,
+      ));
+    }
+    out.sort((a, b) => b.openedAt.compareTo(a.openedAt));
+    return out.take(limit).toList();
+  }
 
   ShiftInfo start(Session session, {required int float, DateTime? now}) {
     if (!session.can('shifts')) throw ShiftRefused('Your role may not open a shift');

@@ -336,11 +336,17 @@ class Medicines {
       }
     }
     return db.transaction(() {
+      // A standard medicine already laid on the list and never changed is the one being added: it takes it over.
+      final std = p.standardId;
+      final laid = p.id == null && std != null && RegExp(r'^cat-\d+$').hasMatch(std) &&
+              db.select('SELECT 1 FROM product WHERE id = ? AND updated_at = 0', [std]).isNotEmpty
+          ? std
+          : null;
       final clash = db.select('SELECT id FROM product WHERE name = ? COLLATE NOCASE AND form = ? AND id <> ? AND active = 1',
-          [name, p.form.trim(), p.id ?? '']);
+          [name, p.form.trim(), p.id ?? laid ?? '']);
       if (clash.isNotEmpty) throw StockRefused('$name (${p.form.trim().isEmpty ? 'no form' : p.form.trim()}) is already on the list');
       if (barcode != null) {
-        final b = db.select('SELECT name FROM product WHERE barcode = ? AND id <> ?', [barcode, p.id ?? '']);
+        final b = db.select('SELECT name FROM product WHERE barcode = ? AND id <> ?', [barcode, p.id ?? laid ?? '']);
         if (b.isNotEmpty) throw StockRefused('That barcode is already on ${b.first['name']}');
       }
       final at = t.millisecondsSinceEpoch;
@@ -348,8 +354,16 @@ class Medicines {
         vatBp, p.reorderLevel, p.shelf.trim(), p.category.trim(), p.rxOnly ? 1 : 0, p.controlled ? 1 : 0, p.active ? 1 : 0,
         p.loose ? 1 : 0, p.sellAs, aliases, p.refillDays, at, taxCategory];
       String id;
-      if (p.id == null) {
-        final std = p.standardId;
+      if (p.id == null && laid != null) {
+        id = laid;
+        db.execute(
+            'UPDATE product SET name = ?, generic = ?, form = ?, pack = ?, unit = ?, barcode = ?, retail_price = ?, wholesale_price = ?, '
+            'vat_rate_bp = ?, reorder_level = ?, shelf = ?, category = ?, rx_only = ?, controlled = ?, active = ?, loose = ?, sell_as = ?, '
+            'aliases = ?, refill_days = ?, updated_at = ?, tax_category = ? WHERE id = ?',
+            [...values, id]);
+        audit(db, userId: session.userId, action: 'product_add', summary: 'Medicine added: $name at UGX ${shillings(p.retailPrice)}',
+            entity: 'product', entityId: id, now: t);
+      } else if (p.id == null) {
         id = std != null && RegExp(r'^cat-\d+$').hasMatch(std) && db.select('SELECT 1 FROM product WHERE id = ?', [std]).isEmpty
             ? std
             : newId();

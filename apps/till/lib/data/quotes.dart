@@ -20,6 +20,8 @@ class QuoteSummary {
     required this.status,
     required this.saleNumber,
     required this.userName,
+    this.elsewhere = false,
+    this.lines = const [],
   });
   final String id;
   final String number;
@@ -31,6 +33,12 @@ class QuoteSummary {
   final String status; // open, sold, cancelled
   final String? saleNumber;
   final String userName;
+
+  /// Made at another of the pharmacy's tills: kept in the cloud, read-only here.
+  final bool elsewhere;
+
+  /// For one made elsewhere: its lines as (name, quantity, price).
+  final List<(String, num, int)> lines;
 
   bool expiredOn(String today) => status == 'open' && validUntil.compareTo(today) < 0;
 }
@@ -101,7 +109,7 @@ class Quotes {
 
   List<QuoteSummary> list({String query = '', int limit = 300}) {
     final q = query.trim();
-    return [
+    final here = [
       for (final r in db.select('''
         SELECT q.*, c.name AS customer, s.number AS sale_number, u.name AS user_name,
           (SELECT COUNT(*) FROM quote_line l WHERE l.quote_id = q.id) AS items
@@ -122,6 +130,45 @@ class Quotes {
           userName: r['user_name'] as String,
         ),
     ];
+    final other = otherTills(query: q);
+    if (other.isEmpty) return here;
+    return ([...here, ...other]..sort((a, b) => b.at.compareTo(a.at))).take(limit).toList();
+  }
+
+  /// The proformas made at the pharmacy's other tills, as the cloud last sent them (RxPOS keeps no validity date, so
+  /// they never expire). Converted ones show the sale they became.
+  List<QuoteSummary> otherTills({String query = ''}) {
+    final q = query.trim().toLowerCase();
+    final out = <QuoteSummary>[];
+    for (final r in db.select("SELECT id, rec FROM rxpos_record WHERE t = 'proformas' AND deleted = 0")) {
+      final id = r['id']! as String;
+      if (db.select('SELECT 1 FROM quote WHERE id = ?', [id]).isNotEmpty) continue;
+      final rec = jsonDecode(r['rec']! as String) as Map<String, Object?>;
+      String str(Object? v) => v is String ? v : (v?.toString() ?? '');
+      int money(Object? v) => v is num ? v.round() : (num.tryParse(str(v))?.round() ?? 0);
+      final number = str(rec['number']);
+      final customer = str(rec['customerName']).trim();
+      final client = customer.isEmpty || customer == 'Walk-in Customer' ? null : customer;
+      if (q.isNotEmpty && !'$number ${client ?? ''}'.toLowerCase().contains(q)) continue;
+      final at = DateTime.tryParse(str(rec['date']))?.toLocal() ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final items = rec['items'] is List ? (rec['items']! as List).whereType<Map<Object?, Object?>>().toList() : const <Map<Object?, Object?>>[];
+      final converted = str(rec['status']).toLowerCase() == 'converted';
+      out.add(QuoteSummary(
+        id: id,
+        number: number.isEmpty ? id : number,
+        at: at,
+        customer: client,
+        items: items.length,
+        total: money(rec['total']),
+        validUntil: '9999-12-31',
+        status: converted ? 'sold' : 'open',
+        saleNumber: converted && str(rec['saleNumber']).isNotEmpty ? str(rec['saleNumber']) : null,
+        userName: str(rec['createdBy']),
+        elsewhere: true,
+        lines: [for (final l in items) (str(l['name']), l['qty'] is num ? l['qty']! as num : (num.tryParse(str(l['qty'])) ?? 0), money(l['price']))],
+      ));
+    }
+    return out;
   }
 
   /// The quotation as a cart for the till: the quoted prices while it is valid, today's prices after that.

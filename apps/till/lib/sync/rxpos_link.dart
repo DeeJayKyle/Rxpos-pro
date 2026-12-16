@@ -2,6 +2,8 @@ import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
+
 import '../core/clock.dart';
 import '../core/money.dart' show shillings, PayMethod;
 import '../data/database.dart';
@@ -266,6 +268,7 @@ class RxposSync {
       // for it: until it is loaded such a medicine comes in under its id, and is filled in on the round after.
       if (StandardCatalogue.loaded case final list?) {
         fillStandardMedicines(db, list);
+        layStandardMedicines(db, list);
       } else {
         unawaited(StandardCatalogue.load().then((_) {}, onError: (Object _) {}));
       }
@@ -1525,6 +1528,66 @@ int fillStandardMedicines(AppDatabase db, StandardCatalogue list) {
     if (_product(db, r['id']! as String, standardMedicineRecord(e), 0)) n++;
   }
   return n;
+}
+
+/// The standard medicines laid under the pharmacy's own, as the other tills show them: every one the owner has not
+/// hidden, out of stock until it is received, at the list's prices. They stay here (time 0, never sent) until someone
+/// changes, sells or receives one. One hidden since, or the whole list switched off in the cloud's licence, goes again
+/// if nobody used it. Returns how many were added and taken away.
+({int added, int removed}) layStandardMedicines(AppDatabase db, StandardCatalogue list) {
+  final hidden = {
+    for (final r in db.select("SELECT id FROM rxpos_record WHERE t = 'catalogHidden' AND deleted = 0")) r['id']! as String,
+  };
+  final licence = db.select("SELECT rec FROM rxpos_record WHERE t = 'license' AND deleted = 0 ORDER BY at DESC LIMIT 1").firstOrNull;
+  var on = true;
+  if (licence != null) {
+    try {
+      final features = (jsonDecode(licence['rec']! as String) as Map)['features'];
+      if (features is Map && features['catalog'] == false) on = false;
+    } on FormatException {
+      on = true;
+    }
+  }
+  var added = 0, removed = 0;
+  db.transaction(() {
+    // Untouched ones that should not show: taken away when nothing refers to them.
+    for (final r in db.select("SELECT id FROM product WHERE id GLOB 'cat-[0-9]*' AND updated_at = 0")) {
+      final id = r['id']! as String;
+      if (on && !hidden.contains(id)) continue;
+      if (db.select('SELECT 1 FROM batch WHERE product_id = ? UNION ALL SELECT 1 FROM stock_movement WHERE product_id = ? '
+          'UNION ALL SELECT 1 FROM sale_line WHERE product_id = ? LIMIT 1', [id, id, id]).isNotEmpty) {
+        continue;
+      }
+      try {
+        db.execute('DELETE FROM product WHERE id = ?', [id]);
+        removed++;
+      } on SqliteException {
+        // something else still refers to it: it stays
+      }
+    }
+    if (!on) return;
+    final have = {for (final r in db.select("SELECT id FROM product WHERE id GLOB 'cat-[0-9]*'")) r['id']! as String};
+    final codes = {
+      for (final r in db.select('SELECT barcode FROM product WHERE barcode IS NOT NULL')) r['barcode']! as String,
+    };
+    final vat = Vat(db).rateBp(null);
+    final insert = db.db.prepare(
+        'INSERT INTO product (id, name, generic, form, unit, barcode, retail_price, wholesale_price, cost, reorder_level, category, '
+        'shelf, rx_only, controlled, vat_rate_bp, active, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, \'\', \'\', 0, 0, ?, 1, 0) '
+        'ON CONFLICT (id) DO NOTHING');
+    try {
+      for (final e in list.entries) {
+        if (e.number <= 0 || have.contains(e.id) || hidden.contains(e.id) || e.name.trim().isEmpty) continue;
+        final code = e.barcode;
+        final barcode = codes.add(code) ? code : null;
+        insert.execute([e.id, e.name, e.generic, e.form, e.unit.isEmpty ? 'pc' : e.unit, barcode, e.price, e.wholesalePrice, e.cost, vat]);
+        added++;
+      }
+    } finally {
+      insert.close();
+    }
+  });
+  return (added: added, removed: removed);
 }
 
 /// The pharmacy settings the RxPOS apps share. Only the VAT is taken: its standard rate, and the category of medicines

@@ -52,6 +52,38 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
     }
   }
 
+  /// A proforma made at another till: what it holds. It is sold or changed at the till that made it.
+  void _view(QuoteSummary q) {
+    showGlass<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Proforma ${q.number}'),
+        content: SizedBox(
+          width: 520,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Made at another till${q.userName.isEmpty ? '' : ' by ${q.userName}'} · ${q.customer ?? 'Walk-in'}',
+                style: TextStyle(fontSize: 15, color: Palette.quiet)),
+            const SizedBox(height: 12),
+            for (final (name, qty, price) in q.lines)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(children: [
+                  Expanded(child: Text(name, style: const TextStyle(fontSize: 15.5))),
+                  Text('$qty × ${shillings(price)}', style: const TextStyle(fontSize: 15.5)),
+                ]),
+              ),
+            const Divider(),
+            Align(alignment: Alignment.centerRight, child: Text('UGX ${shillings(q.total)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
+            const SizedBox(height: 8),
+            Text(q.status == 'sold' ? 'Sold as ${q.saleNumber ?? 'a sale'}.' : 'It is sold at the till that made it.',
+                style: TextStyle(fontSize: 14.5, color: Palette.quiet)),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))],
+      ),
+    );
+  }
+
   Future<void> _cancel(QuoteSummary q) async {
     final ok = await showGlass<bool>(
       context: context,
@@ -129,6 +161,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
                     final (status, colour) = switch (q.status) {
                       'sold' => ('Sold as ${q.saleNumber ?? ''}', Palette.good),
                       'cancelled' => ('Cancelled', Palette.quiet),
+                      _ when q.elsewhere => ('Open · another till', Palette.ink),
                       _ => expired ? ('Expired ${until(q.validUntil)}', Palette.bad) : ('Open until ${until(q.validUntil)}', Palette.ink),
                     };
                     return Container(
@@ -143,6 +176,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
                         SizedBox(
                           width: 280,
                           child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                            if (q.elsewhere) TextButton(onPressed: () => _view(q), child: const Text('View')) else ...[
                             IconButton(
                               tooltip: 'Print',
                               icon: const Icon(Icons.print_outlined),
@@ -169,6 +203,7 @@ class _QuotesPageState extends ConsumerState<QuotesPage> {
                                 message: expired ? 'Expired: it goes on the till at today\'s prices' : 'Put it on the till at the quoted prices',
                                 child: OutlinedButton(onPressed: () => _sell(q), child: const Text('Sell')),
                               ),
+                            ],
                             ],
                           ]),
                         ),
