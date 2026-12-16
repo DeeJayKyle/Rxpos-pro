@@ -32,14 +32,14 @@ Already existed (checked in the code, nothing to build):
 - Depth levels (three shadow levels)
 - Logo on printed receipts
 
-Still to build:
-- [ ] Calmer dashboard and settings
-- [ ] Matching charts
-- [ ] Softer till background and cart line design
-- [ ] Clearer stock badges
-- [ ] Friendly dates
-- [ ] Side menu labels (icons with small names) everywhere, not only beside the till
-- [ ] Top bar redesign
+Built in this round (each with a This device choice to go back):
+- [x] Calmer dashboard: white figure tiles with a colour edge, labels whole (Bold keeps the solid tiles); calmer switches in Settings
+- [x] Matching charts: Reports' bars write days as the dashboard does and pick out the best day
+- [x] Softer till: each sale line its own rounded row, lighter tint
+- [x] Clearer stock badges: dot / triangle LOW / square OUT, not colour alone
+- [x] Friendly dates: Today, Yesterday, Tomorrow in lists (full date in the tooltip; printouts keep the date)
+- [x] Side menu names under the icons when the menu is folded, on every page
+- [x] Top bar: where you are on the left, search in the middle, status and account on the right
 
 ## Batch C: navigation and behaviour
 Already existed: breadcrumbs in the top bar (e.g. Stock › Inventory), right-click menus on lists and pages, swipe on list rows,
@@ -59,7 +59,16 @@ Still to build:
 
 ## Batch E: speed
 Already existed: pages load only when opened, sync sends only what changed, the device keeps recent sales only, the shop hub.
-Still to build:
-- [ ] Smooth long lists, instant till search, faster sign-in, prepare pages after sign-in, connect early, heavy work off the screen,
-      font trim, image shrinking, fast reports, slow-connection mode, sync on idle, compressed sync, offline web copy,
-      speed report, device database tidy-up, smaller Windows update, smaller Android app, hub auto-discovery
+Also already existed: long lists show 100 rows then more as you scroll; the till's search index is built when idle;
+pages' code loads in the background after sign-in; photos and logos are shrunk before saving; heavy jobs wait for a quiet
+moment; old table copies are tidied from the device; the cloud compresses what it sends.
+Built:
+- [x] Font trim: Latin and Latin Extended only (about 85 KB less everywhere)
+- [x] Connect early: the Windows and Android apps open the cloud connection while starting
+- [x] Slow-connection mode (Automatic on 2G or data saving): pages load when opened, photos show their letter
+- [x] Speed report: This device → Speed
+Not built (each needs more than a change in this repo, or carries risk worth a separate decision):
+- Offline web copy (a service worker could keep an old version running on tills: needs its own update plan)
+- Compressed uploads (the cloud must accept compressed requests first)
+- Smaller Android app (shrinking code needs a device to check nothing breaks), smaller Windows update (already sends only the changed parts)
+- Hub auto-discovery on the shop network, faster sign-in, heavy work in a background thread, fast reports
