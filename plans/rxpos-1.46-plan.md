@@ -13,7 +13,7 @@ Built in batches. Each batch is tested before the next starts. Nothing is releas
 - [x] Resizable cart, saved column widths, menu folded to icons: **already existed** (drag the line beside the sale; drag a column edge; the menu's fold button)
 - [x] Fit test: every page at 1024×768, 1280×720, 640×720, 1920×1080 and a phone sideways (tests/screen-fit.mjs, 25 checks)
 - [x] Enter moves to the next field: forms already did; now labelled fields in pop-ups without a form do too (search and scan boxes keep Enter)
-- [ ] Resizable side menu width: not built (the menu folds to icons; a dragged width is still open)
+- [x] Resizable side menu width: drag the menu's edge; double-click it for the usual width; remembered on the device
 
 ## Batch B: look and feel
 Built:
@@ -46,16 +46,16 @@ Already existed: breadcrumbs in the top bar (e.g. Stock › Inventory), right-cl
 bulk edit of medicines (price, fields, VAT), Add Stock saves a draft as you type, stock counts save each line.
 Built: Enter moves to the next field (Batch A).
 Still to build:
-- [ ] Undo instead of confirm for everyday removals
-- [ ] Warn before leaving an unsaved form (only the till does today)
+- [x] Undo instead of confirm for everyday removals: a single formulation or expense category goes with "Deleted - Undo"; anything with effects (medicines, money, people) still asks
+- [x] Warn before leaving an unsaved form: a pop-up form with changes asks "Leave without saving?" on Escape, ×, the backdrop or a swipe down
 
 ## Batch D: till, staff and configuration
 Already existed: bigger buttons on touch screens, quick PIN sign-in, built-in roles (Cashier, Pharmacist…) to start from.
 Still to build:
-- [ ] Opening hours per branch
-- [ ] Stock alert levels per branch
-- [ ] Branch-specific prices
-- [ ] Language choice (Luganda, Swahili): needs a native speaker to check the wording
+- [x] Opening hours per branch (Branches → a branch's Hours → Edit): Open now / Closed now on the card, a note on the till when closed (it still sells), the closing reminder uses the branch's time
+- [x] Stock alert levels per branch (Branches → Prices & alert levels): low stock, reorder and the dashboard use the branch's own level
+- [x] Branch-specific prices, **off by default** (Branches → Own prices at each branch): retail only; the cloud checks sales against them
+- Language choice: left out for now (your answer)
 
 ## Batch E: speed
 Already existed: pages load only when opened, sync sends only what changed, the device keeps recent sales only, the shop hub.
