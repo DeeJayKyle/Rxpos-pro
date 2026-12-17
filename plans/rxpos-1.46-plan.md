@@ -76,3 +76,21 @@ Not built (each needs more than a change in this repo, or carries risk worth a s
 ## Released
 
 RxPOS 1.46.0 released and deployed on 17 Dec 2026 (rxpos PR #140, squash a397de0; build run 49966227642 all green). Fixes from the last full run before release: Speed card moved after Updates; the Clinic look keeps today's sales as its solid teal card; sale lines back to their old height; the till's Dock stays up at the screen edge.
+
+## 1.47 (the rest of Batch E, plus the owner's look requests)
+
+Built:
+- [x] Every theme in three colours (main / second / accent), as in the RxPOS colour collection; sheets in plans/themes-1.47/
+- [x] The dashboard's colour tiles are the default again (Calm stays a This device choice)
+- [x] Compressed uploads: the cloud and the hub take gzip uploads; the apps pack anything over 16 KB once the cloud says so
+- [x] Smaller Android app: R8 removes unused code (no renaming, every plugin kept); the build checks every plugin is in the APK
+- [x] Fast reports: the daily chart in one pass; the report's figures cached per dates, branch and records
+
+Decided not to build:
+- Offline web copy: the web version keeps nothing on the computer (owner's rule since 1.5.1) and has no records offline to sell from
+- Hub auto-discovery: an address announced on the shop Wi-Fi could be any device posing as the hub and collecting passwords
+- Faster sign-in: the time is the deliberate password check and lockout checks; the connection already opens early (1.46)
+- More work in a background thread: the heaviest job (daily undo copy) already runs in one; reports gained more from one pass
+
+Still needs a real device: the Android app after shrinking (open, sign in, sell, print, scan, update), receipt printer and
+cash drawer, the Windows installer.
