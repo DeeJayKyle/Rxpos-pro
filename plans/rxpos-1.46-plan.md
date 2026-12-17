@@ -72,3 +72,7 @@ Not built (each needs more than a change in this repo, or carries risk worth a s
 - Compressed uploads (the cloud must accept compressed requests first)
 - Smaller Android app (shrinking code needs a device to check nothing breaks), smaller Windows update (already sends only the changed parts)
 - Hub auto-discovery on the shop network, faster sign-in, heavy work in a background thread, fast reports
+
+## Released
+
+RxPOS 1.46.0 released and deployed on 17 Dec 2026 (rxpos PR #140, squash a397de0; build run 49966227642 all green). Fixes from the last full run before release: Speed card moved after Updates; the Clinic look keeps today's sales as its solid teal card; sale lines back to their old height; the till's Dock stays up at the screen edge.
